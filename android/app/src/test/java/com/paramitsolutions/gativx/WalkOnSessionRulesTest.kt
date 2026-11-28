@@ -19,4 +19,14 @@ class WalkOnSessionRulesTest {
     fun emptySensorResultIsNotReportedAsACompletedActivity() {
         assertFalse(WalkOnSessionRules.hasPersistableActivity(gpsPointCount = 0, measuredSteps = 0L))
     }
+
+    @Test
+    fun stepOnlySessionIsEligibleForCloudSyncWithoutGpsPoints() {
+        assertTrue(WalkOnSessionRules.hasPersistableActivity(gpsPointCount = 0, measuredSteps = 42L))
+    }
+
+    @Test
+    fun gpsOnlySessionIsEligibleForCloudSyncWithoutMeasuredSteps() {
+        assertTrue(WalkOnSessionRules.hasPersistableActivity(gpsPointCount = 3, measuredSteps = 0L))
+    }
 }
