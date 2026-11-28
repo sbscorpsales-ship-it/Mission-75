@@ -22,11 +22,16 @@ class WalkOnSessionRulesTest {
 
     @Test
     fun stepOnlySessionIsEligibleForCloudSyncWithoutGpsPoints() {
-        assertTrue(WalkOnSessionRules.hasPersistableActivity(gpsPointCount = 0, measuredSteps = 42L))
+        assertTrue(WalkOnSessionRules.hasCloudSyncPayload(gpsPointCount = 0, measuredSteps = 42L))
     }
 
     @Test
     fun gpsOnlySessionIsEligibleForCloudSyncWithoutMeasuredSteps() {
-        assertTrue(WalkOnSessionRules.hasPersistableActivity(gpsPointCount = 3, measuredSteps = 0L))
+        assertTrue(WalkOnSessionRules.hasCloudSyncPayload(gpsPointCount = 3, measuredSteps = 0L))
+    }
+
+    @Test
+    fun emptySessionHasNoCloudSyncPayload() {
+        assertFalse(WalkOnSessionRules.hasCloudSyncPayload(gpsPointCount = 0, measuredSteps = 0L))
     }
 }
