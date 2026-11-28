@@ -16,10 +16,10 @@ final class GATIVXDashboardUITests: XCTestCase {
     }
 
     private func launchFreshGuestApp(_ app: XCUIApplication) {
-        // UserDefaults persist between XCTest methods on the same simulator.
-        // Force the local-only entry flag off so every test starts at Welcome,
-        // independent of a guest choice made by an earlier test run.
-        app.launchArguments += ["-gativx.localModeEntered", "NO"]
+        // Reset the persisted guest choice through a one-shot test environment flag.
+        // A UserDefaults launch-argument override would also block the guest button
+        // from changing the value to true during the test.
+        app.launchEnvironment["GATIVX_UI_TEST_RESET_LOCAL_MODE"] = "1"
         app.launch()
     }
 
