@@ -1043,7 +1043,7 @@ internal object SupabaseApi {
         // Keep step-only sessions in the same idempotent cloud history instead of
         // leaving them permanently queued as unsyncable GPS routes.
         if (walk.finishedAt == null ||
-            !WalkOnSessionRules.hasPersistableActivity(walk.points.size, walk.sessionSteps)
+            !WalkOnSessionRules.hasCloudSyncPayload(walk.points.size, walk.sessionSteps)
         ) return@withContext session
         val cloudPoints = if (walk.points.size > 20_000) {
             (0 until 20_000).map { index -> walk.points[index * (walk.points.size - 1) / 19_999] }
