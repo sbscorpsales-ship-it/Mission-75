@@ -1039,7 +1039,12 @@ internal object SupabaseApi {
 
     suspend fun syncWalkSessionRoute(context: Context, session: GativxSession, walk: WalkOnSession): GativxSession = withContext(Dispatchers.IO) {
         require(walk.ownerUserId == session.userId) { "This GativX™ Activity route belongs to a different account." }
-        if (walk.points.isEmpty() || walk.finishedAt == null) return@withContext session
+        // The server RPC accepts an empty route array when measured steps exist.
+        // Keep step-only sessions in the same idempotent cloud history instead of
+        // leaving them permanently queued as unsyncable GPS routes.
+        if (walk.finishedAt == null ||
+            !WalkOnSessionRules.hasPersistableActivity(walk.points.size, walk.sessionSteps)
+        ) return@withContext session
         val cloudPoints = if (walk.points.size > 20_000) {
             (0 until 20_000).map { index -> walk.points[index * (walk.points.size - 1) / 19_999] }
         } else walk.points
