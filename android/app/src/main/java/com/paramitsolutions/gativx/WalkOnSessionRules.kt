@@ -4,4 +4,7 @@ package com.paramitsolutions.gativx
 internal object WalkOnSessionRules {
     fun hasPersistableActivity(gpsPointCount: Int, measuredSteps: Long): Boolean =
         gpsPointCount > 0 || measuredSteps > 0L
+
+    fun hasCloudSyncPayload(gpsPointCount: Int, measuredSteps: Long): Boolean =
+        hasPersistableActivity(gpsPointCount, measuredSteps)
 }
