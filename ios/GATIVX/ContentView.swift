@@ -1826,6 +1826,13 @@ struct ContentView: View {
                 livePedometer.stopUpdates()
             }
         }
+        .onAppear {
+            // XCTest uses an explicit launch environment to reset persisted guest mode.
+            // Do not use a UserDefaults command-line override: it also blocks the guest button from writing true.
+            if ProcessInfo.processInfo.environment["GATIVX_UI_TEST_RESET_LOCAL_MODE"] == "1" {
+                localModeEntered = false
+            }
+        }
         } else {
             welcomeScreen
         }
