@@ -389,12 +389,18 @@ async function cloudSync(){
   const syncedKey='gativx.v2.cloud.walks.'+syncAccountId;
   let sent=[];try{sent=JSON.parse(localStorage.getItem(syncedKey)||'[]');if(!Array.isArray(sent))sent=[]}catch{}
   for(const w of localWalks.filter(x=>!x.cloudId&&!sent.includes(x.createdAt))){
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(w.id||'')){
+    if(!crypto.randomUUID)throw new Error('Secure session ID generation is unavailable. The local walk remains saved; cloud backup is pending.');
+    w.id=crypto.randomUUID();
+    state.walks=localWalks;
+    persist();
+   }
    const pts=Array.isArray(w.points)?w.points:[];
    const start=new Date(w.startedAt||((pts.length&&(pts[0].time||pts[0].timestamp))?pts[0].time||pts[0].timestamp:w.createdAt||Date.now())).toISOString();
    const end=new Date(w.finishedAt||((pts.length&&(pts[pts.length-1].time||pts[pts.length-1].timestamp))?pts[pts.length-1].time||pts[pts.length-1].timestamp:w.createdAt||Date.now())).toISOString();
    const seconds=Math.max(0,Math.min(86400,Math.round(Number(w.durationSeconds??((Date.parse(end)-Date.parse(start))/1000)))));
    const walkSteps=w.steps==null?null:(Number.isInteger(Number(w.steps))&&Number(w.steps)>=0&&Number(w.steps)<=200000?Number(w.steps):null);
-   const ins=await cloudClient.from('walk_sessions').insert({user_id:syncAccountId,started_at:start,finished_at:end,duration_seconds:seconds,distance_m:Math.max(0,Math.round(Number(w.distance||0)*1000)),steps:walkSteps,route_points:pts});
+   const ins=await cloudClient.from('walk_sessions').upsert({id:w.id,user_id:syncAccountId,started_at:start,finished_at:end,duration_seconds:seconds,distance_m:Math.max(0,Math.round(Number(w.distance||0)*1000)),steps:walkSteps,route_points:pts},{onConflict:'id'});
    if(!isCurrent())return;if(ins.error)throw ins.error;sent.push(w.createdAt);
   }
   localStorage.setItem(syncedKey,JSON.stringify(sent));
