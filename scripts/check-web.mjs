@@ -28,6 +28,7 @@ for (const [label, ok] of [
   ["Recovery journal verifies its own persisted write", app.includes("Walk recovery journal read-back failed")],
   ["Signing out switches to an isolated device store", app.includes("localStorage.setItem(ACCOUNT_MIGRATED_KEY,'1')") && app.includes("stateStorageKey=KEY+'.device'")],
   ["Cloud backup retry is enabled when the device is online", app.includes("navigator.onLine&&cloudUser&&state.walks.some")],
+  ["New account registration collects and persists the member mobile number", app.includes('id="cloudMobile"') && app.includes("mobile_number:mobile") && app.includes("mobile_number:syncUser.user_metadata?.mobile_number")],
   ["GPS walk controls and route history are present", ["gpsStart","gpsPause","gpsFinish","gpsHistory"].every(id => app.includes('id="'+id+'"'))],
   ["GURU purpose and next-action controls are present", ["guruPurpose","guruNextAction","reconnectGuru"].every(id => app.includes('id="'+id+'"'))],
   ["No privileged Supabase secret is embedded in the browser app", !/service_role|service-role|sb_secret_/.test(app)]
