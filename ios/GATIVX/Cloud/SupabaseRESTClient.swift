@@ -293,13 +293,17 @@ final class SupabaseRESTClient: ObservableObject {
     /// Create a new GATIVX account through Supabase Auth. If email confirmation
     /// is enabled, Supabase returns a user without a session; the member must
     /// verify the email and then sign in normally.
-    func signUp(email: String, password: String) async {
+    func signUp(email: String, password: String, mobileNumber: String) async {
         do {
             var request = URLRequest(url: baseURL.appendingPathComponent("auth/v1/signup"))
             request.httpMethod = "POST"
             request.setValue(publishableKey, forHTTPHeaderField: "apikey")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONSerialization.data(withJSONObject: ["email": email, "password": password])
+            request.httpBody = try JSONSerialization.data(withJSONObject: [
+                "email": email,
+                "password": password,
+                "data": ["mobile_number": mobileNumber]
+            ])
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
                 throw Self.serverError(data)
