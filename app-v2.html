@@ -134,7 +134,7 @@ body[data-theme="light"] .mission .eyebrow{color:#294b30}
  <div class="formgrid" id="cloudFields">
   <label class="wide">Email<input id="cloudEmail" type="email" autocomplete="email" placeholder="Your account email"></label>
   <label class="wide">Password<input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Password"></label>
-  <label class="wide" id="cloudNameWrap" style="display:none">Name (for new account)<input id="cloudName" type="text" autocomplete="name" placeholder="Your name"></label>
+  <label class="wide" id="cloudNameWrap" style="display:none">Name (for new account)<input id="cloudName" type="text" autocomplete="name" placeholder="Your name"><span>Mobile number (+91 or country code)</span><input id="cloudMobile" type="tel" autocomplete="tel" placeholder="+91 98765 43210"></label>
  </div>
  <div class="gpsbuttons" style="grid-template-columns:repeat(2,minmax(0,1fr))">
   <button class="primarybtn" id="cloudSignIn" type="button">Sign in</button>
@@ -401,7 +401,7 @@ async function cloudSync(){
   state.walks=localWalks;
   if(state.goal){
    const goal=state.goal;
-   const profilePayload={...(remoteProfile||{}),id:syncAccountId,goal_type:goal.type,goal_duration:goal.duration||null,goal_purpose:goal.purpose||null,goal_feeling:goal.feeling||null,goal_started_at:goal.createdAt||null,goal_updated_at:goal.updatedAt||goal.createdAt||new Date().toISOString(),updated_at:new Date().toISOString()};
+   const profilePayload={...(remoteProfile||{}),id:syncAccountId,mobile_number:syncUser.user_metadata?.mobile_number||remoteProfile?.mobile_number||null,goal_type:goal.type,goal_duration:goal.duration||null,goal_purpose:goal.purpose||null,goal_feeling:goal.feeling||null,goal_started_at:goal.createdAt||null,goal_updated_at:goal.updatedAt||goal.createdAt||new Date().toISOString(),updated_at:new Date().toISOString()};
    const profileWrite=await cloudClient.from('profiles').upsert(profilePayload,{onConflict:'id'});
    if(!isCurrent())return;
    if(profileWrite.error)throw profileWrite.error;
@@ -413,18 +413,19 @@ async function cloudSync(){
 }
 async function cloudAuth(mode){
  if(!cloudClient){cloudMsg('Cloud service is still loading. Please try again shortly.','CONNECTING');return}
- const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value,name=$('cloudName').value.trim();
+ const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value,name=$('cloudName').value.trim(),mobileRaw=$('cloudMobile').value.trim(),mobileDigits=mobileRaw.replace(/\D/g,''),mobile=mobileRaw.startsWith('+')?'+'+mobileDigits:(mobileDigits.length===10?'+91'+mobileDigits:'+'+mobileDigits);
  if(!email||!password){cloudMsg('Enter your email and password first.','DETAILS NEEDED');return}
  if(password.length<6){cloudMsg('Use a password with at least 6 characters.','DETAILS NEEDED');return}
  if(mode==='signup'&&!name){cloudMsg('Enter your name before creating the account.','DETAILS NEEDED');return}
+ if(mode==='signup'&&(mobileDigits.length<10||mobileDigits.length>15)){cloudMsg('Enter a valid mobile number with country code, or a 10-digit Indian mobile number.','DETAILS NEEDED');return}
  cloudMsg(mode==='signup'?'Creating your account…':'Signing in…','AUTHENTICATING');
- const result=mode==='signup'?await cloudClient.auth.signUp({email,password,options:{data:{display_name:name}}}):await cloudClient.auth.signInWithPassword({email,password});
+ const result=mode==='signup'?await cloudClient.auth.signUp({email,password,options:{data:{display_name:name,mobile_number:mobile}}}):await cloudClient.auth.signInWithPassword({email,password});
  if(result.error){cloudMsg(result.error.message,'SIGN-IN ISSUE');return}
  if(mode==='signup'&&!result.data.session){cloudMsg('Account created. Confirm your email, then sign in here.','CONFIRM EMAIL');return}
  activateCloudUser(result.data.user);applyPendingShortcutToActiveAccount();cloudUi();await cloudSync();
 }
 $('cloudSignIn').onclick=()=>cloudAuth('signin');
-$('cloudSignUp').onclick=()=>{if(!signupReady){signupReady=true;$('cloudNameWrap').style.display='block';$('cloudSignUp').textContent='Confirm account creation';cloudMsg('Enter your name, then confirm account creation.','CREATE ACCOUNT');return}cloudAuth('signup')};
+$('cloudSignUp').onclick=()=>{if(!signupReady){signupReady=true;$('cloudNameWrap').style.display='block';$('cloudSignUp').textContent='Confirm account creation';cloudMsg('Enter your name and mobile number, then confirm account creation.','CREATE ACCOUNT');return}cloudAuth('signup')};
 $('cloudSyncNow').onclick=()=>cloudSync();
 $('cloudSignOut').onclick=async()=>{const r=await cloudClient.auth.signOut();if(r.error){cloudMsg(r.error.message,'SIGN-OUT ISSUE');return}activateCloudUser(null);cloudUi()};
 function initCloud(){
