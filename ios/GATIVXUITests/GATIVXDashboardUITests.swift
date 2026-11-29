@@ -36,6 +36,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["CREATE YOUR GATIVX ACCOUNT"].waitForExistence(timeout: 10),
                       "First launch must show registration/sign-in before the member dashboard.")
         XCTAssertTrue(app.textFields["gativx-email-field"].exists)
+        XCTAssertTrue(app.textFields["gativx-mobile-field"].exists)
         XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists)
         let authModeToggle = app.buttons["gativx-auth-mode-toggle"]
         XCTAssertTrue(authModeToggle.exists)
