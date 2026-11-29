@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#030b0d">
-<title>GATIVX · Today's Health</title>
+<title>GATIVX Health · Apple Shortcut</title>
 <style>
 :root{color-scheme:dark;--bg:#030b0d;--panel:#071719;--ink:#f4fff9;--muted:#9bb4ae;--lime:#b7ff00;--green:#00e889;--amber:#ffb52e;--cyan:#00d9ff;--pink:#ff4e91;--violet:#a78bfa}
 *{box-sizing:border-box}
@@ -39,9 +39,9 @@ h1{font-size:clamp(14px,2.3vh,19px);letter-spacing:2px;text-align:center;margin:
 <body>
 <main id="screen" aria-label="GATIVX daily health dashboard">
 <header class="profile">
-  <div class="avatar" aria-hidden="true">G</div>
+  <div class="avatar" aria-hidden="true" id="profileAvatar">G</div>
   <div class="identity"><div class="brand">GATIVX</div><div class="name" id="profileName">Ranjeetsingh N. Rajput</div><div class="date" id="reportDate">TODAY'S HEALTH</div></div>
-  <div class="sync" id="syncState">WAITING FOR DATA</div>
+  <div class="sync" id="syncState">WAITING FOR SHORTCUT</div>
 </header>
 <h1>DAILY HEALTH RINGS</h1>
 <section class="rings" aria-label="Activity rings">
@@ -63,22 +63,30 @@ h1{font-size:clamp(14px,2.3vh,19px);letter-spacing:2px;text-align:center;margin:
   <div class="metric" style="--accent:var(--amber)"><div class="metric-circle"><div class="metric-icon">♟</div><div class="metric-value" id="doubleSupportTime">—</div><div class="metric-unit">%</div></div><div class="metric-label">DOUBLE SUPPORT</div></div>
   <div class="metric" style="--accent:var(--cyan)"><div class="metric-circle"><div class="metric-icon">O₂</div><div class="metric-value" id="oxygen">—</div><div class="metric-unit">%</div></div><div class="metric-label">BLOOD OXYGEN</div></div>
 </section>
-<footer class="footer" id="dataNote">APPLE HEALTH · NO LIVE READINGS LOADED</footer>
+<footer class="footer" id="dataNote">STANDALONE APPLE SHORTCUT DASHBOARD · NO DATA RECEIVED</footer>
 </main>
 <script>
 (function(){
   const params=new URLSearchParams(location.search);
   let data={};
+  const today=(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")})();
   try{const raw=params.get("data");if(raw)data=JSON.parse(raw)}catch(e){}
   try{const encoded=params.get("data64");if(encoded){const b64=encoded.replace(/-/g,"+").replace(/_/g,"/");const bytes=Uint8Array.from(atob(b64),ch=>ch.charCodeAt(0));data=JSON.parse(new TextDecoder().decode(bytes))}}catch(e){}
-  const today=new Date().toLocaleDateString("en-CA");
+  // Compatibility with the Apple Shortcut URL already documented in the repository.
+  const aliases={steps:"gativx_steps",activeKcal:"gativx_active_energy",exerciseMin:"gativx_exercise_minutes",distanceKm:"gativx_distance_km",restingKcal:"gativx_resting_energy",latestHr:"gativx_latest_hr",avgHr:"gativx_avg_hr",walkingSpeed:"gativx_walking_speed",stepLength:"gativx_step_length",flights:"gativx_flights",asymmetry:"gativx_asymmetry",workoutMin:"gativx_workout_minutes",sleepHours:"gativx_sleep_hours",doubleSupportTime:"gativx_double_support",oxygen:"gativx_blood_oxygen"};
+  Object.entries(aliases).forEach(([key,param])=>{if(params.has(param))data[key]=params.get(param)});
+  ["steps","activeKcal","exerciseMin","distanceKm","restingKcal","latestHr","avgHr","walkingSpeed","stepLength","flights","asymmetry","workoutMin","sleepHours","doubleSupportTime","oxygen"].forEach(k=>{if(params.has(k))data[k]=params.get(k)});
+  data.date=params.get("gativx_date")||params.get("date")||data.date||today;
+  const validDate=/^\\d{4}-\\d{2}-\\d{2}$/.test(data.date)&&!Number.isNaN(Date.parse(data.date+"T12:00:00"));
+  const hasIncoming=Object.values(aliases).some(k=>params.has(k))||params.has("data")||params.has("data64")||Object.keys(data).some(k=>["steps","activeKcal","exerciseMin","distanceKm","restingKcal","latestHr","avgHr","walkingSpeed","stepLength","flights","asymmetry","workoutMin","sleepHours","doubleSupportTime","oxygen"].includes(k));
+  if(hasIncoming&&(!validDate||data.date!==today)){data={};}
   try{const saved=JSON.parse(localStorage.getItem("gativx.health.today")||"null");if(saved&&saved.date===today)data={...saved,...data}}catch(e){}
-  data.date=data.date||today;
   const keys=["steps","activeKcal","exerciseMin","distanceKm","restingKcal","latestHr","avgHr","walkingSpeed","stepLength","flights","asymmetry","workoutMin","sleepHours","doubleSupportTime","oxygen"];
-  keys.forEach(k=>{if(params.has(k))data[k]=params.get(k)});
-  const profile=params.get("name")||data.name||"Ranjeetsingh N. Rajput";
+  const profile=params.get("name")||data.name||localStorage.getItem("gativx.health.profile")||"Your Health Profile";
   document.getElementById("profileName").textContent=profile;
-  const date=params.get("date")||data.date||new Date().toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
+  document.getElementById("profileAvatar").textContent=(profile.trim()[0]||"G").toUpperCase();
+  try{localStorage.setItem("gativx.health.profile",profile)}catch(e){}
+  const date=data.date||today;
   document.getElementById("reportDate").textContent="TODAY'S HEALTH · "+date.toUpperCase();
   const fmt=(v,d=0)=>{if(v===undefined||v===null||v==="")return "—";const n=Number(v);return Number.isFinite(n)?n.toLocaleString("en-IN",{maximumFractionDigits:d}):"—"};
   keys.forEach(k=>{const el=document.getElementById(k);if(el)el.textContent=fmt(data[k],k==="distanceKm"||k==="walkingSpeed"||k==="sleepHours"?2:1)});
@@ -89,8 +97,8 @@ h1{font-size:clamp(14px,2.3vh,19px);letter-spacing:2px;text-align:center;margin:
     document.getElementById(label).textContent="Goal "+fmt(goal)+(key==="steps"?"":key==="activeKcal"?" kcal":" min");
   });
   const populated=keys.some(k=>data[k]!==undefined&&data[k]!==null&&data[k]!=="");
-  document.getElementById("syncState").textContent=populated?"DATA RECEIVED":"WAITING FOR DATA";
-  document.getElementById("dataNote").textContent=populated?"APPLE HEALTH DATA · VALUES RECEIVED FROM SHORTCUT":"APPLE HEALTH · NO LIVE READINGS LOADED";
+  document.getElementById("syncState").textContent=populated?"SHORTCUT DATA RECEIVED":"WAITING FOR SHORTCUT";
+  document.getElementById("dataNote").textContent=populated?"APPLE HEALTH · IMPORTED BY YOUR SHORTCUT":"STANDALONE SHORTCUT DASHBOARD · NO DATA RECEIVED";
   if(populated){try{localStorage.setItem("gativx.health.today",JSON.stringify(data))}catch(e){}}
 })();
 </script>
