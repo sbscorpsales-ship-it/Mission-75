@@ -11,6 +11,9 @@ final class HealthKitManager: ObservableObject {
     @Published private(set) var todayWalkingRunningDistanceKm: Double?
     @Published private(set) var todayExerciseMinutes: Int?
     @Published private(set) var todayAverageHeartRateBPM: Int?
+    @Published private(set) var todayRestingHeartRateBPM: Int? = UserDefaults.standard.object(forKey: "gativx.shortcut.restingHeartRateBPM") as? Int
+    @Published private(set) var todayRestingEnergyKcal: Int? = UserDefaults.standard.object(forKey: "gativx.shortcut.restingEnergyKcal") as? Int
+    @Published private(set) var shortcutImportedAt: Date? = UserDefaults.standard.object(forKey: "gativx.shortcut.importedAt") as? Date
     @Published private(set) var isAvailable = HKHealthStore.isHealthDataAvailable()
     @Published private(set) var isRefreshing = false
     @Published private(set) var hasRequestedAccess = UserDefaults.standard.bool(forKey: "gativx.healthkit.connectionRequested")
@@ -104,6 +107,70 @@ final class HealthKitManager: ObservableObject {
                 self.retryNextWorkout(items, index: index + 1)
             }
         }
+    }
+
+    /// Accepts only today's explicitly user-authorized Health values passed by the
+    /// Apple Shortcuts app. This bridge works when the sideloading profile cannot
+    /// carry Apple's restricted HealthKit entitlement.
+    @discardableResult
+    func importShortcutSnapshot(from url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "gativx",
+              url.host?.lowercased() == "health-import" else { return false }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let values = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { _, newest in newest })
+        let dateText = values["date"] ?? ""
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd"
+        guard let snapshotDate = formatter.date(from: dateText),
+              Calendar.current.isDateInToday(snapshotDate) else {
+            statusMessage = "Shortcut import not applied: the data must be dated today on this iPhone."
+            return false
+        }
+
+        func integer(_ key: String, range: ClosedRange<Int>) -> Int? {
+            guard let raw = values[key], let value = Int(raw), range.contains(value) else { return nil }
+            return value
+        }
+        func decimal(_ key: String, range: ClosedRange<Double>) -> Double? {
+            guard let raw = values[key], let value = Double(raw), value.isFinite, range.contains(value) else { return nil }
+            return value
+        }
+
+        let steps = integer("steps", range: 0...200_000)
+        let activeEnergy = integer("active_energy", range: 0...20_000)
+        let distance = decimal("distance_km", range: 0...500)
+        let exercise = integer("exercise_minutes", range: 0...1_440)
+        let restingEnergy = integer("resting_energy", range: 0...20_000)
+        let restingHeartRate = integer("resting_hr", range: 20...250)
+        let averageHeartRate = integer("average_hr", range: 20...250)
+        guard [steps, activeEnergy, exercise, restingEnergy, restingHeartRate, averageHeartRate].contains(where: { $0 != nil }) || distance != nil else {
+            statusMessage = "Shortcut import contained no valid health readings."
+            return false
+        }
+
+        todaySteps = steps
+        todayActiveEnergyKcal = activeEnergy
+        todayWalkingRunningDistanceKm = distance
+        todayExerciseMinutes = exercise
+        todayRestingEnergyKcal = restingEnergy
+        todayRestingHeartRateBPM = restingHeartRate
+        todayAverageHeartRateBPM = averageHeartRate
+        shortcutImportedAt = Date()
+        let defaults = UserDefaults.standard
+        defaults.set(steps, forKey: "gativx.shortcut.steps")
+        defaults.set(activeEnergy, forKey: "gativx.shortcut.activeEnergyKcal")
+        defaults.set(distance, forKey: "gativx.shortcut.distanceKm")
+        defaults.set(exercise, forKey: "gativx.shortcut.exerciseMinutes")
+        defaults.set(restingEnergy, forKey: "gativx.shortcut.restingEnergyKcal")
+        defaults.set(restingHeartRate, forKey: "gativx.shortcut.restingHeartRateBPM")
+        defaults.set(averageHeartRate, forKey: "gativx.shortcut.averageHeartRateBPM")
+        defaults.set(shortcutImportedAt, forKey: "gativx.shortcut.importedAt")
+        lastRefresh = shortcutImportedAt
+        statusMessage = "Today's measured Apple Health readings were imported by your GATIVX Health Sync Shortcut."
+        return true
     }
 
     func resumeIfPreviouslyConnected() {
