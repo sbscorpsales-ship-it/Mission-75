@@ -15,6 +15,10 @@ targets:
       properties:
         CFBundleVersion: "1"
         CFBundleShortVersionString: "1.0.0"
+        CFBundleURLTypes:
+          - CFBundleURLName: com.paramitsolutions.gativx.health
+            CFBundleURLSchemes:
+              - gativx
         NSHealthUpdateUsageDescription: "GATIVX saves a walking, running or hiking workout to Apple Health when you choose to finish an activity."
         NSHealthShareUsageDescription: "GATIVX reads your daily steps, active energy, walking and running distance, exercise minutes, heart rate and workouts from Apple Health to show your fitness progress."
         NSMotionUsageDescription: "GATIVX uses motion activity to display live step and walking-distance estimates while you use the app."
