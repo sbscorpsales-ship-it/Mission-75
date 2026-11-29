@@ -1692,8 +1692,9 @@ struct ContentView: View {
     }
 
     var body: some View {
-        // Registration/sign-in is the first-run entry point. The dashboard is
-        // shown only after account authentication or an explicit local-only choice.
+        // Keep the root container stable while switching between welcome and dashboard.
+        // Registration/sign-in is the first-run entry point.
+        Group {
         if cloud.isSignedIn || localModeEntered {
         TabView(selection: $selectedTab) {
             NavigationStack { homeDashboard.navigationTitle("").toolbar(.hidden, for: .navigationBar) }
@@ -1826,15 +1827,17 @@ struct ContentView: View {
                 livePedometer.stopUpdates()
             }
         }
+        } else {
+            welcomeScreen
+        }
+        }
         .onAppear {
-            // XCTest uses an explicit launch environment to reset persisted guest mode.
-            // Do not use a UserDefaults command-line override: it also blocks the guest button from writing true.
+            // Reset persisted local-only entry once at the stable root for UI tests.
+            // Keeping this outside the conditional dashboard branch prevents the reset
+            // from immediately undoing the explicit entry action being tested.
             if ProcessInfo.processInfo.environment["GATIVX_UI_TEST_RESET_LOCAL_MODE"] == "1" {
                 localModeEntered = false
             }
-        }
-        } else {
-            welcomeScreen
         }
     }
 }
