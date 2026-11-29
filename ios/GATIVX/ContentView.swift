@@ -17,6 +17,7 @@ struct ContentView: View {
     private let runJeetDailyStepsArchiveStore = RunJeetDailyStepsArchiveStore()
     private let memberProfilePhotoStore = MemberProfilePhotoStore()
     @State private var email = ""
+    @State private var mobileNumber = ""
     @State private var password = ""
     @State private var isCreatingAccount = true
     @AppStorage("gativx.motion.dailyTrackingEnabled") private var motionMonitoringEnabled = false
@@ -1498,13 +1499,18 @@ struct ContentView: View {
             }
             Section("Account") {
                 if !cloud.isSignedIn {
+                    if isCreatingAccount {
+                        TextField("Mobile number (+91 98765 43210)", text: $mobileNumber)
+                            .textContentType(.telephoneNumber).keyboardType(.phonePad)
+                            .accessibilityIdentifier("gativx-mobile-field")
+                    }
                     TextField("Email", text: $email).textInputAutocapitalization(.never).keyboardType(.emailAddress)
                     SecureField("Password", text: $password)
                     Button(isCreatingAccount ? "Create account & sync" : "Sign in and sync") {
                         Task {
                             let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
                             if isCreatingAccount {
-                                await cloud.signUp(email: cleanEmail, password: password)
+                                await cloud.signUp(email: cleanEmail, password: password, mobileNumber: normalizedMobileNumber ?? "")
                             } else {
                                 await cloud.signIn(email: cleanEmail, password: password)
                             }
@@ -1513,7 +1519,7 @@ struct ContentView: View {
                             }
                         }
                     }
-                    .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (isCreatingAccount ? password.count < 8 : password.isEmpty))
+                    .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (isCreatingAccount ? (password.count < 8 || normalizedMobileNumber == nil) : password.isEmpty))
                     Button(isCreatingAccount ? "Already registered? Sign in" : "New to GATIVX? Create account") {
                         isCreatingAccount.toggle()
                         password = ""
@@ -1523,7 +1529,7 @@ struct ContentView: View {
                     Label("Cloud account connected", systemImage: "checkmark.icloud")
                     Button("Sign out", role: .destructive) { cloud.signOut() }
                 }
-                Text("An account is optional. Your dashboard, step tracking and local activity history are available without signing in.")
+                Text("Your GATIVX account is required to access your dashboard and synchronise your records.")
                     .font(.caption).foregroundStyle(.secondary)
                 Text(cloud.status).font(.caption).foregroundStyle(.secondary)
                 if !cloud.isHealthOutboxReadable {
@@ -1608,6 +1614,13 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(isCreatingAccount ? "CREATE YOUR GATIVX ACCOUNT" : "WELCOME BACK TO GATIVX")
                             .font(.caption.weight(.heavy)).tracking(1)
+                        if isCreatingAccount {
+                            TextField("Mobile number (+91 98765 43210)", text: $mobileNumber)
+                                .textContentType(.telephoneNumber)
+                                .keyboardType(.phonePad)
+                                .accessibilityIdentifier("gativx-mobile-field")
+                                .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
+                        }
                         TextField("Email address", text: $email).textContentType(.emailAddress)
                             .accessibilityIdentifier("gativx-email-field")
                             .textInputAutocapitalization(.never).keyboardType(.emailAddress).autocorrectionDisabled()
@@ -1621,7 +1634,7 @@ struct ContentView: View {
                             Task {
                                 let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
                                 if isCreatingAccount {
-                                    await cloud.signUp(email: cleanEmail, password: password)
+                                    await cloud.signUp(email: cleanEmail, password: password, mobileNumber: normalizedMobileNumber ?? "")
                                 } else {
                                     await cloud.signIn(email: cleanEmail, password: password)
                                 }
@@ -1642,7 +1655,7 @@ struct ContentView: View {
                         .accessibilityIdentifier("gativx-auth-submit")
                         .disabled(
                             email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                            (isCreatingAccount ? password.count < 8 : password.isEmpty)
+                            (isCreatingAccount ? (password.count < 8 || normalizedMobileNumber == nil) : password.isEmpty)
                         )
                         HStack {
                             Text(isCreatingAccount ? "Already have an account?" : "New to GATIVX?")
@@ -1668,10 +1681,12 @@ struct ContentView: View {
                         }
                         Text(cloud.status).font(.caption).foregroundStyle(.secondary)
                     }.padding(17).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
+                    #if DEBUG
                     Button { localModeEntered = true } label: {
                         HStack { Spacer(); Text("Continue without account").fontWeight(.semibold); Spacer() }
                             .padding(14).background(cardBackground.opacity(0.88), in: Capsule())
                     }.accessibilityIdentifier("gativx-continue-guest")
+                    #endif
                     Button { health.requestReadAccessAndStart() } label: {
                         Label("Connect Apple Health", systemImage: "heart.text.square")
                             .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(12)
@@ -1691,11 +1706,28 @@ struct ContentView: View {
         }.preferredColorScheme(dashboardColorScheme)
     }
 
+    private var normalizedMobileNumber: String? {
+        let raw = mobileNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        let digits = raw.filter(\.isNumber)
+        guard (10...15).contains(digits.count) else { return nil }
+        if raw.hasPrefix("+") { return "+" + digits }
+        if digits.count == 10 { return "+91" + digits }
+        return "+" + digits
+    }
+
+    private var canEnterDashboard: Bool {
+        #if DEBUG
+        return cloud.isSignedIn || localModeEntered
+        #else
+        return cloud.isSignedIn
+        #endif
+    }
+
     var body: some View {
         // Keep the root container stable while switching between welcome and dashboard.
         // Registration/sign-in is the first-run entry point.
         Group {
-        if cloud.isSignedIn || localModeEntered {
+        if canEnterDashboard {
         TabView(selection: $selectedTab) {
             NavigationStack { homeDashboard.navigationTitle("").toolbar(.hidden, for: .navigationBar) }
                 .tabItem { Label("Home", systemImage: "house.fill") }.tag(0)
