@@ -1797,6 +1797,12 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(dashboardColorScheme)
         .onAppear {
+            // Daily full-day pedometer tracking is the default GATIVX experience.
+            // Preserve an explicit member opt-out, but enable tracking automatically
+            // on first launch so Home does not remain blank while HealthKit is unavailable.
+            if UserDefaults.standard.object(forKey: "gativx.motion.dailyTrackingEnabled") == nil {
+                motionMonitoringEnabled = true
+            }
             // Migrate existing journeys once, preserving the duration they were already using.
             if guruJourneyStartedAt > 0 && guruActiveJourneyDurationDays <= 0 {
                 guruActiveJourneyDurationDays = guruJourneyDurationDays
