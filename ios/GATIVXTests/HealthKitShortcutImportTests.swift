@@ -4,6 +4,7 @@ import XCTest
 @MainActor
 final class HealthKitShortcutImportTests: XCTestCase {
     func testImportsTodayAppleHealthValuesFromShortcutURL() {
+        clearShortcutSnapshot()
         var components = URLComponents()
         components.scheme = "gativx"
         components.host = "health-import"
@@ -29,7 +30,18 @@ final class HealthKitShortcutImportTests: XCTestCase {
         XCTAssertNotNil(manager.shortcutImportedAt)
     }
 
+    private func clearShortcutSnapshot() {
+        [
+            "gativx.shortcut.snapshotDate", "gativx.shortcut.steps",
+            "gativx.shortcut.activeEnergyKcal", "gativx.shortcut.distanceKm",
+            "gativx.shortcut.exerciseMinutes", "gativx.shortcut.restingEnergyKcal",
+            "gativx.shortcut.standHours", "gativx.shortcut.restingHeartRateBPM",
+            "gativx.shortcut.averageHeartRateBPM", "gativx.shortcut.importedAt"
+        ].forEach { UserDefaults.standard.removeObject(forKey: $0) }
+    }
+
     func testRejectsPreviousDayShortcutSnapshot() {
+        clearShortcutSnapshot()
         var components = URLComponents()
         components.scheme = "gativx"
         components.host = "health-import"
