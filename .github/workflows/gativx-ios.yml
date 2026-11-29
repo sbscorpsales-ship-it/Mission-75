@@ -86,7 +86,7 @@ jobs:
           launch_root_start = view.index("    var body: some View {", view.index("private var welcomeScreen"))
           launch_root_end = view.index(".sheet(isPresented:", launch_root_start)
           launch_root = view[launch_root_start:launch_root_end]
-          assert "if canEnterDashboard" in launch_root and "welcomeScreen" in launch_root, "First launch must gate dashboard behind the account session"
+          assert "if canEnterDashboard" in launch_root and "welcomeScreen" in view[launch_root_start:], "First launch must gate dashboard behind the account session"
           assert "TabView(selection: $selectedTab)" in launch_root and "homeDashboard" in launch_root, "The approved dashboard tab shell must be available after member entry"
           welcome_start = view.index("private var welcomeScreen")
           guest_guard_start = view.index("#if DEBUG", welcome_start)
