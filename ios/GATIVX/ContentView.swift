@@ -1615,8 +1615,15 @@ struct ContentView: View {
                     if let restingEnergy = health.todayRestingEnergyKcal {
                         Label("Resting energy: \(restingEnergy) kcal", systemImage: "flame")
                     }
+                    if let standHours = health.todayStandHours {
+                        Label("Stand: \(standHours)/12 hr", systemImage: "figure.stand")
+                    }
                 }
                 .font(.caption2).foregroundStyle(.secondary)
+                if let active = health.todayActiveEnergyKcal, let resting = health.todayRestingEnergyKcal {
+                    Text("Total energy expenditure: \((active + resting).formatted()) kcal")
+                        .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                }
             } else {
                 Text("Direct HealthKit access is restricted in this free AltStore-signed build. Use the GATIVX Health Sync Shortcut to pass today's readings securely from Apple Health into these rings.")
                     .font(.caption).foregroundStyle(.secondary)
