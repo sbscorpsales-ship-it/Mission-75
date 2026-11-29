@@ -60,7 +60,7 @@ h1{font-size:clamp(14px,2.3vh,19px);letter-spacing:2px;text-align:center;margin:
   <div class="metric" style="--accent:var(--violet)"><div class="metric-circle"><div class="metric-icon">↔</div><div class="metric-value" id="asymmetry">—</div><div class="metric-unit">%</div></div><div class="metric-label">WALKING ASYMMETRY</div></div>
   <div class="metric" style="--accent:var(--cyan)"><div class="metric-circle"><div class="metric-icon">⌁</div><div class="metric-value" id="workoutMin">—</div><div class="metric-unit">min</div></div><div class="metric-label">WORKOUT TIME</div></div>
   <div class="metric" style="--accent:var(--pink)"><div class="metric-circle"><div class="metric-icon">zZ</div><div class="metric-value" id="sleepHours">—</div><div class="metric-unit">hours</div></div><div class="metric-label">SLEEP</div></div>
-  <div class="metric" style="--accent:var(--amber)"><div class="metric-circle"><div class="metric-icon">♟</div><div class="metric-value" id="standHours">—</div><div class="metric-unit">hours</div></div><div class="metric-label">STAND TIME</div></div>
+  <div class="metric" style="--accent:var(--amber)"><div class="metric-circle"><div class="metric-icon">♟</div><div class="metric-value" id="doubleSupportTime">—</div><div class="metric-unit">%</div></div><div class="metric-label">DOUBLE SUPPORT</div></div>
   <div class="metric" style="--accent:var(--cyan)"><div class="metric-circle"><div class="metric-icon">O₂</div><div class="metric-value" id="oxygen">—</div><div class="metric-unit">%</div></div><div class="metric-label">BLOOD OXYGEN</div></div>
 </section>
 <footer class="footer" id="dataNote">APPLE HEALTH · NO LIVE READINGS LOADED</footer>
@@ -71,7 +71,7 @@ h1{font-size:clamp(14px,2.3vh,19px);letter-spacing:2px;text-align:center;margin:
   let data={};
   try{const raw=params.get("data");if(raw)data=JSON.parse(raw)}catch(e){}
   try{const saved=localStorage.getItem("gativx.health.today");if(saved)data={...JSON.parse(saved),...data}}catch(e){}
-  const keys=["steps","activeKcal","exerciseMin","distanceKm","restingKcal","latestHr","avgHr","walkingSpeed","stepLength","flights","asymmetry","workoutMin","sleepHours","standHours","oxygen"];
+  const keys=["steps","activeKcal","exerciseMin","distanceKm","restingKcal","latestHr","avgHr","walkingSpeed","stepLength","flights","asymmetry","workoutMin","sleepHours","doubleSupportTime","oxygen"];
   keys.forEach(k=>{if(params.has(k))data[k]=params.get(k)});
   const profile=params.get("name")||data.name||"Ranjeetsingh N. Rajput";
   document.getElementById("profileName").textContent=profile;
