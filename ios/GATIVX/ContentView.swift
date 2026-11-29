@@ -1593,18 +1593,9 @@ struct ContentView: View {
                 Label("APPLE HEALTH DATA", systemImage: "heart.text.square")
                     .font(.caption.weight(.heavy)).tracking(0.8)
                 Spacer()
-                if health.isRefreshing {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Button {
-                        health.refreshOnForeground()
-                    } label: {
-                        Label("Refresh", systemImage: "arrow.clockwise")
-                            .font(.caption.weight(.bold))
-                    }
-                    .disabled(!health.hasRequestedAccess || !health.isAvailable)
-                    .accessibilityIdentifier("gativx-health-refresh")
-                }
+                Label("SHORTCUT SYNC", systemImage: "arrow.down.heart")
+                    .font(.caption2.weight(.heavy))
+                    .foregroundStyle(.secondary)
             }
             if let importedAt = health.shortcutImportedAt {
                 Text("Today's readings imported from Apple Health by GATIVX Health Sync.")
