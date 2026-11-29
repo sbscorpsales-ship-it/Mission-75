@@ -97,6 +97,7 @@ checks = {
         and "mapNotNull" not in store.split("private fun readSessions", 1)[1].split("private fun writeEncrypted", 1)[0]
     ),
     "rotated Supabase tokens are saved before retry": activity.count("SessionVault.save(context, activeSession)") >= 3,
+    "Android registration requires and stores a mobile number": "mobileDigits.length !in 10..15" in activity and "SupabaseApi.signUp(cleanEmail, password, normalizedMobile)" in activity and '.put("mobile_number", mobileNumber)' in activity,
 }
 
 
