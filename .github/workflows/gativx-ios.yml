@@ -45,6 +45,30 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Prepare native GATIVX app icon
+        run: |
+          ICON_DIR="ios/GATIVX/Assets.xcassets/AppIcon.appiconset"
+          mkdir -p "$ICON_DIR"
+          test -s gativx-master.png
+          sips -z 1024 1024 -s format png gativx-master.png --out "$ICON_DIR/AppIcon.png"
+          cat > "$ICON_DIR/Contents.json" <<'JSON'
+          {
+            "images" : [
+              {
+                "filename" : "AppIcon.png",
+                "idiom" : "universal",
+                "platform" : "ios",
+                "size" : "1024x1024"
+              }
+            ],
+            "info" : {
+              "author" : "xcode",
+              "version" : 1
+            }
+          }
+          JSON
+          sips -g pixelWidth -g pixelHeight "$ICON_DIR/AppIcon.png"
+
       - name: Generate GATIVX project
         run: xcodegen generate --spec ios/gativx-project.yml --project ios
 
