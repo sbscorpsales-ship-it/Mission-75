@@ -77,7 +77,7 @@ h1{font-size:clamp(14px,2.3vh,19px);letter-spacing:2px;text-align:center;margin:
   Object.entries(aliases).forEach(([key,param])=>{if(params.has(param))data[key]=params.get(param)});
   ["steps","activeKcal","exerciseMin","distanceKm","restingKcal","latestHr","avgHr","walkingSpeed","stepLength","flights","asymmetry","workoutMin","sleepHours","doubleSupportTime","oxygen"].forEach(k=>{if(params.has(k))data[k]=params.get(k)});
   data.date=params.get("gativx_date")||params.get("date")||data.date||today;
-  const validDate=/^\\d{4}-\\d{2}-\\d{2}$/.test(data.date)&&!Number.isNaN(Date.parse(data.date+"T12:00:00"));
+  const validDate=/^\d{4}-\d{2}-\d{2}$/.test(data.date)&&!Number.isNaN(Date.parse(data.date+"T12:00:00"));
   const hasIncoming=Object.values(aliases).some(k=>params.has(k))||params.has("data")||params.has("data64")||Object.keys(data).some(k=>["steps","activeKcal","exerciseMin","distanceKm","restingKcal","latestHr","avgHr","walkingSpeed","stepLength","flights","asymmetry","workoutMin","sleepHours","doubleSupportTime","oxygen"].includes(k));
   if(hasIncoming&&(!validDate||data.date!==today)){data={};}
   try{const saved=JSON.parse(localStorage.getItem("gativx.health.today")||"null");if(saved&&saved.date===today)data={...saved,...data}}catch(e){}
