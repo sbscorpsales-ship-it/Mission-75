@@ -471,10 +471,9 @@ struct ContentView: View {
                     } else {
                         self.sessionStatus = activity + " saved on this iPhone. Direct Apple Health workout export needs a HealthKit-enabled signing profile; your GATIVX activity is safe."
                     }
-                    // The HealthKit method durably enqueues and reads back its outbox
-                    // synchronously before starting asynchronous export. Keep the GPS
-                    // draft until that enqueue attempt has happened: a crash after the
-                    // history write can then recover and retry the same session UUID.
+                    // The local activity history has been written and read back successfully.
+                    // When native HealthKit access exists, its export queue is also durable;
+                    // otherwise the local record remains safe for a future export path.
                     self.routeRecorder.clearDraft()
                 } catch {
                     self.sessionStatus = "Could not save this activity on this iPhone: " + error.localizedDescription + ". Your GPS draft remains preserved; tap Finish & save activity to retry."
