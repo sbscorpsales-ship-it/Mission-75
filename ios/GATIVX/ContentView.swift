@@ -451,21 +451,25 @@ struct ContentView: View {
                     self.activeSessionID = nil
                     self.isFinishingSession = false
                     self.syncSavedActivitySessions()
-                    self.health.saveActivityWorkout(
-                        id: record.id,
-                        activity: record.activity,
-                        startedAt: record.startedAt,
-                        finishedAt: record.finishedAt,
-                        steps: record.steps,
-                        distanceMeters: record.gpsDistanceMeters > 0 ? record.gpsDistanceMeters : record.motionDistanceMeters
-                    ) { result in
-                        switch result {
-                        case .success:
-                            self.sessionStatus = activity + " saved on this iPhone and exported to Apple Health · " + stepSummary + " · " + routeSummary
-                            self.health.refreshOnForeground()
-                        case .failure(let error):
-                            self.sessionStatus = activity + " saved on this iPhone; Apple Health export needs attention: " + error.localizedDescription
+                    if self.health.hasRequestedAccess {
+                        self.health.saveActivityWorkout(
+                            id: record.id,
+                            activity: record.activity,
+                            startedAt: record.startedAt,
+                            finishedAt: record.finishedAt,
+                            steps: record.steps,
+                            distanceMeters: record.gpsDistanceMeters > 0 ? record.gpsDistanceMeters : record.motionDistanceMeters
+                        ) { result in
+                            switch result {
+                            case .success:
+                                self.sessionStatus = activity + " saved on this iPhone and exported to Apple Health · " + stepSummary + " · " + routeSummary
+                                self.health.refreshOnForeground()
+                            case .failure(let error):
+                                self.sessionStatus = activity + " saved on this iPhone; Apple Health export needs attention: " + error.localizedDescription
+                            }
                         }
+                    } else {
+                        self.sessionStatus = activity + " saved on this iPhone. Direct Apple Health workout export needs a HealthKit-enabled signing profile; your GATIVX activity is safe."
                     }
                     // The HealthKit method durably enqueues and reads back its outbox
                     // synchronously before starting asynchronous export. Keep the GPS
@@ -1485,18 +1489,18 @@ struct ContentView: View {
                 }
             }
             Section("Apple Health") {
-                Label(health.hasRequestedAccess ? "Connection requested" : "Not connected", systemImage: "heart.text.square")
-                Text(health.statusMessage).font(.caption).foregroundStyle(.secondary)
-                if !health.isWorkoutOutboxReadable {
-                    Text("Apple Health workout export queue unreadable. Pending export count is unknown; local activity history remains saved.")
-                        .font(.caption).foregroundStyle(.red)
-                } else if health.pendingWorkoutExportCount > 0 {
-                    Text("\(health.pendingWorkoutExportCount) workout export(s) waiting for Apple Health retry.")
-                        .font(.caption).foregroundStyle(.orange)
-                    Button("Retry Apple Health exports") { health.retryPendingWorkoutExports() }
+                if let importedAt = health.shortcutImportedAt {
+                    Label("Today's readings imported by GATIVX Health Sync", systemImage: "checkmark.heart.fill")
+                    Text("Last import: " + importedAt.formatted(date: .omitted, time: .shortened))
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Label("Health Sync Shortcut bridge ready", systemImage: "arrow.down.heart")
+                    Text("This free AltStore-signed build cannot request Apple's restricted HealthKit entitlement directly. Use the GATIVX Health Sync Shortcut to bring your selected Apple Health readings into the dashboard.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
-                if !health.hasRequestedAccess {
-                    Button("Connect Apple Health") { health.requestReadAccessAndStart() }.disabled(!health.isAvailable || health.isRefreshing)
+                if health.pendingWorkoutExportCount > 0 {
+                    Text("\(health.pendingWorkoutExportCount) previous workout export(s) are safely queued. They cannot be sent to Apple Health until GATIVX is installed with a HealthKit-enabled signing profile; your local activities remain saved.")
+                        .font(.caption).foregroundStyle(.orange)
                 }
             }
             Section("Account") {
@@ -1904,7 +1908,6 @@ struct ContentView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                health.retryPendingWorkoutExports()
                 health.refreshOnForeground()
                 if motionMonitoringEnabled { startLiveMotionMonitor() }
                 if cloud.isSignedIn {
