@@ -79,15 +79,15 @@ h1{font-size:clamp(14px,2.3vh,19px);letter-spacing:2px;text-align:center;margin:
   data.date=params.get("gativx_date")||params.get("date")||data.date||today;
   const validDate=/^\d{4}-\d{2}-\d{2}$/.test(data.date)&&!Number.isNaN(Date.parse(data.date+"T12:00:00"));
   const hasIncoming=Object.values(aliases).some(k=>params.has(k))||params.has("data")||params.has("data64")||Object.keys(data).some(k=>["steps","activeKcal","exerciseMin","distanceKm","restingKcal","latestHr","avgHr","walkingSpeed","stepLength","flights","asymmetry","workoutMin","sleepHours","doubleSupportTime","oxygen"].includes(k));
-  if(hasIncoming&&(!validDate||data.date!==today)){data={};}
-  try{const saved=JSON.parse(localStorage.getItem("gativx.health.today")||"null");if(saved&&saved.date===today)data={...saved,...data}}catch(e){}
+  if(hasIncoming&&!validDate)data.date=today;
+  try{const saved=JSON.parse(localStorage.getItem("gativx.health.latest")||"null");if(saved)data={...saved,...data}}catch(e){}
   const keys=["steps","activeKcal","exerciseMin","distanceKm","restingKcal","latestHr","avgHr","walkingSpeed","stepLength","flights","asymmetry","workoutMin","sleepHours","doubleSupportTime","oxygen"];
   const profile=params.get("name")||data.name||localStorage.getItem("gativx.health.profile")||"Your Health Profile";
   document.getElementById("profileName").textContent=profile;
   document.getElementById("profileAvatar").textContent=(profile.trim()[0]||"G").toUpperCase();
   try{localStorage.setItem("gativx.health.profile",profile)}catch(e){}
   const date=data.date||today;
-  document.getElementById("reportDate").textContent="TODAY'S HEALTH · "+date.toUpperCase();
+  document.getElementById("reportDate").textContent="APPLE HEALTH DATA · THROUGH "+date.toUpperCase();
   const fmt=(v,d=0)=>{if(v===undefined||v===null||v==="")return "—";const n=Number(v);return Number.isFinite(n)?n.toLocaleString("en-IN",{maximumFractionDigits:d}):"—"};
   keys.forEach(k=>{const el=document.getElementById(k);if(el)el.textContent=fmt(data[k],k==="distanceKm"||k==="walkingSpeed"||k==="sleepHours"?2:1)});
   const goals={steps:Number(data.stepsGoal)||10000,activeKcal:Number(data.activeKcalGoal)||500,exerciseMin:Number(data.exerciseMinGoal)||30};
@@ -99,7 +99,7 @@ h1{font-size:clamp(14px,2.3vh,19px);letter-spacing:2px;text-align:center;margin:
   const populated=keys.some(k=>data[k]!==undefined&&data[k]!==null&&data[k]!=="");
   document.getElementById("syncState").textContent=populated?"SHORTCUT DATA RECEIVED":"WAITING FOR SHORTCUT";
   document.getElementById("dataNote").textContent=populated?"APPLE HEALTH · IMPORTED BY YOUR SHORTCUT":"STANDALONE SHORTCUT DASHBOARD · NO DATA RECEIVED";
-  if(populated){try{localStorage.setItem("gativx.health.today",JSON.stringify(data))}catch(e){}}
+  if(populated){try{localStorage.setItem("gativx.health.latest",JSON.stringify(data))}catch(e){}}
 })();
 </script>
 </body>
