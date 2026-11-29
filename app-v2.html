@@ -123,7 +123,7 @@ body[data-theme="light"] .mission p,
 body[data-theme="light"] .mission .eyebrow{color:#294b30}
 @media(prefers-reduced-motion:no-preference){.themeToggle{transition:background .18s ease,color .18s ease,border-color .18s ease}.summaryTile,.card,.action,.bottom{transition:background-color .18s ease,border-color .18s ease}}
 
-</style></head><body>
+body.authLocked .panel,body.authLocked .bottom,body.authLocked [data-panel]{display:none!important}</style></head><body class="authLocked">
 <div class="app"><header class="top"><div class="brand"><img src="./gativx-master.png" alt="GATIVX"><span>GATI<em>V</em>X</span></div><div class="topActions"><button class="themeToggle" id="themeToggle" type="button" aria-label="Switch appearance" title="Switch Day/Night mode">☼</button><button class="avatar" id="profile">G</button></div></header>
 <section class="intro"><div class="eyebrow" id="dateLine"></div><h1>Move. Grow. Excel.</h1><p>Your day. Your pace. Your progress.</p></section>
 <p class="notice" style="margin:4px 0 12px">Already a member? <a href="./legacy-runtime.html" style="color:var(--lime);font-weight:800">Open your existing account & saved records</a>.</p>
@@ -315,15 +315,16 @@ function activateCloudUser(user){
  persist();
  render();renderWalk();
 }
-const cloudMsg=(message,stateLabel)=>{const e=$('cloudStatus');if(e)e.textContent=message;const s=$('cloudState');if(s)s.textContent=stateLabel||(cloudUser?'ACCOUNT CONNECTED':'DEVICE ONLY');const badge=$('cloudBackupStatus'),dot=$('cloudStatusDot');if(badge&&s)badge.textContent=s.textContent;if(dot)dot.className='statusDot '+(s&&s.textContent.includes('CURRENT')?'good':s&&s.textContent.includes('PENDING')?'pending':'')};
+const cloudMsg=(message,stateLabel)=>{const e=$('cloudStatus');if(e)e.textContent=message;const s=$('cloudState');if(s)s.textContent=stateLabel||(cloudUser?'ACCOUNT CONNECTED':'ACCOUNT REQUIRED');const badge=$('cloudBackupStatus'),dot=$('cloudStatusDot');if(badge&&s)badge.textContent=s.textContent;if(dot)dot.className='statusDot '+(s&&s.textContent.includes('CURRENT')?'good':s&&s.textContent.includes('PENDING')?'pending':'')};
 function cloudUi(){
  const signed=!!cloudUser;
+ document.body.classList.toggle('authLocked',!signed);
  $('cloudSignIn').style.display=signed?'none':'block';
  $('cloudSignUp').style.display=signed?'none':'block';
  $('cloudSyncNow').style.display=signed?'block':'none';
  $('cloudSignOut').style.display=signed?'block':'none';
  $('cloudFields').style.display=signed?'none':'grid';
- cloudMsg(signed?'Signed in. Your private cloud backup is available.':'Not signed in. New records remain safely on this device.',signed?'CONNECTED':'DEVICE ONLY');
+ cloudMsg(signed?'Signed in. Your private cloud backup is available.':'Sign in or create an account to open your GATIVX workspace.',signed?'CONNECTED':'ACCOUNT REQUIRED');
 }
 function validDay(day){return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day)&&!Number.isNaN(Date.parse(day+'T00:00:00'))}
 function cloudDailyRow(day,x,userId){
