@@ -74,17 +74,25 @@ jobs:
           assert "sb_secret_" not in cloud and "service_role" not in cloud, "A privileged Supabase key must never ship in the app"
           assert "https://crarbbsvcczwmtvxyrxo.supabase.co" in cloud, "Supabase project URL changed unexpectedly"
           assert "auth/v1/signup" in cloud and "auth/v1/token" in cloud, "Sign-up and password sign-in endpoints must both exist"
-          assert "await cloud.signUp(email: cleanEmail, password: password)" in view, "Optional account registration action is not connected"
+          assert "await cloud.signUp(email: cleanEmail, password: password, mobileNumber: normalizedMobileNumber ?? \"\")" in view, "Required email and mobile registration action is not connected"
+          assert 'accessibilityIdentifier("gativx-mobile-field")' in view and '"data": ["mobile_number": mobileNumber]' in cloud, "Mobile number must be collected at signup and attached to the Auth account metadata"
           assert "await cloud.signIn(email: cleanEmail, password: password)" in view, "Optional account sign-in action is not connected"
           assert 'Section("Account")' in view and 'Button("Sign out", role: .destructive)' in view, "Account management must remain available in Profile"
-          assert "An account is optional." in view, "Dashboard must remain usable without an account"
-          root_start = view.index("    var body: some View {", view.index("private var welcomeScreen"))
-          root_end = view.index(".sheet(isPresented:", root_start)
-          launch_root = view[root_start:root_end]
-          assert "if cloud.isSignedIn || localModeEntered" in launch_root, "Member dashboard must require an authenticated account or explicit local-only entry"
+          assert "Your GATIVX account is required" in view and "An account is optional." not in view, "Production dashboard must require an account"
+          root_start = view.index("    private var canEnterDashboard: Bool {")
+          root_end = view.index("    var body: some View {", root_start)
+          auth_gate = view[root_start:root_end]
+          assert "#if DEBUG" in auth_gate and "return cloud.isSignedIn || localModeEntered" in auth_gate and "#else" in auth_gate and "return cloud.isSignedIn" in auth_gate, "Local-only dashboard entry must be Debug-only; Release must require authenticated Supabase session"
+          launch_root_start = view.index("    var body: some View {", view.index("private var welcomeScreen"))
+          launch_root_end = view.index(".sheet(isPresented:", launch_root_start)
+          launch_root = view[launch_root_start:launch_root_end]
+          assert "if canEnterDashboard" in launch_root and "welcomeScreen" in launch_root, "First launch must gate dashboard behind the account session"
           assert "TabView(selection: $selectedTab)" in launch_root and "homeDashboard" in launch_root, "The approved dashboard tab shell must be available after member entry"
-          assert "        } else {\n            welcomeScreen\n        }\n    }\n}" in view, "First launch must present registration/sign-in before the dashboard"
-          assert "gativx-continue-guest" in view and "gativx-auth-submit" in view and "gativx-auth-mode-toggle" in view, "Registration, sign-in and explicit local-only entry controls must be available"
+          welcome_start = view.index("private var welcomeScreen")
+          guest_guard_start = view.index("#if DEBUG", welcome_start)
+          guest_guard_end = view.index("#endif", guest_guard_start)
+          assert "gativx-continue-guest" in view[guest_guard_start:guest_guard_end], "Debug-only guest route must remain available for deterministic UI tests"
+          assert "gativx-auth-submit" in view and "gativx-auth-mode-toggle" in view, "Registration and sign-in controls must remain available"
           assert "authenticatedUserEmail" in cloud and "gativx-dashboard-member-identity" in view and "gativx-member-login-id" in view, "Authenticated login ID must be visible in the dashboard and Profile"
           assert 'accessibilityIdentifier("gativx-home-dashboard")' in view, "Dashboard needs a stable test identifier"
           assert "GATIVX GURU" in view and "GATIVX Guru" in view, "GATIVX Guru branding must remain available in dashboard and navigation"
@@ -133,7 +141,7 @@ jobs:
           assert "NSContactsUsageDescription" not in info and "CNContactStore" not in view, "Do not request Contacts for core fitness features"
 
           print("PASS: publishable Supabase configuration and both auth endpoints")
-          print("PASS: member-first registration/sign-in with explicit local-only dashboard entry")
+          print("PASS: authenticated Release dashboard gate; Debug-only local test entry; email/mobile registration")
           print("PASS: opt-in Motion permission and portrait-only native layout")
           print("PASS: HealthKit, Motion and GPS usage descriptions")
           print("PASS: no unnecessary Contacts permission")
