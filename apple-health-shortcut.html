@@ -17,37 +17,44 @@ a{color:var(--lime);font-weight:800}.note{font-size:12px}.button{display:inline-
 </head>
 <body><main>
 <div class="brand">GATI<span style="color:#77b5ff">V</span>X</div>
-<div class="eyebrow">APPLE HEALTH · IPHONE</div>
-<h1>Bring your real activity into GATIVX.</h1>
-<p>Safari cannot read Apple Health directly. This free, user-authorized Apple Shortcut sends today's measured step total and active energy to your GATIVX dashboard. No Apple Developer membership is needed for this web import.</p>
+<div class="eyebrow">APPLE HEALTH · SHORTCUT BRIDGE</div>
+<h1>One tap. Today's real health readings.</h1>
+<p>Because this free AltStore Classic signing route cannot carry the HealthKit capability, GATIVX now accepts a private, user-triggered data handoff from Apple's built-in Shortcuts app. Your iPhone reads the Health data; the Shortcut passes only the selected totals to GATIVX.</p>
 <div class="card">
-<h2>Build the Shortcut once</h2>
+<h2>Create one Shortcut: GATIVX Health Sync</h2>
 <ol>
-<li><span class="step">Find today's steps.</span> Add the Shortcuts action <b>Find Health Samples</b>. Choose type <b>Step Count</b>, filter Start Date to <b>Today</b>, and turn off the result limit.</li>
-<li><span class="step">Add the steps.</span> Add <b>Calculate Statistics</b>, choose <b>Sum</b>, and use the Health Samples result. Keep its output as the Steps Total.</li>
-<li><span class="step">Find today's active energy.</span> Add another <b>Find Health Samples</b>, choose type <b>Active Energy</b>, filter Start Date to <b>Today</b>, and turn off the result limit.</li>
-<li><span class="step">Add the energy.</span> Add another <b>Calculate Statistics</b> action and choose <b>Sum</b>. This is active energy in kcal, not total daily calories.</li>
-<li><span class="step">Format the date.</span> Add <b>Format Date</b> for the current date and use the custom format <code>yyyy-MM-dd</code>.</li>
-<li><span class="step">Open the import link.</span> Add a <b>Text</b> action and insert the three calculated values as Shortcuts variables in this URL:</li>
+<li><span class="step">Find today's Steps.</span> Add <b>Find Health Samples</b> → Type <b>Steps</b> → Start Date is Today → Sort by Start Date (oldest first) → Limit off. Add <b>Calculate Statistics</b> → Sum. Rename the result variable <b>StepsTotal</b>.</li>
+<li><span class="step">Find today's Active Calories.</span> Repeat Find Health Samples with Type <b>Active Calories</b> (use this exact picker label), Start Date is Today, Limit off. Calculate Statistics → Sum. Rename <b>ActiveCalories</b>.</li>
+<li><span class="step">Find walking distance.</span> Find Health Samples → Type <b>Walking + Running Distance</b> → Start Date is Today → Limit off. Calculate Statistics → Sum. Convert the resulting measurement to <b>km</b> if Shortcuts returns another unit. Rename <b>DistanceKm</b>.</li>
+<li><span class="step">Find exercise minutes.</span> Find Health Samples → Type <b>Exercise Minutes</b> → Start Date is Today → Limit off. Calculate Statistics → Sum. Rename <b>ExerciseMinutes</b>. GATIVX uses this as its transparent activity-points proxy (1 point per exercise minute), not Google's intensity-weighted Heart Points.</li>
+<li><span class="step">Find resting energy.</span> Find Health Samples → Type <b>Resting Energy</b> → Start Date is Today → Limit off. Calculate Statistics → Sum. Rename <b>RestingEnergy</b>. This is resting/basal energy, separate from active calories.</li>
+<li><span class="step">Find resting heart rate.</span> Find Health Samples → Type <b>Resting Heart Rate</b> → Start Date is Today → Sort newest first → Limit 1. Get Details of Health Samples → <b>Value</b>. Rename <b>RestingHR</b>.</li>
+<li><span class="step">Find average heart rate.</span> Find Health Samples → Type <b>Heart Rate</b> → Start Date is Today → Limit off. Calculate Statistics → Average. Rename <b>AverageHR</b>.</li>
+<li><span class="step">Format today's date.</span> Add <b>Format Date</b> using Current Date, custom format <code>yyyy-MM-dd</code>. Rename <b>TodayDate</b>.</li>
+<li><span class="step">Build the handoff link.</span> Add a <b>Text</b> action. Insert each variable using Shortcuts' variable picker (do not type the bracketed names literally):</li>
 </ol>
-<code class="code">https://sbscorpsales-ship-it.github.io/Mission-75/app-v2.html?gativx_steps=[Steps Total]&amp;gativx_active_energy=[Active Energy Total]&amp;gativx_date=[Formatted Date]</code>
-<ol start="7"><li>Add <b>Open URLs</b> and pass it the Text result. Run the Shortcut once and approve the requested Health access.</li></ol>
+<code class="code">gativx://health-import?date=[TodayDate]&amp;steps=[StepsTotal]&amp;active_energy=[ActiveCalories]&amp;distance_km=[DistanceKm]&amp;exercise_minutes=[ExerciseMinutes]&amp;resting_energy=[RestingEnergy]&amp;resting_hr=[RestingHR]&amp;average_hr=[AverageHR]</code>
+<ol start="10"><li>Add <b>Open URLs</b> and pass it the Text result. Name the Shortcut <b>GATIVX Health Sync</b>. The first run asks you to allow Shortcuts to read the selected Health categories and open GATIVX.</li></ol>
+<p class="note">If a category has no sample today, leave that value empty rather than entering zero. Add an If action around each optional sample calculation if needed. Never substitute a made-up reading. Use the exact Health sample type labels shown by your iPhone's Find Health Samples picker.</p>
 </div>
 <div class="card">
-<h2>Make it refresh automatically</h2>
-<p>In Shortcuts, open <b>Automation</b>, create a <b>Time of Day</b> personal automation, choose how often it should run, select this Shortcut, and choose <b>Run Immediately</b> if iOS offers that option. You can also run the Shortcut manually whenever you want a fresh reading.</p>
-<p class="note">iOS controls when automations run. This is a scheduled import, not a continuous live HealthKit stream. You can run it more than once a day to refresh the totals.</p>
-</div>
-<div class="card">
-<h2>What GATIVX records</h2>
+<h2>What arrives in GATIVX</h2>
 <ul>
-<li>Steps are labelled as Apple Health via Shortcuts.</li>
-<li>Active energy is labelled separately from total daily calorie burn.</li>
-<li>Native HealthKit readings take precedence over Shortcut readings.</li>
-<li>Invalid or missing values remain blank; GATIVX does not invent zeroes or estimates.</li>
-<li>Open the main GATIVX address above (not the alternate app-v2 page). If you are signed in to your existing GATIVX account there, the import can be backed up through your private account; otherwise it stays on this device until you sign in.</li>
+<li>Steps, active calories, walking/running distance and exercise minutes.</li>
+<li>Resting energy, resting heart rate and today's average heart rate, when Apple Health has those samples.</li>
+<li>Both rings update from the imported measured values. Missing values remain blank.</li>
+<li>Readings are stored on this iPhone and remain visible after reopening GATIVX.</li>
+<li>The Home status card shows when the last Shortcut import happened.</li>
 </ul>
-<p class="note">Health permissions are granted by you in iOS. GATIVX only receives the values you pass through the Shortcut URL.</p>
+<p class="note">This is a one-tap refresh, not a continuous background HealthKit connection. Run the Shortcut again whenever you want updated totals. It does not grant GATIVX direct HealthKit permission or enable native workout export.</p>
 </div>
-<a class="button" href="./app-v2.html">Return to GATIVX</a>
+<div class="card">
+<h2>Important accuracy notes</h2>
+<ul>
+<li><b>Active Calories</b> and <b>Resting Energy</b> are separate. Their sum is total energy expenditure; neither is food calories.</li>
+<li><b>Exercise Minutes</b> are Apple Health's exercise-time measure. GATIVX displays one activity point per exercise minute. This is not Google's proprietary Heart Points.</li>
+<li><b>Resting Heart Rate</b> is distinct from the average of all heart-rate samples today.</li>
+<li>Shortcuts reads Health data with your permission. GATIVX receives only the values in the handoff URL; no Health records or account credentials are sent.</li>
+</ul>
+</div>
 </main></body></html>
