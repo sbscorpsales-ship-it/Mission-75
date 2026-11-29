@@ -98,6 +98,7 @@ checks = {
     ),
     "rotated Supabase tokens are saved before retry": activity.count("SessionVault.save(context, activeSession)") >= 3,
     "Android registration requires and stores a mobile number": "mobileDigits.length !in 10..15" in activity and "SupabaseApi.signUp(cleanEmail, password, normalizedMobile)" in activity and '.put("mobile_number", mobileNumber)' in activity,
+    "Android dashboard is account-gated until a Supabase session exists": 'mutableStateOf(if (session == null) "Profile" else "Home")' in activity and "if (session != null) {" in activity and 'selectedFeature = "Home"' in activity,
 }
 
 
