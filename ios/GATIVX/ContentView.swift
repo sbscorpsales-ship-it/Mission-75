@@ -644,6 +644,7 @@ struct ContentView: View {
                 dashboardHeader(width: width, titleWidth: titleWidth, heroHeight: heroHeight)
                 dailyStepCounterCard(width: width)
                 wellnessMeters
+                healthConnectionCard
                 todayMissionCard
                 todayActivityCard
                 activityTrackerCard
@@ -1568,7 +1569,7 @@ struct ContentView: View {
                         Text(unit).font(.caption).foregroundStyle(.secondary)
                     }
                     Text("Goal: \(goal) \(unit)").font(.caption2).foregroundStyle(.secondary)
-                    Text(value == nil ? "Waiting for measured data" : "\(Int(min(Double(value ?? 0) / Double(max(goal, 1)), 1) * 100))% of goal")
+                    Text(value == nil ? (health.hasRequestedAccess ? "No reading returned today" : "Connect Apple Health") : "\(Int(min(Double(value ?? 0) / Double(max(goal, 1)), 1) * 100))% of goal")
                         .font(.caption2.weight(.semibold)).foregroundStyle(tint)
                 }
             }
@@ -1580,6 +1581,51 @@ struct ContentView: View {
         .accessibilityLabel("\(title) progress")
         .accessibilityValue(value.map { "\($0) of \(goal) \(unit)" } ?? "Waiting for measured data")
         .accessibilityIdentifier(title == "Active Calories" ? "gativx-ring-active-calories" : "gativx-ring-heart-points")
+    }
+
+    private var healthConnectionCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("APPLE HEALTH DATA", systemImage: "heart.text.square")
+                    .font(.caption.weight(.heavy)).tracking(0.8)
+                Spacer()
+                if health.isRefreshing {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button {
+                        health.refreshOnForeground()
+                    } label: {
+                        Label("Refresh", systemImage: "arrow.clockwise")
+                            .font(.caption.weight(.bold))
+                    }
+                    .disabled(!health.hasRequestedAccess || !health.isAvailable)
+                    .accessibilityIdentifier("gativx-health-refresh")
+                }
+            }
+            Text(health.statusMessage)
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if !health.hasRequestedAccess {
+                Button {
+                    health.requestReadAccessAndStart()
+                } label: {
+                    Label("Connect Apple Health", systemImage: "heart.fill")
+                        .font(.subheadline.weight(.bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(neon)
+                .accessibilityIdentifier("gativx-dashboard-connect-apple-health")
+            } else if let lastRefresh = health.lastRefresh {
+                Text("Last checked: " + lastRefresh.formatted(date: .omitted, time: .shortened))
+                    .font(.caption2).foregroundStyle(.tertiary)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(cardBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityIdentifier("gativx-health-data-status")
     }
 
     private var wellnessMeters: some View {
