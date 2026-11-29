@@ -1744,11 +1744,12 @@ struct ContentView: View {
                             .padding(14).background(cardBackground.opacity(0.88), in: Capsule())
                     }.accessibilityIdentifier("gativx-continue-guest")
                     #endif
-                    Button { health.requestReadAccessAndStart() } label: {
-                        Label("Connect Apple Health", systemImage: "heart.text.square")
-                            .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(12)
-                    }.buttonStyle(.bordered).tint(neon)
-                    .accessibilityIdentifier("gativx-connect-apple-health")
+                    Label("Apple Health readings sync through the GATIVX Health Sync Shortcut in this free sideload build.", systemImage: "heart.text.square")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(cardBackground, in: RoundedRectangle(cornerRadius: 12))
                     Button { updateMotionMonitoringPreference(true) } label: {
                         Label("Enable Motion & Fitness", systemImage: "figure.walk")
                             .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(12)
