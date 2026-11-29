@@ -23,6 +23,7 @@ final class HealthKitManager: ObservableObject {
     @Published private(set) var todayAverageHeartRateBPM: Int? = Self.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.averageHeartRateBPM") as? Int : nil
     @Published private(set) var todayRestingHeartRateBPM: Int? = Self.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.restingHeartRateBPM") as? Int : nil
     @Published private(set) var todayRestingEnergyKcal: Int? = Self.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.restingEnergyKcal") as? Int : nil
+    @Published private(set) var todayStandHours: Int? = Self.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.standHours") as? Int : nil
     @Published private(set) var shortcutImportedAt: Date? = Self.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.importedAt") as? Date : nil
     @Published private(set) var isAvailable = HKHealthStore.isHealthDataAvailable()
     @Published private(set) var isRefreshing = false
@@ -154,9 +155,10 @@ final class HealthKitManager: ObservableObject {
         let distance = decimal("distance_km", range: 0...500)
         let exercise = integer("exercise_minutes", range: 0...1_440)
         let restingEnergy = integer("resting_energy", range: 0...20_000)
+        let standHours = integer("stand_hours", range: 0...24)
         let restingHeartRate = integer("resting_hr", range: 20...250)
         let averageHeartRate = integer("average_hr", range: 20...250)
-        guard [steps, activeEnergy, exercise, restingEnergy, restingHeartRate, averageHeartRate].contains(where: { $0 != nil }) || distance != nil else {
+        guard [steps, activeEnergy, exercise, restingEnergy, standHours, restingHeartRate, averageHeartRate].contains(where: { $0 != nil }) || distance != nil else {
             statusMessage = "Shortcut import contained no valid health readings."
             return false
         }
@@ -166,6 +168,7 @@ final class HealthKitManager: ObservableObject {
         todayWalkingRunningDistanceKm = distance
         todayExerciseMinutes = exercise
         todayRestingEnergyKcal = restingEnergy
+        todayStandHours = standHours
         todayRestingHeartRateBPM = restingHeartRate
         todayAverageHeartRateBPM = averageHeartRate
         shortcutImportedAt = Date()
@@ -175,6 +178,7 @@ final class HealthKitManager: ObservableObject {
         defaults.set(distance, forKey: "gativx.shortcut.distanceKm")
         defaults.set(exercise, forKey: "gativx.shortcut.exerciseMinutes")
         defaults.set(restingEnergy, forKey: "gativx.shortcut.restingEnergyKcal")
+        defaults.set(standHours, forKey: "gativx.shortcut.standHours")
         defaults.set(restingHeartRate, forKey: "gativx.shortcut.restingHeartRateBPM")
         defaults.set(averageHeartRate, forKey: "gativx.shortcut.averageHeartRateBPM")
         defaults.set(shortcutImportedAt, forKey: "gativx.shortcut.importedAt")
