@@ -16,15 +16,15 @@ final class HealthKitManager: ObservableObject {
         return savedDate == formatter.string(from: Date())
     }
 
-    @Published private(set) var todaySteps: Int? = Self.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.steps") as? Int : nil
-    @Published private(set) var todayActiveEnergyKcal: Int? = Self.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.activeEnergyKcal") as? Int : nil
-    @Published private(set) var todayWalkingRunningDistanceKm: Double? = Self.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.distanceKm") as? Double : nil
-    @Published private(set) var todayExerciseMinutes: Int? = Self.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.exerciseMinutes") as? Int : nil
-    @Published private(set) var todayAverageHeartRateBPM: Int? = Self.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.averageHeartRateBPM") as? Int : nil
-    @Published private(set) var todayRestingHeartRateBPM: Int? = Self.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.restingHeartRateBPM") as? Int : nil
-    @Published private(set) var todayRestingEnergyKcal: Int? = Self.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.restingEnergyKcal") as? Int : nil
-    @Published private(set) var todayStandHours: Int? = Self.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.standHours") as? Int : nil
-    @Published private(set) var shortcutImportedAt: Date? = Self.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.importedAt") as? Date : nil
+    @Published private(set) var todaySteps: Int? = HealthKitManager.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.steps") as? Int : nil
+    @Published private(set) var todayActiveEnergyKcal: Int? = HealthKitManager.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.activeEnergyKcal") as? Int : nil
+    @Published private(set) var todayWalkingRunningDistanceKm: Double? = HealthKitManager.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.distanceKm") as? Double : nil
+    @Published private(set) var todayExerciseMinutes: Int? = HealthKitManager.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.exerciseMinutes") as? Int : nil
+    @Published private(set) var todayAverageHeartRateBPM: Int? = HealthKitManager.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.averageHeartRateBPM") as? Int : nil
+    @Published private(set) var todayRestingHeartRateBPM: Int? = HealthKitManager.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.restingHeartRateBPM") as? Int : nil
+    @Published private(set) var todayRestingEnergyKcal: Int? = HealthKitManager.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.restingEnergyKcal") as? Int : nil
+    @Published private(set) var todayStandHours: Int? = HealthKitManager.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.standHours") as? Int : nil
+    @Published private(set) var shortcutImportedAt: Date? = HealthKitManager.hasCurrentShortcutSnapshot ? UserDefaults.standard.object(forKey: "gativx.shortcut.importedAt") as? Date : nil
     @Published private(set) var isAvailable = HKHealthStore.isHealthDataAvailable()
     @Published private(set) var isRefreshing = false
     @Published private(set) var hasRequestedAccess = UserDefaults.standard.bool(forKey: "gativx.healthkit.connectionRequested")
