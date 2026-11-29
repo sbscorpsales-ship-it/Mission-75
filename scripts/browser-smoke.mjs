@@ -9,6 +9,10 @@ await page.addInitScript((legacy)=>{for(const [key,value] of Object.entries(lega
 await page.route("https://**/*",r=>r.abort());
 await page.goto(pathToFileURL(path.resolve("index.html")).href,{waitUntil:"domcontentloaded"});await page.waitForURL(url=>url.pathname.endsWith("/app-v2.html"),{timeout:10000});await page.waitForTimeout(300);
 const assert=(v,m)=>{if(!v)throw new Error(m)};
+assert(await page.locator("body").evaluate(el=>el.classList.contains("authLocked")),"Web Hub must be locked until account authentication completes");
+assert(await page.locator("#cloudAccount").isVisible(),"Account registration/sign-in must remain available while the workspace is locked");
+assert(!(await page.locator("#home").isVisible())&&!(await page.locator(".bottom").isVisible()),"Signed-out users must not see dashboard content or workspace navigation");
+await page.evaluate(()=>document.body.classList.remove("authLocked")); // Test harness only: exercise existing dashboard controls after verifying the production auth gate.
 assert(await page.locator("#steps").textContent().then(x=>x.trim())==="1,948","Fresh-store step value did not render");
 assert(await page.locator("a").filter({hasText:"Sync Apple Health now"}).evaluateAll(links=>links.some(link=>link.getAttribute("href")==="shortcuts://run-shortcut?name=try%202")),"One-tap Apple Health Shortcut launcher is missing or has the wrong shortcut name");
 assert((await page.locator("#missionTitle").textContent()).includes("Build strength"),"Fresh-store mission did not render");
@@ -124,6 +128,7 @@ await cloudPage.locator("#cloudEmail").fill("tester@example.com");
 await cloudPage.locator("#cloudPassword").fill("not-a-real-password");
 await cloudPage.locator("#cloudSignIn").click();
 await cloudPage.waitForFunction(()=>document.querySelector("#cloudState")?.textContent==="BACKUP CURRENT");
+assert(!(await cloudPage.locator("body").evaluate(el=>el.classList.contains("authLocked"))),"Successful sign-in did not unlock the Web Hub workspace");
 assert((await cloudPage.locator("#steps").textContent()).trim()==="2,100","New cloud sync did not prefer newer native Apple Health steps");
 assert((await cloudPage.locator("#vActiveEnergy").textContent()).trim()==="410 kcal","New cloud sync did not prefer newer native active energy");
 assert((await cloudPage.locator("#activityTrend").textContent()).includes("2,100"),"Seven-day chart did not use actual HealthKit steps from cloud");
