@@ -70,7 +70,10 @@ h1{font-size:clamp(14px,2.3vh,19px);letter-spacing:2px;text-align:center;margin:
   const params=new URLSearchParams(location.search);
   let data={};
   try{const raw=params.get("data");if(raw)data=JSON.parse(raw)}catch(e){}
-  try{const saved=localStorage.getItem("gativx.health.today");if(saved)data={...JSON.parse(saved),...data}}catch(e){}
+  try{const encoded=params.get("data64");if(encoded){const b64=encoded.replace(/-/g,"+").replace(/_/g,"/");const bytes=Uint8Array.from(atob(b64),ch=>ch.charCodeAt(0));data=JSON.parse(new TextDecoder().decode(bytes))}}catch(e){}
+  const today=new Date().toLocaleDateString("en-CA");
+  try{const saved=JSON.parse(localStorage.getItem("gativx.health.today")||"null");if(saved&&saved.date===today)data={...saved,...data}}catch(e){}
+  data.date=data.date||today;
   const keys=["steps","activeKcal","exerciseMin","distanceKm","restingKcal","latestHr","avgHr","walkingSpeed","stepLength","flights","asymmetry","workoutMin","sleepHours","doubleSupportTime","oxygen"];
   keys.forEach(k=>{if(params.has(k))data[k]=params.get(k)});
   const profile=params.get("name")||data.name||"Ranjeetsingh N. Rajput";
