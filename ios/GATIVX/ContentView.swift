@@ -496,6 +496,7 @@ struct ContentView: View {
     private var displayedDailySteps: Int? { health.todaySteps ?? liveMotionSteps }
 
     private var displayedStepSource: String {
+        if health.todaySteps != nil && health.shortcutImportedAt != nil { return "Apple Health · imported by GATIVX Health Sync Shortcut" }
         if health.todaySteps != nil { return "Apple Health · combined available sources" }
         if let liveMotionSteps { return "iPhone pedometer · since midnight · " + liveMotionSteps.formatted() + " steps" }
         return motionStatus
@@ -1602,24 +1603,24 @@ struct ContentView: View {
                     .accessibilityIdentifier("gativx-health-refresh")
                 }
             }
-            Text(health.statusMessage)
-                .font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if !health.hasRequestedAccess {
-                Button {
-                    health.requestReadAccessAndStart()
-                } label: {
-                    Label("Connect Apple Health", systemImage: "heart.fill")
-                        .font(.subheadline.weight(.bold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 11)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(neon)
-                .accessibilityIdentifier("gativx-dashboard-connect-apple-health")
-            } else if let lastRefresh = health.lastRefresh {
-                Text("Last checked: " + lastRefresh.formatted(date: .omitted, time: .shortened))
+            if let importedAt = health.shortcutImportedAt {
+                Text("Today's readings imported from Apple Health by GATIVX Health Sync.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Text("Last shortcut import: " + importedAt.formatted(date: .omitted, time: .shortened))
                     .font(.caption2).foregroundStyle(.tertiary)
+                HStack(spacing: 12) {
+                    if let resting = health.todayRestingHeartRateBPM {
+                        Label("Resting HR: \(resting) bpm", systemImage: "heart")
+                    }
+                    if let restingEnergy = health.todayRestingEnergyKcal {
+                        Label("Resting energy: \(restingEnergy) kcal", systemImage: "flame")
+                    }
+                }
+                .font(.caption2).foregroundStyle(.secondary)
+            } else {
+                Text("Direct HealthKit access is restricted in this free AltStore-signed build. Use the GATIVX Health Sync Shortcut to pass today's readings securely from Apple Health into these rings.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(14)
@@ -1632,10 +1633,10 @@ struct ContentView: View {
         HStack(alignment: .top, spacing: 10) {
             progressMeterCard(title: "Active Calories", value: health.todayActiveEnergyKcal,
                 goal: max(activeEnergyGoalKcal, 1), unit: "kcal", symbol: "flame.fill", tint: .orange,
-                explanation: "Measured active energy from Apple Health, not food calories.")
+                explanation: "Apple Health active energy via native access or your GATIVX Health Sync Shortcut; not food calories.")
             progressMeterCard(title: "Heart Points", value: health.todayExerciseMinutes,
                 goal: max(heartPointsGoal, 1), unit: "pts", symbol: "heart.fill", tint: .pink,
-                explanation: "GATIVX exercise points: 1 point per Apple Exercise minute. Not Google's intensity-weighted score.")
+                explanation: "GATIVX exercise points: 1 point per Apple Exercise minute. This is not Google's intensity-weighted score.")
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("gativx-wellness-rings")
@@ -1921,6 +1922,11 @@ struct ContentView: View {
             // from immediately undoing the explicit entry action being tested.
             if ProcessInfo.processInfo.environment["GATIVX_UI_TEST_RESET_LOCAL_MODE"] == "1" {
                 localModeEntered = false
+            }
+        }
+        .onOpenURL { url in
+            if health.importShortcutSnapshot(from: url) {
+                selectedTab = 0
             }
         }
     }
