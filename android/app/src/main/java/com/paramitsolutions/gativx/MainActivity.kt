@@ -138,9 +138,9 @@ private fun GativxAndroidScreen() {
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var isRegistering by remember { mutableStateOf(false) }
-    var selectedFeature by remember { mutableStateOf("Home") }
-    var selectedSubsection by remember { mutableStateOf<String?>(null) }
     var session by remember { mutableStateOf(SessionVault.load(context)) }
+    var selectedFeature by remember { mutableStateOf(if (session == null) "Profile" else "Home") }
+    var selectedSubsection by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Connect Health Connect to read today's measured activity.") }
     var activeWalk by remember { mutableStateOf(WalkOnStore.active(context)?.takeIf { it.ownerUserId == session?.userId }) }
@@ -435,6 +435,8 @@ private fun GativxAndroidScreen() {
                 if (createdSession != null) {
                     SessionVault.save(context, createdSession)
                     session = createdSession
+                    selectedFeature = "Home"
+                    selectedSubsection = null
                     isRegistering = false
                     status = "Welcome to GativX™! Your account is created and you are signed in securely."
                 } else {
@@ -458,6 +460,8 @@ private fun GativxAndroidScreen() {
                 val signedIn = SupabaseApi.signIn(email.trim(), password)
                 SessionVault.save(context, signedIn)
                 session = signedIn
+                selectedFeature = "Home"
+                selectedSubsection = null
                 password = ""
                 status = "Signed in securely. Your session is encrypted on this device."
             } catch (error: Exception) {
@@ -745,6 +749,8 @@ private fun GativxAndroidScreen() {
                                             } finally {
                                                 SessionVault.clear(context)
                                                 session = null
+                                                selectedFeature = "Profile"
+                                                selectedSubsection = null
                                                 busy = false
                                             }
                                         }
@@ -766,6 +772,7 @@ private fun GativxAndroidScreen() {
                         }
                     }
                 }
+                if (session != null) {
                 Row(
                     Modifier.fillMaxWidth().background(Color(0xFF111B21)).padding(horizontal = 4.dp, vertical = 5.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -784,6 +791,7 @@ private fun GativxAndroidScreen() {
                             )
                         }
                     }
+                }
                 }
             }
         }
