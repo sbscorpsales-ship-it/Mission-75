@@ -890,6 +890,9 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(cardBackground, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 23).stroke(neon.opacity(0.5), lineWidth: 1))
+            // Keep the card as a container so the combined Steps-ring accessibility
+            // element remains independently discoverable by VoiceOver and XCTest.
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("gativx-daily-step-counter")
     }
 
