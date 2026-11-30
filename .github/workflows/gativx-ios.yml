@@ -549,7 +549,6 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath build/GATIVX-iOS27.3 \
             -parallel-testing-enabled NO \
-            -only-testing:GATIVXTests \
             CODE_SIGNING_ALLOWED=NO \
             test
 
