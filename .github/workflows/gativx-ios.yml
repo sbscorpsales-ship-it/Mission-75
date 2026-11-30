@@ -546,7 +546,6 @@ jobs:
   # beta Xcode and simulator runtime is registered under the xcode-27 label.
   # The stable release gate never depends on an unavailable beta toolchain.
   beta-compatibility:
-    if: ${{ vars.GATIVX_BETA_RUNNER_ENABLED == 'true' }}
     name: iOS 27.3 beta SDK compatibility
     runs-on: xcode-27
     timeout-minutes: 35
@@ -554,11 +553,19 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7.0.1
 
-      - name: Verify provisioned Xcode 27.3 beta runner
+      - name: Select and verify Xcode 27.3 beta runner
         run: |
+          DEVELOPER_DIR="/Applications/Xcode_27.3_beta.app/Contents/Developer"
+          if [ ! -d "$DEVELOPER_DIR" ]; then
+            echo "Expected Xcode 27.3 beta is missing from the xcode-27 runner image."
+            ls -la /Applications | grep -E "Xcode"
+            exit 1
+          fi
+          sudo xcode-select -s "$DEVELOPER_DIR"
           xcodebuild -version
           xcodebuild -version | grep -F "Xcode 27.3"
           xcrun --sdk iphoneos --show-sdk-version | grep -F "27.3"
+          xcrun simctl list runtimes | grep -F "iOS 27.3"
           xcrun simctl list devices available
 
       - name: Install XcodeGen
