@@ -122,6 +122,14 @@ final class GPSRouteRecorder: NSObject, ObservableObject {
         catch { return nil }
         return directory.appendingPathComponent("active-route-draft.json", isDirectory: false)
     }
+    /// Best available end time for a recovered route. The app-relaunch time
+    /// must not be substituted for the last recorded GPS fix, because that would
+    /// count time when no activity was being recorded.
+    var recoveredFinishAt: Date? {
+        guard recoveredStartedAt != nil else { return nil }
+        return points.last?.timestamp
+    }
+
     var routeDistanceMeters: Double {
         guard points.count > 1 else { return 0 }
         return zip(points, points.dropFirst()).reduce(0.0) { total, pair in
