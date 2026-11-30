@@ -13,6 +13,7 @@ final class HealthKitManager: ObservableObject {
     @Published private(set) var todayAverageHeartRateBPM: Int?
     @Published private(set) var isAvailable = HKHealthStore.isHealthDataAvailable()
     @Published private(set) var isRefreshing = false
+    private var accountGeneration = UUID()
     @Published private(set) var hasRequestedAccess = UserDefaults.standard.bool(forKey: "gativx.healthkit.connectionRequested")
     @Published private(set) var isActiveForCurrentAccount = false
     @Published private(set) var lastRefresh: Date?
@@ -153,6 +154,10 @@ final class HealthKitManager: ObservableObject {
             return
         }
         guard isAvailable else { statusMessage = "Apple Health is unavailable on this iPhone."; return }
+        let requestedAccountID = isSignedIn ? accountID : nil
+        if connectedAccountID != requestedAccountID {
+            pauseForAccountChange()
+        }
         // Ask for workout and measured-distance write access when the member connects,
         // rather than surprising them with a second permission sheet only after a walk.
         // HealthKit does not disclose whether read or write access was individually denied.
@@ -192,6 +197,7 @@ final class HealthKitManager: ObservableObject {
             onComplete?()
             return
         }
+        let generation = accountGeneration
         if let onComplete { pendingCompletions.append(onComplete) }
         guard !isRefreshing else { refreshAgain = true; return }
 
@@ -220,6 +226,7 @@ final class HealthKitManager: ObservableObject {
             Task { @MainActor in
                 guard let self else { onComplete?(); return }
                 defer {
+                    guard self.accountGeneration == generation else { return }
                     self.isRefreshing = false
                     let completions = self.pendingCompletions
                     self.pendingCompletions.removeAll()
@@ -270,11 +277,16 @@ final class HealthKitManager: ObservableObject {
             onComplete?()
             return
         }
+        let generation = accountGeneration
         let start = Calendar.current.startOfDay(for: Date())
         let predicate = HKQuery.predicateForSamples(withStart: start, end: Date(), options: .strictStartDate)
         let query = HKStatisticsQuery(quantityType: energyType, quantitySamplePredicate: predicate, options: .cumulativeSum) { [weak self] _, statistics, error in
             Task { @MainActor in
                 guard let self else { onComplete?(); return }
+                guard self.isActiveForCurrentAccount, self.accountGeneration == generation else {
+                    onComplete?()
+                    return
+                }
                 if let error {
                     self.statusMessage = "Apple Health active-energy read failed: \(error.localizedDescription)"
                     onComplete?()
@@ -298,6 +310,7 @@ final class HealthKitManager: ObservableObject {
             onComplete?()
             return
         }
+        let generation = accountGeneration
         // Clear prior readings before querying. A failed or denied read must not
         // leave yesterday's successful value looking like a current measurement.
         todayWalkingRunningDistanceKm = nil
@@ -310,8 +323,12 @@ final class HealthKitManager: ObservableObject {
         group.enter()
         let distanceQuery = HKStatisticsQuery(quantityType: distanceType, quantitySamplePredicate: predicate, options: .cumulativeSum) { [weak self] _, statistics, error in
             Task { @MainActor in
+                guard let self, self.isActiveForCurrentAccount, self.accountGeneration == generation else {
+                    group.leave()
+                    return
+                }
                 if error == nil {
-                    self?.todayWalkingRunningDistanceKm = statistics?.sumQuantity().map { $0.doubleValue(for: .meter()) / 1000 }
+                    self.todayWalkingRunningDistanceKm = statistics?.sumQuantity().map { $0.doubleValue(for: .meter()) / 1000 }
                 }
                 group.leave()
             }
@@ -321,8 +338,12 @@ final class HealthKitManager: ObservableObject {
         group.enter()
         let exerciseQuery = HKStatisticsQuery(quantityType: exerciseType, quantitySamplePredicate: predicate, options: .cumulativeSum) { [weak self] _, statistics, error in
             Task { @MainActor in
+                guard let self, self.isActiveForCurrentAccount, self.accountGeneration == generation else {
+                    group.leave()
+                    return
+                }
                 if error == nil {
-                    self?.todayExerciseMinutes = statistics?.sumQuantity().map { Int($0.doubleValue(for: .minute()).rounded()) }
+                    self.todayExerciseMinutes = statistics?.sumQuantity().map { Int($0.doubleValue(for: .minute()).rounded()) }
                 }
                 group.leave()
             }
@@ -332,8 +353,12 @@ final class HealthKitManager: ObservableObject {
         group.enter()
         let heartRateQuery = HKStatisticsQuery(quantityType: heartRateType, quantitySamplePredicate: predicate, options: .discreteAverage) { [weak self] _, statistics, error in
             Task { @MainActor in
+                guard let self, self.isActiveForCurrentAccount, self.accountGeneration == generation else {
+                    group.leave()
+                    return
+                }
                 if error == nil {
-                    self?.todayAverageHeartRateBPM = statistics?.averageQuantity().map {
+                    self.todayAverageHeartRateBPM = statistics?.averageQuantity().map {
                         Int($0.doubleValue(for: HKUnit.count().unitDivided(by: .minute())).rounded())
                     }
                 }
@@ -569,10 +594,20 @@ final class HealthKitManager: ObservableObject {
         }
     }
 
+    private func invalidateActiveQueries() {
+        accountGeneration = UUID()
+        isRefreshing = false
+        refreshAgain = false
+        let completions = pendingCompletions
+        pendingCompletions.removeAll()
+        completions.forEach { $0() }
+    }
+
     func pauseForAccountChange() {
         isActiveForCurrentAccount = false
         observers.forEach { store.stop($0) }
         observers.removeAll()
+        invalidateActiveQueries()
         for type in [stepType, energyType, distanceType, exerciseType, heartRateType] {
             store.disableBackgroundDelivery(for: type) { _, _ in }
         }
@@ -595,6 +630,8 @@ final class HealthKitManager: ObservableObject {
         isActiveForCurrentAccount = false
         pendingWorkoutExportCount = 0
         observers.forEach { store.stop($0) }
+        observers.removeAll()
+        invalidateActiveQueries()
         observers.removeAll()
         // Stop background delivery for every quantity registered by startObserving().
         // Disabling only steps and energy leaves three HealthKit delivery registrations
