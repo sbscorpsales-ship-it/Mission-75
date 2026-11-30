@@ -20,6 +20,7 @@ struct ContentView: View {
     @State private var email = ""
     @State private var mobileNumber = ""
     @State private var password = ""
+    @FocusState private var authFieldFocused: Bool
     @State private var isCreatingAccount = true
     @AppStorage("gativx.motion.dailyTrackingEnabled") private var motionMonitoringEnabled = false
     @AppStorage("gativx.motion.dailyTrackingAccountID") private var motionTrackingAccountID = ""
@@ -1736,8 +1737,10 @@ struct ContentView: View {
     private var welcomeScreen: some View {
         ZStack {
             GATIVXMountainBackdrop(isNight: appearanceMode == "night").ignoresSafeArea()
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    Color.clear.frame(height: 1).id("gativx-welcome-top")
                     HStack(spacing: 10) {
                         Image(systemName: "figure.walk").font(.system(size: 32, weight: .black)).foregroundStyle(neon)
                         VStack(alignment: .leading, spacing: 0) {
@@ -1760,15 +1763,18 @@ struct ContentView: View {
                                 .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
                         }
                         TextField("Email address", text: $email).textContentType(.emailAddress)
+                            .focused($authFieldFocused)
                             .accessibilityIdentifier("gativx-email-field")
                             .textInputAutocapitalization(.never).keyboardType(.emailAddress).autocorrectionDisabled()
                             .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
                         SecureField(isCreatingAccount ? "Create password (8+ characters)" : "Password", text: $password)
+                            .focused($authFieldFocused)
                             .textContentType(isCreatingAccount ? .newPassword : .password)
                             .textInputAutocapitalization(.never)
                             .accessibilityIdentifier("gativx-password-field")
                             .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
                         Button {
+                            authFieldFocused = false
                             Task {
                                 let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
                                 if isCreatingAccount {
@@ -1847,6 +1853,17 @@ struct ContentView: View {
                         .font(.caption2).foregroundStyle(.secondary)
                     Spacer(minLength: 24)
                 }.padding(.horizontal, 22)
+            }
+            .onChange(of: cloud.status) { _, status in
+                // Failed sign-in can leave the form scrolled to its lower
+                // permission controls after the keyboard is dismissed.
+                if status.hasPrefix("Sign-in failed:") {
+                    authFieldFocused = false
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        proxy.scrollTo("gativx-welcome-top", anchor: .top)
+                    }
+                }
+            }
             }
         }.preferredColorScheme(dashboardColorScheme)
     }
