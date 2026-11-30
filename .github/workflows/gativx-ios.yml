@@ -567,6 +567,10 @@ jobs:
   # beta Xcode and simulator runtime is registered under the xcode-27 label.
   # The stable release gate never depends on an unavailable beta toolchain.
   beta-compatibility:
+    # Keep this optional lane out of normal CI until the xcode-27 runner image
+    # actually contains Xcode 27.3 beta and its iOS 27.3 simulator runtime.
+    # Set the repository variable GATIVX_IOS_27_3_BETA_RUNNER_READY=true only after verifying that image.
+    if: ${{ vars.GATIVX_IOS_27_3_BETA_RUNNER_READY == 'true' }}
     name: iOS 27.3 beta SDK compatibility
     runs-on: xcode-27
     timeout-minutes: 35
