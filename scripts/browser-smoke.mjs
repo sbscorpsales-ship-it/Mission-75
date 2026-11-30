@@ -164,7 +164,7 @@ assert(accountIsolation.walks.length>=1&&accountIsolation.walks.every(batch=>bat
 await cloudPage.locator("#cloudSignOut").click();
 await cloudPage.waitForFunction(()=>document.querySelector("#cloudSignOut")?.style.display==="none"&&(()=>{try{const d=JSON.parse(localStorage.getItem("gativx.v2.fresh.state.device")||"null");return !!d&&Object.keys(d.entries||{}).length===0}catch{return false}})());
 await cloudPage.reload({waitUntil:"domcontentloaded"});
-await cloudPage.locator("#steps").waitFor();
+await cloudPage.locator("#steps").waitFor({state:"attached"});
 await cloudPage.waitForTimeout(250);
 const reloadedDeviceState=await cloudPage.evaluate(()=>({
  steps:document.querySelector("#steps")?.textContent.trim()||"",
