@@ -78,3 +78,22 @@ struct ActivitySessionRecord: Codable, Identifiable, Equatable {
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 }
+
+/// Controls access to a recoverable local activity draft. A nil owner is a
+/// guest/local-only record and is never implicitly assigned to a signed-in user.
+enum ActivitySessionOwnership {
+    static func canAccessDraft(
+        ownerID: String?,
+        isSignedIn: Bool,
+        authenticatedUserID: String?
+    ) -> Bool {
+        guard isSignedIn else { return ownerID == nil }
+        guard let ownerID = ownerID?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !ownerID.isEmpty,
+              let authenticatedUserID = authenticatedUserID?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !authenticatedUserID.isEmpty else {
+            return false
+        }
+        return ownerID == authenticatedUserID
+    }
+}
