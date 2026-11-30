@@ -227,14 +227,18 @@ final class HealthKitManager: ObservableObject {
                 guard let self else { onComplete?(); return }
                 guard self.isActiveForCurrentAccount, self.accountGeneration == generation else { return }
                 defer {
-                    guard self.accountGeneration == generation else { return }
-                    self.isRefreshing = false
-                    let completions = self.pendingCompletions
-                    self.pendingCompletions.removeAll()
-                    completions.forEach { $0() }
-                    if self.refreshAgain {
-                        self.refreshAgain = false
-                        self.refreshRecentDays(days: safeDays)
+                    // Account changes invalidate and complete the previous query
+                    // queue. Only the still-current generation may finish this
+                    // refresh or start a queued follow-up.
+                    if self.accountGeneration == generation {
+                        self.isRefreshing = false
+                        let completions = self.pendingCompletions
+                        self.pendingCompletions.removeAll()
+                        completions.forEach { $0() }
+                        if self.refreshAgain {
+                            self.refreshAgain = false
+                            self.refreshRecentDays(days: safeDays)
+                        }
                     }
                 }
                 if let error {
