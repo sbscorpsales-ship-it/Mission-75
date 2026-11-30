@@ -84,6 +84,7 @@ final class GATIVXActivitySessionTests: XCTestCase {
         }
 
         let startedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let lastRecordedAt = startedAt.addingTimeInterval(45)
         let sessionID = UUID()
         let draft: [String: Any] = [
             "startedAt": startedAt.timeIntervalSinceReferenceDate,
@@ -93,7 +94,7 @@ final class GATIVXActivitySessionTests: XCTestCase {
             "points": [[
                 "latitude": 15.85,
                 "longitude": 74.50,
-                "timestamp": startedAt.timeIntervalSinceReferenceDate,
+                "timestamp": lastRecordedAt.timeIntervalSinceReferenceDate,
                 "horizontalAccuracy": 5.0,
                 "breakBefore": true
             ]]
@@ -109,6 +110,7 @@ final class GATIVXActivitySessionTests: XCTestCase {
         XCTAssertEqual(recorder.points.count, 1)
         XCTAssertEqual(recorder.activitySessionID, sessionID)
         XCTAssertEqual(recorder.activityOwnerID, "account-original")
+        XCTAssertEqual(recorder.recoveredFinishAt, lastRecordedAt)
 
         recorder.start(activity: "Running", ownerID: "account-new")
 
@@ -117,6 +119,34 @@ final class GATIVXActivitySessionTests: XCTestCase {
         XCTAssertEqual(recorder.points.count, 1)
         XCTAssertEqual(recorder.activitySessionID, sessionID)
         XCTAssertEqual(recorder.activityOwnerID, "account-original")
+    }
+
+    @MainActor
+    func testRecoveredGPSFinishTimeIsUnavailableWithoutRecordedPoints() throws {
+        let suiteName = "GATIVXGPSRecoveryWithoutPoints-\\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(suiteName, isDirectory: true)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let startedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let sessionID = UUID()
+        let draft: [String: Any] = [
+            "startedAt": startedAt.timeIntervalSinceReferenceDate,
+            "activity": "Walking",
+            "sessionID": sessionID.uuidString,
+            "ownerID": "account-original",
+            "points": []
+        ]
+        defaults.set(try JSONSerialization.data(withJSONObject: draft), forKey: "gativx.activeRouteDraft.v1")
+
+        let recorder = GPSRouteRecorder(userDefaults: defaults, directoryOverride: directory)
+
+        XCTAssertEqual(recorder.recoveredStartedAt, startedAt)
+        XCTAssertNil(recorder.recoveredFinishAt, "A recovered session without a recorded fix must not invent an end time.")
     }
 
     @MainActor
