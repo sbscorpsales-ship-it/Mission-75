@@ -558,7 +558,18 @@ jobs:
 
       - name: Upload unsigned iPhone IPA
         id: ipa_upload
-        if: always() && steps.ipa_package.outcome == 'success'
+        # Do not publish a testable package unless every automated release gate
+        # has passed. Failed-test IPAs remain local to the runner for diagnostics.
+        if: >-
+          always() &&
+          steps.xctest.outcome == 'success' &&
+          steps.healthkit.outcome == 'success' &&
+          steps.tracking.outcome == 'success' &&
+          steps.simulator_build.outcome == 'success' &&
+          steps.simulator_privacy.outcome == 'success' &&
+          steps.simulator_upload.outcome == 'success' &&
+          steps.release_build.outcome == 'success' &&
+          steps.ipa_package.outcome == 'success'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: GATIVX-iPhone-unsigned-IPA
