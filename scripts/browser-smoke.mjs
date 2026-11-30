@@ -1,13 +1,35 @@
 import { chromium } from "playwright";
-import { pathToFileURL } from "node:url";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
+
+// Use a stable HTTP origin: Chromium does not guarantee persistent localStorage
+// semantics for file:// pages, which made the sign-out/reload isolation test flaky.
+const projectRoot=path.resolve(".");
+const contentTypes={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json; charset=utf-8",".webmanifest":"application/manifest+json",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".svg":"image/svg+xml",".webp":"image/webp",".ico":"image/x-icon"};
+const server=createServer(async(req,res)=>{
+ try{
+  const pathname=decodeURIComponent(new URL(req.url||"/","http://127.0.0.1").pathname);
+  const file=path.resolve(projectRoot,"."+pathname);
+  if(!file.startsWith(projectRoot+path.sep)){res.writeHead(403).end();return}
+  const body=await readFile(file);
+  res.writeHead(200,{"Content-Type":contentTypes[path.extname(file)]||"application/octet-stream","Cache-Control":"no-store"});
+  res.end(body);
+ }catch{res.writeHead(404).end("Not found")}
+});
+await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve)});
+server.unref();
+const baseURL="http://127.0.0.1:"+server.address().port+"/";
+const localURL=file=>new URL(file,baseURL).href;
 const browser=await chromium.launch({headless:true});
-const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1});
+const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,serviceWorkers:"block"});
+const newPage=()=>context.newPage();
+const page=await newPage();
 const errors=[];page.on("pageerror",e=>errors.push(e.message));
 const legacyFixtures={"mission75.dailyLogs":"preserve-existing-records-fixture","sb-crarbbsvcczwmtvxyrxo-auth-token":"preserve-auth-session-fixture"};
 await page.addInitScript((legacy)=>{for(const [key,value] of Object.entries(legacy))localStorage.setItem(key,value);sessionStorage.setItem("gativx.session.fixture","preserve-session-fixture");localStorage.setItem("gativx.v2.fresh.state",JSON.stringify({version:2,goal:{type:"Build strength",duration:"90 days"},entries:{[new Date().getFullYear()+"-"+String(new Date().getMonth()+1).padStart(2,"0")+"-"+String(new Date().getDate()).padStart(2,"0")]:{steps:1948,water:1500,protein:65,distance:.4}},walks:[]}));},legacyFixtures);
 await page.route("https://**/*",r=>r.abort());
-await page.goto(pathToFileURL(path.resolve("index.html")).href,{waitUntil:"domcontentloaded"});await page.waitForURL(url=>url.pathname.endsWith("/app-v2.html"),{timeout:10000});await page.waitForTimeout(300);
+await page.goto(localURL("index.html"),{waitUntil:"domcontentloaded"});await page.waitForURL(url=>url.pathname.endsWith("/app-v2.html"),{timeout:10000});await page.waitForTimeout(300);
 const assert=(v,m)=>{if(!v)throw new Error(m)};
 assert(await page.locator("body").evaluate(el=>el.classList.contains("authLocked")),"Web Hub must be locked until account authentication completes");
 assert(await page.locator("#cloudAccount").isVisible(),"Account registration/sign-in must remain available while the workspace is locked");
@@ -49,11 +71,11 @@ for(const tab of ["home","journey","record","walk","coach"]){await page.locator(
 await page.locator('[data-panel="home"]').click();assert(await page.locator("#missionTitle").textContent().then(x=>x.includes("Weight loss")),"Saved mission changed after navigation");
 assert(errors.length===0,"Browser errors: "+errors.join("; "));
 
-const healthImport=await browser.newPage({viewport:{width:390,height:844}});
+const healthImport=await newPage();
 const healthErrors=[];healthImport.on("pageerror",e=>healthErrors.push(e.message));
 await healthImport.route("https://**/*",r=>r.abort());
 const now=new Date(),localDay=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
-await healthImport.goto(pathToFileURL(path.resolve("app-v2.html")).href+"?gativx_steps=1240&gativx_active_energy=345&gativx_date="+localDay,{waitUntil:"domcontentloaded"});
+await healthImport.goto(localURL("app-v2.html")+"?gativx_steps=1240&gativx_active_energy=345&gativx_date="+localDay,{waitUntil:"domcontentloaded"});
 await healthImport.waitForTimeout(500);
 const healthImportDebug=await healthImport.evaluate(()=>({url:location.href,steps:document.querySelector("#steps")?.textContent.trim(),note:document.querySelector("#stepNote")?.textContent,local:localStorage.getItem("gativx.v2.fresh.state"),device:localStorage.getItem("gativx.v2.fresh.state.device"),pending:sessionStorage.getItem("gativx.pending-health-shortcut.v1")}));
 assert(healthImportDebug.steps==="1,240","Apple Health Shortcut steps did not reach the new GATIVX home: "+JSON.stringify(healthImportDebug));
@@ -64,24 +86,24 @@ assert(healthErrors.length===0,"Apple Health import browser errors: "+healthErro
 await healthImport.close();
 
 // A previously imported Shortcut count must not masquerade as a fresh reading.
-const staleShortcut=await browser.newPage({viewport:{width:390,height:844}});
+const staleShortcut=await newPage();
 await staleShortcut.addInitScript(()=>{
  const d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
  const old=new Date(Date.now()-2*60*60*1000).toISOString();
  localStorage.setItem("gativx.v2.fresh.state",JSON.stringify({version:2,goal:null,entries:{[day]:{steps:1855,stepsSource:"apple_health_shortcuts",stepsUpdatedAt:old}},walks:[]}));
 });
 await staleShortcut.route("https://**/*",r=>r.abort());
-await staleShortcut.goto(pathToFileURL(path.resolve("app-v2.html")).href,{waitUntil:"domcontentloaded"});
+await staleShortcut.goto(localURL("app-v2.html"),{waitUntil:"domcontentloaded"});
 assert((await staleShortcut.locator("#steps").textContent()).trim()==="—","Stale 1,855 Shortcut sample was displayed as a current reading");
 assert((await staleShortcut.locator("#stepNote").textContent()).includes("No iPhone sensor reading"),"Stale Shortcut source label was not cleared");
 await staleShortcut.close();
 
 // The real iPhone Shortcut opens the GitHub Pages root, not app-v2.html.
 // The landing redirect must preserve the Apple Health query until import runs.
-const shortcutLanding=await browser.newPage({viewport:{width:390,height:844}});
+const shortcutLanding=await newPage();
 const shortcutLandingErrors=[];shortcutLanding.on("pageerror",e=>shortcutLandingErrors.push(e.message));
 await shortcutLanding.route("https://**/*",r=>r.abort());
-await shortcutLanding.goto(pathToFileURL(path.resolve("index.html")).href+"?gativx_steps=1855&gativx_date="+localDay,{waitUntil:"domcontentloaded"});
+await shortcutLanding.goto(localURL("index.html")+"?gativx_steps=1855&gativx_date="+localDay,{waitUntil:"domcontentloaded"});
 await shortcutLanding.waitForURL(url=>url.pathname.endsWith("/app-v2.html"),{timeout:5000});
 await shortcutLanding.waitForFunction(()=>document.querySelector("#steps")?.textContent.trim()==="1,855");
 assert((await shortcutLanding.locator("#stepNote").textContent()).includes("Apple Health via Shortcuts"),"Root shortcut link did not preserve the Apple Health source");
@@ -91,14 +113,14 @@ await shortcutLanding.close();
 
 // A returning signed-in member must receive the Shortcut sample only after
 // the correct account store has been activated (no device-store race).
-const signedShortcut=await browser.newPage({viewport:{width:390,height:844}});
+const signedShortcut=await newPage();
 const signedShortcutErrors=[];signedShortcut.on("pageerror",e=>signedShortcutErrors.push(e.message));
 await signedShortcut.addInitScript((day)=>{
  window.__shortcutCloud={uploads:[]};
  window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{user:{id:"shortcut-member"}}},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(table){return {select(){return {eq:async()=>({data:table==="daily_logs"?[{log_date:day,steps:0,steps_source:"manual",steps_updated_at:null,active_energy_kcal:null,active_energy_source:null,active_energy_updated_at:null,walking_km:null,water_ml:null,protein_g:null,weight_kg:null}]:[],error:null})}},upsert:async(rows)=>{if(table==="daily_logs")window.__shortcutCloud.uploads.push(...rows);return {error:null}},insert:async()=>({error:null})}}})};
 },localDay);
 await signedShortcut.route("https://**/*",r=>r.abort());
-await signedShortcut.goto(pathToFileURL(path.resolve("app-v2.html")).href+"?gativx_steps=1855&gativx_date="+localDay,{waitUntil:"domcontentloaded"});
+await signedShortcut.goto(localURL("app-v2.html")+"?gativx_steps=1855&gativx_date="+localDay,{waitUntil:"domcontentloaded"});
 await signedShortcut.waitForFunction(()=>document.querySelector("#steps")?.textContent.trim()==="1,855",{timeout:3000});
 await signedShortcut.waitForTimeout(500);
 const signedShortcutDebug=await signedShortcut.evaluate(()=>({cloudState:document.querySelector("#cloudState")?.textContent,cloudStatus:document.querySelector("#cloudStatus")?.textContent,steps:document.querySelector("#steps")?.textContent,stepNote:document.querySelector("#stepNote")?.textContent,uploads:window.__shortcutCloud.uploads,account:localStorage.getItem("gativx.v2.fresh.state.user.shortcut-member"),device:localStorage.getItem("gativx.v2.fresh.state.device")}));
@@ -112,7 +134,7 @@ assert(signedShortcutErrors.length===0,"Signed-in Shortcut import errors: "+sign
 await signedShortcut.close();
 
 // Account login and cloud sync are exercised with an isolated Supabase client double.
-const cloudPage=await browser.newPage({viewport:{width:390,height:844}});
+const cloudPage=await newPage();
 const cloudErrors=[];cloudPage.on("pageerror",e=>cloudErrors.push(e.message));
 await cloudPage.addInitScript(()=>{
  const d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -123,7 +145,7 @@ await cloudPage.addInitScript(()=>{
 });
 await cloudPage.addInitScript(()=>{const d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),stamp=new Date(Date.now()-60000).toISOString();window.__cloudMock.dailyRows=[{log_date:day,steps:2100,steps_source:"apple_health",steps_updated_at:stamp,active_energy_kcal:410,active_energy_source:"apple_health",active_energy_updated_at:stamp}]});
 await cloudPage.route("https://**/*",r=>r.abort());
-await cloudPage.goto(pathToFileURL(path.resolve("app-v2.html")).href,{waitUntil:"domcontentloaded"});
+await cloudPage.goto(localURL("app-v2.html"),{waitUntil:"domcontentloaded"});
 await cloudPage.locator("#cloudEmail").fill("tester@example.com");
 await cloudPage.locator("#cloudPassword").fill("not-a-real-password");
 await cloudPage.locator("#cloudSignIn").click();
@@ -172,11 +194,13 @@ const reloadedDeviceState=await cloudPage.evaluate(()=>({
  migrated:localStorage.getItem("gativx.v2.account-local-migrated"),
  device:localStorage.getItem("gativx.v2.fresh.state.device")
 }));
-assert(reloadedDeviceState.steps==="—","Signed-out device exposed cached records after reload: "+JSON.stringify(reloadedDeviceState));
+assert(reloadedDeviceState.migrated==="1"&&!!reloadedDeviceState.device,"Signed-out account isolation marker/device store did not persist across reload: "+JSON.stringify(reloadedDeviceState));
+const persistedDeviceState=JSON.parse(reloadedDeviceState.device);
+assert(Object.keys(persistedDeviceState.entries||{}).length===0&&reloadedDeviceState.steps==="—","Signed-out device exposed cached records after reload: "+JSON.stringify(reloadedDeviceState));
 await cloudPage.close();
 
 // Goal and personal purpose must survive a sign-in on another device through the shared profile row.
-const goalCloudPage=await browser.newPage({viewport:{width:390,height:844}});
+const goalCloudPage=await newPage();
 const goalCloudErrors=[];goalCloudPage.on("pageerror",e=>goalCloudErrors.push(e.message));
 await goalCloudPage.addInitScript(()=>{
  localStorage.setItem("gativx.v2.fresh.state",JSON.stringify({version:2,goal:{type:"Weight loss",duration:"90 days",purpose:"I want to stay active with my family.",feeling:"energetic",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()},entries:{},walks:[]}));
@@ -184,7 +208,7 @@ await goalCloudPage.addInitScript(()=>{
  window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signInWithPassword:async()=>{window.__goalCloud.currentUser="goal-user";return {data:{user:{id:"goal-user"}},error:null}},signUp:async()=>({data:{user:null,session:null},error:null}),signOut:async()=>{window.__goalCloud.currentUser=null;return {error:null}}},from(table){return {select(){return {eq:async()=>({data:table==="profiles"?(window.__goalCloud.profile?[window.__goalCloud.profile]:[]):[],error:null})}},upsert:async(row)=>{if(table==="profiles")window.__goalCloud.profile=row;window.__goalCloud.writes.push({table,row});return {error:null}},insert:async()=>({error:null})}}})};
 });
 await goalCloudPage.route("https://**/*",r=>r.abort());
-await goalCloudPage.goto(pathToFileURL(path.resolve("app-v2.html")).href,{waitUntil:"domcontentloaded"});
+await goalCloudPage.goto(localURL("app-v2.html"),{waitUntil:"domcontentloaded"});
 await goalCloudPage.locator("#cloudEmail").fill("goal@example.com");
 await goalCloudPage.locator("#cloudPassword").fill("not-a-real-password");
 await goalCloudPage.locator("#cloudSignIn").click();
@@ -193,14 +217,14 @@ const savedGoal=await goalCloudPage.evaluate(()=>window.__goalCloud.profile);
 assert(savedGoal?.goal_type==="Weight loss"&&savedGoal.goal_purpose==="I want to stay active with my family."&&savedGoal.goal_feeling==="energetic","Goal and personal purpose were not saved to the member's Supabase profile");
 await goalCloudPage.close();
 
-const secondDevicePage=await browser.newPage({viewport:{width:390,height:844}});
+const secondDevicePage=await newPage();
 const secondDeviceErrors=[];secondDevicePage.on("pageerror",e=>secondDeviceErrors.push(e.message));
 await secondDevicePage.addInitScript(()=>{
  window.__goalCloud={profile:{id:"goal-user",goal_type:"Weight loss",goal_duration:"90 days",goal_purpose:"I want to stay active with my family.",goal_feeling:"energetic",goal_started_at:new Date().toISOString(),goal_updated_at:new Date().toISOString()},currentUser:null,writes:[]};
  window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signInWithPassword:async()=>{window.__goalCloud.currentUser="goal-user";return {data:{user:{id:"goal-user"}},error:null}},signUp:async()=>({data:{user:null,session:null},error:null}),signOut:async()=>({error:null})},from(table){return {select(){return {eq:async()=>({data:table==="profiles"?(window.__goalCloud.profile?[window.__goalCloud.profile]:[]):[],error:null})}},upsert:async(row)=>{window.__goalCloud.writes.push({table,row});return {error:null}},insert:async()=>({error:null})}}})};
 });
 await secondDevicePage.route("https://**/*",r=>r.abort());
-await secondDevicePage.goto(pathToFileURL(path.resolve("app-v2.html")).href,{waitUntil:"domcontentloaded"});
+await secondDevicePage.goto(localURL("app-v2.html"),{waitUntil:"domcontentloaded"});
 await secondDevicePage.locator("#cloudEmail").fill("goal@example.com");
 await secondDevicePage.locator("#cloudPassword").fill("not-a-real-password");
 await secondDevicePage.locator("#cloudSignIn").click();
@@ -212,7 +236,7 @@ await secondDevicePage.close();
 
 // A member switch during an in-flight request must cancel the old member's
 // merge/upload work before the new member's sync is allowed to proceed.
-const racePage=await browser.newPage({viewport:{width:390,height:844}});
+const racePage=await newPage();
 const raceErrors=[];racePage.on("pageerror",e=>raceErrors.push(e.message));
 await racePage.addInitScript(()=>{
  const d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -221,7 +245,7 @@ await racePage.addInitScript(()=>{
  window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signInWithPassword:async({email})=>{window.__race.currentUser=email.startsWith("first")?"race-user-A":"race-user-B";return {data:{user:{id:window.__race.currentUser},error:null}}},signUp:async()=>({data:{user:null,session:null},error:null}),signOut:async()=>{window.__race.currentUser=null;return {error:null}}},from(table){return {select(){return {eq:async()=>{const id=window.__race.currentUser;if(id==="race-user-A"&&window.__race.holdFirst){window.__race.holdFirst=false;await new Promise(resolve=>{window.__race.releaseFirst=resolve})}return {data:[],error:null}}}},upsert:async(rows)=>{window.__race.uploads.push({user:window.__race.currentUser,rows});return {error:null}},insert:async(row)=>{window.__race.inserts.push({user:window.__race.currentUser,row});return {error:null}}}}})};
 });
 await racePage.route("https://**/*",r=>r.abort());
-await racePage.goto(pathToFileURL(path.resolve("app-v2.html")).href,{waitUntil:"domcontentloaded"});
+await racePage.goto(localURL("app-v2.html"),{waitUntil:"domcontentloaded"});
 await racePage.locator("#cloudEmail").fill("first@example.com");
 await racePage.locator("#cloudPassword").fill("not-a-real-password");
 await racePage.locator("#cloudSignIn").click();
@@ -239,7 +263,7 @@ assert(raceErrors.length===0,"Account-switch race browser errors: "+raceErrors.j
 await racePage.close();
 
 // Android Health Connect source labels and cloud reconciliation.
-const androidHealthPage=await browser.newPage({viewport:{width:390,height:844}});
+const androidHealthPage=await newPage();
 const androidHealthErrors=[];androidHealthPage.on("pageerror",e=>androidHealthErrors.push(e.message));
 await androidHealthPage.addInitScript(()=>{
  const d=new Date(),today=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -256,7 +280,7 @@ await androidHealthPage.addInitScript(()=>{
  ]:[],error:null})}},upsert:async(rows)=>{window.__hcMock.uploaded.push(...rows);return {error:null}},insert:async()=>({error:null})}}})};
 });
 await androidHealthPage.route("https://**/*",r=>r.abort());
-await androidHealthPage.goto(pathToFileURL(path.resolve("app-v2.html")).href,{waitUntil:"domcontentloaded"});
+await androidHealthPage.goto(localURL("app-v2.html"),{waitUntil:"domcontentloaded"});
 await androidHealthPage.locator("#cloudEmail").fill("android@example.com");
 await androidHealthPage.locator("#cloudPassword").fill("not-a-real-password");
 await androidHealthPage.locator("#cloudSignIn").click();
@@ -278,7 +302,7 @@ assert(storage.dailyLogs==="preserve-existing-records-fixture","Existing Mission
 assert(storage.auth==="preserve-auth-session-fixture","Existing browser auth session was changed or removed");
 assert(storage.session==="preserve-session-fixture","Existing sessionStorage was cleared");
 // Exercise GATIVX v2 GPS filtering with deterministic browser location fixes.
-const v2=await browser.newPage({viewport:{width:390,height:844}});
+const v2=await newPage();
 const v2Errors=[];v2.on("pageerror",e=>v2Errors.push(e.message));
 await v2.addInitScript(()=>{
  let emit;
@@ -301,7 +325,7 @@ await v2.addInitScript(()=>{
  })};
 });
 await v2.route("https://**/*",r=>r.abort());
-await v2.goto(pathToFileURL(path.resolve("app-v2.html")).href,{waitUntil:"domcontentloaded"});
+await v2.goto(localURL("app-v2.html"),{waitUntil:"domcontentloaded"});
 await v2.locator('[data-panel="walk"]').click();
 await v2.locator("#gpsStart").click();
 const baseTime=Date.now();
@@ -329,7 +353,7 @@ console.log("PASS: existing Mission-75 records and auth/session storage are pres
 console.log("PASS: mission, metrics and all five navigation tabs render without browser errors");
 
 // The ring is a completed-walk-minutes metric, never a fabricated Heart Points value.
-const ringPage=await browser.newPage({viewport:{width:390,height:844}});
+const ringPage=await newPage();
 const ringErrors=[];ringPage.on("pageerror",e=>ringErrors.push(e.message));
 await ringPage.addInitScript(()=>{
  const d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -337,7 +361,7 @@ await ringPage.addInitScript(()=>{
  localStorage.setItem("gativx.v2.fresh.state",JSON.stringify({version:2,goal:null,entries:{},walks:[{id:"walk-ring-fixture",date:day,distance:2.1,points:[{lat:12.97,lon:77.59,time:Date.parse(start)},{lat:12.971,lon:77.59,time:Date.parse(end)}],startedAt:start,finishedAt:end,durationSeconds:1800,createdAt:end}]}));
 });
 await ringPage.route("https://**/*",r=>r.abort());
-await ringPage.goto(pathToFileURL(path.resolve("app-v2.html")).href,{waitUntil:"domcontentloaded"});
+await ringPage.goto(localURL("app-v2.html"),{waitUntil:"domcontentloaded"});
 assert((await ringPage.locator("#ringHeartPoints").textContent()).trim()==="30","Completed 30-minute walk did not populate the third progress ring");
 assert((await ringPage.locator("#ringHeartPointsNote").textContent()).includes("0 min to 30 min walk target"),"Walk-minutes target/progress text is incorrect");
 assert((await ringPage.locator("#walkSaveStatus").textContent()).includes("1 WALKS SAVED"),"Walk history status does not reflect the saved local walk");
@@ -345,7 +369,7 @@ assert(ringErrors.length===0,"Ring dashboard browser errors: "+ringErrors.join("
 await ringPage.close();
 
 // A journaled completion must be replayed after a reload without duplicating it.
-const recoveryPage=await browser.newPage({viewport:{width:390,height:844}});
+const recoveryPage=await newPage();
 const recoveryErrors=[];recoveryPage.on("pageerror",e=>recoveryErrors.push(e.message));
 await recoveryPage.addInitScript(()=>{
  const d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -354,7 +378,7 @@ await recoveryPage.addInitScript(()=>{
  localStorage.setItem("gativx.v2.walk-recovery.v1",JSON.stringify([{walk,entry:{distance:0.42}}]));
 });
 await recoveryPage.route("https://**/*",r=>r.abort());
-await recoveryPage.goto(pathToFileURL(path.resolve("app-v2.html")).href,{waitUntil:"domcontentloaded"});
+await recoveryPage.goto(localURL("app-v2.html"),{waitUntil:"domcontentloaded"});
 const replay=await recoveryPage.evaluate(()=>({state:JSON.parse(localStorage.getItem("gativx.v2.fresh.state")||"null"),journal:JSON.parse(localStorage.getItem("gativx.v2.walk-recovery.v1")||"[]")}));
 assert(replay.state?.walks?.filter(w=>w.id==="walk-recovery-fixture").length===1,"Pending completed walk was not restored exactly once");
 assert(replay.state?.entries?.[new Date().getFullYear()+"-"+String(new Date().getMonth()+1).padStart(2,"0")+"-"+String(new Date().getDate()).padStart(2,"0")]?.distance===0.42,"Recovered walk did not restore its daily distance");
@@ -364,3 +388,4 @@ await recoveryPage.close();
 console.log("PASS: premium dashboard rings, live status and journal replay");
 
 await browser.close();
+await new Promise(resolve=>server.close(resolve));
