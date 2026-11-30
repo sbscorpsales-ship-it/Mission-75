@@ -1740,13 +1740,23 @@ struct ContentView: View {
             ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    HStack(spacing: 10) {
-                        Image(systemName: "figure.walk").font(.system(size: 32, weight: .black)).foregroundStyle(neon)
-                        VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .center, spacing: 12) {
+                        Image("GATIVXLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 62, height: 62)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .accessibilityLabel("GATIVX original logo")
+                            .accessibilityIdentifier("gativx-welcome-logo")
+                        VStack(alignment: .leading, spacing: 3) {
                             Text("GATIVX").font(.system(size: 30, weight: .black, design: .rounded))
                                 .accessibilityIdentifier("gativx-welcome-heading")
                                 .id("gativx-welcome-top")
                             Text("FROM GOALS TO XCELLENCE").font(.caption2.weight(.heavy)).tracking(1.1)
+                            Text("A PARAM IT SOLUTIONS INITIATIVE")
+                                .font(.system(size: 8, weight: .bold))
+                                .tracking(0.8)
+                                .foregroundStyle(.white.opacity(0.82))
                         }
                     }.padding(.top, 42)
                     Spacer(minLength: 20)

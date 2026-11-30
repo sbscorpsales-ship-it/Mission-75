@@ -34,6 +34,10 @@ final class GATIVXDashboardUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["CREATE YOUR GATIVX ACCOUNT"].waitForExistence(timeout: 10),
                       "First launch must show registration/sign-in before the member dashboard.")
+        XCTAssertTrue(app.images["gativx-welcome-logo"].exists,
+                      "First launch must display the original GATIVX logo.")
+        XCTAssertTrue(app.staticTexts["A PARAM IT SOLUTIONS INITIATIVE"].exists,
+                      "First launch must carry Param IT Solutions branding.")
         XCTAssertTrue(app.textFields["gativx-email-field"].exists)
         XCTAssertTrue(app.textFields["gativx-mobile-field"].exists)
         XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists)
