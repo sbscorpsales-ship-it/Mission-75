@@ -535,6 +535,12 @@ struct ContentView: View {
     @State private var guruProfileStatus = ""
 
     private func loadGuruProfile(for accountID: String?) {
+        guard !cloud.isSignedIn || accountID != nil else {
+            guruProfile = GATIVXGuruProfile()
+            canImportLegacyGuruProfile = false
+            guruProfileStatus = "GATIVX could not verify this account's identity. Guru data remains hidden until the account can be verified."
+            return
+        }
         do {
             let profile = try guruProfileStore.load(for: accountID)
             guruProfile = profile
@@ -547,6 +553,10 @@ struct ContentView: View {
     }
 
     private func saveGuruProfile(_ profile: GATIVXGuruProfile) {
+        guard !cloud.isSignedIn || cloud.authenticatedUserID != nil else {
+            guruProfileStatus = "Guru data was not saved because the signed-in account identity could not be verified."
+            return
+        }
         do {
             try guruProfileStore.save(profile, for: cloud.authenticatedUserID)
             if !profile.isEmpty { canImportLegacyGuruProfile = false }
@@ -557,7 +567,7 @@ struct ContentView: View {
     }
 
     private func importLegacyGuruProfile() {
-        guard let accountID = cloud.authenticatedUserID else { return }
+        guard cloud.isSignedIn, let accountID = cloud.authenticatedUserID else { return }
         do {
             guard let imported = try guruProfileStore.importLegacyProfile(for: accountID) else {
                 canImportLegacyGuruProfile = false
