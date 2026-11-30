@@ -398,11 +398,13 @@ struct ContentView: View {
         let recordID = routeRecorder.activitySessionID ?? activeSessionID ?? UUID()
         activeSessionID = recordID
         sessionStatus = "Finishing activity and saving your route…"
-        let finishedAt = recoveredFinishAt ?? Date()
         let activity = selectedActivity
         pedometer.stopUpdates()
         routeRecorder.stop()
         let routePoints = routeRecorder.points
+        let finishedAt = isRecoveredSession
+            ? (routeRecorder.recoveredFinishAt ?? recoveredFinishAt ?? start)
+            : Date()
         // Keep route persistence independent of the optional pedometer result.
         let saveRecord: (Int?, Double?) -> Void = { queriedSteps, queriedDistance in
             DispatchQueue.main.async {
