@@ -726,6 +726,7 @@ struct ContentView: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Today's steps")
         .accessibilityValue(displayedDailySteps.map { "\($0) of \(max(dailyStepGoal, 1))" } ?? "No reading")
+        .accessibilityIdentifier("gativx-ring-steps")
     }
 
     private var dashboardIsNight: Bool {
