@@ -330,6 +330,23 @@ final class GPSRouteRecorder: NSObject, ObservableObject {
         }
     }
 
+    /// Stop collecting location when the authenticated member changes. The
+    /// draft keeps its original owner so only that member (or the guest context
+    /// for an unowned draft) can resume or save it later.
+    func pauseForAccountChange() {
+        guard activeStartedAt != nil else { return }
+        manager.stopUpdatingLocation()
+        manager.allowsBackgroundLocationUpdates = false
+        manager.showsBackgroundLocationIndicator = false
+        isRecording = false
+        pendingStartAfterAuthorization = false
+        recoveredStartedAt = activeStartedAt
+        recoveredActivity = activeActivity
+        if persistDraft() {
+            status = "Activity paused because the account changed. Sign in to the original account to resume or save it."
+        }
+    }
+
     func clearDraft() {
         userDefaults.removeObject(forKey: draftKey)
         if let url = draftURL { try? fileManager.removeItem(at: url) }

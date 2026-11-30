@@ -117,6 +117,15 @@ struct ContentView: View {
         }
     }
 
+    private var canAccessCurrentRouteDraft: Bool {
+        guard routeRecorder.activitySessionID != nil else { return true }
+        return ActivitySessionOwnership.canAccessDraft(
+            ownerID: routeRecorder.activityOwnerID,
+            isSignedIn: cloud.isSignedIn,
+            authenticatedUserID: cloud.authenticatedUserID
+        )
+    }
+
     private var visibleActivityHistory: [ActivitySessionRecord] {
         if cloud.isSignedIn {
             guard let ownerID = cloud.authenticatedUserID else { return [] }
@@ -1138,81 +1147,93 @@ struct ContentView: View {
                 Text("Activity").font(.largeTitle.weight(.bold))
                 Text("Record your movement. Your route and activity are saved locally before any cloud or Apple Health export.")
                     .font(.subheadline).foregroundStyle(.secondary)
-                VStack(alignment: .leading, spacing: 13) {
-                    Text("ACTIVITY TRACKER").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    Picker("Activity", selection: $selectedActivity) {
-                        ForEach(["Walking", "Running", "Hiking", "Other"], id: \.self) { Text($0) }
-                    }.pickerStyle(.segmented)
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(sessionSteps?.formatted() ?? "—").font(.system(size: 36, weight: .bold, design: .rounded))
-                        Text("session steps").font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    Text("GPS distance · " + String(format: "%.2f", routeRecorder.routeDistanceMeters / 1000) + " km")
-                        .font(.subheadline.weight(.semibold))
-                    if showLiveRouteMap || routeRecorder.isRecording || !routeRecorder.points.isEmpty {
-                        liveRouteMap
-                    } else {
-                        Button {
-                            showLiveRouteMap = true
-                        } label: {
-                            Label("Show live GPS map", systemImage: "map")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
+                if canAccessCurrentRouteDraft {
+                    VStack(alignment: .leading, spacing: 13) {
+                        Text("ACTIVITY TRACKER").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                        Picker("Activity", selection: $selectedActivity) {
+                            ForEach(["Walking", "Running", "Hiking", "Other"], id: \.self) { Text($0) }
+                        }.pickerStyle(.segmented)
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(sessionSteps?.formatted() ?? "—").font(.system(size: 36, weight: .bold, design: .rounded))
+                            Text("session steps").font(.subheadline).foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.bordered)
-                        .tint(neon)
-                        .accessibilityIdentifier("gativx-show-live-route-map")
-                    }
-                    Text(routeRecorder.hasUnreadableDraft ? routeRecorder.status : sessionStatus).font(.caption).foregroundStyle(.secondary)
-                    if routeRecorder.isRecording { Label("Live route recording", systemImage: "record.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green) }
-                    if routeRecorder.authorization == .authorizedWhenInUse {
-                        Button("Enable background GPS (Always location)") { routeRecorder.requestBackgroundLocationAccess() }.font(.caption)
-                    }
-                    if sessionStarted == nil {
-                        if routeRecorder.hasUnreadableDraft {
-                            Text("The original GPS draft is preserved. New walks are disabled until this draft can be recovered.")
-                                .font(.caption).foregroundStyle(.orange)
-                        } else if let recoveredStart = routeRecorder.recoveredStartedAt {
-                            Text("Recovered activity from \(recoveredStart.formatted(date: .abbreviated, time: .shortened)).")
-                                .font(.caption).foregroundStyle(.orange)
-                            Button("Resume recovered activity") {
-                                selectedActivity = routeRecorder.recoveredActivity ?? "Walking"
-                                sessionStarted = recoveredStart
-                                sessionSteps = nil
-                                routeRecorder.resumeRecovered()
-                                activeSessionID = routeRecorder.activitySessionID
-                                pedometer.startUpdates(from: recoveredStart) { data, error in
-                                    DispatchQueue.main.async {
-                                        if let error {
-                                            self.sessionStatus = "Recovered GPS route is retained. Pedometer issue: \(error.localizedDescription)"
-                                        } else {
-                                            self.sessionSteps = data?.numberOfSteps.intValue
+                        Text("GPS distance · " + String(format: "%.2f", routeRecorder.routeDistanceMeters / 1000) + " km")
+                            .font(.subheadline.weight(.semibold))
+                        if showLiveRouteMap || routeRecorder.isRecording || !routeRecorder.points.isEmpty {
+                            liveRouteMap
+                        } else {
+                            Button {
+                                showLiveRouteMap = true
+                            } label: {
+                                Label("Show live GPS map", systemImage: "map")
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(neon)
+                            .accessibilityIdentifier("gativx-show-live-route-map")
+                        }
+                        Text(routeRecorder.hasUnreadableDraft ? routeRecorder.status : sessionStatus).font(.caption).foregroundStyle(.secondary)
+                        if routeRecorder.isRecording { Label("Live route recording", systemImage: "record.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green) }
+                        if routeRecorder.authorization == .authorizedWhenInUse {
+                            Button("Enable background GPS (Always location)") { routeRecorder.requestBackgroundLocationAccess() }.font(.caption)
+                        }
+                        if sessionStarted == nil {
+                            if routeRecorder.hasUnreadableDraft {
+                                Text("The original GPS draft is preserved. New walks are disabled until this draft can be recovered.")
+                                    .font(.caption).foregroundStyle(.orange)
+                            } else if let recoveredStart = routeRecorder.recoveredStartedAt {
+                                Text("Recovered activity from \(recoveredStart.formatted(date: .abbreviated, time: .shortened)).")
+                                    .font(.caption).foregroundStyle(.orange)
+                                Button("Resume recovered activity") {
+                                    selectedActivity = routeRecorder.recoveredActivity ?? "Walking"
+                                    sessionStarted = recoveredStart
+                                    sessionSteps = nil
+                                    routeRecorder.resumeRecovered()
+                                    activeSessionID = routeRecorder.activitySessionID
+                                    pedometer.startUpdates(from: recoveredStart) { data, error in
+                                        DispatchQueue.main.async {
+                                            if let error {
+                                                self.sessionStatus = "Recovered GPS route is retained. Pedometer issue: \(error.localizedDescription)"
+                                            } else {
+                                                self.sessionSteps = data?.numberOfSteps.intValue
+                                            }
                                         }
                                     }
-                                }
-                                sessionStatus = routeRecorder.status
-                            }.buttonStyle(.bordered)
-                            Button("Save recovered route now") {
-                                selectedActivity = routeRecorder.recoveredActivity ?? "Walking"
-                                sessionStarted = recoveredStart
-                                activeSessionID = routeRecorder.activitySessionID
-                                sessionSteps = nil
-                                finishActivitySession()
-                            }.buttonStyle(.bordered)
+                                    sessionStatus = routeRecorder.status
+                                }.buttonStyle(.bordered)
+                                Button("Save recovered route now") {
+                                    selectedActivity = routeRecorder.recoveredActivity ?? "Walking"
+                                    sessionStarted = recoveredStart
+                                    activeSessionID = routeRecorder.activitySessionID
+                                    sessionSteps = nil
+                                    finishActivitySession()
+                                }.buttonStyle(.bordered)
+                            } else {
+                                Button { startActivitySession() } label: {
+                                    Label("Start \(selectedActivity == "Walking" ? "Walk" : selectedActivity)", systemImage: "figure.walk")
+                                        .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 14)
+                                }.buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
+                            }
                         } else {
-                            Button { startActivitySession() } label: {
-                                Label("Start \(selectedActivity == "Walking" ? "Walk" : selectedActivity)", systemImage: "figure.walk")
-                                    .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 14)
-                            }.buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
+                            Button(isFinishingSession ? "Saving activity…" : "Finish & save activity", role: .destructive) { finishActivitySession() }
+                                .buttonStyle(.borderedProminent).disabled(isFinishingSession)
                         }
-                    } else {
-                        Button(isFinishingSession ? "Saving activity…" : "Finish & save activity", role: .destructive) { finishActivitySession() }
-                            .buttonStyle(.borderedProminent).disabled(isFinishingSession)
+                        Text("GPS route recording is separate from step counting. Keep location permission enabled for route tracking.")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }.padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("ACTIVITY PAUSED FOR ANOTHER ACCOUNT", systemImage: "lock.fill")
+                            .font(.caption.weight(.heavy)).foregroundStyle(.secondary)
+                        Text("This unfinished activity belongs to a different GATIVX account.")
+                            .font(.headline)
+                        Text("Sign in to the account that started it to resume or save it. The original route remains on this iPhone and is hidden from the current account.")
+                            .font(.subheadline).foregroundStyle(.secondary)
                     }
-                    Text("GPS route recording is separate from step counting. Keep location permission enabled for route tracking.")
-                        .font(.caption2).foregroundStyle(.secondary)
-                }.padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+                    .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+                }
                 HStack {
                     Text("RECENT ACTIVITIES").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     Spacer()
@@ -1899,6 +1920,21 @@ struct ContentView: View {
             }
         }
         .onChange(of: cloud.authenticatedUserID) { _, accountID in
+            // A GPS draft belongs to the account that started it. Pause location
+            // collection before another account can enter the activity screen.
+            if routeRecorder.activitySessionID != nil && routeRecorder.activityOwnerID != accountID {
+                routeRecorder.pauseForAccountChange()
+                pedometer.stopUpdates()
+                sessionStarted = nil
+                activeSessionID = nil
+                sessionSteps = nil
+                sessionMotionDistanceMeters = nil
+                isFinishingSession = false
+                sessionStatus = "Unfinished activity paused because the account changed. Sign in to the original account to resume or save it."
+            } else if let recoveredStart = routeRecorder.recoveredStartedAt,
+                      routeRecorder.activityOwnerID == accountID {
+                sessionStatus = "Unfinished activity recovered from \(recoveredStart.formatted(date: .abbreviated, time: .shortened))."
+            }
             // Load a distinct local Guru profile whenever the signed-in member changes.
             loadGuruProfile(for: accountID)
         }

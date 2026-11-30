@@ -59,6 +59,36 @@ final class GATIVXActivitySessionTests: XCTestCase {
         XCTAssertNil(decoded.ownerID)
     }
 
+    func testRouteDraftAccessIsRestrictedToTheRecordingAccount() {
+        XCTAssertTrue(ActivitySessionOwnership.canAccessDraft(
+            ownerID: "account-A", isSignedIn: true, authenticatedUserID: "account-A"
+        ))
+        XCTAssertFalse(ActivitySessionOwnership.canAccessDraft(
+            ownerID: "account-A", isSignedIn: true, authenticatedUserID: "account-B"
+        ))
+        XCTAssertFalse(ActivitySessionOwnership.canAccessDraft(
+            ownerID: "account-A", isSignedIn: false, authenticatedUserID: nil
+        ))
+    }
+
+    func testGuestRouteDraftIsNotAutomaticallyAssignedToASignedInAccount() {
+        XCTAssertTrue(ActivitySessionOwnership.canAccessDraft(
+            ownerID: nil, isSignedIn: false, authenticatedUserID: nil
+        ))
+        XCTAssertFalse(ActivitySessionOwnership.canAccessDraft(
+            ownerID: nil, isSignedIn: true, authenticatedUserID: "account-A"
+        ))
+    }
+
+    func testSignedInAccountWithoutVerifiedIdentityCannotAccessRouteDraft() {
+        XCTAssertFalse(ActivitySessionOwnership.canAccessDraft(
+            ownerID: "account-A", isSignedIn: true, authenticatedUserID: nil
+        ))
+        XCTAssertFalse(ActivitySessionOwnership.canAccessDraft(
+            ownerID: nil, isSignedIn: true, authenticatedUserID: nil
+        ))
+    }
+
     func testMetadataOnlyImportedSessionIsNotCloudSyncEligible() {
         let metadataOnly = activityRecord(steps: nil)
         let withMeasuredSteps = activityRecord(steps: 12)
