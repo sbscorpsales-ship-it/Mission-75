@@ -567,8 +567,7 @@ struct ContentView: View {
     }
 
     private var stepProgress: Double {
-        guard let steps = displayedDailySteps else { return 0 }
-        return min(Double(steps) / Double(max(dailyStepGoal, 1)), 1)
+        GATIVXRingProgress.fraction(value: displayedDailySteps, goal: dailyStepGoal)
     }
 
     @AppStorage("gativx.appearance") private var appearanceMode = "system"
@@ -720,7 +719,7 @@ struct ContentView: View {
                 Image(systemName: "figure.walk").font(.title2).foregroundStyle(neon)
                 Text(displayedDailySteps?.formatted() ?? "—").font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit().minimumScaleFactor(0.7).lineLimit(1)
                 Text("OF \(max(dailyStepGoal, 1).formatted()) STEPS").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
-                Text(displayedDailySteps.map { "\(Int(min(Double($0) / Double(max(dailyStepGoal, 1)), 1) * 100))% complete" } ?? "Waiting for data").font(.caption).foregroundStyle(.secondary)
+                Text(displayedDailySteps.map { "\(Int(GATIVXRingProgress.fraction(value: $0, goal: dailyStepGoal) * 100))% complete" } ?? "Waiting for data").font(.caption).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
@@ -1701,7 +1700,7 @@ struct ContentView: View {
             HStack(spacing: 12) {
                 ZStack {
                     Circle().stroke(tint.opacity(0.16), lineWidth: 9)
-                    Circle().trim(from: 0, to: min(Double(value ?? 0) / Double(max(goal, 1)), 1))
+                    Circle().trim(from: 0, to: GATIVXRingProgress.fraction(value: value, goal: goal))
                         .stroke(tint, style: StrokeStyle(lineWidth: 9, lineCap: .round)).rotationEffect(.degrees(-90))
                     Image(systemName: symbol).font(.title3.weight(.bold)).foregroundStyle(tint)
                 }.frame(width: 58, height: 58)
@@ -1711,7 +1710,7 @@ struct ContentView: View {
                         Text(unit).font(.caption).foregroundStyle(.secondary)
                     }
                     Text("Goal: \(goal) \(unit)").font(.caption2).foregroundStyle(.secondary)
-                    Text(value == nil ? "Waiting for measured data" : "\(Int(min(Double(value ?? 0) / Double(max(goal, 1)), 1) * 100))% of goal")
+                    Text(value == nil ? "Waiting for measured data" : "\(Int(GATIVXRingProgress.fraction(value: value, goal: goal) * 100))% of goal")
                         .font(.caption2.weight(.semibold)).foregroundStyle(tint)
                 }
             }
