@@ -22,6 +22,7 @@ struct ContentView: View {
     @State private var password = ""
     @State private var isCreatingAccount = true
     @AppStorage("gativx.motion.dailyTrackingEnabled") private var motionMonitoringEnabled = false
+    @AppStorage("gativx.motion.dailyTrackingAccountID") private var motionTrackingAccountID = ""
     @State private var pedometer = CMPedometer()
     @State private var livePedometer = CMPedometer()
     @State private var selectedActivity = "Walking"
@@ -54,6 +55,15 @@ struct ContentView: View {
             motionStatus = "Daily iPhone step tracking is off. Enable Motion & Fitness in Profile to show live steps."
             return
         }
+        guard motionTrackingMatchesCurrentContext else {
+            motionMonitoringEnabled = false
+            motionTrackingAccountID = ""
+            livePedometer.stopUpdates()
+            liveMotionSteps = nil
+            liveMotionDistanceMeters = nil
+            motionStatus = "Daily iPhone step tracking was paused because the GATIVX account changed. Enable it again for this account."
+            return
+        }
         guard CMPedometer.isStepCountingAvailable() else {
             motionStatus = "This iPhone does not report step counting through Core Motion."
             return
@@ -70,6 +80,7 @@ struct ContentView: View {
         livePedometer.stopUpdates()
         livePedometer.startUpdates(from: start) { data, error in
             DispatchQueue.main.async {
+                guard self.motionMonitoringEnabled, self.motionTrackingMatchesCurrentContext else { return }
                 if let error {
                     self.motionStatus = "iPhone pedometer error: " + error.localizedDescription
                     return
@@ -86,8 +97,13 @@ struct ContentView: View {
                 let now = Date()
                 let enoughTime = self.lastMotionCloudSyncAt.map { now.timeIntervalSince($0) >= 60 } ?? true
                 let meaningfulChange = self.lastMotionCloudSteps < 0 || steps - self.lastMotionCloudSteps >= 100
-                if self.cloud.isSignedIn && (enoughTime || meaningfulChange) {
+                if self.cloud.isSignedIn,
+                   let ownerID = self.cloud.authenticatedUserID,
+                   self.motionTrackingAccountID == ownerID,
+                   (enoughTime || meaningfulChange) {
                     Task {
+                        guard self.cloud.authenticatedUserID == ownerID,
+                              self.motionTrackingMatchesCurrentContext else { return }
                         let synced = await self.cloud.syncMotionDailySteps(date: now, steps: steps, distanceMeters: distance)
                         if synced {
                             self.lastMotionCloudSyncAt = now
@@ -106,15 +122,35 @@ struct ContentView: View {
     }
     private func updateMotionMonitoringPreference(_ enabled: Bool) {
         if enabled {
+            if cloud.isSignedIn {
+                guard let accountID = cloud.authenticatedUserID else {
+                    motionMonitoringEnabled = false
+                    motionTrackingAccountID = ""
+                    motionStatus = "Motion tracking was not enabled because the signed-in account could not be verified."
+                    return
+                }
+                motionTrackingAccountID = accountID
+            } else {
+                motionTrackingAccountID = ""
+            }
             motionMonitoringEnabled = true
             startLiveMotionMonitor()
         } else {
             motionMonitoringEnabled = false
+            motionTrackingAccountID = ""
             livePedometer.stopUpdates()
             liveMotionSteps = nil
             liveMotionDistanceMeters = nil
             motionStatus = "Daily iPhone step tracking is off. Your saved activities are unchanged."
         }
+    }
+
+    private var motionTrackingMatchesCurrentContext: Bool {
+        GATIVXAccountBinding.matches(
+            storedAccountID: motionTrackingAccountID.isEmpty ? nil : motionTrackingAccountID,
+            currentAccountID: cloud.authenticatedUserID,
+            isSignedIn: cloud.isSignedIn || cloud.authenticatedUserID != nil
+        )
     }
 
     private var canAccessCurrentRouteDraft: Bool {
@@ -319,10 +355,16 @@ struct ContentView: View {
     }
 
     private func syncCurrentMotionSnapshotToCloud() {
-        guard cloud.isSignedIn, let steps = liveMotionSteps else { return }
+        guard cloud.isSignedIn,
+              let ownerID = cloud.authenticatedUserID,
+              motionTrackingMatchesCurrentContext,
+              motionTrackingAccountID == ownerID,
+              let steps = liveMotionSteps else { return }
         let snapshotDate = Date()
         let distance = liveMotionDistanceMeters
         Task {
+            guard cloud.authenticatedUserID == ownerID,
+                  motionTrackingMatchesCurrentContext else { return }
             let synced = await cloud.syncMotionDailySteps(
                 date: snapshotDate,
                 steps: steps,
@@ -474,6 +516,7 @@ struct ContentView: View {
                     self.syncSavedActivitySessions()
                     self.health.saveActivityWorkout(
                         id: record.id,
+                        ownerID: record.ownerID,
                         activity: record.activity,
                         startedAt: record.startedAt,
                         finishedAt: record.finishedAt,
@@ -1546,8 +1589,7 @@ struct ContentView: View {
             Section("Motion & Fitness") {
                 Toggle("Daily iPhone step tracking", isOn: $motionMonitoringEnabled)
                     .onChange(of: motionMonitoringEnabled) { _, enabled in
-                        if enabled { startLiveMotionMonitor() }
-                        else { updateMotionMonitoringPreference(false) }
+                        updateMotionMonitoringPreference(enabled)
                     }
                 Text(motionStatus).font(.caption).foregroundStyle(.secondary)
                 Text("GATIVX requests Motion & Fitness access only when you enable daily step tracking or start a walk.")
@@ -1574,18 +1616,23 @@ struct ContentView: View {
                 }
             }
             Section("Apple Health") {
-                Label(health.hasRequestedAccess ? "Connection requested" : "Not connected", systemImage: "heart.text.square")
+                Label(health.isActiveForCurrentAccount ? "Connected for this account" : "Not connected for this account", systemImage: "heart.text.square")
                 Text(health.statusMessage).font(.caption).foregroundStyle(.secondary)
                 if !health.isWorkoutOutboxReadable {
                     Text("Apple Health workout export queue unreadable. Pending export count is unknown; local activity history remains saved.")
                         .font(.caption).foregroundStyle(.red)
                 } else if health.pendingWorkoutExportCount > 0 {
-                    Text("\(health.pendingWorkoutExportCount) workout export(s) waiting for Apple Health retry.")
+                    Text("\(health.pendingWorkoutExportCount) workout export(s) waiting for this account's Apple Health retry.")
                         .font(.caption).foregroundStyle(.orange)
                     Button("Retry Apple Health exports") { health.retryPendingWorkoutExports() }
                 }
-                if !health.hasRequestedAccess {
-                    Button("Connect Apple Health") { health.requestReadAccessAndStart() }.disabled(!health.isAvailable || health.isRefreshing)
+                if !health.isActiveForCurrentAccount {
+                    Button("Connect Apple Health for this account") {
+                        health.requestReadAccessAndStart(
+                            for: cloud.isSignedIn ? cloud.authenticatedUserID : nil,
+                            isSignedIn: cloud.isSignedIn
+                        )
+                    }.disabled(!health.isAvailable || health.isRefreshing || (cloud.isSignedIn && cloud.authenticatedUserID == nil))
                 }
             }
             Section("Account") {
@@ -1778,11 +1825,18 @@ struct ContentView: View {
                             .padding(14).background(cardBackground.opacity(0.88), in: Capsule())
                     }.accessibilityIdentifier("gativx-continue-guest")
                     #endif
-                    Button { health.requestReadAccessAndStart() } label: {
+                    Button {
+                        health.requestReadAccessAndStart(
+                            for: cloud.isSignedIn ? cloud.authenticatedUserID : nil,
+                            isSignedIn: cloud.isSignedIn
+                        )
+                    } label: {
                         Label("Connect Apple Health", systemImage: "heart.text.square")
                             .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(12)
                     }.buttonStyle(.bordered).tint(neon)
                     .accessibilityIdentifier("gativx-connect-apple-health")
+                    Text("If you connect before signing in, HealthKit stays local. Connect again after sign-in to link it to your GATIVX account.")
+                        .font(.caption2).foregroundStyle(.secondary)
                     Button { updateMotionMonitoringPreference(true) } label: {
                         Label("Enable Motion & Fitness", systemImage: "figure.walk")
                             .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(12)
@@ -1894,14 +1948,31 @@ struct ContentView: View {
                 guruProfile.activeJourneyDurationDays = guruProfile.journeyDurationDays
             }
             health.onDailyTotal = { day, total in
-                guard cloud.isSignedIn else { return }
-                Task { await cloud.syncSteps(date: day, steps: total) }
+                guard cloud.isSignedIn,
+                      let ownerID = cloud.authenticatedUserID,
+                      health.isActiveForCurrentAccount else { return }
+                Task {
+                    guard cloud.isSignedIn,
+                          cloud.authenticatedUserID == ownerID,
+                          health.isActiveForCurrentAccount else { return }
+                    await cloud.syncSteps(date: day, steps: total)
+                }
             }
             health.onActiveEnergy = { day, total in
-                guard cloud.isSignedIn else { return }
-                Task { await cloud.syncActiveEnergy(date: day, kilocalories: total) }
+                guard cloud.isSignedIn,
+                      let ownerID = cloud.authenticatedUserID,
+                      health.isActiveForCurrentAccount else { return }
+                Task {
+                    guard cloud.isSignedIn,
+                          cloud.authenticatedUserID == ownerID,
+                          health.isActiveForCurrentAccount else { return }
+                    await cloud.syncActiveEnergy(date: day, kilocalories: total)
+                }
             }
-            health.resumeIfPreviouslyConnected()
+            health.resumeIfPreviouslyConnected(
+                for: cloud.isSignedIn ? cloud.authenticatedUserID : nil,
+                isSignedIn: cloud.isSignedIn
+            )
             health.retryPendingWorkoutExports()
             health.refreshOnForeground()
             if motionMonitoringEnabled { startLiveMotionMonitor() }
@@ -1935,6 +2006,10 @@ struct ContentView: View {
                       routeRecorder.activityOwnerID == accountID {
                 sessionStatus = "Unfinished activity recovered from \(recoveredStart.formatted(date: .abbreviated, time: .shortened))."
             }
+            health.resumeIfPreviouslyConnected(for: accountID, isSignedIn: accountID != nil)
+            if motionMonitoringEnabled && !motionTrackingMatchesCurrentContext {
+                updateMotionMonitoringPreference(false)
+            }
             // Load a distinct local Guru profile whenever the signed-in member changes.
             loadGuruProfile(for: accountID)
         }
@@ -1943,15 +2018,23 @@ struct ContentView: View {
         }
         .onChange(of: cloud.isSignedIn) { _, signedIn in
             localModeEntered = signedIn
+            health.resumeIfPreviouslyConnected(
+                for: signedIn ? cloud.authenticatedUserID : nil,
+                isSignedIn: signedIn
+            )
+            if motionMonitoringEnabled && !motionTrackingMatchesCurrentContext {
+                updateMotionMonitoringPreference(false)
+            }
             if signedIn {
-                health.onDailyTotal = { day, total in Task { await cloud.syncSteps(date: day, steps: total) } }
-                health.onActiveEnergy = { day, total in Task { await cloud.syncActiveEnergy(date: day, kilocalories: total) } }
                 Task {
                     await cloud.retryPendingHealthSyncs()
                     await cloud.retryPendingActivitySessions()
                 }
-                health.refreshRecentDays()
-                health.refreshTodayEnergy()
+                if health.isActiveForCurrentAccount {
+                    health.retryPendingWorkoutExports()
+                    health.refreshRecentDays()
+                    health.refreshTodayEnergy()
+                }
                 syncCurrentMotionSnapshotToCloud()
                 syncSavedActivitySessions()
             }

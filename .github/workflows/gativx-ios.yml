@@ -282,7 +282,7 @@ jobs:
           auth_handler = gps.split("func locationManagerDidChangeAuthorization", 1)[1].split("func locationManager(", 1)[0]
           workout_export = health.split("func saveActivityWorkout(", 1)[1].split("func disconnect()", 1)[0]
           duplicate_check = workout_export.find("if samples?.isEmpty == false")
-          first_workout_ack = workout_export.find("self.acknowledgeWorkout(id)")
+          first_workout_ack = workout_export.find("self.acknowledgeWorkout(pending)")
           finish_workout = workout_export.find("builder.finishWorkout")
           confirmed_save = workout_export.find("else if workout != nil")
           second_workout_ack = workout_export.find("self.acknowledgeWorkout(id)", first_workout_ack + 1)
@@ -346,9 +346,9 @@ jobs:
               "Apple Health workout export checks sync identifiers before duplicate writes": "HKMetadataKeySyncIdentifier" in health and "HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier" in health,
               "Apple Health workout export is durably queued before HealthKit work": "enqueueWorkout(pending)" in health and "workoutOutbox.enqueue(item)" in health and "workout-export-outbox.v1" in health_outbox,
               "Finish & Save verifies local history and enqueues HealthKit before clearing the recoverable GPS draft": all(term in finish_activity for term in ["try self.activityStore.save(history)", "let persistedHistory = try self.activityStore.load()", "self.health.saveActivityWorkout(", "self.routeRecorder.clearDraft()"]) and finish_activity.index("try self.activityStore.save(history)") < finish_activity.index("let persistedHistory = try self.activityStore.load()") < finish_activity.index("self.health.saveActivityWorkout(") < finish_activity.index("self.routeRecorder.clearDraft()") and "testCrashAfterHistoryWriteBeforeDraftClearRecoversSameSessionOnDisk" in activity_outbox_tests,
-              "Apple Health export queue is read-back verified": "verified.map(\\.id) == items.map(\\.id)" in health_outbox,
-              "Apple Health outbox enqueue is idempotent and reconciles richer measurements by stable workout ID": "if let index = items.firstIndex(where: { $0.id == item.id })" in health_outbox and "testEnqueueIsIdempotentByStableWorkoutID" in health_outbox_tests and "testEnqueueMergesRicherMeasurementsForTheSameWorkoutID" in health_outbox_tests,
-              "Apple Health outbox acknowledgement removes only confirmed workout": "func acknowledge(_ id: UUID)" in health_outbox and "testAcknowledgeRemovesOnlyTheConfirmedWorkout" in health_outbox_tests,
+              "Apple Health export queue is read-back verified": "verified == items" in health_outbox,
+              "Apple Health outbox enqueue is idempotent and reconciles richer measurements by stable workout ID": "if let index = items.firstIndex(where: { $0.id == item.id && $0.ownerID == item.ownerID })" in health_outbox and "testEnqueueIsIdempotentByStableWorkoutID" in health_outbox_tests and "testEnqueueMergesRicherMeasurementsForTheSameWorkoutID" in health_outbox_tests,
+              "Apple Health outbox acknowledgement removes only confirmed workout": "func acknowledge(_ id: UUID, ownerID: String?)" in health_outbox and "testAcknowledgeRemovesOnlyTheConfirmedWorkout" in health_outbox_tests,
               "Apple Health acknowledgement read-back failure preserves pending workout": "testAcknowledgeReportsVerificationFailureAndRetainsPendingWorkoutWhenQueueWriteCannotBeReadBack" in health_outbox_tests,
               "Apple Health export reports failure when queue acknowledgement cannot be verified": "Apple Health export acknowledgement could not be verified" in health and "Apple Health saved the workout, but the export queue could not be safely acknowledged" in workout_export and "completion(.failure(NSError(" in workout_export,
               "Corrupt Apple Health outbox is preserved and enqueue is blocked": "Original data was preserved" in health_outbox and "testCorruptOutboxIsPreservedAndCannotBeReplacedByEnqueue" in health_outbox_tests,
@@ -357,7 +357,7 @@ jobs:
               "Apple Health workout export retries are available on foreground": "retryPendingWorkoutExports()" in view,
               "HealthKit refresh clears stale today's value before querying": "self.todaySteps = nil" in health,
               "Daily distance, exercise and heart-rate refresh clears stale values before querying": "todayWalkingRunningDistanceKm = nil" in health and "todayExerciseMinutes = nil" in health and "todayAverageHeartRateBPM = nil" in health,
-              "Active-energy query requires explicit HealthKit connection": "guard UserDefaults.standard.bool(forKey: connectionRequestedKey), isAvailable else" in health,
+              "Active-energy query requires explicit HealthKit connection": "guard isActiveForCurrentAccount, isAvailable else" in health,
               "GPS route upload allows unknown steps without inventing zero": '"p_steps": steps.map { $0 as Any } ?? NSNull()' in cloud,
               "Sensor retry outbox is persisted on device": "HealthSyncOutboxStore()" in cloud and "userDefaults.set(data, forKey: key)" in sensor_outbox,
               "Sensor outbox writes are read-back verified": "saved == data" in sensor_outbox and "verified.count == items.count" in sensor_outbox and "verified.map(\\.revisionID)" in sensor_outbox,
@@ -399,6 +399,10 @@ jobs:
               "Activity history display is filtered by the authenticated account": "private var visibleActivityHistory" in view and "activityHistory.filter { $0.ownerID == ownerID }" in view and "ForEach(visibleActivityHistory.prefix(20))" in view,
               "Recovered GPS drafts retain a stable session ID and account owner": "activitySessionID = draft.sessionID ?? UUID()" in gps and "sessionID: sessionID" in gps and "ownerID: activityOwnerID" in gps and "ownerID: self.routeRecorder.activityOwnerID" in finish_activity,
               "Recovered GPS drafts are hidden from non-owning accounts": "ActivitySessionOwnership.canAccessDraft" in activity_model and "canAccessCurrentRouteDraft" in view and "routeRecorder.pauseForAccountChange()" in view and "func pauseForAccountChange()" in gps and "testRouteDraftAccessIsRestrictedToTheRecordingAccount" in activity_outbox_tests and "testGuestRouteDraftIsNotAutomaticallyAssignedToASignedInAccount" in activity_outbox_tests,
+              "HealthKit connection is bound to the current GATIVX account": "connectionAccountKey" in health and "GATIVXAccountBinding.matches" in health and "isActiveForCurrentAccount" in health and "resumeIfPreviouslyConnected(for: accountID, isSignedIn:" in view,
+              "HealthKit cloud callbacks recheck the account before syncing": "health.isActiveForCurrentAccount" in view and "cloud.authenticatedUserID == ownerID" in view,
+              "HealthKit workout outbox is isolated by recording account": "ownerID == connectedAccountID" in health and "ownerID: record.ownerID" in finish_activity and "testSameWorkoutUUIDRemainsIsolatedAcrossAccounts" in health_outbox_tests,
+              "Motion tracking preference is bound to the current GATIVX account": "motionTrackingAccountID" in view and "motionTrackingMatchesCurrentContext" in motion_monitor and "motionTrackingAccountID == ownerID" in view,
               "Native activity-session RPCs are reproducible with authenticated owner checks": all(token in activity_rpc_migration for token in ("create table if not exists public.activity_sessions", "auth.uid()", "sync_activity_session_steps", "sync_activity_session_route", "revoke all on function public.sync_activity_session_steps", "grant execute on function public.sync_activity_session_steps", "enable row level security", "with check ((select auth.uid()) = user_id)")),
               "Activity outbox retries on sign-in and foreground": "await cloud.retryPendingActivitySessions()" in view,
               "Unreadable activity outbox is preserved and not treated as empty": "Original data was preserved; pending count is unknown" in cloud and "return nil" in cloud.split("private func loadActivityOutbox()", 1)[1].split("private func saveActivityOutbox", 1)[0],
