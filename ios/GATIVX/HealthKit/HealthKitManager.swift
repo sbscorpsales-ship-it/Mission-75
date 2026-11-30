@@ -144,6 +144,7 @@ final class HealthKitManager: ObservableObject {
         refreshRecentDays()
         refreshTodayEnergy()
         refreshTodayMetrics()
+        retryPendingWorkoutExports()
     }
 
     func requestReadAccessAndStart(for accountID: String?, isSignedIn: Bool) {
