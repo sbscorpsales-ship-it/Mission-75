@@ -123,7 +123,7 @@ final class GATIVXActivitySessionTests: XCTestCase {
 
     @MainActor
     func testRecoveredGPSFinishTimeIsUnavailableWithoutRecordedPoints() throws {
-        let suiteName = "GATIVXGPSRecoveryWithoutPoints-\\(UUID().uuidString)"
+        let suiteName = "GATIVXGPSRecoveryWithoutPoints-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(suiteName, isDirectory: true)
