@@ -12,6 +12,53 @@ final class HealthKitWorkoutOutboxStoreTests: XCTestCase {
         XCTAssertEqual(try store.load().map(\.id), [workout.id])
     }
 
+    func testEnqueueMergesRicherMeasurementsForTheSameWorkoutID() throws {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let workoutID = UUID()
+        let original = PendingHealthWorkout(
+            id: workoutID,
+            activity: "Walking",
+            startedAt: start,
+            finishedAt: start.addingTimeInterval(600),
+            steps: nil,
+            distanceMeters: 100
+        )
+        let recovered = PendingHealthWorkout(
+            id: workoutID,
+            activity: "Running",
+            startedAt: start.addingTimeInterval(10),
+            finishedAt: start.addingTimeInterval(900),
+            steps: 250,
+            distanceMeters: 240
+        )
+
+        _ = try store.enqueue(original)
+        let reconciled = try store.enqueue(recovered)
+        XCTAssertEqual(reconciled.count, 1, "Recovery must not create a duplicate HealthKit export")
+        XCTAssertEqual(reconciled[0].id, workoutID)
+        XCTAssertEqual(reconciled[0].activity, "Walking")
+        XCTAssertEqual(reconciled[0].startedAt, start)
+        XCTAssertEqual(reconciled[0].finishedAt, start.addingTimeInterval(600))
+        XCTAssertEqual(reconciled[0].steps, 250)
+        XCTAssertEqual(reconciled[0].distanceMeters, 240)
+
+        let staleRetry = PendingHealthWorkout(
+            id: workoutID,
+            activity: "Walking",
+            startedAt: start,
+            finishedAt: start.addingTimeInterval(600),
+            steps: 180,
+            distanceMeters: 200
+        )
+        let retried = try store.enqueue(staleRetry)
+        XCTAssertEqual(retried.count, 1)
+        XCTAssertEqual(retried[0].steps, 250, "A stale retry must not overwrite a richer measured step count")
+        XCTAssertEqual(retried[0].distanceMeters, 240, "A stale retry must not overwrite a longer measured distance")
+    }
+
     func testAcknowledgeRemovesOnlyTheConfirmedWorkout() throws {
         let (store, defaults, suite) = makeStore()
         defer { defaults.removePersistentDomain(forName: suite) }
