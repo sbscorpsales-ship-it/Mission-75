@@ -268,6 +268,7 @@ jobs:
           sensor_outbox_tests = Path("ios/GATIVXTests/HealthSyncOutboxStoreTests.swift").read_text()
           cloud = Path("ios/GATIVX/Cloud/SupabaseRESTClient.swift").read_text()
           migration = Path("supabase/migrations/20261109113101_allow_gps_route_sync_without_step_count.sql").read_text()
+          activity_rpc_migration = Path("supabase/migrations/20261130120000_reconcile_native_activity_session_rpcs.sql").read_text()
           outbox = cloud.split("enum PendingHealthSyncKind", 1)[1] if "enum PendingHealthSyncKind" in cloud else ""
           activity_outbox = cloud.split("struct PendingActivitySession", 1)[1] if "struct PendingActivitySession" in cloud else ""
           activity_retry = cloud.split("func retryPendingActivitySessions()", 1)[1].split("func signIn", 1)[0] if "func retryPendingActivitySessions()" in cloud else ""
@@ -397,6 +398,8 @@ jobs:
               "Local activity backfill and cloud queue are scoped to the recording account": "let accountRecords = history.filter { $0.ownerID == ownerID }" in view and "guard record.ownerID == ownerID else" in cloud,
               "Activity history display is filtered by the authenticated account": "private var visibleActivityHistory" in view and "activityHistory.filter { $0.ownerID == ownerID }" in view and "ForEach(visibleActivityHistory.prefix(20))" in view,
               "Recovered GPS drafts retain a stable session ID and account owner": "activitySessionID = draft.sessionID ?? UUID()" in gps and "sessionID: sessionID" in gps and "ownerID: activityOwnerID" in gps and "ownerID: self.routeRecorder.activityOwnerID" in finish_activity,
+              "Recovered GPS drafts are hidden from non-owning accounts": "ActivitySessionOwnership.canAccessDraft" in activity_model and "canAccessCurrentRouteDraft" in view and "routeRecorder.pauseForAccountChange()" in view and "func pauseForAccountChange()" in gps and "testRouteDraftAccessIsRestrictedToTheRecordingAccount" in activity_outbox_tests and "testGuestRouteDraftIsNotAutomaticallyAssignedToASignedInAccount" in activity_outbox_tests,
+              "Native activity-session RPCs are reproducible with authenticated owner checks": all(token in activity_rpc_migration for token in ("create table if not exists public.activity_sessions", "auth.uid()", "sync_activity_session_steps", "sync_activity_session_route", "revoke all on function public.sync_activity_session_steps", "grant execute on function public.sync_activity_session_steps", "enable row level security", "with check ((select auth.uid()) = user_id)")),
               "Activity outbox retries on sign-in and foreground": "await cloud.retryPendingActivitySessions()" in view,
               "Unreadable activity outbox is preserved and not treated as empty": "Original data was preserved; pending count is unknown" in cloud and "return nil" in cloud.split("private func loadActivityOutbox()", 1)[1].split("private func saveActivityOutbox", 1)[0],
               "RunJeet daily totals are archived separately from Apple Health": "runJeetDailyStepsArchiveStore.merge" in view and "not merged into Apple Health" in view,
