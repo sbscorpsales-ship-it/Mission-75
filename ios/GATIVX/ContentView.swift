@@ -385,11 +385,20 @@ struct ContentView: View {
     }
     private func finishActivitySession() {
         guard !isFinishingSession, let start = sessionStarted else { return }
+        let isRecoveredSession = routeRecorder.recoveredStartedAt != nil
+        let recoveredFinishAt = isRecoveredSession ? routeRecorder.recoveredFinishAt : nil
+        guard !isRecoveredSession || recoveredFinishAt != nil else {
+            // A recovered session with no GPS timestamp has no trustworthy end
+            // time. Resume recording instead of inventing a duration at relaunch.
+            routeRecorder.resumeRecovered()
+            sessionStatus = "Recovered activity has no recorded GPS finish time yet. " + routeRecorder.status + " Keep the session open and finish after a location fix is recorded."
+            return
+        }
         isFinishingSession = true
         let recordID = routeRecorder.activitySessionID ?? activeSessionID ?? UUID()
         activeSessionID = recordID
         sessionStatus = "Finishing activity and saving your route…"
-        let finishedAt = Date()
+        let finishedAt = recoveredFinishAt ?? Date()
         let activity = selectedActivity
         pedometer.stopUpdates()
         routeRecorder.stop()
@@ -398,7 +407,7 @@ struct ContentView: View {
         let saveRecord: (Int?, Double?) -> Void = { queriedSteps, queriedDistance in
             DispatchQueue.main.async {
                 guard self.isFinishingSession, self.sessionStarted == start else { return }
-                let finalSteps = queriedSteps ?? self.sessionSteps
+                let finalSteps = queriedSteps ?? (isRecoveredSession ? nil : self.sessionSteps)
                 guard finalSteps != nil || !routePoints.isEmpty else {
                     // Do not discard an activity just because both sensors failed
                     // to return data. Keep the active session identity and durable
@@ -481,7 +490,7 @@ struct ContentView: View {
         }
         // Query the complete interval after stopping live updates so the final
         // motion samples are included even if the last callback was delayed.
-        if CMPedometer.isStepCountingAvailable() {
+        if CMPedometer.isStepCountingAvailable(), finishedAt > start {
             pedometer.queryPedometerData(from: start, to: finishedAt) { data, _ in
                 saveRecord(data?.numberOfSteps.intValue, data?.distance?.doubleValue)
             }
