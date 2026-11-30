@@ -225,6 +225,7 @@ final class HealthKitManager: ObservableObject {
         query.initialResultsHandler = { [weak self] _, collection, error in
             Task { @MainActor in
                 guard let self else { onComplete?(); return }
+                guard self.isActiveForCurrentAccount, self.accountGeneration == generation else { return }
                 defer {
                     guard self.accountGeneration == generation else { return }
                     self.isRefreshing = false
@@ -632,7 +633,6 @@ final class HealthKitManager: ObservableObject {
         observers.forEach { store.stop($0) }
         observers.removeAll()
         invalidateActiveQueries()
-        observers.removeAll()
         // Stop background delivery for every quantity registered by startObserving().
         // Disabling only steps and energy leaves three HealthKit delivery registrations
         // active after the member disconnects GATIVX.
