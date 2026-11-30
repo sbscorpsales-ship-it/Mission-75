@@ -280,7 +280,26 @@ assert(storage.session==="preserve-session-fixture","Existing sessionStorage was
 // Exercise GATIVX v2 GPS filtering with deterministic browser location fixes.
 const v2=await browser.newPage({viewport:{width:390,height:844}});
 const v2Errors=[];v2.on("pageerror",e=>v2Errors.push(e.message));
-await v2.addInitScript(()=>{let emit;const geo=navigator.geolocation;if(!geo)throw new Error("Browser geolocation API is unavailable in the smoke-test context");Object.defineProperty(geo,"watchPosition",{configurable:true,value(callback){emit=callback;window.__emitGPS=(lat,lon,accuracy=5,time=Date.now())=>emit({coords:{latitude:lat,longitude:lon,accuracy},timestamp:time});return 7;}});Object.defineProperty(geo,"clearWatch",{configurable:true,value(){}});});
+await v2.addInitScript(()=>{
+ let emit;
+ const geo=navigator.geolocation;
+ if(!geo)throw new Error("Browser geolocation API is unavailable in the smoke-test context");
+ Object.defineProperty(geo,"watchPosition",{configurable:true,value(callback){emit=callback;window.__emitGPS=(lat,lon,accuracy=5,time=Date.now())=>emit({coords:{latitude:lat,longitude:lon,accuracy},timestamp:time});return 7;}});
+ Object.defineProperty(geo,"clearWatch",{configurable:true,value(){}});
+ // The workspace is intentionally account-gated. Supply an isolated authenticated
+ // Supabase double so this GPS test exercises the real signed-in member surface.
+ window.supabase={createClient:()=>({
+  auth:{
+   getSession:async()=>({data:{session:{user:{id:"gps-smoke-user",user_metadata:{}}}},error:null}),
+   onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})
+  },
+  from(){return {
+   select(){return {eq:async()=>({data:[],error:null})}},
+   upsert:async()=>({error:null}),
+   insert:async()=>({error:null})
+  }}
+ })};
+});
 await v2.route("https://**/*",r=>r.abort());
 await v2.goto(pathToFileURL(path.resolve("app-v2.html")).href,{waitUntil:"domcontentloaded"});
 await v2.locator('[data-panel="walk"]').click();
