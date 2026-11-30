@@ -32,7 +32,7 @@ jobs:
   build-ios:
     runs-on: macos-26-intel
     # UI tests, result-bundle upload and both builds need headroom on hosted macOS.
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Check out source
         uses: actions/checkout@v7.0.1
