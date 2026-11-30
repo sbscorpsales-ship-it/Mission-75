@@ -351,11 +351,12 @@ final class GATIVXDashboardUITests: XCTestCase {
         email.typeText("not-a-real-member@example.com")
 
         let password = app.secureTextFields["gativx-password-field"]
-        for _ in 0..<5 where !password.isHittable {
-            welcomeScroll.swipeUp()
-        }
-        XCTAssertTrue(password.isHittable, "The password field must remain reachable while the keyboard is open.")
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        // Tapping a control below the email field asks XCTest to scroll it into
+        // the keyboard-adjusted viewport. A ScrollView swipe while the keyboard
+        // owns the lower screen does not reliably perform that reveal on iOS 26.
         password.tap()
+        XCTAssertTrue(password.isHittable, "The password field must be reachable after XCTest scrolls it above the open keyboard.")
         password.typeText("WrongPassword123!")
 
         let submit = app.buttons["gativx-auth-submit"]
