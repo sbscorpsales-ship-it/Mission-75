@@ -286,7 +286,12 @@ final class SupabaseRESTClient: ObservableObject {
             await retryPendingHealthSyncs()
             await retryPendingActivitySessions()
         } catch {
-            status = "Sign-in failed: \(error.localizedDescription)"
+            let message = error.localizedDescription
+            if message.contains("invalid_credentials") {
+                status = "Sign-in failed: Email or password is incorrect. Check your details or use Forgot password."
+            } else {
+                status = "Sign-in failed: \(message)"
+            }
         }
     }
 
