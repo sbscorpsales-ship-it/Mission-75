@@ -87,7 +87,7 @@ final class HealthKitManager: ObservableObject {
     @discardableResult
     private func acknowledgeWorkout(_ item: PendingHealthWorkout) -> Bool {
         do {
-            let remaining = try workoutOutbox.acknowledge(item.id, ownerID: item.ownerID)
+            let remaining = try workoutOutbox.acknowledge(item)
             isWorkoutOutboxReadable = true
             pendingWorkoutExportCount = isActiveForCurrentAccount
                 ? remaining.filter { $0.ownerID == connectedAccountID }.count

@@ -12,6 +12,40 @@ final class HealthKitWorkoutOutboxStoreTests: XCTestCase {
         XCTAssertEqual(try store.load().map(\.id), [workout.id])
     }
 
+    func testStaleAcknowledgementCannotRemoveRicherRecoveredWorkout() throws {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let workoutID = UUID()
+        let original = makeWorkout(id: workoutID, steps: nil, distanceMeters: nil)
+        let originalQueued = try XCTUnwrap(store.enqueue(original).first)
+        let recovered = makeWorkout(id: workoutID, steps: 250, distanceMeters: 1_200)
+        let updated = try XCTUnwrap(store.enqueue(recovered).first)
+
+        XCTAssertNotEqual(originalQueued.revisionID, updated.revisionID,
+                          "A richer recovered measurement must create a new outbox revision.")
+        let afterStaleAcknowledgement = try store.acknowledge(originalQueued)
+        XCTAssertEqual(afterStaleAcknowledgement.count, 1,
+                       "The old in-flight export must not delete the newer recovered revision.")
+        XCTAssertEqual(afterStaleAcknowledgement.first?.revisionID, updated.revisionID)
+        XCTAssertEqual(afterStaleAcknowledgement.first?.steps, 250)
+        XCTAssertEqual(afterStaleAcknowledgement.first?.distanceMeters, 1_200)
+    }
+
+    func testLegacyOutboxWithoutRevisionIDRemainsReadable() throws {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let workout = makeWorkout()
+        let encoded = try JSONEncoder().encode(workout)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        object.removeValue(forKey: "revisionID")
+        let legacyData = try JSONSerialization.data(withJSONObject: [object])
+        defaults.set(legacyData, forKey: "gativx.healthkit.workout-export-outbox.v1")
+
+        let restored = try XCTUnwrap(store.load().first)
+        XCTAssertNil(restored.revisionID,
+                     "Existing persisted workout exports without a revision must remain recoverable.")
+    }
+
     func testEnqueueMergesRicherMeasurementsForTheSameWorkoutID() throws {
         let (store, defaults, suite) = makeStore()
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -71,7 +105,7 @@ final class HealthKitWorkoutOutboxStoreTests: XCTestCase {
         XCTAssertEqual(queued.count, 2)
         XCTAssertEqual(Set(queued.compactMap(\.ownerID)), Set(["account-A", "account-B"]))
 
-        let remaining = try store.acknowledge(accountA.id, ownerID: accountA.ownerID)
+        let remaining = try store.acknowledge(accountA)
         XCTAssertEqual(remaining.count, 1)
         XCTAssertEqual(remaining.first?.ownerID, "account-B")
     }
@@ -84,7 +118,7 @@ final class HealthKitWorkoutOutboxStoreTests: XCTestCase {
         _ = try store.enqueue(first)
         _ = try store.enqueue(second)
 
-        let remaining = try store.acknowledge(first.id, ownerID: first.ownerID)
+        let remaining = try store.acknowledge(first)
 
         XCTAssertEqual(remaining.map(\.id), [second.id])
         XCTAssertEqual(try store.load().map(\.id), [second.id])
@@ -99,7 +133,7 @@ final class HealthKitWorkoutOutboxStoreTests: XCTestCase {
 
         XCTAssertThrowsError(try store.load())
         XCTAssertThrowsError(try store.enqueue(makeWorkout()))
-        XCTAssertThrowsError(try store.acknowledge(UUID(), ownerID: nil))
+        XCTAssertThrowsError(try store.acknowledge(makeWorkout()))
         XCTAssertEqual(defaults.data(forKey: key), corrupt)
     }
 
@@ -124,7 +158,7 @@ final class HealthKitWorkoutOutboxStoreTests: XCTestCase {
         _ = try store.enqueue(workout)
 
         persistence.rejectNextWrite = true
-        XCTAssertThrowsError(try store.acknowledge(workout.id, ownerID: workout.ownerID)) { error in
+        XCTAssertThrowsError(try store.acknowledge(workout)) { error in
             XCTAssertTrue(error.localizedDescription.contains("read back and verified"))
         }
         XCTAssertEqual(try store.load().map(\.id), [workout.id])

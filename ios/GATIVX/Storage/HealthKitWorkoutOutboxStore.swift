@@ -3,6 +3,8 @@ import Foundation
 struct PendingHealthWorkout: Codable, Identifiable, Equatable {
     let id: UUID
     let ownerID: String?
+    /// Optional for backward compatibility with outbox entries written before revision tracking.
+    let revisionID: UUID?
     let activity: String
     let startedAt: Date
     let finishedAt: Date
@@ -12,6 +14,7 @@ struct PendingHealthWorkout: Codable, Identifiable, Equatable {
     init(
         id: UUID,
         ownerID: String? = nil,
+        revisionID: UUID? = UUID(),
         activity: String,
         startedAt: Date,
         finishedAt: Date,
@@ -20,6 +23,7 @@ struct PendingHealthWorkout: Codable, Identifiable, Equatable {
     ) {
         self.id = id
         self.ownerID = ownerID
+        self.revisionID = revisionID
         self.activity = activity
         self.startedAt = startedAt
         self.finishedAt = finishedAt
@@ -104,14 +108,18 @@ struct HealthKitWorkoutOutboxStore {
                     guard let value, value.isFinite, value >= 0 else { return nil }
                     return value
                 }
+            let mergedSteps = [existing.steps, item.steps].compactMap { $0 }.max()
+            let mergedDistance = measuredDistances.max()
+            let measurementsChanged = mergedSteps != existing.steps || mergedDistance != existing.distanceMeters
             items[index] = PendingHealthWorkout(
                 id: existing.id,
                 ownerID: existing.ownerID,
+                revisionID: measurementsChanged ? item.revisionID : existing.revisionID,
                 activity: existing.activity,
                 startedAt: existing.startedAt,
                 finishedAt: existing.finishedAt,
-                steps: [existing.steps, item.steps].compactMap { $0 }.max(),
-                distanceMeters: measuredDistances.max()
+                steps: mergedSteps,
+                distanceMeters: mergedDistance
             )
         } else {
             items.append(item)
@@ -121,8 +129,10 @@ struct HealthKitWorkoutOutboxStore {
     }
 
     @discardableResult
-    func acknowledge(_ id: UUID, ownerID: String?) throws -> [PendingHealthWorkout] {
-        let remaining = try load().filter { !($0.id == id && $0.ownerID == ownerID) }
+    func acknowledge(_ item: PendingHealthWorkout) throws -> [PendingHealthWorkout] {
+        let remaining = try load().filter {
+            !($0.id == item.id && $0.ownerID == item.ownerID && $0.revisionID == item.revisionID)
+        }
         try save(remaining)
         return remaining
     }
