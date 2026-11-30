@@ -91,7 +91,10 @@ final class SupabaseRESTClient: ObservableObject {
     private var isRetryingHealthOutbox = false
     private var isRetryingActivityOutbox = false
     // Supabase refresh tokens are single-use; concurrent callers must share one refresh.
+    // A refresh result must never overwrite a newer member session.
     private var refreshTask: Task<AuthSession, Error>?
+    private var refreshTaskOwnerID: String?
+    private var sessionGeneration = UUID()
 
     init() {
         if let saved = readSession() {
@@ -110,6 +113,24 @@ final class SupabaseRESTClient: ObservableObject {
 
     var authenticatedUserID: String? { currentUserClaims?["sub"] as? String }
     var authenticatedUserEmail: String? { currentUserClaims?["email"] as? String }
+
+    static func isCurrentSyncSession(
+        expectedOwnerID: String,
+        currentOwnerID: String?,
+        expectedGeneration: UUID,
+        currentGeneration: UUID
+    ) -> Bool {
+        expectedOwnerID == currentOwnerID && expectedGeneration == currentGeneration
+    }
+
+    private func isCurrentSyncSession(_ generation: UUID, ownerID: String) -> Bool {
+        isSignedIn && Self.isCurrentSyncSession(
+            expectedOwnerID: ownerID,
+            currentOwnerID: authenticatedUserID,
+            expectedGeneration: generation,
+            currentGeneration: sessionGeneration
+        )
+    }
 
     /// Supabase's signed access token carries the authenticated member's subject
     /// and email. Decode only the payload for display/ownership; never trust it
@@ -243,24 +264,38 @@ final class SupabaseRESTClient: ObservableObject {
     /// queue item only after every deliverable present in the local record is acknowledged.
     func retryPendingActivitySessions() async {
         guard !isRetryingActivityOutbox, isSignedIn, let ownerID = authenticatedUserID else { return }
+        let generation = sessionGeneration
         guard let pending = loadActivityOutbox() else { return }
         isRetryingActivityOutbox = true
         defer { isRetryingActivityOutbox = false }
         for item in pending where item.ownerID == ownerID {
+            guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
             let record = item.record
+            guard record.ownerID == ownerID else { continue }
             guard record.steps != nil || !(record.routePoints?.isEmpty ?? true) else {
                 status = "Activity cloud sync paused: a queued session has no verified step count or GPS route. The original record was retained."
                 continue
             }
             var allAcknowledged = true
             if let steps = record.steps {
-                allAcknowledged = await syncActivitySession(id: record.id, activity: record.activity, startedAt: record.startedAt, finishedAt: record.finishedAt, steps: steps) && allAcknowledged
+                allAcknowledged = await syncActivitySession(
+                    id: record.id, activity: record.activity, startedAt: record.startedAt,
+                    finishedAt: record.finishedAt, steps: steps,
+                    expectedOwnerID: ownerID, expectedSessionGeneration: generation
+                ) && allAcknowledged
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
             }
             if let points = record.routePoints, !points.isEmpty {
-                allAcknowledged = await syncActivitySessionRoute(id: record.id, startedAt: record.startedAt, finishedAt: record.finishedAt, steps: record.steps, points: points) && allAcknowledged
+                allAcknowledged = await syncActivitySessionRoute(
+                    id: record.id, startedAt: record.startedAt, finishedAt: record.finishedAt,
+                    steps: record.steps, points: points,
+                    expectedOwnerID: ownerID, expectedSessionGeneration: generation
+                ) && allAcknowledged
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
             }
             guard allAcknowledged else { continue }
-            guard let current = loadActivityOutbox() else { return }
+            guard isCurrentSyncSession(generation, ownerID: ownerID),
+                  let current = loadActivityOutbox() else { return }
             _ = saveActivityOutbox(ActivitySessionOutboxQueue.acknowledging(item, from: current))
         }
     }
@@ -283,6 +318,9 @@ final class SupabaseRESTClient: ObservableObject {
                 throw Self.serverError(data)
             }
             let session = try JSONDecoder().decode(AuthSession.self, from: data)
+            sessionGeneration = UUID()
+            refreshTask = nil
+            refreshTaskOwnerID = nil
             accessToken = session.accessToken
             refreshToken = session.refreshToken
             saveSession(session)
@@ -320,6 +358,9 @@ final class SupabaseRESTClient: ObservableObject {
                 throw Self.serverError(data)
             }
             if let session = try? JSONDecoder().decode(AuthSession.self, from: data) {
+                sessionGeneration = UUID()
+                refreshTask = nil
+                refreshTaskOwnerID = nil
                 accessToken = session.accessToken
                 refreshToken = session.refreshToken
                 saveSession(session)
@@ -357,16 +398,37 @@ final class SupabaseRESTClient: ObservableObject {
         }
     }
 
-    func syncSteps(date: Date, steps: Int, pendingItem: PendingHealthSync? = nil) async {
+    func syncSteps(
+        date: Date,
+        steps: Int,
+        pendingItem: PendingHealthSync? = nil,
+        expectedOwnerID: String? = nil,
+        expectedSessionGeneration: UUID? = nil
+    ) async {
         guard steps >= 0 else { return }
-        guard let ownerID = authenticatedUserID else { status = "Step sync pending until a valid account session is available."; return }
-        let item = pendingItem ?? PendingHealthSync(ownerID: ownerID, revisionID: UUID(), kind: .healthSteps, localDay: localDayString(date), steps: steps, activeEnergyKcal: nil, distanceMeters: nil, queuedAt: Date())
+        guard let ownerID = authenticatedUserID else {
+            status = "Step sync pending until a valid account session is available."
+            return
+        }
+        guard expectedOwnerID == nil || expectedOwnerID == ownerID else { return }
+        let generation = expectedSessionGeneration ?? sessionGeneration
+        guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
+        let item = pendingItem ?? PendingHealthSync(
+            ownerID: ownerID, revisionID: UUID(), kind: .healthSteps,
+            localDay: localDayString(date), steps: steps, activeEnergyKcal: nil,
+            distanceMeters: nil, queuedAt: Date()
+        )
+        guard item.ownerID == ownerID else { return }
         if pendingItem == nil && !enqueueHealthSync(item) {
             status = "Step sync paused: the on-device retry queue could not be verified, so no network request was sent."
             return
         }
         do {
-            try await performStepSync(date: date, steps: steps, retryAfterRefresh: true)
+            try await performStepSync(
+                date: date, steps: steps, retryAfterRefresh: true,
+                expectedOwnerID: ownerID, expectedSessionGeneration: generation
+            )
+            guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
             guard acknowledgeHealthSync(item) else {
                 status = "Apple Health steps reached the server, but local queue acknowledgement could not be verified. A safe retry remains possible."
                 return
@@ -377,10 +439,28 @@ final class SupabaseRESTClient: ObservableObject {
         }
     }
 
-    func syncActiveEnergy(date: Date, kilocalories: Int, retryAfterRefresh: Bool = true, pendingItem: PendingHealthSync? = nil) async {
+    func syncActiveEnergy(
+        date: Date,
+        kilocalories: Int,
+        retryAfterRefresh: Bool = true,
+        pendingItem: PendingHealthSync? = nil,
+        expectedOwnerID: String? = nil,
+        expectedSessionGeneration: UUID? = nil
+    ) async {
         guard kilocalories >= 0 else { return }
-        guard let ownerID = authenticatedUserID else { status = "Active-energy sync pending until a valid account session is available."; return }
-        let item = pendingItem ?? PendingHealthSync(ownerID: ownerID, revisionID: UUID(), kind: .activeEnergy, localDay: localDayString(date), steps: nil, activeEnergyKcal: kilocalories, distanceMeters: nil, queuedAt: Date())
+        guard let ownerID = authenticatedUserID else {
+            status = "Active-energy sync pending until a valid account session is available."
+            return
+        }
+        guard expectedOwnerID == nil || expectedOwnerID == ownerID else { return }
+        let generation = expectedSessionGeneration ?? sessionGeneration
+        guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
+        let item = pendingItem ?? PendingHealthSync(
+            ownerID: ownerID, revisionID: UUID(), kind: .activeEnergy,
+            localDay: localDayString(date), steps: nil, activeEnergyKcal: kilocalories,
+            distanceMeters: nil, queuedAt: Date()
+        )
+        guard item.ownerID == ownerID else { return }
         if pendingItem == nil && !enqueueHealthSync(item) {
             status = "Active-energy sync paused: the on-device retry queue could not be verified, so no network request was sent."
             return
@@ -404,11 +484,17 @@ final class SupabaseRESTClient: ObservableObject {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
             if http.statusCode == 401 && retryAfterRefresh {
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
                 try await refreshSession()
-                await syncActiveEnergy(date: date, kilocalories: kilocalories, retryAfterRefresh: false, pendingItem: item)
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
+                await syncActiveEnergy(
+                    date: date, kilocalories: kilocalories, retryAfterRefresh: false,
+                    pendingItem: item, expectedOwnerID: ownerID, expectedSessionGeneration: generation
+                )
                 return
             }
             guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
+            guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
             guard acknowledgeHealthSync(item) else {
                 status = "Apple Health active calories reached the server, but local queue acknowledgement could not be verified. A safe retry remains possible."
                 return
@@ -423,10 +509,29 @@ final class SupabaseRESTClient: ObservableObject {
     /// aggregated HealthKit total. These two sources must never overwrite or
     /// be added together in daily_logs.
     @discardableResult
-    func syncMotionDailySteps(date: Date, steps: Int, distanceMeters: Double?, retryAfterRefresh: Bool = true, pendingItem: PendingHealthSync? = nil) async -> Bool {
+    func syncMotionDailySteps(
+        date: Date,
+        steps: Int,
+        distanceMeters: Double?,
+        retryAfterRefresh: Bool = true,
+        pendingItem: PendingHealthSync? = nil,
+        expectedOwnerID: String? = nil,
+        expectedSessionGeneration: UUID? = nil
+    ) async -> Bool {
         guard steps >= 0 else { return false }
-        guard let ownerID = authenticatedUserID else { status = "Motion sync pending until a valid account session is available."; return false }
-        let item = pendingItem ?? PendingHealthSync(ownerID: ownerID, revisionID: UUID(), kind: .motionSteps, localDay: localDayString(date), steps: steps, activeEnergyKcal: nil, distanceMeters: distanceMeters, queuedAt: Date())
+        guard let ownerID = authenticatedUserID else {
+            status = "Motion sync pending until a valid account session is available."
+            return false
+        }
+        guard expectedOwnerID == nil || expectedOwnerID == ownerID else { return false }
+        let generation = expectedSessionGeneration ?? sessionGeneration
+        guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+        let item = pendingItem ?? PendingHealthSync(
+            ownerID: ownerID, revisionID: UUID(), kind: .motionSteps,
+            localDay: localDayString(date), steps: steps, activeEnergyKcal: nil,
+            distanceMeters: distanceMeters, queuedAt: Date()
+        )
+        guard item.ownerID == ownerID else { return false }
         if pendingItem == nil && !enqueueHealthSync(item) {
             status = "Motion sync paused: the on-device retry queue could not be verified, so no network request was sent."
             return false
@@ -455,10 +560,17 @@ final class SupabaseRESTClient: ObservableObject {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
             if http.statusCode == 401 && retryAfterRefresh {
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
                 try await refreshSession()
-                return await syncMotionDailySteps(date: date, steps: steps, distanceMeters: distanceMeters, retryAfterRefresh: false, pendingItem: item)
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+                return await syncMotionDailySteps(
+                    date: date, steps: steps, distanceMeters: distanceMeters,
+                    retryAfterRefresh: false, pendingItem: item,
+                    expectedOwnerID: ownerID, expectedSessionGeneration: generation
+                )
             }
             guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
+            guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
             guard acknowledgeHealthSync(item) else {
                 status = "iPhone motion steps reached the server, but local queue acknowledgement could not be verified. A safe retry remains possible."
                 return false
@@ -476,12 +588,14 @@ final class SupabaseRESTClient: ObservableObject {
     /// store only acknowledges that exact revision after a successful server write.
     func retryPendingHealthSyncs() async {
         guard !isRetryingHealthOutbox, isSignedIn, let ownerID = authenticatedUserID else { return }
+        let generation = sessionGeneration
         guard let pending = loadHealthOutbox() else { return }
 
         isRetryingHealthOutbox = true
         defer { isRetryingHealthOutbox = false }
 
         for item in pending where item.ownerID == ownerID {
+            guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
             guard let date = HealthSyncOutboxStore.dateForLocalDay(item.localDay) else {
                 status = "Sensor sync paused: a queued local date is invalid. The original queue item was retained for recovery."
                 continue
@@ -493,34 +607,49 @@ final class SupabaseRESTClient: ObservableObject {
                     status = "Apple Health step sync paused: the queued measured value is unavailable. The original queue item was retained."
                     continue
                 }
-                await syncSteps(date: date, steps: steps, pendingItem: item)
+                await syncSteps(
+                    date: date, steps: steps, pendingItem: item,
+                    expectedOwnerID: ownerID, expectedSessionGeneration: generation
+                )
 
             case .activeEnergy:
                 guard let kilocalories = item.activeEnergyKcal, kilocalories >= 0 else {
                     status = "Active-energy sync paused: the queued measured value is unavailable. The original queue item was retained."
                     continue
                 }
-                await syncActiveEnergy(date: date, kilocalories: kilocalories,
-                                       retryAfterRefresh: true, pendingItem: item)
+                await syncActiveEnergy(
+                    date: date, kilocalories: kilocalories, retryAfterRefresh: true,
+                    pendingItem: item, expectedOwnerID: ownerID, expectedSessionGeneration: generation
+                )
 
             case .motionSteps:
                 guard let steps = item.steps, steps >= 0 else {
                     status = "iPhone motion sync paused: the queued measured value is unavailable. The original queue item was retained."
                     continue
                 }
-                _ = await syncMotionDailySteps(date: date, steps: steps,
-                                               distanceMeters: item.distanceMeters,
-                                               retryAfterRefresh: true, pendingItem: item)
+                _ = await syncMotionDailySteps(
+                    date: date, steps: steps, distanceMeters: item.distanceMeters,
+                    retryAfterRefresh: true, pendingItem: item,
+                    expectedOwnerID: ownerID, expectedSessionGeneration: generation
+                )
             }
+            guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
         }
     }
 
-    private func performStepSync(date: Date, steps: Int, retryAfterRefresh: Bool) async throws {
-        guard let token = accessToken else { throw ClientError.notSignedIn }
+    private func performStepSync(
+        date: Date,
+        steps: Int,
+        retryAfterRefresh: Bool,
+        expectedOwnerID: String,
+        expectedSessionGeneration: UUID
+    ) async throws {
+        guard isCurrentSyncSession(expectedSessionGeneration, ownerID: expectedOwnerID),
+              let token = accessToken else { throw ClientError.notSignedIn }
         var request = URLRequest(url: baseURL.appendingPathComponent("rest/v1/rpc/sync_healthkit_daily_steps"))
         request.httpMethod = "POST"
         request.setValue(publishableKey, forHTTPHeaderField: "apikey")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
         let formatter = DateFormatter()
@@ -536,15 +665,37 @@ final class SupabaseRESTClient: ObservableObject {
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
         if http.statusCode == 401, retryAfterRefresh {
+            guard isCurrentSyncSession(expectedSessionGeneration, ownerID: expectedOwnerID) else {
+                throw ClientError.notSignedIn
+            }
             try await refreshSession()
-            try await performStepSync(date: date, steps: steps, retryAfterRefresh: false)
+            guard isCurrentSyncSession(expectedSessionGeneration, ownerID: expectedOwnerID) else {
+                throw ClientError.notSignedIn
+            }
+            try await performStepSync(
+                date: date, steps: steps, retryAfterRefresh: false,
+                expectedOwnerID: expectedOwnerID, expectedSessionGeneration: expectedSessionGeneration
+            )
             return
         }
         guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
     }
 
-    func syncActivitySession(id: UUID, activity: String, startedAt: Date, finishedAt: Date, steps: Int, retryAfterRefresh: Bool = true) async -> Bool {
-        guard steps >= 0, finishedAt >= startedAt else { return false }
+    func syncActivitySession(
+        id: UUID,
+        activity: String,
+        startedAt: Date,
+        finishedAt: Date,
+        steps: Int,
+        retryAfterRefresh: Bool = true,
+        expectedOwnerID: String? = nil,
+        expectedSessionGeneration: UUID? = nil
+    ) async -> Bool {
+        guard steps >= 0, finishedAt >= startedAt,
+              let ownerID = authenticatedUserID,
+              expectedOwnerID == nil || expectedOwnerID == ownerID else { return false }
+        let generation = expectedSessionGeneration ?? sessionGeneration
+        guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
         do {
             guard let token = accessToken else { throw ClientError.notSignedIn }
             var request = URLRequest(url: baseURL.appendingPathComponent("rest/v1/rpc/sync_activity_session_steps"))
@@ -564,10 +715,22 @@ final class SupabaseRESTClient: ObservableObject {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
             if http.statusCode == 401 && retryAfterRefresh {
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
                 try await refreshSession()
-                return await syncActivitySession(id: id, activity: activity, startedAt: startedAt, finishedAt: finishedAt, steps: steps, retryAfterRefresh: false)
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+                return await syncActivitySession(
+                    id: id, activity: activity, startedAt: startedAt, finishedAt: finishedAt,
+                    steps: steps, retryAfterRefresh: false,
+                    expectedOwnerID: ownerID, expectedSessionGeneration: generation
+                )
             }
-            guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
+            guard (200..<300).contains(http.statusCode),
+                  isCurrentSyncSession(generation, ownerID: ownerID) else {
+                if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                    throw Self.serverError(data)
+                }
+                return false
+            }
             status = "Activity session synced to your GATIVX account."
             return true
         } catch {
@@ -575,15 +738,26 @@ final class SupabaseRESTClient: ObservableObject {
             return false
         }
     }
-    func syncActivitySessionRoute(id: UUID, startedAt: Date, finishedAt: Date, steps: Int?, points: [GATIVXRoutePoint], retryAfterRefresh: Bool = true) async -> Bool {
-        guard !points.isEmpty else { return false }
+
+    func syncActivitySessionRoute(
+        id: UUID,
+        startedAt: Date,
+        finishedAt: Date,
+        steps: Int?,
+        points: [GATIVXRoutePoint],
+        retryAfterRefresh: Bool = true,
+        expectedOwnerID: String? = nil,
+        expectedSessionGeneration: UUID? = nil
+    ) async -> Bool {
+        guard !points.isEmpty,
+              let ownerID = authenticatedUserID,
+              expectedOwnerID == nil || expectedOwnerID == ownerID else { return false }
+        let generation = expectedSessionGeneration ?? sessionGeneration
+        guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
         guard steps == nil || (steps! >= 0 && steps! <= 200_000) else {
             status = "GPS route saved on this iPhone; cloud sync is pending because the session step count is invalid."
             return false
         }
-        // The database RPC caps payloads at 20,000 points. Preserve the full
-        // local recording, but uniformly thin oversized cloud payloads while
-        // retaining both endpoints and the overall route shape.
         let cloudPoints: [GATIVXRoutePoint]
         if points.count > 20_000 {
             cloudPoints = (0..<20_000).map { index in
@@ -596,17 +770,10 @@ final class SupabaseRESTClient: ObservableObject {
             guard let token = accessToken else { throw ClientError.notSignedIn }
             let formatter = ISO8601DateFormatter()
             formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            // GPS route persistence is independent of step-session persistence.
-            // sync_activity_session_route only UPDATEs activity_sessions and fails
-            // when pedometer steps were unavailable, preventing the walk_sessions
-            // write below. The walk RPC is the canonical route-history writer.
-            // Mirror native GPS routes into walk_sessions, which the web dashboard reads.
             let coordinates = cloudPoints.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
             var distanceMeters = 0.0
             if coordinates.count > 1 {
                 for index in 1..<coordinates.count {
-                    // A breakBefore point begins a new segment after a GPS outage,
-                    // invalid fix or implausible jump. Never count across that gap.
                     if cloudPoints[index].breakBefore { continue }
                     distanceMeters += coordinates[index - 1].distance(from: coordinates[index])
                 }
@@ -628,10 +795,16 @@ final class SupabaseRESTClient: ObservableObject {
             let (walkData, walkResponse) = try await URLSession.shared.data(for: walkRequest)
             guard let walkHTTP = walkResponse as? HTTPURLResponse else { throw ClientError.invalidResponse }
             if walkHTTP.statusCode == 401 && retryAfterRefresh {
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
                 try await refreshSession()
-                return await syncActivitySessionRoute(id: id, startedAt: startedAt, finishedAt: finishedAt, steps: steps, points: points, retryAfterRefresh: false)
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+                return await syncActivitySessionRoute(
+                    id: id, startedAt: startedAt, finishedAt: finishedAt, steps: steps, points: points,
+                    retryAfterRefresh: false, expectedOwnerID: ownerID, expectedSessionGeneration: generation
+                )
             }
             guard (200..<300).contains(walkHTTP.statusCode) else { throw Self.serverError(walkData) }
+            guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
             status = "GPS route synced to GATIVX walking history."
             return true
         } catch {
@@ -641,17 +814,22 @@ final class SupabaseRESTClient: ObservableObject {
     }
 
     private func refreshSession() async throws {
-        // Reuse an in-flight refresh. Supabase rotates refresh tokens, so two
-        // simultaneous 401 handlers must never submit the same token twice.
-        if let refreshTask {
+        let requestGeneration = sessionGeneration
+        guard let ownerID = authenticatedUserID, let currentRefreshToken = refreshToken else {
+            throw ClientError.notSignedIn
+        }
+
+        if let refreshTask, refreshTaskOwnerID == ownerID {
             let session = try await refreshTask.value
+            guard isCurrentSyncSession(requestGeneration, ownerID: ownerID) else {
+                throw ClientError.notSignedIn
+            }
             accessToken = session.accessToken
             self.refreshToken = session.refreshToken
             saveSession(session)
             return
         }
 
-        guard let currentRefreshToken = refreshToken else { throw ClientError.notSignedIn }
         var request = URLRequest(url: baseURL.appendingPathComponent("auth/v1/token").appending(queryItems: [URLQueryItem(name: "grant_type", value: "refresh_token")]))
         request.httpMethod = "POST"
         request.setValue(publishableKey, forHTTPHeaderField: "apikey")
@@ -666,15 +844,29 @@ final class SupabaseRESTClient: ObservableObject {
             return try JSONDecoder().decode(AuthSession.self, from: data)
         }
         refreshTask = task
+        refreshTaskOwnerID = ownerID
 
         do {
             let session = try await task.value
+            guard isCurrentSyncSession(requestGeneration, ownerID: ownerID) else {
+                if refreshTaskOwnerID == ownerID {
+                    refreshTask = nil
+                    refreshTaskOwnerID = nil
+                }
+                throw ClientError.notSignedIn
+            }
             accessToken = session.accessToken
             self.refreshToken = session.refreshToken
             saveSession(session)
-            refreshTask = nil
+            if refreshTaskOwnerID == ownerID {
+                refreshTask = nil
+                refreshTaskOwnerID = nil
+            }
         } catch {
-            refreshTask = nil
+            if refreshTaskOwnerID == ownerID {
+                refreshTask = nil
+                refreshTaskOwnerID = nil
+            }
             throw error
         }
     }
@@ -704,6 +896,9 @@ final class SupabaseRESTClient: ObservableObject {
     }
 
     private func clearSession() {
+        sessionGeneration = UUID()
+        refreshTask = nil
+        refreshTaskOwnerID = nil
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: sessionStore]
         SecItemDelete(query as CFDictionary)
         accessToken = nil

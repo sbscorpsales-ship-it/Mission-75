@@ -750,6 +750,37 @@ final class GATIVXActivitySessionTests: XCTestCase {
     }
 
     @MainActor
+    func testCloudSyncSessionGuardRejectsAccountOrGenerationChanges() {
+        let generation = UUID()
+        let changedGeneration = UUID()
+
+        XCTAssertTrue(SupabaseRESTClient.isCurrentSyncSession(
+            expectedOwnerID: "account-A",
+            currentOwnerID: "account-A",
+            expectedGeneration: generation,
+            currentGeneration: generation
+        ))
+        XCTAssertFalse(SupabaseRESTClient.isCurrentSyncSession(
+            expectedOwnerID: "account-A",
+            currentOwnerID: "account-B",
+            expectedGeneration: generation,
+            currentGeneration: generation
+        ), "A queued account-A record must not be retried with account-B credentials.")
+        XCTAssertFalse(SupabaseRESTClient.isCurrentSyncSession(
+            expectedOwnerID: "account-A",
+            currentOwnerID: "account-A",
+            expectedGeneration: generation,
+            currentGeneration: changedGeneration
+        ), "A session replaced during an await must invalidate the old retry.")
+        XCTAssertFalse(SupabaseRESTClient.isCurrentSyncSession(
+            expectedOwnerID: "account-A",
+            currentOwnerID: nil,
+            expectedGeneration: generation,
+            currentGeneration: generation
+        ), "Signing out must stop pending cloud retries.")
+    }
+
+    @MainActor
     func testHealthKitAuthorizationCompletionIsRejectedAfterAccountChange() {
         let requestGeneration = UUID()
         let currentGeneration = UUID()
