@@ -820,13 +820,10 @@ final class SupabaseRESTClient: ObservableObject {
         }
 
         if let refreshTask, refreshTaskOwnerID == ownerID {
-            let session = try await refreshTask.value
+            _ = try await refreshTask.value
             guard isCurrentSyncSession(requestGeneration, ownerID: ownerID) else {
                 throw ClientError.notSignedIn
             }
-            accessToken = session.accessToken
-            self.refreshToken = session.refreshToken
-            saveSession(session)
             return
         }
 
@@ -836,31 +833,33 @@ final class SupabaseRESTClient: ObservableObject {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: ["refresh_token": currentRefreshToken])
 
-        let task = Task<AuthSession, Error> {
+        // The shared task owns token installation. Waiters only await its result;
+        // they never write an older refresh response over a newer rotated token.
+        let task = Task<AuthSession, Error> { [weak self] in
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
                 throw Self.serverError(data)
             }
-            return try JSONDecoder().decode(AuthSession.self, from: data)
+            let session = try JSONDecoder().decode(AuthSession.self, from: data)
+            guard let self, self.isCurrentSyncSession(requestGeneration, ownerID: ownerID) else {
+                throw ClientError.notSignedIn
+            }
+            self.accessToken = session.accessToken
+            self.refreshToken = session.refreshToken
+            self.saveSession(session)
+            if self.refreshTaskOwnerID == ownerID {
+                self.refreshTask = nil
+                self.refreshTaskOwnerID = nil
+            }
+            return session
         }
         refreshTask = task
         refreshTaskOwnerID = ownerID
 
         do {
-            let session = try await task.value
+            _ = try await task.value
             guard isCurrentSyncSession(requestGeneration, ownerID: ownerID) else {
-                if refreshTaskOwnerID == ownerID {
-                    refreshTask = nil
-                    refreshTaskOwnerID = nil
-                }
                 throw ClientError.notSignedIn
-            }
-            accessToken = session.accessToken
-            self.refreshToken = session.refreshToken
-            saveSession(session)
-            if refreshTaskOwnerID == ownerID {
-                refreshTask = nil
-                refreshTaskOwnerID = nil
             }
         } catch {
             if refreshTaskOwnerID == ownerID {
