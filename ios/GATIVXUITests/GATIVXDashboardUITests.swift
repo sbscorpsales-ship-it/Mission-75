@@ -88,9 +88,12 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertEqual(dashboardIdentity.label, "LOCAL-ONLY MEMBER",
                        "A guest dashboard must clearly identify its local-only account state.")
 
-        let stepsRing = app.descendants(matching: .any)["gativx-ring-steps"].firstMatch
+        let stepCounterCard = app.descendants(matching: .any)["gativx-daily-step-counter"].firstMatch
+        XCTAssertTrue(stepCounterCard.waitForExistence(timeout: 5),
+                      "Home must render the daily Steps counter card.")
+        let stepsRing = stepCounterCard.descendants(matching: .any)["gativx-ring-steps"].firstMatch
         XCTAssertTrue(stepsRing.waitForExistence(timeout: 5),
-                      "Home must render the daily Steps ring.")
+                      "The Steps ring must remain independently accessible inside its dashboard card.")
         XCTAssertEqual(stepsRing.label, "Today's steps")
         XCTAssertFalse(stepsRing.value as? String == nil,
                        "The Steps ring must expose an explicit measured or unavailable state.")
