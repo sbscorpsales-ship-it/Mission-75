@@ -522,7 +522,7 @@ jobs:
 
       - name: Select and verify Xcode 27.3 beta
         run: |
-          sudo xcode-select -s /Applications/Xcode_27.3_beta.app/Contents/Developer
+          sudo xcode-select -s /Applications/Xcode_27.3.app/Contents/Developer
           xcodebuild -version
           xcodebuild -version | grep -F "Xcode 27.3"
           xcrun --sdk iphoneos --show-sdk-version | grep -F "27.3"
