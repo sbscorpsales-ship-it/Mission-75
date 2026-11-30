@@ -1735,7 +1735,17 @@ struct ContentView: View {
                             .padding(14).background(cardBackground.opacity(0.88), in: Capsule())
                     }.accessibilityIdentifier("gativx-continue-guest")
                     #endif
-                    Label("Apple Health readings sync through the GATIVX Health Sync Shortcut in this free sideload build.", systemImage: "heart.text.square")
+                    Button { health.requestReadAccessAndStart() } label: {
+                        Label(health.hasRequestedAccess ? "Refresh Apple Health" : "Connect Apple Health",
+                              systemImage: "heart.text.square")
+                            .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(12)
+                    }
+                    .buttonStyle(.bordered).tint(neon)
+                    .accessibilityIdentifier("gativx-connect-apple-health")
+                    Text(health.statusMessage)
+                        .font(.caption2).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Label("If native HealthKit access is unavailable in this free sideload build, use the GATIVX Health Sync Shortcut to import your Apple Health readings.", systemImage: "info.circle")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
