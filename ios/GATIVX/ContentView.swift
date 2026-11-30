@@ -1730,23 +1730,23 @@ struct ContentView: View {
         if canEnterDashboard {
         TabView(selection: $selectedTab) {
             NavigationStack { homeDashboard.navigationTitle("").toolbar(.hidden, for: .navigationBar) }
-                .tabItem { Label("Home", systemImage: "house.fill") }.tag(0)
+                .tabItem { Label("Home", systemImage: "house.fill").accessibilityLabel("Home").accessibilityIdentifier("gativx-tab-home") }.tag(0)
             NavigationStack { activityScreen.navigationTitle("").toolbar(.hidden, for: .navigationBar) }
-                .tabItem { Label("Activity", systemImage: "figure.walk") }.tag(1)
+                .tabItem { Label("Activity", systemImage: "figure.walk").accessibilityLabel("Activity").accessibilityIdentifier("gativx-tab-activity") }.tag(1)
             NavigationStack {
                 missionsScreen
                     .navigationTitle("")
                     .toolbar(.hidden, for: .navigationBar)
             }
-                .tabItem { Label("Missions", systemImage: "target") }.tag(2)
+                .tabItem { Label("Missions", systemImage: "target").accessibilityLabel("Missions").accessibilityIdentifier("gativx-tab-missions") }.tag(2)
             NavigationStack {
                 communityScreen
                     .navigationTitle("Community")
                     .toolbar(.hidden, for: .navigationBar)
             }
-                .tabItem { Label("Community", systemImage: "person.3").accessibilityIdentifier("gativx-tab-community") }.tag(3)
+                .tabItem { Label("Community", systemImage: "person.3").accessibilityLabel("Community").accessibilityIdentifier("gativx-tab-community") }.tag(3)
             NavigationStack { profileScreen.navigationTitle("Profile") }
-                .tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(4)
+                .tabItem { Label("Profile", systemImage: "person.crop.circle").accessibilityLabel("Profile").accessibilityIdentifier("gativx-tab-profile") }.tag(4)
         }
         .sheet(isPresented: $isNotificationsPresented) {
             NavigationStack {
