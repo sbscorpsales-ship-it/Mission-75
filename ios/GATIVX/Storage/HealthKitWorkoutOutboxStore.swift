@@ -75,7 +75,25 @@ struct HealthKitWorkoutOutboxStore {
     @discardableResult
     func enqueue(_ item: PendingHealthWorkout) throws -> [PendingHealthWorkout] {
         var items = try load()
-        if !items.contains(where: { $0.id == item.id }) {
+        if let index = items.firstIndex(where: { $0.id == item.id }) {
+            let existing = items[index]
+            // A recovered copy of the same activity may contain measurements that
+            // were unavailable when the first export was queued. Reconcile those
+            // values without changing the original workout identity or time window.
+            let measuredDistances = [existing.distanceMeters, item.distanceMeters]
+                .compactMap { value -> Double? in
+                    guard let value, value.isFinite, value >= 0 else { return nil }
+                    return value
+                }
+            items[index] = PendingHealthWorkout(
+                id: existing.id,
+                activity: existing.activity,
+                startedAt: existing.startedAt,
+                finishedAt: existing.finishedAt,
+                steps: [existing.steps, item.steps].compactMap { $0 }.max(),
+                distanceMeters: measuredDistances.max()
+            )
+        } else {
             items.append(item)
         }
         try save(items)
