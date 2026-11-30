@@ -16,6 +16,7 @@ struct ContentView: View {
     private let activityStore = ActivitySessionStore()
     private let runJeetDailyStepsArchiveStore = RunJeetDailyStepsArchiveStore()
     private let memberProfilePhotoStore = MemberProfilePhotoStore()
+    private let guruProfileStore = GATIVXGuruProfileStore()
     @State private var email = ""
     @State private var mobileNumber = ""
     @State private var password = ""
@@ -529,36 +530,69 @@ struct ContentView: View {
     @State private var isGuruPresented = false
     @FocusState private var isGuruFieldFocused: Bool
     @State private var isNotificationsPresented = false
-    @AppStorage("gativx.guru.goal") private var guruGoal = ""
-    @AppStorage("gativx.guru.purpose") private var guruPurpose = ""
-    @AppStorage("gativx.guru.emotion") private var guruEmotion = ""
-    @AppStorage("gativx.guru.nextAction") private var guruNextAction = ""
-    @AppStorage("gativx.journey.durationDays") private var guruJourneyDurationDays = 90
-    @AppStorage("gativx.journey.activeDurationDays") private var guruActiveJourneyDurationDays = 0
-    @AppStorage("gativx.journey.startedAt") private var guruJourneyStartedAt = 0.0
-    @AppStorage("gativx.journey.goal") private var guruJourneyGoal = ""
+    @State private var guruProfile = GATIVXGuruProfile()
+    @State private var canImportLegacyGuruProfile = false
+    @State private var guruProfileStatus = ""
+
+    private func loadGuruProfile(for accountID: String?) {
+        do {
+            let profile = try guruProfileStore.load(for: accountID)
+            guruProfile = profile
+            canImportLegacyGuruProfile = accountID != nil && profile.isEmpty && guruProfileStore.legacyProfile() != nil
+            guruProfileStatus = ""
+        } catch {
+            canImportLegacyGuruProfile = false
+            guruProfileStatus = "Guru answers could not be loaded safely. The original on-device data was preserved."
+        }
+    }
+
+    private func saveGuruProfile(_ profile: GATIVXGuruProfile) {
+        do {
+            try guruProfileStore.save(profile, for: cloud.authenticatedUserID)
+            if !profile.isEmpty { canImportLegacyGuruProfile = false }
+            guruProfileStatus = ""
+        } catch {
+            guruProfileStatus = "Guru answers could not be saved safely: " + error.localizedDescription
+        }
+    }
+
+    private func importLegacyGuruProfile() {
+        guard let accountID = cloud.authenticatedUserID else { return }
+        do {
+            guard let imported = try guruProfileStore.importLegacyProfile(for: accountID) else {
+                canImportLegacyGuruProfile = false
+                guruProfileStatus = "No unassigned previous Guru answers are available to import."
+                return
+            }
+            guruProfile = imported
+            canImportLegacyGuruProfile = false
+            guruProfileStatus = "Previous Guru answers were imported into this account on this iPhone."
+        } catch {
+            guruProfileStatus = "Previous Guru answers could not be imported safely: " + error.localizedDescription
+        }
+    }
 
     private var activeGuruJourney: GATIVXGoalJourney? {
-        guard guruJourneyStartedAt > 0 else { return nil }
+        guard guruProfile.journeyStartedAt > 0 else { return nil }
         return GATIVXGoalJourney(
-            durationDays: guruActiveJourneyDurationDays > 0 ? guruActiveJourneyDurationDays : guruJourneyDurationDays,
-            startedAt: Date(timeIntervalSince1970: guruJourneyStartedAt),
+            durationDays: guruProfile.activeJourneyDurationDays > 0 ? guruProfile.activeJourneyDurationDays : guruProfile.journeyDurationDays,
+            startedAt: Date(timeIntervalSince1970: guruProfile.journeyStartedAt),
             now: Date()
         )
     }
 
     private var guruSuggestedNextAction: String {
         GATIVXGuruCoach.suggestedNextAction(
-            goal: guruGoal,
-            purpose: guruPurpose,
-            emotion: guruEmotion,
+            goal: guruProfile.goal,
+            purpose: guruProfile.purpose,
+            emotion: guruProfile.emotion,
             dailySteps: displayedDailySteps,
             dailyStepGoal: dailyStepGoal
         )
     }
 
     private var guruPurposeAnchor: String {
-        GATIVXGuruCoach.purposeAnchor(goal: guruGoal, purpose: guruPurpose, emotion: guruEmotion)
+        GATIVXGuruCoach.purposeAnchor(goal: guruProfile.goal, purpose: guruProfile.purpose, emotion: guruProfile.emotion)
     }
 
     /// Clear SwiftUI focus and synchronously ask UIKit to resign the active editor.
@@ -902,9 +936,9 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("GATI GURU").font(.caption.weight(.heavy)).tracking(1).foregroundStyle(.secondary)
                     Text("Reconnect with your why.").font(.headline)
-                    Text(guruPurpose.isEmpty
+                    Text(guruProfile.purpose.isEmpty
                          ? "Your purpose, your emotion and one small next action."
-                         : guruPurpose)
+                         : guruProfile.purpose)
                         .font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
                 }
                 Spacer()
@@ -1270,9 +1304,24 @@ struct ContentView: View {
                 .padding(18).frame(maxWidth: .infinity, alignment: .leading)
                 .background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
 
+                if canImportLegacyGuruProfile {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Previous Guru answers were saved on this iPhone before an account owner was recorded. To protect privacy, GATIVX has not attached them to this account automatically.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button("Import previous answers to this account") {
+                            importLegacyGuruProfile()
+                        }
+                        .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
+                    }
+                    .padding(16).background(cardBackground, in: RoundedRectangle(cornerRadius: 18))
+                }
+                if !guruProfileStatus.isEmpty {
+                    Text(guruProfileStatus).font(.caption).foregroundStyle(.secondary)
+                }
+
                 VStack(alignment: .leading, spacing: 12) {
                     Text("YOUR GOAL").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    TextField("What do you want to achieve?", text: $guruGoal, axis: .vertical)
+                    TextField("What do you want to achieve?", text: $guruProfile.goal, axis: .vertical)
                         .focused($isGuruFieldFocused)
                         .submitLabel(.done)
                         .onSubmit { dismissGuruKeyboard() }
@@ -1280,15 +1329,15 @@ struct ContentView: View {
                         .simultaneousGesture(TapGesture().onEnded { isGuruFieldFocused = true })
                         .lineLimit(2...4).textFieldStyle(.roundedBorder)
                     Text("YOUR PURPOSE").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    TextField("Why does this matter to you?", text: $guruPurpose, axis: .vertical)
+                    TextField("Why does this matter to you?", text: $guruProfile.purpose, axis: .vertical)
                         .lineLimit(2...4).textFieldStyle(.roundedBorder)
                     Text("THE EMOTION BEHIND IT").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    TextField("How will achieving it make you feel?", text: $guruEmotion, axis: .vertical)
+                    TextField("How will achieving it make you feel?", text: $guruProfile.emotion, axis: .vertical)
                         .lineLimit(2...3).textFieldStyle(.roundedBorder)
                     Text("ONE SMALL NEXT ACTION").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    TextField("What is one action you can do today?", text: $guruNextAction, axis: .vertical)
+                    TextField("What is one action you can do today?", text: $guruProfile.nextAction, axis: .vertical)
                         .lineLimit(2...3).textFieldStyle(.roundedBorder)
-                    Text("Your answers are saved on this iPhone.")
+                    Text("Your answers are saved separately for each GATIVX account on this iPhone.")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
@@ -1298,7 +1347,7 @@ struct ContentView: View {
                         .font(.headline).foregroundStyle(neon)
                     Text("Choose a pace you can sustain. Your journey progress is stored on this iPhone.")
                         .font(.subheadline).foregroundStyle(.secondary)
-                    Picker("Journey duration", selection: $guruJourneyDurationDays) {
+                    Picker("Journey duration", selection: $guruProfile.journeyDurationDays) {
                         Text("30 days").tag(30)
                         Text("90 days").tag(90)
                         Text("180 days").tag(180)
@@ -1307,7 +1356,7 @@ struct ContentView: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("gativx-journey-duration")
                     if let journey = activeGuruJourney {
-                        Text(guruJourneyGoal.isEmpty ? guruGoal : guruJourneyGoal)
+                        Text(guruProfile.journeyGoal.isEmpty ? guruProfile.goal : guruProfile.journeyGoal)
                             .font(.headline)
                         HStack {
                             Text("DAY \(min(journey.elapsedDays + 1, journey.durationDays)) OF \(journey.durationDays)")
@@ -1322,22 +1371,22 @@ struct ContentView: View {
                             .font(.subheadline).foregroundStyle(.secondary)
                         if journey.isComplete {
                             Button("Start another cycle") {
-                                guruJourneyGoal = guruGoal.trimmingCharacters(in: .whitespacesAndNewlines)
-                                guruActiveJourneyDurationDays = guruJourneyDurationDays
-                                guruJourneyStartedAt = Date().timeIntervalSince1970
+                                guruProfile.journeyGoal = guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines)
+                                guruProfile.activeJourneyDurationDays = guruProfile.journeyDurationDays
+                                guruProfile.journeyStartedAt = Date().timeIntervalSince1970
                             }
                             .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
                         }
                     } else {
-                        Text("Start with your current goal: \(guruGoal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "add a goal above" : guruGoal)")
+                        Text("Start with your current goal: \(guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "add a goal above" : guruProfile.goal)")
                             .font(.subheadline).foregroundStyle(.secondary)
-                        Button("Start my \(guruJourneyDurationDays)-day journey") {
-                            guruJourneyGoal = guruGoal.trimmingCharacters(in: .whitespacesAndNewlines)
-                            guruActiveJourneyDurationDays = guruJourneyDurationDays
-                            guruJourneyStartedAt = Date().timeIntervalSince1970
+                        Button("Start my \(guruProfile.journeyDurationDays)-day journey") {
+                            guruProfile.journeyGoal = guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guruProfile.activeJourneyDurationDays = guruProfile.journeyDurationDays
+                            guruProfile.journeyStartedAt = Date().timeIntervalSince1970
                         }
                         .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
-                        .disabled(guruGoal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("gativx-start-journey")
                     }
                 }
@@ -1350,11 +1399,11 @@ struct ContentView: View {
                     Text("ONE PRACTICAL NEXT ACTION").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
                     Text(guruSuggestedNextAction).font(.subheadline.weight(.semibold))
                     Button("Save this as my next action") {
-                        guruNextAction = guruSuggestedNextAction
+                        guruProfile.nextAction = guruSuggestedNextAction
                     }
                     .buttonStyle(.bordered)
-                    if !guruNextAction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text("Your chosen action: " + guruNextAction)
+                    if !guruProfile.nextAction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text("Your chosen action: " + guruProfile.nextAction)
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Button {
@@ -1808,9 +1857,10 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(dashboardColorScheme)
         .onAppear {
+            loadGuruProfile(for: cloud.authenticatedUserID)
             // Migrate existing journeys once, preserving the duration they were already using.
-            if guruJourneyStartedAt > 0 && guruActiveJourneyDurationDays <= 0 {
-                guruActiveJourneyDurationDays = guruJourneyDurationDays
+            if guruProfile.journeyStartedAt > 0 && guruProfile.activeJourneyDurationDays <= 0 {
+                guruProfile.activeJourneyDurationDays = guruProfile.journeyDurationDays
             }
             health.onDailyTotal = { day, total in
                 guard cloud.isSignedIn else { return }
@@ -1837,6 +1887,13 @@ struct ContentView: View {
                 selectedActivity = routeRecorder.recoveredActivity ?? "Walking"
                 sessionStatus = "Unfinished activity recovered from \(recoveredStart.formatted(date: .abbreviated, time: .shortened))."
             }
+        }
+        .onChange(of: cloud.authenticatedUserID) { _, accountID in
+            // Load a distinct local Guru profile whenever the signed-in member changes.
+            loadGuruProfile(for: accountID)
+        }
+        .onChange(of: guruProfile) { _, profile in
+            saveGuruProfile(profile)
         }
         .onChange(of: cloud.isSignedIn) { _, signedIn in
             localModeEntered = signedIn
