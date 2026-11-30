@@ -505,7 +505,7 @@ jobs:
 
       - name: Upload simulator build
         id: simulator_upload
-        if: always()
+        if: always() && steps.simulator_build.outcome == 'success' && steps.simulator_privacy.outcome == 'success'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: GATIVX-iOS-Simulator
@@ -558,7 +558,7 @@ jobs:
 
       - name: Upload unsigned iPhone IPA
         id: ipa_upload
-        if: always()
+        if: always() && steps.ipa_package.outcome == 'success'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: GATIVX-iPhone-unsigned-IPA
