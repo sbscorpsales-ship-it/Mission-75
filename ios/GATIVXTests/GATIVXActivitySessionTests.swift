@@ -749,6 +749,7 @@ final class GATIVXActivitySessionTests: XCTestCase {
         )
     }
 
+    @MainActor
     func testHealthKitAuthorizationCompletionIsRejectedAfterAccountChange() {
         let requestGeneration = UUID()
         let currentGeneration = UUID()
