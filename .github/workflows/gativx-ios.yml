@@ -154,14 +154,22 @@ jobs:
         run: |
           SIMULATOR_ID="$(xcrun simctl list devices available -j | python3 -c 'import json, sys; data = json.load(sys.stdin); print(next((device["udid"] for devices in data["devices"].values() for device in devices if device["isAvailable"] and device["name"].startswith("iPhone")), ""))')"
           echo "Selected iPhone simulator: ${SIMULATOR_ID:-<none>}"
-          echo "Available simulator devices:"
           xcrun simctl list devices available
           if [ -z "$SIMULATOR_ID" ]; then
             echo "No available iPhone simulator was found on this runner."
-            echo "Xcode destinations for the GATIVX scheme:"
             xcodebuild -showdestinations -project ios/GATIVX.xcodeproj -scheme GATIVX || true
             exit 1
           fi
+
+          # Start from a clean, fully booted simulator so XCTest/Accessibility
+          # has completed startup before the UI test runner is launched.
+          xcrun simctl shutdown "$SIMULATOR_ID" 2>/dev/null || true
+          xcrun simctl erase "$SIMULATOR_ID"
+          xcrun simctl boot "$SIMULATOR_ID"
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          xcrun simctl status_bar "$SIMULATOR_ID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+
+          set +e
           xcodebuild \
             -project ios/GATIVX.xcodeproj \
             -scheme GATIVX \
@@ -170,7 +178,31 @@ jobs:
             -resultBundlePath build/GATIVX.xcresult \
             -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=NO \
-            test
+            test 2>&1 | tee build/GATIVX-xctest.log
+          TEST_STATUS=${PIPESTATUS[0]}
+          set -e
+
+          # Retry only the known simulator Accessibility startup timeout.
+          # Assertion failures and all other XCTest failures remain blocking.
+          if [ "$TEST_STATUS" -ne 0 ] && grep -Fq "Timed out waiting for AX loaded notification" build/GATIVX-xctest.log; then
+            echo "Detected XCTest Accessibility startup timeout; retrying once on a freshly erased simulator."
+            xcrun simctl shutdown "$SIMULATOR_ID" 2>/dev/null || true
+            xcrun simctl erase "$SIMULATOR_ID"
+            xcrun simctl boot "$SIMULATOR_ID"
+            xcrun simctl bootstatus "$SIMULATOR_ID" -b
+            rm -rf build/GATIVX-retry.xcresult
+            xcodebuild \
+              -project ios/GATIVX.xcodeproj \
+              -scheme GATIVX \
+              -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+              -derivedDataPath build/GATIVX-Tests-Retry \
+              -resultBundlePath build/GATIVX-retry.xcresult \
+              -parallel-testing-enabled NO \
+              CODE_SIGNING_ALLOWED=NO \
+              test
+          else
+            exit "$TEST_STATUS"
+          fi
 
       - name: Upload XCTest result bundle and dashboard screenshot evidence
         if: always()
@@ -510,9 +542,11 @@ jobs:
           print("All automated release gates passed. Physical-device signing, installation and HealthKit behavior remain separate manual gates.")
           PY
 
-  # A separate beta lane validates the exact SDK installed on the owner's iPhone.
-  # It runs beside the stable Xcode 26 release gate and does not replace it.
+  # Optional beta lane. Enable only when a real runner with the requested
+  # beta Xcode and simulator runtime is registered under the xcode-27 label.
+  # The stable release gate never depends on an unavailable beta toolchain.
   beta-compatibility:
+    if: ${{ vars.GATIVX_BETA_RUNNER_ENABLED == 'true' }}
     name: iOS 27.3 beta SDK compatibility
     runs-on: xcode-27
     timeout-minutes: 35
@@ -520,9 +554,8 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7.0.1
 
-      - name: Select and verify Xcode 27.3 beta
+      - name: Verify provisioned Xcode 27.3 beta runner
         run: |
-          sudo xcode-select -s /Applications/Xcode_27.3.app/Contents/Developer
           xcodebuild -version
           xcodebuild -version | grep -F "Xcode 27.3"
           xcrun --sdk iphoneos --show-sdk-version | grep -F "27.3"
