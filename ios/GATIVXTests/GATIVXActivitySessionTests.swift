@@ -748,4 +748,19 @@ final class GATIVXActivitySessionTests: XCTestCase {
             ownerID: ownerID
         )
     }
+
+    func testHealthKitAuthorizationCompletionIsRejectedAfterAccountChange() {
+        let requestGeneration = UUID()
+        let currentGeneration = UUID()
+
+        XCTAssertTrue(HealthKitManager.isCurrentAuthorizationRequest(
+            requestGeneration: requestGeneration,
+            currentGeneration: requestGeneration
+        ))
+        XCTAssertFalse(HealthKitManager.isCurrentAuthorizationRequest(
+            requestGeneration: requestGeneration,
+            currentGeneration: currentGeneration
+        ), "An authorization callback started for a previous account must not activate HealthKit.")
+    }
+
 }

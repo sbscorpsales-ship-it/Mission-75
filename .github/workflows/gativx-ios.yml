@@ -95,6 +95,8 @@ jobs:
           guest_guard_end = view.index("#endif", guest_guard_start)
           assert "gativx-continue-guest" in view[guest_guard_start:guest_guard_end], "Debug-only guest route must remain available for deterministic UI tests"
           assert "gativx-auth-submit" in view and "gativx-auth-mode-toggle" in view, "Registration and sign-in controls must remain available"
+          assert 'accessibilityIdentifier("gativx-welcome-heading")' in view and 'proxy.scrollTo("gativx-welcome-top", anchor: .top)' in view and "testFailedSignInReturnsWelcomeScreenToTop" in ui_tests, "Failed sign-in must restore a visible welcome heading and have UI coverage"
+          assert "GATIVX_UI_TEST_INVALID_CREDENTIALS" in view and "simulateInvalidCredentialsForUITest" in cloud, "Failed sign-in UI test must use a deterministic local auth response"
           assert "authenticatedUserEmail" in cloud and "gativx-dashboard-member-identity" in view and "gativx-member-login-id" in view, "Authenticated login ID must be visible in the dashboard and Profile"
           assert 'accessibilityIdentifier("gativx-home-dashboard")' in view, "Dashboard needs a stable test identifier"
           assert "GATIVX GURU" in view and "GATIVX Guru" in view, "GATIVX Guru branding must remain available in dashboard and navigation"
@@ -401,6 +403,7 @@ jobs:
               "Recovered GPS drafts are hidden from non-owning accounts": "enum ActivitySessionOwnership" in activity_model and "static func canAccessDraft" in activity_model and "canAccessCurrentRouteDraft" in view and "routeRecorder.pauseForAccountChange()" in view and "func pauseForAccountChange()" in gps and "testRouteDraftAccessIsRestrictedToTheRecordingAccount" in activity_outbox_tests and "testGuestRouteDraftIsNotAutomaticallyAssignedToASignedInAccount" in activity_outbox_tests,
               "HealthKit connection is bound to the current GATIVX account": "connectionAccountKey" in health and "GATIVXAccountBinding.matches" in health and "isActiveForCurrentAccount" in health and "resumeIfPreviouslyConnected(for: accountID, isSignedIn:" in view,
               "HealthKit query results are discarded after account changes": "private var accountGeneration = UUID()" in health and "invalidateActiveQueries()" in health and "self.accountGeneration == generation" in health and "pendingCompletions.removeAll()" in health,
+              "Stale HealthKit permission callbacks cannot reactivate a previous account": "let requestGeneration = accountGeneration" in health and "Self.isCurrentAuthorizationRequest(requestGeneration: requestGeneration, currentGeneration: self.accountGeneration)" in health and "testHealthKitAuthorizationCompletionIsRejectedAfterAccountChange" in activity_outbox_tests,
               "HealthKit step-history callback rejects stale account results before publishing": "guard self.isActiveForCurrentAccount, self.accountGeneration == generation else { return }" in health,
               "HealthKit cloud callbacks recheck the account before syncing": "health.isActiveForCurrentAccount" in view and "cloud.authenticatedUserID == ownerID" in view,
               "HealthKit workout outbox is isolated by recording account": "ownerID == connectedAccountID" in health and "ownerID: record.ownerID" in finish_activity and "testSameWorkoutUUIDRemainsIsolatedAcrossAccounts" in health_outbox_tests,

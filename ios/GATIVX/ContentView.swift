@@ -1740,11 +1740,12 @@ struct ContentView: View {
             ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Color.clear.frame(height: 1).id("gativx-welcome-top")
                     HStack(spacing: 10) {
                         Image(systemName: "figure.walk").font(.system(size: 32, weight: .black)).foregroundStyle(neon)
                         VStack(alignment: .leading, spacing: 0) {
                             Text("GATIVX").font(.system(size: 30, weight: .black, design: .rounded))
+                                .accessibilityIdentifier("gativx-welcome-heading")
+                                .id("gativx-welcome-top")
                             Text("FROM GOALS TO XCELLENCE").font(.caption2.weight(.heavy)).tracking(1.1)
                         }
                     }.padding(.top, 42)
@@ -1775,17 +1776,31 @@ struct ContentView: View {
                             .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
                         Button {
                             authFieldFocused = false
+                            let creatingAccount = isCreatingAccount
                             Task {
                                 let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
-                                if isCreatingAccount {
+                                if creatingAccount {
                                     await cloud.signUp(email: cleanEmail, password: password, mobileNumber: normalizedMobileNumber ?? "")
                                 } else {
+#if DEBUG
+                                    if ProcessInfo.processInfo.arguments.contains("GATIVX_UI_TEST_INVALID_CREDENTIALS") {
+                                        cloud.simulateInvalidCredentialsForUITest()
+                                    } else {
+                                        await cloud.signIn(email: cleanEmail, password: password)
+                                    }
+#else
                                     await cloud.signIn(email: cleanEmail, password: password)
+#endif
                                 }
                                 if cloud.isSignedIn {
                                     localModeEntered = true
-                                } else if isCreatingAccount && cloud.status.localizedCaseInsensitiveContains("check your email") {
+                                } else if creatingAccount && cloud.status.localizedCaseInsensitiveContains("check your email") {
                                     isCreatingAccount = false
+                                } else if !creatingAccount {
+                                    authFieldFocused = false
+                                    withAnimation(.easeOut(duration: 0.25)) {
+                                        proxy.scrollTo("gativx-welcome-top", anchor: .top)
+                                    }
                                 }
                             }
                         } label: {
@@ -1808,6 +1823,10 @@ struct ContentView: View {
                             Button(isCreatingAccount ? "Sign in" : "Create account") {
                                 isCreatingAccount.toggle()
                                 password = ""
+                                authFieldFocused = false
+                                withAnimation(.easeOut(duration: 0.25)) {
+                                    proxy.scrollTo("gativx-welcome-top", anchor: .top)
+                                }
                             }
                             .font(.subheadline.weight(.semibold))
                             .accessibilityIdentifier("gativx-auth-mode-toggle")
@@ -1854,16 +1873,7 @@ struct ContentView: View {
                     Spacer(minLength: 24)
                 }.padding(.horizontal, 22)
             }
-            .onChange(of: cloud.status) { _, status in
-                // Failed sign-in can leave the form scrolled to its lower
-                // permission controls after the keyboard is dismissed.
-                if status.hasPrefix("Sign-in failed:") {
-                    authFieldFocused = false
-                    withAnimation(.easeOut(duration: 0.2)) {
-                        proxy.scrollTo("gativx-welcome-top", anchor: .top)
-                    }
-                }
-            }
+            .scrollDismissesKeyboard(.interactively)
             }
         }.preferredColorScheme(dashboardColorScheme)
     }

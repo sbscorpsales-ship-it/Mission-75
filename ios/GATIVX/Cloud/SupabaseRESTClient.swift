@@ -265,6 +265,12 @@ final class SupabaseRESTClient: ObservableObject {
         }
     }
 
+#if DEBUG
+    func simulateInvalidCredentialsForUITest() {
+        status = "Sign-in failed: Email or password is incorrect. Check your details or use Forgot password."
+    }
+#endif
+
     func signIn(email: String, password: String) async {
         do {
             var request = URLRequest(url: baseURL.appendingPathComponent("auth/v1/token").appending(queryItems: [URLQueryItem(name: "grant_type", value: "password")]))

@@ -327,4 +327,54 @@ final class GATIVXDashboardUITests: XCTestCase {
                        "Navigating from Home must not silently start GPS or pedometer recording.")
     }
 
+
+    func testFailedSignInReturnsWelcomeScreenToTop() {
+        let app = XCUIApplication()
+        app.launchArguments.append("GATIVX_UI_TEST_INVALID_CREDENTIALS")
+        launchFreshGuestApp(app)
+
+        let welcomeHeading = app.staticTexts["gativx-welcome-heading"]
+        XCTAssertTrue(welcomeHeading.waitForExistence(timeout: 10))
+        XCTAssertTrue(welcomeHeading.isHittable, "The welcome heading must be visible on first launch.")
+
+        app.buttons["gativx-auth-mode-toggle"].tap()
+        let welcomeScroll = app.scrollViews.firstMatch
+        XCTAssertTrue(welcomeScroll.waitForExistence(timeout: 5))
+
+        let email = app.textFields["gativx-email-field"]
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        email.tap()
+        email.typeText("not-a-real-member@example.com")
+
+        let password = app.secureTextFields["gativx-password-field"]
+        for _ in 0..<5 where !password.isHittable {
+            welcomeScroll.swipeUp()
+        }
+        XCTAssertTrue(password.isHittable, "The password field must remain reachable while the keyboard is open.")
+        password.tap()
+        password.typeText("WrongPassword123!")
+
+        let submit = app.buttons["gativx-auth-submit"]
+        for _ in 0..<6 where !submit.isHittable {
+            welcomeScroll.swipeUp()
+        }
+        XCTAssertTrue(submit.isHittable, "Sign-in must remain reachable after entering credentials.")
+        submit.tap()
+
+        let invalidCredentials = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@", "Email or password is incorrect")
+        ).firstMatch
+        XCTAssertTrue(invalidCredentials.waitForExistence(timeout: 5))
+
+        let headingVisible = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "isHittable == true"),
+            object: welcomeHeading
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [headingVisible], timeout: 5),
+            .completed,
+            "After a failed sign-in, GATIVX must return the welcome heading to the visible top of the screen."
+        )
+    }
+
 }

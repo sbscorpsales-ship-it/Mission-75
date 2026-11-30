@@ -36,6 +36,10 @@ final class HealthKitManager: ObservableObject {
             isSignedIn: isSignedIn
         )
     }
+
+    static func isCurrentAuthorizationRequest(requestGeneration: UUID, currentGeneration: UUID) -> Bool {
+        requestGeneration == currentGeneration
+    }
     private let stepType = HKObjectType.quantityType(forIdentifier: .stepCount)!
     private let energyType = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned)!
     private let distanceType = HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning)!
@@ -158,6 +162,10 @@ final class HealthKitManager: ObservableObject {
         if connectedAccountID != requestedAccountID {
             pauseForAccountChange()
         }
+        // A permission sheet can remain open while the member signs out or switches
+        // accounts. Only the account context that initiated this request may activate
+        // HealthKit when iOS returns its authorization callback.
+        let requestGeneration = accountGeneration
         // Ask for workout and measured-distance write access when the member connects,
         // rather than surprising them with a second permission sheet only after a walk.
         // HealthKit does not disclose whether read or write access was individually denied.
@@ -167,6 +175,10 @@ final class HealthKitManager: ObservableObject {
         store.requestAuthorization(toShare: shareTypes, read: readTypes) { [weak self] _, error in
             Task { @MainActor in
                 guard let self else { return }
+                guard Self.isCurrentAuthorizationRequest(
+                    requestGeneration: requestGeneration,
+                    currentGeneration: self.accountGeneration
+                ) else { return }
                 if let error {
                     self.statusMessage = "Health permission request failed: \(error.localizedDescription)"
                     return
