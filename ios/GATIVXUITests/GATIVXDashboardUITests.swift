@@ -24,9 +24,8 @@ final class GATIVXDashboardUITests: XCTestCase {
     }
 
     private func tabButton(_ app: XCUIApplication, label: String) -> XCUIElement {
-        // SwiftUI exposes tab items as Buttons whose identifiers can be SF
-        // Symbols (for example "figure.walk"), not the visible tab title.
-        app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+        // Use stable identifiers rather than SF Symbol accessibility labels.
+        app.buttons["gativx-tab-\(label.lowercased())"]
     }
 
     func testDashboardSectionsMetricsAndPrimaryNavigation() {
