@@ -509,3 +509,58 @@ jobs:
               raise SystemExit("Release validation incomplete or failed: " + ", ".join(failed))
           print("All automated release gates passed. Physical-device signing, installation and HealthKit behavior remain separate manual gates.")
           PY
+
+  # A separate beta lane validates the exact SDK installed on the owner's iPhone.
+  # It runs beside the stable Xcode 26 release gate and does not replace it.
+  beta-compatibility:
+    name: iOS 27.3 beta SDK compatibility
+    runs-on: xcode-27
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+
+      - name: Select and verify Xcode 27.3 beta
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.3_beta.app/Contents/Developer
+          xcodebuild -version
+          xcodebuild -version | grep -F "Xcode 27.3"
+          xcrun --sdk iphoneos --show-sdk-version | grep -F "27.3"
+          xcrun simctl list devices available
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate GATIVX project
+        run: xcodegen generate --spec ios/gativx-project.yml --project ios
+
+      - name: Run unit tests on the iOS 27.3 simulator
+        timeout-minutes: 25
+        run: |
+          SIMULATOR_ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; data=json.load(sys.stdin); devices=data["devices"]; runtime=next((items for key,items in devices.items() if "iOS-27-3" in key), []); print(next((d["udid"] for d in runtime if d["isAvailable"] and d["name"].startswith("iPhone")), ""))')"
+          if [ -z "$SIMULATOR_ID" ]; then
+            echo "No iOS 27.3 iPhone simulator is available on the xcode-27 runner."
+            exit 1
+          fi
+          echo "Selected iOS 27.3 simulator: $SIMULATOR_ID"
+          xcodebuild \
+            -project ios/GATIVX.xcodeproj \
+            -scheme GATIVX \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath build/GATIVX-iOS27.3 \
+            -parallel-testing-enabled NO \
+            -only-testing:GATIVXTests \
+            CODE_SIGNING_ALLOWED=NO \
+            test
+
+      - name: Build unsigned iPhone Release with the iOS 27.3 SDK
+        run: |
+          xcodebuild \
+            -project ios/GATIVX.xcodeproj \
+            -scheme GATIVX \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath build/GATIVX-iOS27.3-Device \
+            CODE_SIGNING_ALLOWED=NO \
+            build
