@@ -80,6 +80,24 @@ final class GATIVXActivitySessionTests: XCTestCase {
         ))
     }
 
+    func testLocalSensorConsentDoesNotFollowAUserAcrossAccounts() {
+        XCTAssertTrue(GATIVXAccountBinding.matches(
+            storedAccountID: "account-A", currentAccountID: "account-A", isSignedIn: true
+        ))
+        XCTAssertFalse(GATIVXAccountBinding.matches(
+            storedAccountID: "account-A", currentAccountID: "account-B", isSignedIn: true
+        ))
+        XCTAssertFalse(GATIVXAccountBinding.matches(
+            storedAccountID: "account-A", currentAccountID: nil, isSignedIn: false
+        ))
+        XCTAssertTrue(GATIVXAccountBinding.matches(
+            storedAccountID: nil, currentAccountID: nil, isSignedIn: false
+        ))
+        XCTAssertFalse(GATIVXAccountBinding.matches(
+            storedAccountID: nil, currentAccountID: "account-B", isSignedIn: true
+        ))
+    }
+
     func testSignedInAccountWithoutVerifiedIdentityCannotAccessRouteDraft() {
         XCTAssertFalse(ActivitySessionOwnership.canAccessDraft(
             ownerID: "account-A", isSignedIn: true, authenticatedUserID: nil

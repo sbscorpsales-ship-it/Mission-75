@@ -59,6 +59,23 @@ final class HealthKitWorkoutOutboxStoreTests: XCTestCase {
         XCTAssertEqual(retried[0].distanceMeters, 240, "A stale retry must not overwrite a longer measured distance")
     }
 
+    func testSameWorkoutUUIDRemainsIsolatedAcrossAccounts() throws {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let workoutID = UUID()
+        let accountA = makeWorkout(id: workoutID, ownerID: "account-A")
+        let accountB = makeWorkout(id: workoutID, ownerID: "account-B")
+
+        _ = try store.enqueue(accountA)
+        let queued = try store.enqueue(accountB)
+        XCTAssertEqual(queued.count, 2)
+        XCTAssertEqual(Set(queued.compactMap(\.ownerID)), Set(["account-A", "account-B"]))
+
+        let remaining = try store.acknowledge(accountA.id, ownerID: accountA.ownerID)
+        XCTAssertEqual(remaining.count, 1)
+        XCTAssertEqual(remaining.first?.ownerID, "account-B")
+    }
+
     func testAcknowledgeRemovesOnlyTheConfirmedWorkout() throws {
         let (store, defaults, suite) = makeStore()
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -67,7 +84,7 @@ final class HealthKitWorkoutOutboxStoreTests: XCTestCase {
         _ = try store.enqueue(first)
         _ = try store.enqueue(second)
 
-        let remaining = try store.acknowledge(first.id)
+        let remaining = try store.acknowledge(first.id, ownerID: first.ownerID)
 
         XCTAssertEqual(remaining.map(\.id), [second.id])
         XCTAssertEqual(try store.load().map(\.id), [second.id])
@@ -82,7 +99,7 @@ final class HealthKitWorkoutOutboxStoreTests: XCTestCase {
 
         XCTAssertThrowsError(try store.load())
         XCTAssertThrowsError(try store.enqueue(makeWorkout()))
-        XCTAssertThrowsError(try store.acknowledge(UUID()))
+        XCTAssertThrowsError(try store.acknowledge(UUID(), ownerID: nil))
         XCTAssertEqual(defaults.data(forKey: key), corrupt)
     }
 
@@ -107,7 +124,7 @@ final class HealthKitWorkoutOutboxStoreTests: XCTestCase {
         _ = try store.enqueue(workout)
 
         persistence.rejectNextWrite = true
-        XCTAssertThrowsError(try store.acknowledge(workout.id)) { error in
+        XCTAssertThrowsError(try store.acknowledge(workout.id, ownerID: workout.ownerID)) { error in
             XCTAssertTrue(error.localizedDescription.contains("read back and verified"))
         }
         XCTAssertEqual(try store.load().map(\.id), [workout.id])
@@ -136,10 +153,16 @@ final class HealthKitWorkoutOutboxStoreTests: XCTestCase {
         }
     }
 
-    private func makeWorkout(steps: Int? = 123, distanceMeters: Double? = 900) -> PendingHealthWorkout {
+    private func makeWorkout(
+        id: UUID = UUID(),
+        ownerID: String? = nil,
+        steps: Int? = 123,
+        distanceMeters: Double? = 900
+    ) -> PendingHealthWorkout {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         return PendingHealthWorkout(
-            id: UUID(),
+            id: id,
+            ownerID: ownerID,
             activity: "Walking",
             startedAt: start,
             finishedAt: start.addingTimeInterval(600),

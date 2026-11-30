@@ -81,19 +81,35 @@ struct ActivitySessionRecord: Codable, Identifiable, Equatable {
 
 /// Controls access to a recoverable local activity draft. A nil owner is a
 /// guest/local-only record and is never implicitly assigned to a signed-in user.
+enum GATIVXAccountBinding {
+    /// Nil is a deliberate guest/local-only binding. It must never match a
+    /// signed-in account, including when that account ID is temporarily unknown.
+    static func matches(
+        storedAccountID: String?,
+        currentAccountID: String?,
+        isSignedIn: Bool
+    ) -> Bool {
+        guard isSignedIn else { return storedAccountID == nil }
+        guard let storedAccountID = storedAccountID?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !storedAccountID.isEmpty,
+              let currentAccountID = currentAccountID?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !currentAccountID.isEmpty else {
+            return false
+        }
+        return storedAccountID == currentAccountID
+    }
+}
+
 enum ActivitySessionOwnership {
     static func canAccessDraft(
         ownerID: String?,
         isSignedIn: Bool,
         authenticatedUserID: String?
     ) -> Bool {
-        guard isSignedIn else { return ownerID == nil }
-        guard let ownerID = ownerID?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !ownerID.isEmpty,
-              let authenticatedUserID = authenticatedUserID?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !authenticatedUserID.isEmpty else {
-            return false
-        }
-        return ownerID == authenticatedUserID
+        GATIVXAccountBinding.matches(
+            storedAccountID: ownerID,
+            currentAccountID: authenticatedUserID,
+            isSignedIn: isSignedIn
+        )
     }
 }

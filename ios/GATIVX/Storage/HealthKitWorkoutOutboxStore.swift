@@ -1,12 +1,31 @@
 import Foundation
 
-struct PendingHealthWorkout: Codable, Identifiable {
+struct PendingHealthWorkout: Codable, Identifiable, Equatable {
     let id: UUID
+    let ownerID: String?
     let activity: String
     let startedAt: Date
     let finishedAt: Date
     let steps: Int?
     let distanceMeters: Double?
+
+    init(
+        id: UUID,
+        ownerID: String? = nil,
+        activity: String,
+        startedAt: Date,
+        finishedAt: Date,
+        steps: Int?,
+        distanceMeters: Double?
+    ) {
+        self.id = id
+        self.ownerID = ownerID
+        self.activity = activity
+        self.startedAt = startedAt
+        self.finishedAt = finishedAt
+        self.steps = steps
+        self.distanceMeters = distanceMeters
+    }
 }
 
 protocol HealthKitWorkoutOutboxPersistence {
@@ -63,7 +82,7 @@ struct HealthKitWorkoutOutboxStore {
         guard let saved = persistence.data(forKey: key),
               saved == data,
               let verified = try? JSONDecoder().decode([PendingHealthWorkout].self, from: saved),
-              verified.map(\.id) == items.map(\.id) else {
+              verified == items else {
             throw NSError(
                 domain: "GATIVXHealthKitOutbox",
                 code: 2,
@@ -75,7 +94,7 @@ struct HealthKitWorkoutOutboxStore {
     @discardableResult
     func enqueue(_ item: PendingHealthWorkout) throws -> [PendingHealthWorkout] {
         var items = try load()
-        if let index = items.firstIndex(where: { $0.id == item.id }) {
+        if let index = items.firstIndex(where: { $0.id == item.id && $0.ownerID == item.ownerID }) {
             let existing = items[index]
             // A recovered copy of the same activity may contain measurements that
             // were unavailable when the first export was queued. Reconcile those
@@ -87,6 +106,7 @@ struct HealthKitWorkoutOutboxStore {
                 }
             items[index] = PendingHealthWorkout(
                 id: existing.id,
+                ownerID: existing.ownerID,
                 activity: existing.activity,
                 startedAt: existing.startedAt,
                 finishedAt: existing.finishedAt,
@@ -101,8 +121,8 @@ struct HealthKitWorkoutOutboxStore {
     }
 
     @discardableResult
-    func acknowledge(_ id: UUID) throws -> [PendingHealthWorkout] {
-        let remaining = try load().filter { $0.id != id }
+    func acknowledge(_ id: UUID, ownerID: String?) throws -> [PendingHealthWorkout] {
+        let remaining = try load().filter { !($0.id == id && $0.ownerID == ownerID) }
         try save(remaining)
         return remaining
     }
