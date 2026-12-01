@@ -1481,8 +1481,37 @@ struct ContentView: View {
                                 }.buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
                             }
                         } else {
-                            Button(isFinishingSession ? "Saving activity…" : "Finish & save activity", role: .destructive) { finishActivitySession() }
-                                .buttonStyle(.borderedProminent).disabled(isFinishingSession)
+                            TimelineView(.periodic(from: .now, by: 1)) { context in
+                                Label(formattedSessionElapsed(at: context.date), systemImage: "timer")
+                                    .font(.title3.weight(.bold).monospacedDigit())
+                                    .accessibilityIdentifier("gativx-session-timer")
+                            }
+                            if isSessionPaused {
+                                Button {
+                                    resumeActivitySession()
+                                } label: {
+                                    Label("Resume", systemImage: "play.fill")
+                                        .frame(maxWidth: .infinity).padding(.vertical, 10)
+                                }
+                                .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
+                                .disabled(isFinishingSession)
+                                .accessibilityIdentifier("gativx-session-resume")
+                            } else {
+                                Button {
+                                    pauseActivitySession()
+                                } label: {
+                                    Label("Pause", systemImage: "pause.fill")
+                                        .frame(maxWidth: .infinity).padding(.vertical, 10)
+                                }
+                                .buttonStyle(.bordered)
+                                .disabled(isFinishingSession)
+                                .accessibilityIdentifier("gativx-session-pause")
+                            }
+                            Button(isFinishingSession ? "Saving activity…" : "Finish & save activity", role: .destructive) {
+                                finishActivitySession()
+                            }
+                            .buttonStyle(.borderedProminent).disabled(isFinishingSession)
+                            .accessibilityIdentifier("gativx-session-finish")
                         }
                         Text("GPS route recording is separate from step counting. Keep location permission enabled for route tracking.")
                             .font(.caption2).foregroundStyle(.secondary)
