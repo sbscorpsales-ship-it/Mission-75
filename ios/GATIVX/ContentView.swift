@@ -447,6 +447,12 @@ struct ContentView: View {
               !routeRecorder.hasUnreadableDraft else { return }
         let start = Date()
         sessionStarted = start
+        sessionSegmentStarted = start
+        accumulatedSessionSteps = 0
+        accumulatedSessionDistanceMeters = 0
+        isSessionPaused = false
+        pauseStartedAt = nil
+        totalPausedDuration = 0
         activeSessionID = UUID()
         sessionSteps = nil
         sessionMotionDistanceMeters = nil
