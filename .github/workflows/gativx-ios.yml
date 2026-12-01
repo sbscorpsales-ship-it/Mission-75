@@ -153,7 +153,7 @@ jobs:
           assert all(f'Text("{days} days").tag({days})' in view for days in (30, 90, 180, 365)), "30/90/180/365-day journey choices are required"
           assert "testJourneyCalculatesElapsedDaysRemainingAndProgress" in guru_tests and "testGuruAdaptsNextActionToRemainingDailySteps" in guru_tests and "testAllSupportedJourneyDurationsCalculateProgressAndCompletion" in guru_tests, "Guru and all four journey durations must have unit coverage"
           assert "gativx-journey-duration" in view and "gativx-start-journey" in view, "Journey controls need stable UI test targets"
-          assert "gativx-guru-goal" in view and "gativx-guru-goal" in ui_tests and "isGuruFieldFocused = true" in view, "Guru goal entry must expose an explicit, focusable UI control"
+          assert "gativx-guru-goal" in view and "gativx-guru-goal" in ui_tests and "@FocusState private var isGuruFieldFocused: Bool" in view and ".focused($isGuruFieldFocused)" in view, "Guru goal entry must expose an explicit, focusable UI control"
           assert 'Label("Guru", systemImage: "leaf.fill")' in view and "gativx-guru-screen" in view, "Guru must be a dedicated primary tab"
           assert "GUIDED MOVEMENT" in view and all(label in view for label in ("Yoga Asanas", "Gym Workouts", "Zumba", "Tai Chi Walking")), "Guru must include guided wellness launch cards"
           assert "open.spotify.com/search/workout" in view and "youtube.com/results?search_query=walking+workout+music" in view, "Guru must include working Spotify and YouTube music links"
