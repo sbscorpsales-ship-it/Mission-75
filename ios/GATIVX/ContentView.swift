@@ -24,6 +24,9 @@ struct ContentView: View {
     @State private var isCreatingAccount = true
     @AppStorage("gativx.motion.dailyTrackingEnabled") private var motionMonitoringEnabled = false
     @AppStorage("gativx.motion.dailyTrackingAccountID") private var motionTrackingAccountID = ""
+    @AppStorage("gativx.profile.name") private var profileName = ""
+    @AppStorage("gativx.profile.age") private var profileAge = 0
+    @AppStorage("gativx.profile.gender") private var profileGender = "Prefer not to say"
     @AppStorage("gativx.profile.heightCentimetres") private var profileHeightCentimetres = 0.0
     @AppStorage("gativx.profile.weightKilograms") private var profileWeightKilograms = 0.0
     @AppStorage("gativx.profile.targetWeightKilograms") private var profileTargetWeightKilograms = 0.0
@@ -792,7 +795,7 @@ struct ContentView: View {
                 Image(systemName: "figure.walk").font(.title2).foregroundStyle(neon)
                 Text(displayedDailySteps?.formatted() ?? "—").font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit().minimumScaleFactor(0.7).lineLimit(1)
                 Text("OF \(max(dailyStepGoal, 1).formatted()) STEPS").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
-                Text(displayedDailySteps.map { "\(Int(GATIVXRingProgress.fraction(value: $0, goal: dailyStepGoal) * 100))% complete" } ?? "Waiting for data").font(.caption).foregroundStyle(.secondary)
+                Text(displayedDailySteps.map { "\(Int(GATIVXRingProgress.fraction(value: $0, goal: dailyStepGoal) * 100))% complete" } ?? (motionMonitoringEnabled ? "Waiting for iPhone pedometer" : "Enable Motion & Fitness in Profile")).font(.caption).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
@@ -1023,6 +1026,22 @@ struct ContentView: View {
                     value: liveMotionFloorsAscended.map(String.init) ?? "—",
                     unit: "floors", symbol: "stairs", tint: .red
                 )
+            }
+            if let bmi = MotionFitnessMetrics.bmi(heightCentimetres: profileHeightCentimetres, weightKilograms: profileWeightKilograms) {
+                HStack {
+                    Text("BMI · " + String(format: "%.1f", bmi))
+                        .font(.caption.weight(.semibold))
+                    Spacer()
+                    if let target = effectiveWeightGoalKg {
+                        Text("Target · " + String(format: "%.1f kg", target))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if let progress = weightGoalProgress {
+                    ProgressView(value: progress).tint(neon)
+                    Text("\(Int(progress * 100))% toward your weight goal")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
             }
             Text("Steps, distance, floors and cadence use iPhone Core Motion. Calories are estimated from measured distance and your saved weight.")
                 .font(.caption2).foregroundStyle(.secondary)
@@ -1681,6 +1700,18 @@ struct ContentView: View {
                 }
             }
             Section("Member profile") {
+                TextField("Full name", text: $profileName)
+                    .textContentType(.name)
+                    .accessibilityIdentifier("gativx-profile-name")
+                TextField("Age", value: $profileAge, format: .number)
+                    .keyboardType(.numberPad)
+                    .accessibilityIdentifier("gativx-profile-age")
+                Picker("Gender", selection: $profileGender) {
+                    Text("Female").tag("Female")
+                    Text("Male").tag("Male")
+                    Text("Non-binary").tag("Non-binary")
+                    Text("Prefer not to say").tag("Prefer not to say")
+                }
                 HStack(spacing: 12) {
                     Group {
                         if let data = profilePhotoData, let image = UIImage(data: data) {
@@ -1852,10 +1883,10 @@ struct ContentView: View {
 
     private var wellnessMeters: some View {
         HStack(alignment: .top, spacing: 10) {
-            progressMeterCard(title: "Estimated Active Calories", value: displayedActiveCaloriesKcal,
+            progressMeterCard(title: "Active Calories", value: displayedActiveCaloriesKcal,
                 goal: max(activeEnergyGoalKcal, 1), unit: "kcal", symbol: "flame.fill", tint: .orange,
                 explanation: "Estimate from Core Motion distance and your saved body weight; not a direct sensor measurement.")
-            progressMeterCard(title: "Active Minutes / Points", value: displayedExerciseMinutes,
+            progressMeterCard(title: "Heart Points", value: displayedExerciseMinutes,
                 goal: max(heartPointsGoal, 1), unit: "pts", symbol: "heart.fill", tint: .pink,
                 explanation: "Cadence-detected active minutes from Core Motion. One GATIVX point per qualifying minute.")
         }
