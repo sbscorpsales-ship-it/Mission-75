@@ -127,7 +127,7 @@ jobs:
           section_positions = [dashboard.index(section) for section in approved_sections]
           assert section_positions == sorted(section_positions), "Dashboard sections must retain the approved order"
           activity_card = dashboard.split("private var todayActivityCard", 1)[1].split("private var activityTrackerCard", 1)[0]
-          assert activity_card.count("wellnessSnapshotCard(") == 4 and all(f'"{metric}"' in activity_card for metric in ("Distance", "Active time", "Calories", "Avg. heart rate")), "Dashboard must show exactly four approved health metrics"
+          assert activity_card.count("wellnessSnapshotCard(") == 4 and all(f'"{metric}"' in activity_card for metric in ("Distance", "Active time", "Calories", "Floors ascended")), "Dashboard must show exactly four approved health metrics"
           assert dashboard.count(".tabItem { Label(") == 0, "Navigation tabs belong to the persistent app shell, not the scrollable dashboard"
           step_ring = view.split("private var stepRing: some View", 1)[1].split("private var homeDashboard", 1)[0]
           assert ".frame(width: 190, height: 190)" not in step_ring, "Step ring must respect its responsive dashboard container"
