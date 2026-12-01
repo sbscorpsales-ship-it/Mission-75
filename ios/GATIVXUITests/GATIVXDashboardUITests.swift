@@ -306,26 +306,48 @@ final class GATIVXDashboardUITests: XCTestCase {
             "The dedicated Guru tab must render its interactive coaching screen."
         )
         XCTAssertTrue(app.staticTexts["gativx-guru-heading"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.links["Yoga Asanas"].exists)
-        XCTAssertTrue(app.links["Gym Workouts"].exists)
-        XCTAssertTrue(app.links["Zumba"].exists)
-        XCTAssertTrue(app.links["Tai Chi Walking"].exists)
-        XCTAssertTrue(app.links["Workout music on Spotify"].exists)
-        XCTAssertTrue(app.links["Workout music on YouTube"].exists)
+        let guruScrollView = app.scrollViews["gativx-guru-screen"]
+        let guidedLinks = [
+            app.descendants(matching: .any)["gativx-guided-yoga"],
+            app.descendants(matching: .any)["gativx-guided-gym"],
+            app.descendants(matching: .any)["gativx-guided-zumba"],
+            app.descendants(matching: .any)["gativx-guided-tai-chi"],
+            app.descendants(matching: .any)["gativx-guided-spotify"],
+            app.descendants(matching: .any)["gativx-guided-youtube"]
+        ]
+        // Guru is a long scroll view. Bring its lower guided-session links into
+        // the accessibility tree before asserting that all six destinations exist.
+        for _ in 0..<16 where guidedLinks.contains(where: { !$0.exists }) {
+            scrollTowardBottom(guruScrollView)
+        }
+        for link in guidedLinks {
+            XCTAssertTrue(link.waitForExistence(timeout: 5), "Missing a guided wellness destination.")
+        }
 
         let profileTab = tabButton(app, label: "Profile")
         XCTAssertTrue(profileTab.waitForExistence(timeout: 5))
         profileTab.tap()
         XCTAssertTrue(profileTab.isSelected, "Selecting Profile should switch the active tab.")
-        XCTAssertTrue(app.descendants(matching: .any)["gativx-profile-screen"].waitForExistence(timeout: 5), "The Profile form should be visible after selecting its tab.")
+        let profileScreen = app.descendants(matching: .any)["gativx-profile-screen"]
+        XCTAssertTrue(profileScreen.waitForExistence(timeout: 5), "The Profile form should be visible after selecting its tab.")
         XCTAssertTrue(app.descendants(matching: .any)["gativx-member-login-id"].exists,
                       "Profile must show the current member identity or explicit local-only status.")
-        XCTAssertTrue(app.textFields["gativx-profile-name"].exists)
-        XCTAssertTrue(app.textFields["gativx-profile-age"].exists)
-        XCTAssertTrue(app.textFields["gativx-profile-height"].exists)
-        XCTAssertTrue(app.textFields["gativx-profile-weight"].exists)
-        XCTAssertTrue(app.textFields["gativx-profile-target-weight"].exists)
-        XCTAssertTrue(app.staticTexts["A Param IT Solutions™ Belgaum Product — Smart IT Solutions"].exists)
+        let profileFields = [
+            app.textFields["gativx-profile-name"],
+            app.textFields["gativx-profile-age"],
+            app.textFields["gativx-profile-height"],
+            app.textFields["gativx-profile-weight"],
+            app.textFields["gativx-profile-target-weight"]
+        ]
+        // Form rows are lazily exposed as they enter the viewport. Scroll through
+        // the Profile form before querying the lower member fields and footer.
+        for _ in 0..<16 where profileFields.contains(where: { !$0.exists }) {
+            scrollTowardBottom(profileScreen)
+        }
+        for field in profileFields {
+            XCTAssertTrue(field.waitForExistence(timeout: 5), "A required member profile field is missing.")
+        }
+        XCTAssertTrue(app.staticTexts["A Param IT Solutions™ Belgaum Product — Smart IT Solutions"].waitForExistence(timeout: 5))
     }
 
     func testHomeStartWalkNavigatesWithoutStartingSession() {
