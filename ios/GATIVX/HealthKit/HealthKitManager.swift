@@ -2,8 +2,8 @@ import Foundation
 import HealthKit
 import Combine
 
-/// Reads measured Apple Health aggregates and exports completed GATIVX workouts.
-/// HealthKit is the authority for the all-source daily total; Core Motion is never added to it.
+/// Optional Apple Health integration for separately entitled builds.
+/// The default free-sideload configuration disables this manager and uses Core Motion.
 @MainActor
 final class HealthKitManager: ObservableObject {
     @Published private(set) var todaySteps: Int?
