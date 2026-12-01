@@ -1861,8 +1861,10 @@ struct ContentView: View {
             Section("Body measurements & weight goal") {
                 TextField("Height (cm)", value: $profileHeightCentimetres, format: .number.precision(.fractionLength(1)))
                     .keyboardType(.decimalPad)
+                    .accessibilityIdentifier("gativx-profile-height")
                 TextField("Current weight (kg)", value: $profileWeightKilograms, format: .number.precision(.fractionLength(1)))
                     .keyboardType(.decimalPad)
+                    .accessibilityIdentifier("gativx-profile-weight")
                     .onChange(of: profileWeightKilograms) { _, value in
                         if profileStartingWeightKilograms <= 0, value > 0 {
                             profileStartingWeightKilograms = value
@@ -1870,6 +1872,7 @@ struct ContentView: View {
                     }
                 TextField("Target weight (kg, optional)", value: $profileTargetWeightKilograms, format: .number.precision(.fractionLength(1)))
                     .keyboardType(.decimalPad)
+                    .accessibilityIdentifier("gativx-profile-target-weight")
                 if let bmi = MotionFitnessMetrics.bmi(heightCentimetres: profileHeightCentimetres, weightKilograms: profileWeightKilograms) {
                     Text("BMI · " + String(format: "%.1f", bmi)).font(.headline)
                     if let target = effectiveWeightGoalKg {
@@ -2034,6 +2037,8 @@ struct ContentView: View {
             Section("About GATIVX") {
                 Text("From Goals to Xcellence")
                 Text("Fitness guidance, not medical diagnosis or treatment.").font(.caption).foregroundStyle(.secondary)
+                Text("A Param IT Solutions™ Belgaum Product — Smart IT Solutions")
+                    .font(.caption2).foregroundStyle(.secondary)
             }
         }
         .accessibilityIdentifier("gativx-profile-screen")
