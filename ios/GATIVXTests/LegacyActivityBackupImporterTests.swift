@@ -4,10 +4,10 @@ import XCTest
 final class LegacyActivityBackupImporterTests: XCTestCase {
     private let importer = LegacyActivityBackupImporter()
 
-    func testImportslegacy backupSchemaOneWithoutInventingZeroStepsOrGPS() throws {
+    func testImportsLegacyBackupSchemaOneWithoutInventingZeroStepsOrGPS() throws {
         let data = Data("""
         {
-          "app": "legacy backup",
+          "app": "RunJeet",
           "schema": 1,
           "state": {
             "stepsByDay": {},
@@ -38,7 +38,7 @@ final class LegacyActivityBackupImporterTests: XCTestCase {
     func testImportsValidDailyTotalsAndGPSPoints() throws {
         let data = Data("""
         {
-          "app": "legacy backup",
+          "app": "RunJeet",
           "schema": 1,
           "state": {
             "stepsByDay": {"2026-11-18": 1234},
@@ -70,7 +70,7 @@ final class LegacyActivityBackupImporterTests: XCTestCase {
 
     func testImportedRecordsReceiveAccountOwnershipOnlyWhenExplicitlySelected() throws {
         let data = Data("""
-        {"app":"legacy backup","schema":1,"state":{"stepsByDay":{},"sessions":[{
+        {"app":"RunJeet","schema":1,"state":{"stepsByDay":{},"sessions":[{
           "id":"c79090d9-9753-4fab-8183-426f2ceec150",
           "startedAt":1794985731513,"endedAt":1794985743724,
           "durationSec":12,"distanceM":0,"points":[],"sessionSteps":0
@@ -88,21 +88,21 @@ final class LegacyActivityBackupImporterTests: XCTestCase {
 
     func testRejectsBooleanDistanceAndNegativeSessionSteps() {
         let booleanDistance = Data("""
-        {"app":"legacy backup","schema":1,"state":{"stepsByDay":{},"sessions":[{
+        {"app":"RunJeet","schema":1,"state":{"stepsByDay":{},"sessions":[{
           "id":"c79090d9-9753-4fab-8183-426f2ceec150",
           "startedAt":1794985731513,"endedAt":1794985743724,
           "durationSec":12,"distanceM":true,"points":[],"sessionSteps":0
         }]}}
         """.utf8)
         let negativeSteps = Data("""
-        {"app":"legacy backup","schema":1,"state":{"stepsByDay":{},"sessions":[{
+        {"app":"RunJeet","schema":1,"state":{"stepsByDay":{},"sessions":[{
           "id":"c79090d9-9753-4fab-8183-426f2ceec150",
           "startedAt":1794985731513,"endedAt":1794985743724,
           "durationSec":12,"distanceM":0,"points":[],"sessionSteps":-1
         }]}}
         """.utf8)
         let malformedSteps = Data("""
-        {"app":"legacy backup","schema":1,"state":{"stepsByDay":{},"sessions":[{
+        {"app":"RunJeet","schema":1,"state":{"stepsByDay":{},"sessions":[{
           "id":"c79090d9-9753-4fab-8183-426f2ceec150",
           "startedAt":1794985731513,"endedAt":1794985743724,
           "durationSec":12,"distanceM":0,"points":[],"sessionSteps":true
@@ -116,21 +116,21 @@ final class LegacyActivityBackupImporterTests: XCTestCase {
 
     func testRejectsFractionalOutOfRangeAndOverlongSessionTimestamps() {
         let fractionalTimestamp = Data("""
-        {"app":"legacy backup","schema":1,"state":{"stepsByDay":{},"sessions":[{
+        {"app":"RunJeet","schema":1,"state":{"stepsByDay":{},"sessions":[{
           "id":"c79090d9-9753-4fab-8183-426f2ceec150",
           "startedAt":1794985731513.5,"endedAt":1794985743724,
           "durationSec":12,"distanceM":0,"points":[],"sessionSteps":0
         }]}}
         """.utf8)
         let outOfRangeTimestamp = Data("""
-        {"app":"legacy backup","schema":1,"state":{"stepsByDay":{},"sessions":[{
+        {"app":"RunJeet","schema":1,"state":{"stepsByDay":{},"sessions":[{
           "id":"c79090d9-9753-4fab-8183-426f2ceec150",
           "startedAt":99999999999999,"endedAt":99999999999999,
           "durationSec":0,"distanceM":0,"points":[],"sessionSteps":0
         }]}}
         """.utf8)
         let overlongSession = Data("""
-        {"app":"legacy backup","schema":1,"state":{"stepsByDay":{},"sessions":[{
+        {"app":"RunJeet","schema":1,"state":{"stepsByDay":{},"sessions":[{
           "id":"c79090d9-9753-4fab-8183-426f2ceec150",
           "startedAt":1794985731513,"endedAt":1795072131513,
           "durationSec":86401,"distanceM":0,"points":[],"sessionSteps":0
@@ -144,13 +144,13 @@ final class LegacyActivityBackupImporterTests: XCTestCase {
 
     func testRejectsUnreasonableAndOverflowingStepCounts() {
         let excessiveDailySteps = Data("""
-        {"app":"legacy backup","schema":1,"state":{"stepsByDay":{"2026-11-18":1000001},"sessions":[]}}
+        {"app":"RunJeet","schema":1,"state":{"stepsByDay":{"2026-11-18":1000001},"sessions":[]}}
         """.utf8)
         let overflowingDailySteps = Data("""
-        {"app":"legacy backup","schema":1,"state":{"stepsByDay":{"2026-11-18":9223372036854775808},"sessions":[]}}
+        {"app":"RunJeet","schema":1,"state":{"stepsByDay":{"2026-11-18":9223372036854775808},"sessions":[]}}
         """.utf8)
         let excessiveSessionSteps = Data("""
-        {"app":"legacy backup","schema":1,"state":{"stepsByDay":{},"sessions":[{
+        {"app":"RunJeet","schema":1,"state":{"stepsByDay":{},"sessions":[{
           "id":"c79090d9-9753-4fab-8183-426f2ceec150",
           "startedAt":1794985731513,"endedAt":1794985743724,
           "durationSec":12,"distanceM":0,"points":[],"sessionSteps":200001
@@ -165,7 +165,7 @@ final class LegacyActivityBackupImporterTests: XCTestCase {
     func testDuplicateImportDoesNotDuplicateExistingActivity() throws {
         let data = Data("""
         {
-          "app": "legacy backup", "schema": 1,
+          "app": "RunJeet", "schema": 1,
           "state": {"stepsByDay": {}, "sessions": [{
             "id": "c79090d9-9753-4fab-8183-426f2ceec150",
             "startedAt": 1794985731513, "endedAt": 1794985743724,
@@ -184,13 +184,13 @@ final class LegacyActivityBackupImporterTests: XCTestCase {
         {"app":"Other","schema":1,"state":{"stepsByDay":{},"sessions":[]}}
         """.utf8)
         let booleanSchema = Data("""
-        {"app":"legacy backup","schema":true,"state":{"stepsByDay":{},"sessions":[]}}
+        {"app":"RunJeet","schema":true,"state":{"stepsByDay":{},"sessions":[]}}
         """.utf8)
         XCTAssertThrowsError(try importer.decode(wrongApp))
         XCTAssertThrowsError(try importer.decode(booleanSchema))
 
         let invalidDay = Data("""
-        {"app":"legacy backup","schema":1,"state":{"stepsByDay":{"2026-02-30":12},"sessions":[]}}
+        {"app":"RunJeet","schema":1,"state":{"stepsByDay":{"2026-02-30":12},"sessions":[]}}
         """.utf8)
         XCTAssertThrowsError(try importer.decode(invalidDay))
     }
