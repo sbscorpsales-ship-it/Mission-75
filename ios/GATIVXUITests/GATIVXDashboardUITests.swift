@@ -297,15 +297,21 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["TODAY · CONSISTENCY"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Begin walking mission"].exists)
 
-        let communityTab = tabButton(app, label: "Community")
-        XCTAssertTrue(communityTab.waitForExistence(timeout: 5))
-        communityTab.tap()
-        XCTAssertTrue(communityTab.isSelected, "Selecting Community must change the active tab.")
+        let guruTab = tabButton(app, label: "Guru")
+        XCTAssertTrue(guruTab.waitForExistence(timeout: 5))
+        guruTab.tap()
+        XCTAssertTrue(guruTab.isSelected, "Selecting Guru must change the active tab.")
         XCTAssertTrue(
-            app.descendants(matching: .any)["gativx-community-screen"].firstMatch.waitForExistence(timeout: 10),
-            "The gated Community tab must render without blocking the app after Activity navigation."
+            app.scrollViews["gativx-guru-screen"].waitForExistence(timeout: 10),
+            "The dedicated Guru tab must render its interactive coaching screen."
         )
-        XCTAssertTrue(app.descendants(matching: .any)["gativx-community-gated"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["gativx-guru-heading"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.links["Yoga Asanas"].exists)
+        XCTAssertTrue(app.links["Gym Workouts"].exists)
+        XCTAssertTrue(app.links["Zumba"].exists)
+        XCTAssertTrue(app.links["Tai Chi Walking"].exists)
+        XCTAssertTrue(app.links["Workout music on Spotify"].exists)
+        XCTAssertTrue(app.links["Workout music on YouTube"].exists)
 
         let profileTab = tabButton(app, label: "Profile")
         XCTAssertTrue(profileTab.waitForExistence(timeout: 5))
