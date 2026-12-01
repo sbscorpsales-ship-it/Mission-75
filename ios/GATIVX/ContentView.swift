@@ -2051,18 +2051,20 @@ struct ContentView: View {
                             .padding(14).background(cardBackground.opacity(0.88), in: Capsule())
                     }.accessibilityIdentifier("gativx-continue-guest")
                     #endif
-                    Button {
-                        health.requestReadAccessAndStart(
-                            for: cloud.isSignedIn ? cloud.authenticatedUserID : nil,
-                            isSignedIn: cloud.isSignedIn
-                        )
-                    } label: {
-                        Label("Connect Apple Health", systemImage: "heart.text.square")
-                            .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(12)
-                    }.buttonStyle(.bordered).tint(neon)
-                    .accessibilityIdentifier("gativx-connect-apple-health")
-                    Text("If you connect before signing in, HealthKit stays local. Connect again after sign-in to link it to your GATIVX account.")
-                        .font(.caption2).foregroundStyle(.secondary)
+                    if health.isAvailable {
+                        Button {
+                            health.requestReadAccessAndStart(
+                                for: cloud.isSignedIn ? cloud.authenticatedUserID : nil,
+                                isSignedIn: cloud.isSignedIn
+                            )
+                        } label: {
+                            Label("Connect Apple Health", systemImage: "heart.text.square")
+                                .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(12)
+                        }.buttonStyle(.bordered).tint(neon)
+                            .accessibilityIdentifier("gativx-connect-apple-health")
+                        Text("If you connect before signing in, HealthKit stays local. Connect again after sign-in to link it to your GATIVX account.")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
                     Button { updateMotionMonitoringPreference(true) } label: {
                         Label("Enable Motion & Fitness", systemImage: "figure.walk")
                             .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(12)
