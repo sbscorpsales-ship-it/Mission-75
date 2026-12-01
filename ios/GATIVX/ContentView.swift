@@ -14,7 +14,7 @@ struct ContentView: View {
     @State private var routeMapCameraPosition: MapCameraPosition = .automatic
     @State private var showLiveRouteMap = false
     private let activityStore = ActivitySessionStore()
-    private let runJeetDailyStepsArchiveStore = RunJeetDailyStepsArchiveStore()
+    private let importedDailyStepsArchiveStore = ImportedDailyStepsArchiveStore()
     private let memberProfilePhotoStore = MemberProfilePhotoStore()
     private let guruProfileStore = GATIVXGuruProfileStore()
     @State private var email = ""
@@ -39,13 +39,13 @@ struct ContentView: View {
     @State private var sessionMotionDistanceMeters: Double?
     @State private var activityHistory: [ActivitySessionRecord] = []
     @State private var historyStatus = ""
-    @State private var isImportingRunJeetBackup = false
-    @State private var pendingRunJeetImport: RunJeetBackupImport?
-    @State private var pendingRunJeetImportName = ""
-    @State private var showingRunJeetImportPreview = false
-    @State private var runJeetImportAlert: String?
-    @State private var runJeetDailyStepsArchive: [String: Int] = [:]
-    @State private var runJeetArchiveStatus = "No RunJeet daily totals imported."
+    @State private var isImportingActivityBackup = false
+    @State private var pendingBackupImport: LegacyActivityBackupImport?
+    @State private var pendingBackupImportName = ""
+    @State private var showingBackupImportPreview = false
+    @State private var backupImportAlert: String?
+    @State private var importedDailyStepsArchive: [String: Int] = [:]
+    @State private var importedArchiveStatus = "No legacy activity daily totals imported."
     @State private var sessionStarted: Date?
     @State private var isFinishingSession = false
     @State private var activeSessionID: UUID?
@@ -271,10 +271,10 @@ struct ContentView: View {
         }
     }
 
-    private func handleRunJeetBackupSelection(_ result: Result<[URL], Error>) {
+    private func handleActivityBackupSelection(_ result: Result<[URL], Error>) {
         switch result {
         case .failure(let error):
-            runJeetImportAlert = "Could not open the selected backup: " + error.localizedDescription
+            backupImportAlert = "Could not open the selected backup: " + error.localizedDescription
         case .success(let urls):
             guard let url = urls.first else { return }
             let hasSecurityScope = url.startAccessingSecurityScopedResource()
@@ -283,23 +283,23 @@ struct ContentView: View {
             }
             do {
                 let data = try Data(contentsOf: url)
-                let backup = try RunJeetBackupImporter().decode(data)
-                pendingRunJeetImport = backup
-                pendingRunJeetImportName = url.lastPathComponent
-                showingRunJeetImportPreview = true
+                let backup = try LegacyActivityBackupImporter().decode(data)
+                pendingBackupImport = backup
+                pendingBackupImportName = url.lastPathComponent
+                showingBackupImportPreview = true
             } catch {
-                runJeetImportAlert = "The selected file was not imported: " + error.localizedDescription
+                backupImportAlert = "The selected file was not imported: " + error.localizedDescription
             }
         }
     }
 
-    private func commitRunJeetImport(assignToCurrentAccount: Bool) {
-        guard let pendingRunJeetImport else { return }
+    private func commitActivityBackupImport(assignToCurrentAccount: Bool) {
+        guard let pendingBackupImport else { return }
 
         let ownerID: String?
         if assignToCurrentAccount {
             guard cloud.isSignedIn, let authenticatedUserID = cloud.authenticatedUserID else {
-                runJeetImportAlert = "Sign in to the intended GATIVX account before choosing account sync. No data was changed."
+                backupImportAlert = "Sign in to the intended GATIVX account before choosing account sync. No data was changed."
                 return
             }
             ownerID = authenticatedUserID
@@ -307,16 +307,16 @@ struct ContentView: View {
             ownerID = nil
         }
 
-        let importer = RunJeetBackupImporter()
-        let importedRecords = importer.assigningOwnerID(ownerID, to: pendingRunJeetImport.activities)
+        let importer = LegacyActivityBackupImporter()
+        let importedRecords = importer.assigningOwnerID(ownerID, to: pendingBackupImport.activities)
         do {
-            let archiveResult: RunJeetDailyStepsArchiveStore.MergeResult?
-            if pendingRunJeetImport.dailyStepsByDay.isEmpty {
+            let archiveResult: ImportedDailyStepsArchiveStore.MergeResult?
+            if pendingBackupImport.dailyStepsByDay.isEmpty {
                 archiveResult = nil
             } else {
-                archiveResult = try runJeetDailyStepsArchiveStore.merge(pendingRunJeetImport.dailyStepsByDay)
-                runJeetDailyStepsArchive = try runJeetDailyStepsArchiveStore.load()
-                runJeetArchiveStatus = "\(runJeetDailyStepsArchive.count) historical day(s) archived locally; separate from Apple Health."
+                archiveResult = try importedDailyStepsArchiveStore.merge(pendingBackupImport.dailyStepsByDay)
+                importedDailyStepsArchive = try importedDailyStepsArchiveStore.load()
+                importedArchiveStatus = "\(importedDailyStepsArchive.count) historical day(s) archived locally; separate from Apple Health."
             }
 
             let existing = try activityStore.load()
@@ -329,7 +329,7 @@ struct ContentView: View {
             let verifiedIDs = Set(verified.map(\.id))
             guard newIDs.isSubset(of: verifiedIDs) else {
                 throw NSError(
-                    domain: "GATIVXRunJeetImport",
+                    domain: "GATIVXLegacyBackupImport",
                     code: 1,
                     userInfo: [NSLocalizedDescriptionKey: "The imported activity history did not pass read-back verification."]
                 )
@@ -354,30 +354,30 @@ struct ContentView: View {
             } else {
                 dailySummary = " No historical daily totals were present in this backup."
             }
-            runJeetImportAlert = "Import verified: \(newIDs.count) new activity session(s) saved to \(destination); \(duplicateCount) duplicate session(s) were left unchanged." + dailySummary + visibilityNote
+            backupImportAlert = "Import verified: \(newIDs.count) new activity session(s) saved to \(destination); \(duplicateCount) duplicate session(s) were left unchanged." + dailySummary + visibilityNote
         } catch {
-            runJeetImportAlert = "Import could not be fully verified: " + error.localizedDescription + ". Any daily totals already archived remain safe; re-import the same backup to retry without duplicating sessions. Keep the original backup."
+            backupImportAlert = "Import could not be fully verified: " + error.localizedDescription + ". Any daily totals already archived remain safe; re-import the same backup to retry without duplicating sessions. Keep the original backup."
         }
-        self.pendingRunJeetImport = nil
+        self.pendingBackupImport = nil
     }
 
-    private func loadRunJeetDailyStepsArchive() {
+    private func loadlegacy activityDailyStepsArchive() {
         // Imported history can contain many dates. Never decode and validate the
         // archive synchronously while SwiftUI is presenting the Profile tab.
-        let store = runJeetDailyStepsArchiveStore
+        let store = importedDailyStepsArchiveStore
         DispatchQueue.global(qos: .utility).async {
             let result = Result { try store.load() }
             DispatchQueue.main.async {
                 switch result {
                 case .success(let archive):
-                    runJeetDailyStepsArchive = archive
-                    runJeetArchiveStatus = archive.isEmpty
-                        ? "No RunJeet daily totals imported."
+                    importedDailyStepsArchive = archive
+                    importedArchiveStatus = archive.isEmpty
+                        ? "No legacy activity daily totals imported."
                         : "\(archive.count) historical day(s) archived locally; separate from Apple Health."
                 case .failure:
                     // An unreadable archive is never treated as an empty archive;
                     // the store leaves the original file untouched.
-                    runJeetArchiveStatus = "Imported daily-step archive could not be read. Original data was preserved."
+                    importedArchiveStatus = "Imported daily-step archive could not be read. Original data was preserved."
                 }
             }
         }
@@ -1387,7 +1387,7 @@ struct ContentView: View {
                     Text("RECENT ACTIVITIES").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     Spacer()
                     Button {
-                        isImportingRunJeetBackup = true
+                        isImportingActivityBackup = true
                     } label: {
                         Label("Import backup", systemImage: "square.and.arrow.down")
                             .font(.caption.weight(.semibold))
@@ -1412,37 +1412,37 @@ struct ContentView: View {
         .background(pageBackground.ignoresSafeArea())
         .accessibilityIdentifier("gativx-activity-screen")
         .fileImporter(
-            isPresented: $isImportingRunJeetBackup,
+            isPresented: $isImportingActivityBackup,
             allowedContentTypes: [.json],
             allowsMultipleSelection: false,
-            onCompletion: handleRunJeetBackupSelection
+            onCompletion: handleActivityBackupSelection
         )
         .confirmationDialog(
-            "Import \(pendingRunJeetImportName)?",
-            isPresented: $showingRunJeetImportPreview,
+            "Import \(pendingBackupImportName)?",
+            isPresented: $showingBackupImportPreview,
             titleVisibility: .visible
         ) {
             Button("Import to this iPhone") {
-                commitRunJeetImport(assignToCurrentAccount: false)
+                commitActivityBackupImport(assignToCurrentAccount: false)
             }
             if cloud.isSignedIn {
                 Button("Import & sync to this account") {
-                    commitRunJeetImport(assignToCurrentAccount: true)
+                    commitActivityBackupImport(assignToCurrentAccount: true)
                 }
             }
             Button("Cancel", role: .cancel) {
-                pendingRunJeetImport = nil
+                pendingBackupImport = nil
             }
         } message: {
-            Text("Found \(pendingRunJeetImport?.activities.count ?? 0) activity session(s) and \(pendingRunJeetImport?.dailyStepsByDay.count ?? 0) historical daily total(s). Daily totals are archived separately on this iPhone and are not merged into Apple Health. Existing session IDs and archived dates are preserved. Choose account sync only if this backup belongs to the account currently signed in.")
+            Text("Found \(pendingBackupImport?.activities.count ?? 0) activity session(s) and \(pendingBackupImport?.dailyStepsByDay.count ?? 0) historical daily total(s). Daily totals are archived separately on this iPhone and are not merged into Apple Health. Existing session IDs and archived dates are preserved. Choose account sync only if this backup belongs to the account currently signed in.")
         }
-        .alert("RunJeet backup", isPresented: Binding(
-            get: { runJeetImportAlert != nil },
-            set: { if !$0 { runJeetImportAlert = nil } }
+        .alert("legacy activity backup", isPresented: Binding(
+            get: { backupImportAlert != nil },
+            set: { if !$0 { backupImportAlert = nil } }
         )) {
-            Button("OK", role: .cancel) { runJeetImportAlert = nil }
+            Button("OK", role: .cancel) { backupImportAlert = nil }
         } message: {
-            Text(runJeetImportAlert ?? "")
+            Text(backupImportAlert ?? "")
         }
     }
 
