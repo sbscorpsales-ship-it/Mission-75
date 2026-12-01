@@ -360,7 +360,14 @@ final class GATIVXDashboardUITests: XCTestCase {
         for field in profileFields {
             XCTAssertTrue(field.waitForExistence(timeout: 5), "A required member profile field is missing.")
         }
-        XCTAssertTrue(app.staticTexts["A Param IT Solutions™ Belgaum Product — Smart IT Solutions"].waitForExistence(timeout: 5))
+        let aboutFooter = app.staticTexts["A Param IT Solutions™ Belgaum Product — Smart IT Solutions"]
+        // The About section is at the end of the Form and is not exposed to
+        // XCTest until it is scrolled into the visible accessibility hierarchy.
+        for _ in 0..<20 where !aboutFooter.exists {
+            scrollTowardBottom(profileScreen)
+        }
+        XCTAssertTrue(aboutFooter.waitForExistence(timeout: 5),
+                      "The Profile About section must remain reachable at the end of the form.")
 
     }
 
