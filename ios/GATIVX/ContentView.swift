@@ -366,7 +366,7 @@ struct ContentView: View {
         self.pendingBackupImport = nil
     }
 
-    private func loadlegacy activityDailyStepsArchive() {
+    private func loadLegacyActivityDailyStepsArchive() {
         // Imported history can contain many dates. Never decode and validate the
         // archive synchronously while SwiftUI is presenting the Profile tab.
         let store = importedDailyStepsArchiveStore
@@ -2292,7 +2292,7 @@ struct ContentView: View {
         .toolbarBackground(pageBackground, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .toolbarColorScheme(dashboardIsNight ? .dark : .light, for: .tabBar)
-        .sheet(isPresented: $isNotificationsPresented)
+        .sheet(isPresented: $isNotificationsPresented) {
             NavigationStack {
                 VStack(spacing: 12) {
                     Image(systemName: "bell.badge")
