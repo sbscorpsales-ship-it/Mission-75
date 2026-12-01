@@ -16,7 +16,8 @@ struct ImportedDailyStepsArchiveStore {
 
     private let fileManager: FileManager
     private let directoryOverride: URL?
-    private let fileName = "runjeet-daily-steps-archive.json"
+    private let fileName = "imported-daily-steps-archive.json"
+    private let previousArchiveFileName = "runjeet-daily-steps-archive.json"
 
     init(fileManager: FileManager = .default, directoryOverride: URL? = nil) {
         self.fileManager = fileManager
@@ -25,7 +26,29 @@ struct ImportedDailyStepsArchiveStore {
 
     func load() throws -> [String: Int] {
         let url = try fileURL()
-        guard fileManager.fileExists(atPath: url.path) else { return [:] }
+        if fileManager.fileExists(atPath: url.path) {
+            return try loadPayload(at: url).stepsByDay
+        }
+
+        // One-time, verified migration of the previous archive filename. The
+        // original file is removed only after the new file has been read back.
+        let previousURL = try previousArchiveFileURL()
+        guard fileManager.fileExists(atPath: previousURL.path) else { return [:] }
+        let previousPayload = try loadPayload(at: previousURL)
+        try write(previousPayload.stepsByDay, to: url)
+        let verified = try loadPayload(at: url)
+        guard verified == previousPayload else {
+            throw NSError(
+                domain: "GATIVXImportedDailyStepsArchive",
+                code: 6,
+                userInfo: [NSLocalizedDescriptionKey: "The previous archive could not be verified after migration. The original file was preserved."]
+            )
+        }
+        try fileManager.removeItem(at: previousURL)
+        return verified.stepsByDay
+    }
+
+    private func loadPayload(at url: URL) throws -> Payload {
         let data = try Data(contentsOf: url)
         let payload = try JSONDecoder().decode(Payload.self, from: data)
         guard payload.schemaVersion == 1,
@@ -36,7 +59,7 @@ struct ImportedDailyStepsArchiveStore {
                 userInfo: [NSLocalizedDescriptionKey: "The imported daily-step archive is invalid. The original file was preserved."]
             )
         }
-        return payload.stepsByDay
+        return payload
     }
 
     /// Existing dates win on conflict. Re-importing the same backup is idempotent.
@@ -74,8 +97,16 @@ struct ImportedDailyStepsArchiveStore {
     }
 
     private func fileURL() throws -> URL {
+        try archiveURL(named: fileName)
+    }
+
+    private func previousArchiveFileURL() throws -> URL {
+        try archiveURL(named: previousArchiveFileName)
+    }
+
+    private func archiveURL(named name: String) throws -> URL {
         if let directoryOverride {
-            return directoryOverride.appendingPathComponent(fileName, isDirectory: false)
+            return directoryOverride.appendingPathComponent(name, isDirectory: false)
         }
         guard let supportDirectory = fileManager.urls(
             for: .applicationSupportDirectory,
@@ -89,7 +120,7 @@ struct ImportedDailyStepsArchiveStore {
         }
         return supportDirectory
             .appendingPathComponent("GATIVX", isDirectory: true)
-            .appendingPathComponent(fileName, isDirectory: false)
+            .appendingPathComponent(name, isDirectory: false)
     }
 
     private func write(_ stepsByDay: [String: Int], to url: URL) throws {
