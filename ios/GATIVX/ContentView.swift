@@ -1712,7 +1712,6 @@ struct ContentView: View {
                         .submitLabel(.done)
                         .onSubmit { dismissGuruKeyboard() }
                         .accessibilityIdentifier("gativx-guru-goal")
-                        .simultaneousGesture(TapGesture().onEnded { isGuruFieldFocused = true })
                         .lineLimit(2...4).textFieldStyle(.roundedBorder)
                     Text("YOUR PURPOSE").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("Why does this matter to you?", text: $guruProfile.purpose, axis: .vertical)
