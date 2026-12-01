@@ -1,0 +1,104 @@
+name: GATIVX unsigned iPhone IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-unsigned-ipa:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+
+      - name: Select Xcode 26.3
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the native Xcode project
+        run: xcodegen generate --spec ios/gativx-project.yml --project ios
+
+      - name: Verify free-sideload configuration
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+
+          with Path("ios/GATIVX/GATIVX.entitlements").open("rb") as stream:
+              entitlements = plistlib.load(stream)
+          if entitlements:
+              raise SystemExit(f"Free sideload build must not request privileged entitlements: {entitlements}")
+
+          with Path("ios/GATIVX/Info.plist").open("rb") as stream:
+              info = plistlib.load(stream)
+          for key in (
+              "NSMotionUsageDescription",
+              "NSLocationWhenInUseUsageDescription",
+              "NSLocationAlwaysAndWhenInUseUsageDescription",
+          ):
+              if not info.get(key):
+                  raise SystemExit(f"Missing required permission description: {key}")
+          if any(key.startswith("NSHealth") for key in info):
+              raise SystemExit("HealthKit permission strings must not be present in the free-sideload build")
+          PY
+
+      - name: Build unsigned iPhone Release app
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ios/GATIVX.xcodeproj \
+            -scheme GATIVX \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath build/GATIVX-Device \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package and validate unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="build/GATIVX-Device/Build/Products/Release-iphoneos/GATIVX.app"
+          test -x "$APP/GATIVX"
+          test -s "$APP/Info.plist"
+          mkdir -p build/GATIVX-IPA/Payload
+          cp -R "$APP" build/GATIVX-IPA/Payload/GATIVX.app
+          cd build/GATIVX-IPA
+          /usr/bin/zip -qry ../GATIVX-unsigned.ipa Payload
+          /usr/bin/unzip -t ../GATIVX-unsigned.ipa
+          python3 - <<'PY'
+          import plistlib
+          import zipfile
+
+          with zipfile.ZipFile("../GATIVX-unsigned.ipa") as archive:
+              app = "Payload/GATIVX.app/"
+              info = plistlib.loads(archive.read(app + "Info.plist"))
+              executable = archive.read(app + info["CFBundleExecutable"])
+              if len(executable) < 100_000:
+                  raise SystemExit("The IPA executable is unexpectedly small or missing")
+              if info.get("CFBundleIdentifier") != "com.paramitsolutions.gativx":
+                  raise SystemExit("Unexpected bundle identifier")
+              if info.get("CFBundleShortVersionString") != "1.0.0":
+                  raise SystemExit("Unexpected marketing version")
+              if info.get("UIDeviceFamily") != [1]:
+                  raise SystemExit("Expected an iPhone-only application")
+          print("PASS: real iPhone app executable, Info.plist and bundle identity verified.")
+          print("NOTE: this IPA is unsigned and requires AltStore signing before installation.")
+          PY
+          test -s ../GATIVX-unsigned.ipa
+
+      - name: Upload validated unsigned IPA
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: GATIVX-free-sideload-unsigned-IPA
+          path: build/GATIVX-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
