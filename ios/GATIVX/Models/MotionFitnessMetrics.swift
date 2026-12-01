@@ -60,6 +60,46 @@ struct MotionActiveMinuteStore {
         return Set(encoded.split(separator: ",").compactMap { Int64($0) }).count
     }
 
+    func saveDailySteps(_ steps: Int, at date: Date) {
+        defaults.set(max(0, steps), forKey: dailyStepsKey(for: date))
+    }
+
+    func dailySteps(at date: Date) -> Int? {
+        guard defaults.object(forKey: dailyStepsKey(for: date)) != nil else { return nil }
+        return defaults.integer(forKey: dailyStepsKey(for: date))
+    }
+
+    func weeklyStepTotal(endingAt date: Date) -> Int {
+        let calendar = Calendar.current
+        return (0..<7).reduce(0) { total, offset in
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: calendar.startOfDay(for: date)) else {
+                return total
+            }
+            return total + (dailySteps(at: day) ?? 0)
+        }
+    }
+
+    /// Counts consecutive completed step-goal days. If today's goal is not yet
+    /// complete, the streak is measured back from yesterday.
+    func stepGoalStreak(goal: Int, endingAt date: Date) -> Int {
+        guard goal > 0 else { return 0 }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: date)
+        let firstOffset = (dailySteps(at: today) ?? 0) >= goal ? 0 : 1
+        var streak = 0
+        for offset in firstOffset..<(firstOffset + 366) {
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: today),
+                  let steps = dailySteps(at: day), steps >= goal else { break }
+            streak += 1
+        }
+        return streak
+    }
+
+    private func dailyStepsKey(for date: Date) -> String {
+        let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return "\(keyPrefix).steps.\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
+    }
+
     private func storageKey(for date: Date) -> String {
         let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
         return "\(keyPrefix).\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
