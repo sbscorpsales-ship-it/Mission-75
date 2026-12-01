@@ -163,15 +163,15 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(caloriesMetric.waitForExistence(timeout: 2), "Missing approved dashboard metric: calories")
         XCTAssertTrue(averageHeartRateMetric.waitForExistence(timeout: 2), "Missing approved dashboard metric: average heart rate")
 
-        let notifications = app.buttons["Notifications"]
+        let notifications = app.buttons["Daily summary"]
         XCTAssertTrue(notifications.waitForExistence(timeout: 5))
         for _ in 0..<20 where !notifications.isHittable {
             scrollTowardTop(scrollView)
         }
         XCTAssertTrue(notifications.isHittable, "The dashboard header should remain reachable after scrolling.")
         notifications.tap()
-        XCTAssertTrue(app.staticTexts["Notifications aren't active yet"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["gativx-notifications-gated"].exists)
+        XCTAssertTrue(app.staticTexts["Today's movement summary"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-daily-summary"].exists)
         app.buttons["Done"].tap()
 
         let guruEntry = app.buttons["gativx-guru-entry"]
