@@ -543,21 +543,23 @@ struct ContentView: View {
                     self.activeSessionID = nil
                     self.isFinishingSession = false
                     self.syncSavedActivitySessions()
-                    self.health.saveActivityWorkout(
-                        id: record.id,
-                        ownerID: record.ownerID,
-                        activity: record.activity,
-                        startedAt: record.startedAt,
-                        finishedAt: record.finishedAt,
-                        steps: record.steps,
-                        distanceMeters: record.gpsDistanceMeters > 0 ? record.gpsDistanceMeters : record.motionDistanceMeters
-                    ) { result in
-                        switch result {
-                        case .success:
-                            self.sessionStatus = activity + " saved on this iPhone and exported to Apple Health · " + stepSummary + " · " + routeSummary
-                            self.health.refreshOnForeground()
-                        case .failure(let error):
-                            self.sessionStatus = activity + " saved on this iPhone; Apple Health export needs attention: " + error.localizedDescription
+                    if self.health.isAvailable {
+                        self.health.saveActivityWorkout(
+                            id: record.id,
+                            ownerID: record.ownerID,
+                            activity: record.activity,
+                            startedAt: record.startedAt,
+                            finishedAt: record.finishedAt,
+                            steps: record.steps,
+                            distanceMeters: record.gpsDistanceMeters > 0 ? record.gpsDistanceMeters : record.motionDistanceMeters
+                        ) { result in
+                            switch result {
+                            case .success:
+                                self.sessionStatus = activity + " saved on this iPhone and exported to Apple Health · " + stepSummary + " · " + routeSummary
+                                self.health.refreshOnForeground()
+                            case .failure(let error):
+                                self.sessionStatus = activity + " saved on this iPhone; optional Apple Health export needs attention: " + error.localizedDescription
+                            }
                         }
                     }
                     // The HealthKit method durably enqueues and reads back its outbox
