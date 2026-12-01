@@ -152,10 +152,12 @@ jobs:
           assert "testJourneyCalculatesElapsedDaysRemainingAndProgress" in guru_tests and "testGuruAdaptsNextActionToRemainingDailySteps" in guru_tests and "testAllSupportedJourneyDurationsCalculateProgressAndCompletion" in guru_tests, "Guru and all four journey durations must have unit coverage"
           assert "gativx-journey-duration" in view and "gativx-start-journey" in view, "Journey controls need stable UI test targets"
           assert "gativx-guru-goal" in view and "gativx-guru-goal" in ui_tests and "isGuruFieldFocused = true" in view, "Guru goal entry must expose an explicit, focusable UI control"
-          assert "Community feed and shared missions are not available yet" in view and "gativx-community-gated" in view, "Community must be clearly gated until real shared data exists"
-          assert "GATIVX notifications are not active in this build yet" in view and "gativx-notifications-gated" in view, "Notifications must be clearly gated until delivery is implemented"
+          assert 'Label("Guru", systemImage: "leaf.fill")' in view and "gativx-guru-screen" in view, "Guru must be a dedicated primary tab"
+          assert "GUIDED MOVEMENT" in view and all(label in view for label in ("Yoga Asanas", "Gym Workouts", "Zumba", "Tai Chi Walking")), "Guru must include guided wellness launch cards"
+          assert "open.spotify.com/search/workout" in view and "youtube.com/results?search_query=walking+workout+music" in view, "Guru must include working Spotify and YouTube music links"
           assert "gativx-guru-entry" in view and "YOUR GOAL JOURNEY" in view and "ONE PRACTICAL NEXT ACTION" in view, "Dashboard must expose the implemented Guru journey"
-          assert "gativx-journey-duration" in ui_tests and "gativx-community-gated" in ui_tests and "gativx-notifications-gated" in ui_tests, "UI tests must cover journey entry and inactive feature gates"
+          assert "gativx-journey-duration" in ui_tests and "gativx-guru-screen" in ui_tests and "Yoga Asanas" in ui_tests, "UI tests must cover Guru tab and guided launch links"
+          assert "gativx-daily-summary" in view and "Today's movement summary" in view and "gativx-daily-summary" in ui_tests, "Dashboard summary control must show live movement metrics instead of a placeholder"
           assert "DAY 1 OF 180" in ui_tests and "DAY 1 OF 30" in ui_tests, "UI tests must prove a started journey keeps its duration after changing the next selection"
 
           required_usage = [
