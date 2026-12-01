@@ -341,36 +341,36 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(profileTab.waitForExistence(timeout: 5))
         profileTab.tap()
         XCTAssertTrue(profileTab.isSelected, "Selecting Profile should switch the active tab.")
-        // SwiftUI Form is exposed as a table on iOS. Use that actual scroll
-        // container rather than a generic descendant whose coordinate drag may
-        // land on a non-scrollable wrapper.
-        let profileForm = app.tables["gativx-profile-screen"]
-        XCTAssertTrue(profileForm.waitForExistence(timeout: 5), "The Profile form should be visible after selecting its tab.")
-        XCTAssertTrue(app.descendants(matching: .any)["gativx-member-login-id"].exists,
+        // SwiftUI Form is not consistently exposed as an XCUI Table across
+        // simulator runtimes. Anchor on real Profile content, then query fields
+        // by stable identifiers without assuming their accessibility element type.
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-member-login-id"].waitForExistence(timeout: 5),
                       "Profile must show the current member identity or explicit local-only status.")
+        XCTAssertTrue(app.staticTexts["Member account"].exists,
+                      "The Profile Member account section must be visible after selecting its tab.")
 
-        // Reveal fields in their on-screen order. A full table swipe advances
-        // the Form's virtualized rows; checking after every swipe prevents
-        // skipping an offscreen field and reports the exact missing identifier.
+        // Form rows may be surfaced as text fields, other elements, or a
+        // platform-specific container. Search by identifier across all types and
+        // swipe the active screen in short steps so virtualized rows are exposed.
         let profileFields: [(String, XCUIElement)] = [
-            ("gativx-profile-height", app.textFields["gativx-profile-height"]),
-            ("gativx-profile-weight", app.textFields["gativx-profile-weight"]),
-            ("gativx-profile-target-weight", app.textFields["gativx-profile-target-weight"]),
-            ("gativx-profile-name", app.textFields["gativx-profile-name"]),
-            ("gativx-profile-age", app.textFields["gativx-profile-age"])
+            ("gativx-profile-height", app.descendants(matching: .any)["gativx-profile-height"].firstMatch),
+            ("gativx-profile-weight", app.descendants(matching: .any)["gativx-profile-weight"].firstMatch),
+            ("gativx-profile-target-weight", app.descendants(matching: .any)["gativx-profile-target-weight"].firstMatch),
+            ("gativx-profile-name", app.descendants(matching: .any)["gativx-profile-name"].firstMatch),
+            ("gativx-profile-age", app.descendants(matching: .any)["gativx-profile-age"].firstMatch)
         ]
         for (identifier, field) in profileFields {
             for _ in 0..<12 where !field.exists {
-                profileForm.swipeUp()
+                app.swipeUp()
             }
             XCTAssertTrue(field.waitForExistence(timeout: 5),
-                          "Profile field did not enter the accessibility hierarchy: \(identifier)")
+                          "Profile field did not enter the accessibility hierarchy: \\(identifier). Current hierarchy: \\(app.debugDescription)")
         }
 
         let aboutFooter = app.staticTexts["A Param IT Solutions™ Belgaum Product — Smart IT Solutions"]
-        // Keep advancing through the actual Form table until its final section is visible.
+        // The active screen swipe advances the Form regardless of its XCUI container type.
         for _ in 0..<12 where !aboutFooter.exists {
-            profileForm.swipeUp()
+            app.swipeUp()
         }
         XCTAssertTrue(aboutFooter.waitForExistence(timeout: 5),
                       "The Profile About section must remain reachable at the end of the form.")
