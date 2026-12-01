@@ -314,7 +314,7 @@ jobs:
           start_activity = view.split("private func startActivitySession()", 1)[1].split("private func finishActivitySession()", 1)[0]
           daily_display = view.split("private var displayedDailySteps", 1)[1].split("private var displayedStepSource", 1)[0]
           motion_monitor = view.split("private func startLiveMotionMonitor()", 1)[1].split("private func loadActivityHistory()", 1)[0]
-          finish_activity = view.split("private func finishActivitySession()", 1)[1].split("/// Prefer HealthKit", 1)[0]
+          finish_activity = view.split("private func finishActivitySession()", 1)[1].split("/// Core Motion", 1)[0]
           auth_handler = gps.split("func locationManagerDidChangeAuthorization", 1)[1].split("func locationManager(", 1)[0]
           workout_export = health.split("func saveActivityWorkout(", 1)[1].split("func disconnect()", 1)[0]
           duplicate_check = workout_export.find("if samples?.isEmpty == false")
@@ -328,7 +328,7 @@ jobs:
           invalid_date_recovery = cloud.split(invalid_date_guard, 1)[1].split("}", 1)[0] if invalid_date_guard in cloud else ""
 
           checks = {
-              "Native daily total falls back to the live iPhone pedometer": "health.todaySteps ?? liveMotionSteps" in daily_display,
+              "Core Motion is the primary daily step source": "liveMotionSteps ?? health.todaySteps" in daily_display,
               "Starting a walk never fabricates a zero-step reading": "sessionSteps = 0" not in start_activity and "self.sessionSteps = data?.numberOfSteps.intValue" in start_activity,
               "Core Motion authorization state is surfaced": "CMPedometer.authorizationStatus()" in motion_monitor and "Motion & Fitness access is denied" in motion_monitor,
               "Core Motion sensor errors are not silently discarded": "iPhone pedometer error:" in motion_monitor,
@@ -382,7 +382,7 @@ jobs:
               "Apple Health workout export checks sync identifiers before duplicate writes": "HKMetadataKeySyncIdentifier" in health and "HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier" in health,
               "Apple Health workout export is durably queued before HealthKit work": "guard let pending = enqueueWorkout(requested)" in health and "workoutOutbox.enqueue(item)" in health and "workout-export-outbox.v1" in health_outbox,
               "Apple Health export acknowledges the canonical persisted retry revision": "return items.first { $0.id == item.id && $0.ownerID == item.ownerID }" in health and "guard let pending = enqueueWorkout(requested)" in workout_export and "testIdempotentRetryUsesCanonicalRevisionForAcknowledgement" in health_outbox_tests,
-              "Finish & Save verifies local history and enqueues HealthKit before clearing the recoverable GPS draft": all(term in finish_activity for term in ["try self.activityStore.save(history)", "let persistedHistory = try self.activityStore.load()", "self.health.saveActivityWorkout(", "self.routeRecorder.clearDraft()"]) and finish_activity.index("try self.activityStore.save(history)") < finish_activity.index("let persistedHistory = try self.activityStore.load()") < finish_activity.index("self.health.saveActivityWorkout(") < finish_activity.index("self.routeRecorder.clearDraft()") and "testCrashAfterHistoryWriteBeforeDraftClearRecoversSameSessionOnDisk" in activity_outbox_tests,
+              "Finish & Save verifies local history before optional HealthKit export and draft clearing": all(term in finish_activity for term in ["try self.activityStore.save(history)", "let persistedHistory = try self.activityStore.load()", "if self.health.isAvailable", "self.health.saveActivityWorkout(", "self.routeRecorder.clearDraft()"]) and finish_activity.index("try self.activityStore.save(history)") < finish_activity.index("let persistedHistory = try self.activityStore.load()") < finish_activity.index("if self.health.isAvailable") < finish_activity.index("self.routeRecorder.clearDraft()") and "testCrashAfterHistoryWriteBeforeDraftClearRecoversSameSessionOnDisk" in activity_outbox_tests,
               "Apple Health export queue is read-back verified": "verified == items" in health_outbox,
               "Apple Health outbox enqueue is idempotent by owner and stable workout ID": "if let index = items.firstIndex(where: { $0.id == item.id && $0.ownerID == item.ownerID })" in health_outbox and "testEnqueueIsIdempotentByStableWorkoutID" in health_outbox_tests and "testEnqueueMergesRicherMeasurementsForTheSameWorkoutID" in health_outbox_tests,
               "Apple Health outbox acknowledgement removes only the confirmed owner/workout revision": "func acknowledge(_ item: PendingHealthWorkout)" in health_outbox and "testAcknowledgeRemovesOnlyTheConfirmedWorkout" in health_outbox_tests and "testStaleAcknowledgementCannotRemoveRicherRecoveredWorkout" in health_outbox_tests and "testLegacyOutboxWithoutRevisionIDRemainsReadable" in health_outbox_tests,
@@ -474,7 +474,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Verify simulator privacy strings and source entitlement declarations
+      - name: Verify simulator privacy strings and free-sideload entitlements
         id: simulator_privacy
         if: always()
         run: |
@@ -494,7 +494,6 @@ jobs:
           if info.get("CFBundleShortVersionString") != "1.0.0":
               raise SystemExit("GATIVX marketing version must be 1.0.0 for this release")
           for key in (
-              "NSHealthShareUsageDescription",
               "NSMotionUsageDescription",
               "NSLocationWhenInUseUsageDescription",
               "NSLocationAlwaysAndWhenInUseUsageDescription",
@@ -508,11 +507,9 @@ jobs:
           with entitlements_path.open("rb") as stream:
               entitlements = plistlib.load(stream)
           print("GATIVX source entitlements:", entitlements)
-          if entitlements.get("com.apple.developer.healthkit") != True:
-              raise SystemExit("HealthKit entitlement is missing")
-          if entitlements.get("com.apple.developer.healthkit.background-delivery") != True:
-              raise SystemExit("HealthKit background-delivery entitlement is missing")
-          print("Simulator privacy strings and source entitlement declarations validated; signed device entitlements are not asserted.")
+          if entitlements:
+              raise SystemExit(f"Free sideload build must not request HealthKit entitlements: {entitlements}")
+          print("Simulator privacy strings validated; no privileged HealthKit entitlement is requested by the free-sideload target.")
           PY
 
       - name: Upload simulator build
