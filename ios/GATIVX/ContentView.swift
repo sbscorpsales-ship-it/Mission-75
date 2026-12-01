@@ -876,7 +876,7 @@ struct ContentView: View {
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Notifications")
+                    .accessibilityLabel("Daily summary")
                     .accessibilityIdentifier("gativx-header-notifications")
                     Button { selectedTab = 4 } label: {
                         Group {
@@ -2068,18 +2068,32 @@ struct ContentView: View {
                     Image(systemName: "bell.badge")
                         .font(.system(size: 34, weight: .semibold))
                         .foregroundStyle(neon)
-                    Text("Notifications aren't active yet")
+                    Text("Today's movement summary")
                         .font(.title2.weight(.bold))
-                    Text("GATIVX notifications are not active in this build yet. Your walking records and health data are unaffected.")
+                        .accessibilityIdentifier("gativx-daily-summary")
+                    HStack(spacing: 18) {
+                        VStack {
+                            Text(displayedDailySteps?.formatted() ?? "—").font(.title3.bold())
+                            Text("Steps").font(.caption).foregroundStyle(.secondary)
+                        }
+                        VStack {
+                            Text(displayedDailyDistanceKm.map { String(format: "%.2f", $0) } ?? "—").font(.title3.bold())
+                            Text("km").font(.caption).foregroundStyle(.secondary)
+                        }
+                        VStack {
+                            Text(displayedActiveCaloriesKcal.map(String.init) ?? "—").font(.title3.bold())
+                            Text("Est. kcal").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text("Today's summary uses iPhone Core Motion. Estimated calories require a saved body weight.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                        .accessibilityIdentifier("gativx-notifications-gated")
                 }
                 .padding(28)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(pageBackground.ignoresSafeArea())
-                .navigationTitle("Notifications")
+                .navigationTitle("Daily summary")
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { isNotificationsPresented = false }
