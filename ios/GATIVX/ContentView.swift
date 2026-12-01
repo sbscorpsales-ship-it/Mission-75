@@ -603,7 +603,8 @@ struct ContentView: View {
         let saveRecord: (Int?, Double?) -> Void = { queriedSteps, queriedDistance in
             DispatchQueue.main.async {
                 guard self.isFinishingSession, self.sessionStarted == start else { return }
-                let finalSteps = queriedSteps ?? (isRecoveredSession ? nil : self.sessionSteps)
+                let finalSteps = queriedSteps.map { self.accumulatedSessionSteps + $0 }
+                    ?? (isRecoveredSession && self.accumulatedSessionSteps == 0 ? nil : self.sessionSteps)
                 guard finalSteps != nil || !routePoints.isEmpty else {
                     // Do not discard an activity just because both sensors failed
                     // to return data. Keep the active session identity and durable
@@ -616,7 +617,8 @@ struct ContentView: View {
                     self.isFinishingSession = false
                     return
                 }
-                let finalDistance = queriedDistance ?? self.sessionMotionDistanceMeters
+                let finalDistance = queriedDistance.map { self.accumulatedSessionDistanceMeters + $0 }
+                    ?? (self.accumulatedSessionDistanceMeters > 0 ? self.accumulatedSessionDistanceMeters : self.sessionMotionDistanceMeters)
                 let record = ActivitySessionRecord(
                     id: recordID,
                     activity: activity,
@@ -653,7 +655,13 @@ struct ContentView: View {
                     let routeSummary = routePoints.isEmpty ? "GPS route unavailable (0 points)" : "GPS route saved · " + String(format: "%.2f km", record.gpsDistanceMeters / 1000)
                     self.sessionStatus = activity + " saved · " + stepSummary + " · " + routeSummary
                     self.sessionStarted = nil
+                    self.sessionSegmentStarted = nil
                     self.activeSessionID = nil
+                    self.accumulatedSessionSteps = 0
+                    self.accumulatedSessionDistanceMeters = 0
+                    self.isSessionPaused = false
+                    self.pauseStartedAt = nil
+                    self.totalPausedDuration = 0
                     self.isFinishingSession = false
                     self.syncSavedActivitySessions()
                     if self.health.isAvailable {
@@ -687,10 +695,12 @@ struct ContentView: View {
                 }
             }
         }
-        // Query the complete interval after stopping live updates so the final
-        // motion samples are included even if the last callback was delayed.
-        if CMPedometer.isStepCountingAvailable(), finishedAt > start {
-            pedometer.queryPedometerData(from: start, to: finishedAt) { data, _ in
+        // Query only the currently active sensor segment. Paused segments have
+        // already been queried and accumulated, so their steps are never counted twice.
+        if let segmentStart = sessionSegmentStarted,
+           CMPedometer.isStepCountingAvailable(),
+           finishedAt > segmentStart {
+            pedometer.queryPedometerData(from: segmentStart, to: finishedAt) { data, _ in
                 saveRecord(data?.numberOfSteps.intValue, data?.distance?.doubleValue)
             }
         } else {
