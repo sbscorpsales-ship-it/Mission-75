@@ -588,7 +588,7 @@ jobs:
           if-no-files-found: error
 
       # Keep XCTest as a release gate, but evaluate it only after every independent
-      # entitlement, tracking, simulator and unsigned-IPA gate has been attempted.
+      # sensor-configuration, tracking, simulator and unsigned-IPA gate has been attempted.
       - name: Enforce complete GATIVX release validation
         if: always()
         run: |
@@ -596,10 +596,10 @@ jobs:
           import os
           outcomes = {
               "XCTest": "${{ steps.xctest.outcome }}",
-              "HealthKit source entitlements": "${{ steps.healthkit.outcome }}",
+              "Free-sideload Core Motion configuration": "${{ steps.healthkit.outcome }}",
               "Tracking safeguards": "${{ steps.tracking.outcome }}",
               "iPhone Simulator build": "${{ steps.simulator_build.outcome }}",
-              "Simulator privacy and entitlement validation": "${{ steps.simulator_privacy.outcome }}",
+              "Simulator privacy and free-sideload validation": "${{ steps.simulator_privacy.outcome }}",
               "Simulator artifact upload": "${{ steps.simulator_upload.outcome }}",
               "Unsigned iPhone Release build": "${{ steps.release_build.outcome }}",
               "Unsigned IPA packaging": "${{ steps.ipa_package.outcome }}",
@@ -610,7 +610,7 @@ jobs:
           failed = [name for name, outcome in outcomes.items() if outcome != "success"]
           if failed:
               raise SystemExit("Release validation incomplete or failed: " + ", ".join(failed))
-          print("All automated release gates passed. Physical-device signing, installation and HealthKit behavior remain separate manual gates.")
+          print("All automated release gates passed. Physical-device signing, installation and Core Motion / GPS behavior remain separate manual gates.")
           PY
 
   # Optional beta lane. Enable only when a real runner with the requested
