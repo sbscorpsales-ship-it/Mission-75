@@ -487,6 +487,96 @@ struct ContentView: View {
             }
         }
     }
+    private var activeSessionElapsedSeconds: TimeInterval {
+        guard let sessionStarted else { return 0 }
+        let end = isSessionPaused ? (pauseStartedAt ?? Date()) : Date()
+        return max(0, end.timeIntervalSince(sessionStarted) - totalPausedDuration)
+    }
+
+    private func formattedSessionElapsed(at date: Date) -> String {
+        guard let sessionStarted else { return "00:00:00" }
+        let end = isSessionPaused ? (pauseStartedAt ?? date) : date
+        let seconds = Int(max(0, end.timeIntervalSince(sessionStarted) - totalPausedDuration))
+        return String(format: "%02d:%02d:%02d", seconds / 3_600, (seconds / 60) % 60, seconds % 60)
+    }
+
+    private func pauseActivitySession() {
+        guard let segmentStart = sessionSegmentStarted,
+              sessionStarted != nil,
+              !isSessionPaused,
+              !isFinishingSession else { return }
+        isFinishingSession = true
+        let pausedAt = Date()
+        pedometer.stopUpdates()
+        routeRecorder.stop()
+
+        let completePause: (CMPedometerData?) -> Void = { data in
+            DispatchQueue.main.async {
+                if let measuredSteps = data?.numberOfSteps.intValue {
+                    self.accumulatedSessionSteps += measuredSteps
+                    self.sessionSteps = self.accumulatedSessionSteps
+                } else if let lastReading = self.sessionSteps {
+                    self.accumulatedSessionSteps = lastReading
+                }
+                if let measuredDistance = data?.distance?.doubleValue {
+                    self.accumulatedSessionDistanceMeters += measuredDistance
+                    self.sessionMotionDistanceMeters = self.accumulatedSessionDistanceMeters
+                } else if let lastDistance = self.sessionMotionDistanceMeters {
+                    self.accumulatedSessionDistanceMeters = lastDistance
+                }
+                self.sessionSegmentStarted = nil
+                self.isSessionPaused = true
+                self.pauseStartedAt = pausedAt
+                self.isFinishingSession = false
+                self.sessionStatus = "Activity paused. Your steps and GPS route are retained on this iPhone."
+            }
+        }
+
+        if CMPedometer.isStepCountingAvailable(), pausedAt > segmentStart {
+            pedometer.queryPedometerData(from: segmentStart, to: pausedAt) { data, _ in
+                completePause(data)
+            }
+        } else {
+            completePause(nil)
+        }
+    }
+
+    private func resumeActivitySession() {
+        guard sessionStarted != nil, isSessionPaused, !isFinishingSession else { return }
+        let resumedAt = Date()
+        if let pauseStartedAt {
+            totalPausedDuration += max(0, resumedAt.timeIntervalSince(pauseStartedAt))
+        }
+        pauseStartedAt = nil
+        isSessionPaused = false
+        sessionSegmentStarted = resumedAt
+        routeRecorder.resumeRecovered()
+        guard CMPedometer.isStepCountingAvailable() else {
+            sessionStatus = "GPS recording resumed. The iPhone pedometer is unavailable; existing measured steps are preserved."
+            return
+        }
+        pedometer.startUpdates(from: resumedAt) { data, error in
+            DispatchQueue.main.async {
+                if let error {
+                    self.sessionStatus = "GPS resumed; this segment's step reading is unavailable: " + error.localizedDescription
+                    return
+                }
+                if let segmentSteps = data?.numberOfSteps.intValue {
+                    self.sessionSteps = self.accumulatedSessionSteps + segmentSteps
+                }
+                if let segmentDistance = data?.distance?.doubleValue {
+                    self.sessionMotionDistanceMeters = self.accumulatedSessionDistanceMeters + segmentDistance
+                }
+                self.sessionFloorsAscended = data?.floorsAscended?.intValue
+                self.sessionCurrentPaceSecondsPerMeter = data?.currentPace?.doubleValue
+                self.sessionCadenceStepsPerSecond = data?.currentCadence?.doubleValue
+                _ = self.motionActiveMinuteStore.record(cadenceStepsPerSecond: data?.currentCadence?.doubleValue, at: Date())
+                self.liveMotionActiveMinutes = self.motionActiveMinuteStore.count(for: Date())
+            }
+        }
+        sessionStatus = "Activity resumed. GPS and iPhone pedometer are recording."
+    }
+
     private func finishActivitySession() {
         guard !isFinishingSession, let start = sessionStarted else { return }
         let isRecoveredSession = routeRecorder.recoveredStartedAt != nil
