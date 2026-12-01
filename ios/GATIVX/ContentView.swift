@@ -1605,6 +1605,7 @@ struct ContentView: View {
         }
         .background(pageBackground.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
+        .accessibilityIdentifier("gativx-guru-screen")
     }
 
     private var communityScreen: some View {
