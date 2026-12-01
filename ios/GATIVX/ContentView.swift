@@ -1812,22 +1812,28 @@ struct ContentView: View {
                     Link(destination: URL(string: "https://www.youtube.com/results?search_query=beginner+yoga+asanas")!) {
                         Label("Yoga Asanas", systemImage: "figure.mind.and.body")
                     }
+                    .accessibilityIdentifier("gativx-guided-yoga")
                     Link(destination: URL(string: "https://www.youtube.com/results?search_query=beginner+gym+workout")!) {
                         Label("Gym Workouts", systemImage: "dumbbell.fill")
                     }
+                    .accessibilityIdentifier("gativx-guided-gym")
                     Link(destination: URL(string: "https://www.youtube.com/results?search_query=zumba+beginner+workout")!) {
                         Label("Zumba", systemImage: "music.note")
                     }
+                    .accessibilityIdentifier("gativx-guided-zumba")
                     Link(destination: URL(string: "https://www.youtube.com/results?search_query=tai+chi+walking+beginner")!) {
                         Label("Tai Chi Walking", systemImage: "figure.walk")
                     }
+                    .accessibilityIdentifier("gativx-guided-tai-chi")
                     Divider()
                     Link(destination: URL(string: "https://open.spotify.com/search/workout%20music")!) {
                         Label("Workout music on Spotify", systemImage: "music.note.list")
                     }
+                    .accessibilityIdentifier("gativx-guided-spotify")
                     Link(destination: URL(string: "https://www.youtube.com/results?search_query=walking+workout+music")!) {
                         Label("Workout music on YouTube", systemImage: "play.rectangle")
                     }
+                    .accessibilityIdentifier("gativx-guided-youtube")
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
             }
