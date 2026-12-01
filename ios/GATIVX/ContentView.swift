@@ -1453,6 +1453,12 @@ struct ContentView: View {
                                 Button("Resume recovered activity") {
                                     selectedActivity = routeRecorder.recoveredActivity ?? "Walking"
                                     sessionStarted = recoveredStart
+                                    sessionSegmentStarted = recoveredStart
+                                    accumulatedSessionSteps = 0
+                                    accumulatedSessionDistanceMeters = 0
+                                    isSessionPaused = false
+                                    pauseStartedAt = nil
+                                    totalPausedDuration = 0
                                     sessionSteps = nil
                                     routeRecorder.resumeRecovered()
                                     activeSessionID = routeRecorder.activitySessionID
@@ -1461,7 +1467,17 @@ struct ContentView: View {
                                             if let error {
                                                 self.sessionStatus = "Recovered GPS route is retained. Pedometer issue: \(error.localizedDescription)"
                                             } else {
-                                                self.sessionSteps = data?.numberOfSteps.intValue
+                                                if let steps = data?.numberOfSteps.intValue {
+                                                    self.sessionSteps = self.accumulatedSessionSteps + steps
+                                                }
+                                                if let distance = data?.distance?.doubleValue {
+                                                    self.sessionMotionDistanceMeters = self.accumulatedSessionDistanceMeters + distance
+                                                }
+                                                self.sessionFloorsAscended = data?.floorsAscended?.intValue
+                                                self.sessionCurrentPaceSecondsPerMeter = data?.currentPace?.doubleValue
+                                                self.sessionCadenceStepsPerSecond = data?.currentCadence?.doubleValue
+                                                _ = self.motionActiveMinuteStore.record(cadenceStepsPerSecond: data?.currentCadence?.doubleValue, at: Date())
+                                                self.liveMotionActiveMinutes = self.motionActiveMinuteStore.count(for: Date())
                                             }
                                         }
                                     }
