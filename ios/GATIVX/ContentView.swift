@@ -1020,7 +1020,7 @@ struct ContentView: View {
                     unit: "min", symbol: "stopwatch.fill", tint: .orange
                 )
                 wellnessSnapshotCard(
-                    "Estimated calories",
+                    "Calories",
                     value: displayedActiveCaloriesKcal.map(String.init) ?? (profileWeightKilograms > 0 ? "—" : "Add weight"),
                     unit: "kcal", symbol: "flame.fill", tint: .pink
                 )
@@ -1186,7 +1186,7 @@ struct ContentView: View {
         .background(cardBackground, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title), \(value) \(unit)")
-        .accessibilityIdentifier("gativx-metric-\(title == "Distance" ? "distance" : title == "Active time" ? "active-time" : title == "Calories" ? "calories" : "average-heart-rate")")
+        .accessibilityIdentifier("gativx-metric-\(title == "Distance" ? "distance" : title == "Active time" ? "active-time" : title == "Calories" ? "calories" : "floors-ascended")")
     }
 
     private func compactMetric(_ title: String, value: String, unit: String, icon: String, tint: Color) -> some View {
