@@ -323,6 +323,8 @@ final class GATIVXDashboardUITests: XCTestCase {
         for link in guidedLinks {
             XCTAssertTrue(link.waitForExistence(timeout: 5), "Missing a guided wellness destination.")
         }
+        XCTAssertTrue(guidedLinks[0].label.contains("Yoga Asanas"),
+                      "The first guided movement destination must retain its Yoga Asanas label.")
 
         let profileTab = tabButton(app, label: "Profile")
         XCTAssertTrue(profileTab.waitForExistence(timeout: 5))
