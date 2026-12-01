@@ -41,6 +41,19 @@ final class MotionFitnessMetricsTests: XCTestCase {
         XCTAssertEqual(store.count(for: start), 2)
     }
 
+    func testMissingDailyStepRecordRemainsUnavailableInsteadOfFabricatingZero() {
+        let suite = "MotionMissingDailyStepTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = MotionActiveMinuteStore(defaults: defaults, keyPrefix: "missing")
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+
+        XCTAssertNil(store.dailySteps(at: day))
+        XCTAssertEqual(store.weeklyStepTotal(endingAt: day), 0)
+        store.saveDailySteps(0, at: day)
+        XCTAssertEqual(store.dailySteps(at: day), 0)
+    }
+
     func testDailyStepArchiveCalculatesSevenDayTotalAndConsecutiveGoalStreak() {
         let suite = "MotionDailyStepArchiveTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
