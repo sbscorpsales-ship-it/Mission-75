@@ -40,4 +40,22 @@ final class MotionFitnessMetricsTests: XCTestCase {
         XCTAssertEqual(store.record(cadenceStepsPerSecond: 0.6, at: start.addingTimeInterval(70)), 2)
         XCTAssertEqual(store.count(for: start), 2)
     }
+
+    func testDailyStepArchiveCalculatesSevenDayTotalAndConsecutiveGoalStreak() {
+        let suite = "MotionDailyStepArchiveTests.\\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = MotionActiveMinuteStore(defaults: defaults, keyPrefix: "weekly")
+        var calendar = Calendar.current
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let today = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_800_000_000))
+        for offset in 0..<7 {
+            let day = calendar.date(byAdding: .day, value: -offset, to: today)!
+            store.saveDailySteps(10_000 + offset, at: day)
+        }
+        XCTAssertEqual(store.weeklyStepTotal(endingAt: today), 70_021)
+        XCTAssertEqual(store.stepGoalStreak(goal: 10_000, endingAt: today), 7)
+        store.saveDailySteps(2_000, at: today)
+        XCTAssertEqual(store.stepGoalStreak(goal: 10_000, endingAt: today), 6)
+    }
 }
