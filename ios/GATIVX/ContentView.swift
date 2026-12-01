@@ -836,7 +836,7 @@ struct ContentView: View {
                 activityTrackerCard
                 guruEntryCard
                 myJourneyCard
-                communityGatiCard
+                guidedWellnessCard
             }
             .padding(.horizontal, horizontalInset)
             .padding(.top, 10)
@@ -1149,14 +1149,14 @@ struct ContentView: View {
         .background(cardBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
-    private var communityGatiCard: some View {
+    private var guidedWellnessCard: some View {
         Button { selectedTab = 3 } label: {
             HStack(spacing: 13) {
-                Image(systemName: "person.3.fill").font(.system(size: 25, weight: .semibold)).foregroundStyle(neon).frame(width: 38)
+                Image(systemName: "figure.mind.and.body").font(.system(size: 25, weight: .semibold)).foregroundStyle(neon).frame(width: 38)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("COMMUNITY GATI").font(.caption.weight(.heavy)).tracking(0.9).foregroundStyle(.secondary)
+                    Text("GUIDED WELLNESS").font(.caption.weight(.heavy)).tracking(0.9).foregroundStyle(.secondary)
                     Text("Move forward, together.").font(.headline)
-                    Text("Community feed is not active yet. Your personal activity remains private.")
+                    Text("Explore yoga, gym workouts, Zumba and Tai Chi walking with GATIVX Guru.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer()
