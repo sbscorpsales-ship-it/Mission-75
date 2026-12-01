@@ -69,18 +69,21 @@ final class HealthKitManager: ObservableObject {
         }
     }
 
-    private func enqueueWorkout(_ item: PendingHealthWorkout) -> Bool {
+    /// Return the canonical persisted revision. A retry request may be merged into
+    /// an existing queue item, in which case its original revision ID must be used
+    /// for acknowledgement rather than the newly-created request's revision.
+    private func enqueueWorkout(_ item: PendingHealthWorkout) -> PendingHealthWorkout? {
         do {
             let items = try workoutOutbox.enqueue(item)
             isWorkoutOutboxReadable = true
             pendingWorkoutExportCount = isActiveForCurrentAccount
                 ? items.filter { $0.ownerID == connectedAccountID }.count
                 : 0
-            return true
+            return items.first { $0.id == item.id && $0.ownerID == item.ownerID }
         } catch {
             isWorkoutOutboxReadable = false
             statusMessage = "Apple Health export could not be queued safely: \(error.localizedDescription)"
-            return false
+            return nil
         }
     }
 
@@ -437,9 +440,9 @@ final class HealthKitManager: ObservableObject {
         distanceMeters: Double?,
         completion: @escaping (Result<Void, Error>) -> Void
     ) {
-        let pending = PendingHealthWorkout(id: id, ownerID: ownerID, activity: activity, startedAt: startedAt,
-                                           finishedAt: finishedAt, steps: steps, distanceMeters: distanceMeters)
-        guard enqueueWorkout(pending) else {
+        let requested = PendingHealthWorkout(id: id, ownerID: ownerID, activity: activity, startedAt: startedAt,
+                                               finishedAt: finishedAt, steps: steps, distanceMeters: distanceMeters)
+        guard let pending = enqueueWorkout(requested) else {
             completion(.failure(NSError(domain: "GATIVXHealthKit", code: 3,
                 userInfo: [NSLocalizedDescriptionKey: "The Apple Health export could not be safely queued. The local activity remains saved."])))
             return
