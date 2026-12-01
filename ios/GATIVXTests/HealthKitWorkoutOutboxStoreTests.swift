@@ -12,6 +12,26 @@ final class HealthKitWorkoutOutboxStoreTests: XCTestCase {
         XCTAssertEqual(try store.load().map(\.id), [workout.id])
     }
 
+    func testIdempotentRetryUsesCanonicalRevisionForAcknowledgement() throws {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let workoutID = UUID()
+        let firstRequest = makeWorkout(id: workoutID, steps: 321, distanceMeters: 845)
+        let firstPersisted = try XCTUnwrap(store.enqueue(firstRequest).first)
+
+        // saveActivityWorkout creates a fresh request revision on each retry.
+        // The store correctly keeps the existing revision when measurements do
+        // not change, so the caller must acknowledge the canonical returned item.
+        let retryRequest = makeWorkout(id: workoutID, steps: 321, distanceMeters: 845)
+        let canonicalRetry = try XCTUnwrap(store.enqueue(retryRequest).first)
+
+        XCTAssertEqual(canonicalRetry.revisionID, firstPersisted.revisionID,
+                       "An unchanged retry must retain the persisted idempotency revision.")
+        XCTAssertTrue(try store.acknowledge(canonicalRetry).isEmpty,
+                      "Acknowledging the canonical persisted revision must drain the queue.")
+        XCTAssertTrue(try store.load().isEmpty)
+    }
+
     func testStaleAcknowledgementCannotRemoveRicherRecoveredWorkout() throws {
         let (store, defaults, suite) = makeStore()
         defer { defaults.removePersistentDomain(forName: suite) }
