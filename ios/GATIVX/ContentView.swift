@@ -1248,6 +1248,12 @@ struct ContentView: View {
                         }
                         Text("GPS distance · " + String(format: "%.2f", routeRecorder.routeDistanceMeters / 1000) + " km")
                             .font(.subheadline.weight(.semibold))
+                        HStack(spacing: 12) {
+                            Label(sessionFloorsAscended.map(String.init) ?? "—", systemImage: "stairs")
+                            Label(sessionCadenceStepsPerSecond.map { String(format: "%.0f spm", $0 * 60) } ?? "—", systemImage: "metronome")
+                            Label(sessionCurrentPaceSecondsPerMeter.map { String(format: "%.1f min/km", $0 * 1_000 / 60) } ?? "—", systemImage: "speedometer")
+                        }
+                        .font(.caption).foregroundStyle(.secondary)
                         if showLiveRouteMap || routeRecorder.isRecording || !routeRecorder.points.isEmpty {
                             liveRouteMap
                         } else {
