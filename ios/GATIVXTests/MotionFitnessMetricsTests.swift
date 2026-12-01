@@ -42,7 +42,7 @@ final class MotionFitnessMetricsTests: XCTestCase {
     }
 
     func testDailyStepArchiveCalculatesSevenDayTotalAndConsecutiveGoalStreak() {
-        let suite = "MotionDailyStepArchiveTests.\\(UUID().uuidString)"
+        let suite = "MotionDailyStepArchiveTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = MotionActiveMinuteStore(defaults: defaults, keyPrefix: "weekly")
