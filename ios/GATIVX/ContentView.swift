@@ -24,7 +24,11 @@ struct ContentView: View {
     @State private var isCreatingAccount = true
     @AppStorage("gativx.motion.dailyTrackingEnabled") private var motionMonitoringEnabled = false
     @AppStorage("gativx.motion.dailyTrackingAccountID") private var motionTrackingAccountID = ""
+    @AppStorage("gativx.profile.heightCentimetres") private var profileHeightCentimetres = 0.0
+    @AppStorage("gativx.profile.weightKilograms") private var profileWeightKilograms = 0.0
+    @AppStorage("gativx.profile.targetWeightKilograms") private var profileTargetWeightKilograms = 0.0
     @State private var pedometer = CMPedometer()
+    private let motionActiveMinuteStore = MotionActiveMinuteStore()
     @State private var livePedometer = CMPedometer()
     @State private var selectedActivity = "Walking"
     @State private var sessionSteps: Int?
@@ -44,6 +48,13 @@ struct ContentView: View {
     @State private var sessionStatus = "Start a session to count steps."
     @State private var liveMotionSteps: Int?
     @State private var liveMotionDistanceMeters: Double?
+    @State private var liveMotionFloorsAscended: Int?
+    @State private var liveMotionCurrentPaceSecondsPerMeter: Double?
+    @State private var liveMotionCadenceStepsPerSecond: Double?
+    @State private var liveMotionActiveMinutes: Int?
+    @State private var sessionFloorsAscended: Int?
+    @State private var sessionCurrentPaceSecondsPerMeter: Double?
+    @State private var sessionCadenceStepsPerSecond: Double?
     @State private var motionStatus = "Checking iPhone pedometer…"
     @State private var lastMotionCloudSyncAt: Date?
     @State private var lastMotionCloudSteps: Int = -1
@@ -78,6 +89,7 @@ struct ContentView: View {
             motionStatus = "Requesting iPhone pedometer readings…"
         }
         let start = Calendar.current.startOfDay(for: Date())
+        liveMotionActiveMinutes = motionActiveMinuteStore.count(for: Date())
         livePedometer.stopUpdates()
         livePedometer.startUpdates(from: start) { data, error in
             DispatchQueue.main.async {
@@ -92,9 +104,17 @@ struct ContentView: View {
                 }
                 let steps = data.numberOfSteps.intValue
                 let distance = data.distance?.doubleValue
+                let now = Date()
                 self.liveMotionSteps = steps
                 self.liveMotionDistanceMeters = distance
-                self.motionStatus = "iPhone pedometer · updated " + Date().formatted(date: .omitted, time: .shortened)
+                self.liveMotionFloorsAscended = data.floorsAscended?.intValue
+                self.liveMotionCurrentPaceSecondsPerMeter = data.currentPace?.doubleValue
+                self.liveMotionCadenceStepsPerSecond = data.currentCadence?.doubleValue
+                self.liveMotionActiveMinutes = self.motionActiveMinuteStore.record(
+                    cadenceStepsPerSecond: data.currentCadence?.doubleValue,
+                    at: now
+                )
+                self.motionStatus = "iPhone pedometer · updated " + now.formatted(date: .omitted, time: .shortened)
                 let now = Date()
                 let enoughTime = self.lastMotionCloudSyncAt.map { now.timeIntervalSince($0) >= 60 } ?? true
                 let meaningfulChange = self.lastMotionCloudSteps < 0 || steps - self.lastMotionCloudSteps >= 100
@@ -417,6 +437,9 @@ struct ContentView: View {
         activeSessionID = UUID()
         sessionSteps = nil
         sessionMotionDistanceMeters = nil
+        sessionFloorsAscended = nil
+        sessionCurrentPaceSecondsPerMeter = nil
+        sessionCadenceStepsPerSecond = nil
         // GPS recording is independent of the motion sensor. A device without
         // CMPedometer must still be able to record and save a complete route.
         routeRecorder.start(activity: selectedActivity, ownerID: cloud.authenticatedUserID)
@@ -433,6 +456,11 @@ struct ContentView: View {
                 if let error { self.sessionStatus = "GPS is recording; motion step count unavailable: " + error.localizedDescription; return }
                 self.sessionSteps = data?.numberOfSteps.intValue
                 self.sessionMotionDistanceMeters = data?.distance?.doubleValue
+                self.sessionFloorsAscended = data?.floorsAscended?.intValue
+                self.sessionCurrentPaceSecondsPerMeter = data?.currentPace?.doubleValue
+                self.sessionCadenceStepsPerSecond = data?.currentCadence?.doubleValue
+                _ = self.motionActiveMinuteStore.record(cadenceStepsPerSecond: data?.currentCadence?.doubleValue, at: Date())
+                self.liveMotionActiveMinutes = self.motionActiveMinuteStore.count(for: Date())
             }
         }
     }
@@ -555,14 +583,26 @@ struct ContentView: View {
         }
     }
 
-    /// Prefer HealthKit's all-source aggregate as the only displayed daily total.
-    /// CoreMotion remains a separate iPhone-only live preview and is never
-    /// presented as a substitute for the member's complete daily total.
-    private var displayedDailySteps: Int? { health.todaySteps ?? liveMotionSteps }
+    /// Core Motion is the primary source in the free-sideload build.
+    private var displayedDailySteps: Int? { liveMotionSteps ?? health.todaySteps }
+
+    private var displayedDailyDistanceKm: Double? {
+        if let liveMotionDistanceMeters { return liveMotionDistanceMeters / 1_000 }
+        return health.todayWalkingRunningDistanceKm
+    }
+
+    private var displayedActiveCaloriesKcal: Int? {
+        MotionFitnessMetrics.estimatedActiveCalories(
+            distanceMeters: liveMotionDistanceMeters,
+            bodyWeightKg: profileWeightKilograms
+        ) ?? health.todayActiveEnergyKcal
+    }
+
+    private var displayedExerciseMinutes: Int? { liveMotionActiveMinutes ?? health.todayExerciseMinutes }
 
     private var displayedStepSource: String {
-        if health.todaySteps != nil { return "Apple Health · combined available sources" }
-        if let liveMotionSteps { return "iPhone pedometer · since midnight · " + liveMotionSteps.formatted() + " steps" }
+        if let liveMotionSteps { return "iPhone Core Motion · today's cumulative steps" }
+        if health.todaySteps != nil { return "Optional Apple Health source" }
         return motionStatus
     }
 
