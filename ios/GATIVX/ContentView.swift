@@ -56,6 +56,9 @@ struct ContentView: View {
     @State private var liveMotionCurrentPaceSecondsPerMeter: Double?
     @State private var liveMotionCadenceStepsPerSecond: Double?
     @State private var liveMotionActiveMinutes: Int?
+    @State private var hydrationCompleted = false
+    @State private var stretchCompleted = false
+    @State private var sleepRoutineCompleted = false
     @State private var sessionFloorsAscended: Int?
     @State private var sessionCurrentPaceSecondsPerMeter: Double?
     @State private var sessionCadenceStepsPerSecond: Double?
@@ -111,6 +114,7 @@ struct ContentView: View {
                 let now = Date()
                 self.liveMotionSteps = steps
                 self.liveMotionDistanceMeters = distance
+                self.motionActiveMinuteStore.saveDailySteps(steps, at: now)
                 self.liveMotionFloorsAscended = data.floorsAscended?.intValue
                 self.liveMotionCurrentPaceSecondsPerMeter = data.currentPace?.doubleValue
                 self.liveMotionCadenceStepsPerSecond = data.currentCadence?.doubleValue
@@ -1449,18 +1453,65 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("TODAY · CONSISTENCY").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     Text("A little progress, every day.").font(.title2.weight(.bold))
-                    Text("Walk at a comfortable pace, notice how you feel, and celebrate showing up.")
+                    Text("Your mission progress updates from the iPhone pedometer and completed GATIVX activities.")
                         .font(.subheadline).foregroundStyle(.secondary)
                     Button("Begin walking mission") { selectedTab = 1 }.buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
                 }.padding(18).frame(maxWidth: .infinity, alignment: .leading).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-                Text("Your goal progress").font(.headline)
-                ProgressView(value: stepProgress).tint(neon)
-                Text(displayedDailySteps.map { "\($0.formatted()) of \(max(dailyStepGoal, 1).formatted()) steps" } ?? "Waiting for a step reading").font(.caption).foregroundStyle(.secondary)
-                Button("Open GATIVX Guru") { isGuruPresented = true }.buttonStyle(.bordered)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("DAILY STEP MISSION").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                    ProgressView(value: stepProgress).tint(neon)
+                    Text(displayedDailySteps.map { "\($0.formatted()) of \(max(dailyStepGoal, 1).formatted()) steps" } ?? "Enable Motion & Fitness to begin step tracking.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text("Current streak · \(motionActiveMinuteStore.stepGoalStreak(goal: dailyStepGoal, endingAt: Date())) days")
+                        .font(.headline)
+                    Text("Last 7 days · \(motionActiveMinuteStore.weeklyStepTotal(endingAt: Date()).formatted()) steps")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ProgressView(value: min(Double(motionActiveMinuteStore.weeklyStepTotal(endingAt: Date())) / Double(max(dailyStepGoal * 7, 1)), 1))
+                        .tint(neon)
+                    Text("Weekly target · \((dailyStepGoal * 7).formatted()) steps")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("WELLNESS CHECKLIST").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                    Toggle("Hydration check-in", isOn: Binding(
+                        get: { hydrationCompleted },
+                        set: { hydrationCompleted = $0; saveDailyWellness("hydration", completed: $0) }
+                    ))
+                    Toggle("Stretch or mobility", isOn: Binding(
+                        get: { stretchCompleted },
+                        set: { stretchCompleted = $0; saveDailyWellness("stretch", completed: $0) }
+                    ))
+                    Toggle("Wind-down / sleep routine", isOn: Binding(
+                        get: { sleepRoutineCompleted },
+                        set: { sleepRoutineCompleted = $0; saveDailyWellness("sleep", completed: $0) }
+                    ))
+                    Text("These are self-reported check-ins saved locally for today.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+                Button("Open GATIVX Guru") { selectedTab = 3 }.buttonStyle(.bordered)
             }.padding(16)
         }
         .background(pageBackground.ignoresSafeArea())
+        .onAppear { loadDailyWellnessChecklist() }
         .accessibilityIdentifier("gativx-missions-screen")
+    }
+
+    private var dailyWellnessDateKey: String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        return "\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"
+    }
+
+    private func loadDailyWellnessChecklist() {
+        let defaults = UserDefaults.standard
+        hydrationCompleted = defaults.bool(forKey: "gativx.wellness.\(dailyWellnessDateKey).hydration")
+        stretchCompleted = defaults.bool(forKey: "gativx.wellness.\(dailyWellnessDateKey).stretch")
+        sleepRoutineCompleted = defaults.bool(forKey: "gativx.wellness.\(dailyWellnessDateKey).sleep")
+    }
+
+    private func saveDailyWellness(_ item: String, completed: Bool) {
+        UserDefaults.standard.set(completed, forKey: "gativx.wellness.\(dailyWellnessDateKey).\(item)")
     }
 
     private var guruScreen: some View {
