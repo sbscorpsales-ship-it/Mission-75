@@ -341,30 +341,36 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(profileTab.waitForExistence(timeout: 5))
         profileTab.tap()
         XCTAssertTrue(profileTab.isSelected, "Selecting Profile should switch the active tab.")
-        let profileScreen = app.descendants(matching: .any)["gativx-profile-screen"]
-        XCTAssertTrue(profileScreen.waitForExistence(timeout: 5), "The Profile form should be visible after selecting its tab.")
+        // SwiftUI Form is exposed as a table on iOS. Use that actual scroll
+        // container rather than a generic descendant whose coordinate drag may
+        // land on a non-scrollable wrapper.
+        let profileForm = app.tables["gativx-profile-screen"]
+        XCTAssertTrue(profileForm.waitForExistence(timeout: 5), "The Profile form should be visible after selecting its tab.")
         XCTAssertTrue(app.descendants(matching: .any)["gativx-member-login-id"].exists,
                       "Profile must show the current member identity or explicit local-only status.")
-        let profileFields = [
-            app.textFields["gativx-profile-name"],
-            app.textFields["gativx-profile-age"],
-            app.textFields["gativx-profile-height"],
-            app.textFields["gativx-profile-weight"],
-            app.textFields["gativx-profile-target-weight"]
+
+        // Reveal fields in their on-screen order. A full table swipe advances
+        // the Form's virtualized rows; checking after every swipe prevents
+        // skipping an offscreen field and reports the exact missing identifier.
+        let profileFields: [(String, XCUIElement)] = [
+            ("gativx-profile-height", app.textFields["gativx-profile-height"]),
+            ("gativx-profile-weight", app.textFields["gativx-profile-weight"]),
+            ("gativx-profile-target-weight", app.textFields["gativx-profile-target-weight"]),
+            ("gativx-profile-name", app.textFields["gativx-profile-name"]),
+            ("gativx-profile-age", app.textFields["gativx-profile-age"])
         ]
-        // Form rows are lazily exposed as they enter the viewport. Scroll through
-        // the Profile form before querying the lower member fields and footer.
-        for _ in 0..<16 where profileFields.contains(where: { !$0.exists }) {
-            scrollTowardBottom(profileScreen)
+        for (identifier, field) in profileFields {
+            for _ in 0..<12 where !field.exists {
+                profileForm.swipeUp()
+            }
+            XCTAssertTrue(field.waitForExistence(timeout: 5),
+                          "Profile field did not enter the accessibility hierarchy: \(identifier)")
         }
-        for field in profileFields {
-            XCTAssertTrue(field.waitForExistence(timeout: 5), "A required member profile field is missing.")
-        }
+
         let aboutFooter = app.staticTexts["A Param IT Solutions™ Belgaum Product — Smart IT Solutions"]
-        // The About section is at the end of the Form and is not exposed to
-        // XCTest until it is scrolled into the visible accessibility hierarchy.
-        for _ in 0..<20 where !aboutFooter.exists {
-            scrollTowardBottom(profileScreen)
+        // Keep advancing through the actual Form table until its final section is visible.
+        for _ in 0..<12 where !aboutFooter.exists {
+            profileForm.swipeUp()
         }
         XCTAssertTrue(aboutFooter.waitForExistence(timeout: 5),
                       "The Profile About section must remain reachable at the end of the form.")
