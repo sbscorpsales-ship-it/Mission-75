@@ -17,19 +17,19 @@ enum LegacyActivityBackupImportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidBackup:
-            return "This file is not a valid legacy backup backup."
+            return "This file is not a valid legacy activity backup."
         case .unsupportedSchema:
-            return "This legacy backup backup version is not supported."
+            return "This legacy activity backup version is not supported."
         case .invalidDailySteps(let day):
-            return "The legacy backup backup contains an invalid step total for \(day)."
+            return "The legacy activity backup contains an invalid step total for \(day)."
         case .invalidSession(let id):
-            return "The legacy backup backup contains an invalid activity session: \(id)."
+            return "The legacy activity backup contains an invalid activity session: \(id)."
         }
     }
 }
 
 struct LegacyActivityBackupImporter {
-    // legacy backup was introduced in 2026. Keep imported timestamps within a
+    // The legacy RunJeet format was introduced in 2026. Keep imported timestamps within a
     // representable, plausible archive range and require integer epoch milliseconds.
     private static let earliestTimestampMilliseconds = 946_684_800_000.0 // 2000-01-01
     private static let latestTimestampMilliseconds = 4_102_444_800_000.0 // 2100-01-01
@@ -39,7 +39,7 @@ struct LegacyActivityBackupImporter {
 
     func decode(_ data: Data) throws -> LegacyActivityBackupImport {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              root["app"] as? String == "legacy backup" else {
+              root["app"] as? String == "RunJeet" else {
             throw LegacyActivityBackupImportError.invalidBackup
         }
         guard integer(root["schema"]) == 1,
