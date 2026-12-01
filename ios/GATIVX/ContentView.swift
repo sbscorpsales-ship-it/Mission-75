@@ -27,6 +27,7 @@ struct ContentView: View {
     @AppStorage("gativx.profile.heightCentimetres") private var profileHeightCentimetres = 0.0
     @AppStorage("gativx.profile.weightKilograms") private var profileWeightKilograms = 0.0
     @AppStorage("gativx.profile.targetWeightKilograms") private var profileTargetWeightKilograms = 0.0
+    @AppStorage("gativx.profile.startingWeightKilograms") private var profileStartingWeightKilograms = 0.0
     @State private var pedometer = CMPedometer()
     private let motionActiveMinuteStore = MotionActiveMinuteStore()
     @State private var livePedometer = CMPedometer()
@@ -606,6 +607,36 @@ struct ContentView: View {
         if let liveMotionSteps { return "iPhone Core Motion · today's cumulative steps" }
         if health.todaySteps != nil { return "Optional Apple Health source" }
         return motionStatus
+    }
+
+    private var recommendedNormalBMIMaintenanceWeightKg: Double? {
+        guard (100...250).contains(profileHeightCentimetres) else { return nil }
+        let heightMetres = profileHeightCentimetres / 100
+        return 22 * heightMetres * heightMetres
+    }
+
+    private var effectiveWeightGoalKg: Double? {
+        if profileTargetWeightKilograms > 0 { return profileTargetWeightKilograms }
+        guard let bmiTarget = recommendedNormalBMIMaintenanceWeightKg else { return nil }
+        if let bmi = MotionFitnessMetrics.bmi(heightCentimetres: profileHeightCentimetres, weightKilograms: profileWeightKilograms),
+           (18.5...24.9).contains(bmi) {
+            return profileWeightKilograms
+        }
+        return bmiTarget
+    }
+
+    private var weightGoalProgress: Double? {
+        guard profileStartingWeightKilograms > 0,
+              profileWeightKilograms > 0,
+              let target = effectiveWeightGoalKg else { return nil }
+        let start = profileStartingWeightKilograms
+        if abs(start - target) < 0.1 {
+            return abs(profileWeightKilograms - target) <= 1 ? 1 : 0
+        }
+        let raw = start > target
+            ? (start - profileWeightKilograms) / (start - target)
+            : (profileWeightKilograms - start) / (target - start)
+        return min(max(raw, 0), 1)
     }
 
     private var stepProgress: Double {
@@ -1591,6 +1622,39 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            Section("Body measurements & weight goal") {
+                TextField("Height (cm)", value: $profileHeightCentimetres, format: .number.precision(.fractionLength(1)))
+                    .keyboardType(.decimalPad)
+                TextField("Current weight (kg)", value: $profileWeightKilograms, format: .number.precision(.fractionLength(1)))
+                    .keyboardType(.decimalPad)
+                    .onChange(of: profileWeightKilograms) { _, value in
+                        if profileStartingWeightKilograms <= 0, value > 0 {
+                            profileStartingWeightKilograms = value
+                        }
+                    }
+                TextField("Target weight (kg, optional)", value: $profileTargetWeightKilograms, format: .number.precision(.fractionLength(1)))
+                    .keyboardType(.decimalPad)
+                if let bmi = MotionFitnessMetrics.bmi(heightCentimetres: profileHeightCentimetres, weightKilograms: profileWeightKilograms) {
+                    Text("BMI · " + String(format: "%.1f", bmi)).font(.headline)
+                    if let target = effectiveWeightGoalKg {
+                        let direction = abs(profileWeightKilograms - target) < 0.5
+                            ? "Maintain"
+                            : (profileWeightKilograms > target ? "Weight-loss" : "Weight-gain")
+                        Text("\(direction) goal · target \(String(format: "%.1f", target)) kg")
+                            .font(.caption).foregroundStyle(.secondary)
+                        if let progress = weightGoalProgress {
+                            ProgressView(value: progress).tint(neon)
+                            Text("\(Int(progress * 100))% toward weight goal")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text("Calories are estimates from measured Core Motion distance and your saved weight. They are not direct sensor readings.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                } else {
+                    Text("Enter valid height and weight for BMI and movement-based calorie estimates.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
             Section("Member profile") {
                 HStack(spacing: 12) {
                     Group {
@@ -1656,18 +1720,8 @@ struct ContentView: View {
                 Text("Contacts access is not required for step counting, GPS, Apple Health or account sync. GATIVX does not request it.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("Imported RunJeet daily totals") {
-                Text(runJeetArchiveStatus).font(.caption).foregroundStyle(.secondary)
-                ForEach(runJeetDailyStepsArchive.keys.sorted(by: >).prefix(10), id: \.self) { day in
-                    HStack {
-                        Text(day)
-                        Spacer()
-                        Text("\(runJeetDailyStepsArchive[day, default: 0].formatted()) steps")
-                            .monospacedDigit().foregroundStyle(.secondary)
-                    }
-                }
-            }
-            Section("Apple Health") {
+            if health.isAvailable {
+            Section("Optional Apple Health") {
                 Label(health.isActiveForCurrentAccount ? "Connected for this account" : "Not connected for this account", systemImage: "heart.text.square")
                 Text(health.statusMessage).font(.caption).foregroundStyle(.secondary)
                 if !health.isWorkoutOutboxReadable {
@@ -1686,6 +1740,7 @@ struct ContentView: View {
                         )
                     }.disabled(!health.isAvailable || health.isRefreshing || (cloud.isSignedIn && cloud.authenticatedUserID == nil))
                 }
+            }
             }
             Section("Account") {
                 if !cloud.isSignedIn {
@@ -1733,8 +1788,6 @@ struct ContentView: View {
                 Text("Fitness guidance, not medical diagnosis or treatment.").font(.caption).foregroundStyle(.secondary)
             }
         }
-        .onAppear { loadRunJeetDailyStepsArchive() }
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 76) }
         .accessibilityIdentifier("gativx-profile-screen")
     }
 
