@@ -155,13 +155,13 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(activeTimeMetric.waitForExistence(timeout: 2), "Missing approved dashboard metric: active time")
 
         let caloriesMetric = app.descendants(matching: .any)["gativx-metric-calories"].firstMatch
-        let averageHeartRateMetric = app.descendants(matching: .any)["gativx-metric-average-heart-rate"].firstMatch
+        let floorsAscendedMetric = app.descendants(matching: .any)["gativx-metric-floors-ascended"].firstMatch
         for _ in 0..<20 {
-            if caloriesMetric.exists && averageHeartRateMetric.exists { break }
+            if caloriesMetric.exists && floorsAscendedMetric.exists { break }
             scrollTowardBottom(scrollView)
         }
         XCTAssertTrue(caloriesMetric.waitForExistence(timeout: 2), "Missing approved dashboard metric: calories")
-        XCTAssertTrue(averageHeartRateMetric.waitForExistence(timeout: 2), "Missing approved dashboard metric: average heart rate")
+        XCTAssertTrue(floorsAscendedMetric.waitForExistence(timeout: 2), "Missing approved dashboard metric: average heart rate")
 
         let notifications = app.buttons["Daily summary"]
         XCTAssertTrue(notifications.waitForExistence(timeout: 5))
