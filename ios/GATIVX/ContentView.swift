@@ -473,8 +473,12 @@ struct ContentView: View {
         pedometer.startUpdates(from: start) { data, error in
             DispatchQueue.main.async {
                 if let error { self.sessionStatus = "GPS is recording; motion step count unavailable: " + error.localizedDescription; return }
-                self.sessionSteps = data?.numberOfSteps.intValue
-                self.sessionMotionDistanceMeters = data?.distance?.doubleValue
+                if let segmentSteps = data?.numberOfSteps.intValue {
+                    self.sessionSteps = self.accumulatedSessionSteps + segmentSteps
+                }
+                if let segmentDistance = data?.distance?.doubleValue {
+                    self.sessionMotionDistanceMeters = self.accumulatedSessionDistanceMeters + segmentDistance
+                }
                 self.sessionFloorsAscended = data?.floorsAscended?.intValue
                 self.sessionCurrentPaceSecondsPerMeter = data?.currentPace?.doubleValue
                 self.sessionCadenceStepsPerSecond = data?.currentCadence?.doubleValue
