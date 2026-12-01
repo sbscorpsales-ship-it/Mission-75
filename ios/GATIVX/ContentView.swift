@@ -931,7 +931,7 @@ struct ContentView: View {
                 $0 >= dailyStepGoal
                     ? "Goal achieved. Brilliant work!"
                     : "\((max(dailyStepGoal - $0, 0)).formatted()) steps to go"
-            } ?? "Connect Apple Health or enable iPhone step tracking.")
+            } ?? "Enable iPhone Motion & Fitness step tracking in Profile.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1386,7 +1386,6 @@ struct ContentView: View {
                 }
             }.padding(16)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 76) }
         .background(pageBackground.ignoresSafeArea())
         .accessibilityIdentifier("gativx-activity-screen")
         .fileImporter(
@@ -1441,7 +1440,6 @@ struct ContentView: View {
                 Button("Open GATIVX Guru") { isGuruPresented = true }.buttonStyle(.bordered)
             }.padding(16)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 76) }
         .background(pageBackground.ignoresSafeArea())
         .accessibilityIdentifier("gativx-missions-screen")
     }
@@ -1598,7 +1596,6 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(20)
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 76) }
         .background(pageBackground.ignoresSafeArea())
     }
 
@@ -2026,15 +2023,18 @@ struct ContentView: View {
             }
                 .tabItem { Label("Missions", systemImage: "target").accessibilityLabel("Missions").accessibilityIdentifier("gativx-tab-missions") }.tag(2)
             NavigationStack {
-                communityScreen
-                    .navigationTitle("Community")
+                guruScreen
+                    .navigationTitle("Guru")
                     .toolbar(.hidden, for: .navigationBar)
             }
-                .tabItem { Label("Community", systemImage: "person.3").accessibilityLabel("Community").accessibilityIdentifier("gativx-tab-community") }.tag(3)
+                .tabItem { Label("Guru", systemImage: "leaf.fill").accessibilityLabel("Guru").accessibilityIdentifier("gativx-tab-guru") }.tag(3)
             NavigationStack { profileScreen.navigationTitle("Profile") }
                 .tabItem { Label("Profile", systemImage: "person.crop.circle").accessibilityLabel("Profile").accessibilityIdentifier("gativx-tab-profile") }.tag(4)
         }
-        .sheet(isPresented: $isNotificationsPresented) {
+        .toolbarBackground(pageBackground, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
+        .toolbarColorScheme(dashboardIsNight ? .dark : .light, for: .tabBar)
+        .sheet(isPresented: $isNotificationsPresented)
             NavigationStack {
                 VStack(spacing: 12) {
                     Image(systemName: "bell.badge")
