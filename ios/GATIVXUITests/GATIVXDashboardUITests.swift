@@ -129,7 +129,7 @@ final class GATIVXDashboardUITests: XCTestCase {
             "START WALK",
             "GATI GURU",
             "MY JOURNEY",
-            "COMMUNITY GATI"
+            "GUIDED WELLNESS"
         ]
         for label in approvedLabels {
             XCTAssertTrue(app.staticTexts[label].firstMatch.exists, "Missing approved dashboard content: \(label)")
