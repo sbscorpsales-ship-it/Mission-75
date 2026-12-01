@@ -974,26 +974,26 @@ struct ContentView: View {
             LazyVGrid(columns: columns, spacing: 10) {
                 wellnessSnapshotCard(
                     "Distance",
-                    value: health.todayWalkingRunningDistanceKm.map { String(format: "%.2f", $0) } ?? "—",
+                    value: displayedDailyDistanceKm.map { String(format: "%.2f", $0) } ?? "—",
                     unit: "km", symbol: "figure.walk", tint: .green
                 )
                 wellnessSnapshotCard(
                     "Active time",
-                    value: health.todayExerciseMinutes.map(String.init) ?? "—",
+                    value: displayedExerciseMinutes.map(String.init) ?? "—",
                     unit: "min", symbol: "stopwatch.fill", tint: .orange
                 )
                 wellnessSnapshotCard(
-                    "Calories",
-                    value: health.todayActiveEnergyKcal.map(String.init) ?? "—",
+                    "Estimated calories",
+                    value: displayedActiveCaloriesKcal.map(String.init) ?? "Set weight",
                     unit: "kcal", symbol: "flame.fill", tint: .pink
                 )
                 wellnessSnapshotCard(
-                    "Avg. heart rate",
-                    value: health.todayAverageHeartRateBPM.map(String.init) ?? "—",
-                    unit: "bpm", symbol: "heart.fill", tint: .red
+                    "Floors ascended",
+                    value: liveMotionFloorsAscended.map(String.init) ?? "—",
+                    unit: "floors", symbol: "stairs", tint: .red
                 )
             }
-            Text("Measured values from Apple Health. Unavailable readings are not estimated.")
+            Text("Steps, distance, floors and cadence use iPhone Core Motion. Calories are estimated from measured distance and your saved weight.")
                 .font(.caption2).foregroundStyle(.secondary)
         }
     }
@@ -1768,12 +1768,12 @@ struct ContentView: View {
 
     private var wellnessMeters: some View {
         HStack(alignment: .top, spacing: 10) {
-            progressMeterCard(title: "Active Calories", value: health.todayActiveEnergyKcal,
+            progressMeterCard(title: "Estimated Active Calories", value: displayedActiveCaloriesKcal,
                 goal: max(activeEnergyGoalKcal, 1), unit: "kcal", symbol: "flame.fill", tint: .orange,
-                explanation: "Measured active energy from Apple Health, not food calories.")
-            progressMeterCard(title: "Heart Points", value: health.todayExerciseMinutes,
+                explanation: "Estimate from Core Motion distance and your saved body weight; not a direct sensor measurement.")
+            progressMeterCard(title: "Active Minutes / Points", value: displayedExerciseMinutes,
                 goal: max(heartPointsGoal, 1), unit: "pts", symbol: "heart.fill", tint: .pink,
-                explanation: "GATIVX exercise points: 1 point per Apple Exercise minute. Not Google's intensity-weighted score.")
+                explanation: "Cadence-detected active minutes from Core Motion. One GATIVX point per qualifying minute.")
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("gativx-wellness-rings")
