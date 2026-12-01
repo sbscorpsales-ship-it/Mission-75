@@ -184,10 +184,9 @@ jobs:
           print("PASS: no unnecessary Contacts permission")
           PY
 
-      - name: Run GATIVX unit tests (serial simulator, 40-minute cap)
-        id: xctest
-        continue-on-error: true
-        timeout-minutes: 40
+      - name: Prepare clean iPhone simulator
+        id: prepare-simulator
+        timeout-minutes: 25
         run: |
           SIMULATOR_ID="$(xcrun simctl list devices available -j | python3 -c 'import json, sys; data = json.load(sys.stdin); print(next((device["udid"] for devices in data["devices"].values() for device in devices if device["isAvailable"] and device["name"].startswith("iPhone")), ""))')"
           echo "Selected iPhone simulator: ${SIMULATOR_ID:-<none>}"
@@ -198,13 +197,26 @@ jobs:
             exit 1
           fi
 
-          # Start from a clean, fully booted simulator so XCTest/Accessibility
-          # has completed startup before the UI test runner is launched.
+          # Simulator startup can be unusually slow on a cold macOS runner.
+          # Keep provisioning in its own step so it cannot consume the XCTest
+          # build-and-test timeout before xcodebuild has even started.
           xcrun simctl shutdown "$SIMULATOR_ID" 2>/dev/null || true
           xcrun simctl erase "$SIMULATOR_ID"
           xcrun simctl boot "$SIMULATOR_ID"
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
           xcrun simctl status_bar "$SIMULATOR_ID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          echo "GATIVX_SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
+
+      - name: Run GATIVX unit tests (serial simulator, 60-minute cap)
+        id: xctest
+        continue-on-error: true
+        timeout-minutes: 60
+        run: |
+          SIMULATOR_ID="${GATIVX_SIMULATOR_ID:-}"
+          if [ -z "$SIMULATOR_ID" ]; then
+            echo "Prepared iPhone simulator ID is missing; XCTest cannot start."
+            exit 1
+          fi
 
           mkdir -p build
           set +e
