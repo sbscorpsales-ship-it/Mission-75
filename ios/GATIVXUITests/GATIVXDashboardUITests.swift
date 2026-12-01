@@ -320,6 +320,12 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["gativx-profile-screen"].waitForExistence(timeout: 5), "The Profile form should be visible after selecting its tab.")
         XCTAssertTrue(app.descendants(matching: .any)["gativx-member-login-id"].exists,
                       "Profile must show the current member identity or explicit local-only status.")
+        XCTAssertTrue(app.textFields["gativx-profile-name"].exists)
+        XCTAssertTrue(app.textFields["gativx-profile-age"].exists)
+        XCTAssertTrue(app.textFields["gativx-profile-height"].exists)
+        XCTAssertTrue(app.textFields["gativx-profile-weight"].exists)
+        XCTAssertTrue(app.textFields["gativx-profile-target-weight"].exists)
+        XCTAssertTrue(app.staticTexts["A Param IT Solutions™ Belgaum Product — Smart IT Solutions"].exists)
     }
 
     func testHomeStartWalkNavigatesWithoutStartingSession() {
