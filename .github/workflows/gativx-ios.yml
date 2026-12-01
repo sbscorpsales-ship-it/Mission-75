@@ -275,6 +275,11 @@ jobs:
               raise SystemExit("Optional HealthKit must be disabled in the default free-sideload build")
           if "if health.isAvailable" not in view:
               raise SystemExit("Optional HealthKit controls must be hidden when the entitlement build is disabled")
+          welcome_start = view.index("private var welcomeScreen")
+          welcome_end = view.index("private var homeDashboard", welcome_start)
+          welcome = view[welcome_start:welcome_end]
+          if "if health.isAvailable" not in welcome or "gativx-connect-apple-health" not in welcome:
+              raise SystemExit("Apple Health onboarding control must only exist in an explicitly enabled HealthKit build")
           print("PASS: no HealthKit entitlement or permission prompt in the free-sideload target")
           print("PASS: Core Motion is the primary daily step source")
           print("PASS: optional HealthKit path is disabled and its controls are hidden")
