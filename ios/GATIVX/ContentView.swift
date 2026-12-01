@@ -1021,7 +1021,7 @@ struct ContentView: View {
                 )
                 wellnessSnapshotCard(
                     "Estimated calories",
-                    value: displayedActiveCaloriesKcal.map(String.init) ?? "Set weight",
+                    value: displayedActiveCaloriesKcal.map(String.init) ?? (profileWeightKilograms > 0 ? "—" : "Add weight"),
                     unit: "kcal", symbol: "flame.fill", tint: .pink
                 )
                 wellnessSnapshotCard(
@@ -1677,25 +1677,6 @@ struct ContentView: View {
         .accessibilityIdentifier("gativx-guru-screen")
     }
 
-    private var communityScreen: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Community Gati")
-                .font(.largeTitle.weight(.bold))
-                .accessibilityIdentifier("gativx-community-screen")
-            Text("Your journey can encourage someone else's first step.")
-                .font(.title3.weight(.semibold))
-            Label("NOT ACTIVE IN THIS BUILD", systemImage: "lock.fill")
-                .font(.caption.weight(.heavy)).foregroundStyle(.secondary)
-            Text("Community feed and shared missions are not available yet. Your personal activity remains private and is not shared with other members.")
-                .font(.subheadline).foregroundStyle(.secondary)
-                .accessibilityIdentifier("gativx-community-gated")
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(20)
-        .background(pageBackground.ignoresSafeArea())
-    }
-
     private var profileScreen: some View {
         Form {
             Section("Member account") {
@@ -1917,7 +1898,7 @@ struct ContentView: View {
                         Text(unit).font(.caption).foregroundStyle(.secondary)
                     }
                     Text("Goal: \(goal) \(unit)").font(.caption2).foregroundStyle(.secondary)
-                    Text(value == nil ? "Waiting for measured data" : "\(Int(GATIVXRingProgress.fraction(value: value, goal: goal) * 100))% of goal")
+                    Text(value == nil ? "No current estimate" : "\(Int(GATIVXRingProgress.fraction(value: value, goal: goal) * 100))% of goal")
                         .font(.caption2.weight(.semibold)).foregroundStyle(tint)
                 }
             }
@@ -1927,7 +1908,7 @@ struct ContentView: View {
         .background(cardBackground, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) progress")
-        .accessibilityValue(value.map { "\($0) of \(goal) \(unit)" } ?? "Waiting for measured data")
+        .accessibilityValue(value.map { "\($0) of \(goal) \(unit)" } ?? "No current estimate")
         .accessibilityIdentifier(title == "Active Calories" ? "gativx-ring-active-calories" : "gativx-ring-heart-points")
     }
 
