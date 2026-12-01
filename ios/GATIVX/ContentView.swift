@@ -1573,6 +1573,33 @@ struct ContentView: View {
                     .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("GUIDED MOVEMENT", systemImage: "figure.mind.and.body")
+                        .font(.headline).foregroundStyle(neon)
+                    Text("Choose a guided session. These links open curated public workout searches.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Link(destination: URL(string: "https://www.youtube.com/results?search_query=beginner+yoga+asanas")!) {
+                        Label("Yoga Asanas", systemImage: "figure.mind.and.body")
+                    }
+                    Link(destination: URL(string: "https://www.youtube.com/results?search_query=beginner+gym+workout")!) {
+                        Label("Gym Workouts", systemImage: "dumbbell.fill")
+                    }
+                    Link(destination: URL(string: "https://www.youtube.com/results?search_query=zumba+beginner+workout")!) {
+                        Label("Zumba", systemImage: "music.note")
+                    }
+                    Link(destination: URL(string: "https://www.youtube.com/results?search_query=tai+chi+walking+beginner")!) {
+                        Label("Tai Chi Walking", systemImage: "figure.walk")
+                    }
+                    Divider()
+                    Link(destination: URL(string: "https://open.spotify.com/search/workout%20music")!) {
+                        Label("Workout music on Spotify", systemImage: "music.note.list")
+                    }
+                    Link(destination: URL(string: "https://www.youtube.com/results?search_query=walking+workout+music")!) {
+                        Label("Workout music on YouTube", systemImage: "play.rectangle")
+                    }
+                }
+                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
             }
             .padding(16)
         }
