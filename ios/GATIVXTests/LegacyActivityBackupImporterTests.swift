@@ -200,7 +200,7 @@ final class LegacyActivityBackupImporterTests: XCTestCase {
 final class ImportedDailyStepsArchiveStoreTests: XCTestCase {
     func testMergeIsIdempotentAndExistingDatesWin() throws {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("GATIVXImportedDailyStepsArchiveTests.\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("GATIVXImportedArchiveTests.\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = ImportedDailyStepsArchiveStore(directoryOverride: directory)
 
@@ -229,11 +229,11 @@ final class ImportedDailyStepsArchiveStoreTests: XCTestCase {
 
     func testCorruptArchiveIsPreservedAndNeverTreatedAsEmpty() throws {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("GATIVXImportedDailyStepsArchiveCorrupt.\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("GATIVXImportedArchiveCorrupt.\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
 
-        let file = directory.appendingPathComponent("runjeet-daily-steps-archive.json")
+        let file = directory.appendingPathComponent("imported-daily-steps-archive.json")
         let corrupt = Data("keep-original-archive".utf8)
         try corrupt.write(to: file)
         let store = ImportedDailyStepsArchiveStore(directoryOverride: directory)
@@ -243,15 +243,33 @@ final class ImportedDailyStepsArchiveStoreTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: file), corrupt)
     }
 
+    func testPreviousArchiveFilenameMigratesOnlyAfterVerifiedCopy() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GATIVXImportedArchiveMigration.\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let previous = directory.appendingPathComponent("runjeet-daily-steps-archive.json")
+        let current = directory.appendingPathComponent("imported-daily-steps-archive.json")
+        let payload = Data(#"{"schemaVersion":1,"stepsByDay":{"2026-11-18":1234}}"#.utf8)
+        try payload.write(to: previous)
+        let store = ImportedDailyStepsArchiveStore(directoryOverride: directory)
+
+        XCTAssertEqual(try store.load(), ["2026-11-18": 1234])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: current.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: previous.path))
+        XCTAssertEqual(try store.load(), ["2026-11-18": 1234])
+    }
+
     func testInvalidDailyTotalsAreRejectedBeforeArchiveCreation() throws {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("GATIVXImportedDailyStepsArchiveInvalid.\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("GATIVXImportedArchiveInvalid.\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = ImportedDailyStepsArchiveStore(directoryOverride: directory)
 
         XCTAssertThrowsError(try store.merge(["2026-02-30": 100]))
         XCTAssertFalse(FileManager.default.fileExists(
-            atPath: directory.appendingPathComponent("runjeet-daily-steps-archive.json").path
+            atPath: directory.appendingPathComponent("imported-daily-steps-archive.json").path
         ))
     }
 }
