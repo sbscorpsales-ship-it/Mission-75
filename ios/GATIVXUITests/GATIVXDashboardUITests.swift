@@ -306,7 +306,7 @@ final class GATIVXDashboardUITests: XCTestCase {
             "The dedicated Guru tab must render its interactive coaching screen."
         )
         XCTAssertTrue(app.staticTexts["gativx-guru-heading"].waitForExistence(timeout: 5))
-        let guruScrollView = app.scrollViews["gativx-guru-screen"]
+        let guidedLinksScrollView = app.scrollViews["gativx-guru-screen"]
         let guidedLinks = [
             app.descendants(matching: .any)["gativx-guided-yoga"],
             app.descendants(matching: .any)["gativx-guided-gym"],
@@ -318,7 +318,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         // Guru is a long scroll view. Bring its lower guided-session links into
         // the accessibility tree before asserting that all six destinations exist.
         for _ in 0..<16 where guidedLinks.contains(where: { !$0.exists }) {
-            scrollTowardBottom(guruScrollView)
+            scrollTowardBottom(guidedLinksScrollView)
         }
         for link in guidedLinks {
             XCTAssertTrue(link.waitForExistence(timeout: 5), "Missing a guided wellness destination.")
