@@ -326,6 +326,17 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(guidedLinks[0].label.contains("Yoga Asanas"),
                       "The first guided movement destination must retain its Yoga Asanas label.")
 
+
+    }
+
+    func testProfileTabLoadsAndExposesMemberFields() {
+        let app = XCUIApplication()
+        launchFreshGuestApp(app)
+
+        let guestEntry = app.buttons["gativx-continue-guest"]
+        XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
+        guestEntry.tap()
+
         let profileTab = tabButton(app, label: "Profile")
         XCTAssertTrue(profileTab.waitForExistence(timeout: 5))
         profileTab.tap()
@@ -350,6 +361,7 @@ final class GATIVXDashboardUITests: XCTestCase {
             XCTAssertTrue(field.waitForExistence(timeout: 5), "A required member profile field is missing.")
         }
         XCTAssertTrue(app.staticTexts["A Param IT Solutions™ Belgaum Product — Smart IT Solutions"].waitForExistence(timeout: 5))
+
     }
 
     func testHomeStartWalkNavigatesWithoutStartingSession() {
