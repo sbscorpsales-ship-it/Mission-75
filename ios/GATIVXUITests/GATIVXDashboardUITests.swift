@@ -24,8 +24,9 @@ final class GATIVXDashboardUITests: XCTestCase {
     }
 
     private func tabButton(_ app: XCUIApplication, label: String) -> XCUIElement {
-        // Use stable identifiers rather than SF Symbol accessibility labels.
-        app.buttons["gativx-tab-\(label.lowercased())"]
+        // Scope tab lookups to the tab bar. Searching every app button forces
+        // XCTest to snapshot large off-screen dashboard and sheet hierarchies.
+        app.tabBars.buttons["gativx-tab-\(label.lowercased())"]
     }
 
     func testDashboardSectionsMetricsAndPrimaryNavigation() {
