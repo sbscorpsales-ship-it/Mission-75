@@ -775,6 +775,7 @@ struct ContentView: View {
     @State private var profilePhotoData: Data?
     @State private var profilePhotoStatus = "No member photo selected."
     @State private var isGuruPresented = false
+    @State private var pendingGuruDismissalTab: Int?
     @FocusState private var isGuruFieldFocused: Bool
     @State private var isNotificationsPresented = false
     @State private var guruProfile = GATIVXGuruProfile()
@@ -1792,9 +1793,12 @@ struct ContentView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Button {
-                        dismissGuruKeyboard()
+                        // Let the sheet finish dismissing before switching the underlying tab.
+                        // Changing both presentation and TabView selection in the same update
+                        // can leave the iOS accessibility/UI event loop waiting on the transition.
+                        isGuruFieldFocused = false
+                        pendingGuruDismissalTab = 1
                         isGuruPresented = false
-                        selectedTab = 1
                     } label: {
                         Label("Start a walk", systemImage: "figure.walk")
                             .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
@@ -2337,14 +2341,22 @@ struct ContentView: View {
                 }
             }
         }
-        .sheet(isPresented: $isGuruPresented) {
+        .sheet(isPresented: $isGuruPresented, onDismiss: {
+            if let destinationTab = pendingGuruDismissalTab {
+                pendingGuruDismissalTab = nil
+                selectedTab = destinationTab
+            }
+        }) {
             NavigationStack {
                 guruScreen
                     .navigationTitle("GATIVX Guru")
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Close Guru") {
-                                dismissGuruKeyboard()
+                                // Dismissing the sheet also dismisses its keyboard.
+                                // Avoid scheduling a second responder-resign action during
+                                // the sheet's transition.
+                                isGuruFieldFocused = false
                                 isGuruPresented = false
                             }
                             .accessibilityIdentifier("gativx-guru-close")
