@@ -123,7 +123,6 @@ struct ContentView: View {
                     at: now
                 )
                 self.motionStatus = "iPhone pedometer · updated " + now.formatted(date: .omitted, time: .shortened)
-                let now = Date()
                 let enoughTime = self.lastMotionCloudSyncAt.map { now.timeIntervalSince($0) >= 60 } ?? true
                 let meaningfulChange = self.lastMotionCloudSteps < 0 || steps - self.lastMotionCloudSteps >= 100
                 if self.cloud.isSignedIn,
