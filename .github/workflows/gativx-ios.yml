@@ -123,7 +123,7 @@ jobs:
           assert 'Text("GATI GURU")' in dashboard, "Approved home dashboard must show the Gati Guru section"
           assert 'Image(systemName: "bell.badge")' in dashboard, "Approved dashboard header must include the notification bell"
           assert 'Image(systemName: "person.crop.circle.fill")' in dashboard, "Approved dashboard header must include the member profile image"
-          approved_sections = ["TODAY'S STEPS", "private var todayMissionCard", "private var todayActivityCard", "private var activityTrackerCard", "private var guruEntryCard", "private var myJourneyCard", "private var communityGatiCard"]
+          approved_sections = ["TODAY'S STEPS", "private var todayMissionCard", "private var todayActivityCard", "private var activityTrackerCard", "private var guruEntryCard", "private var myJourneyCard", "private var guidedWellnessCard"]
           section_positions = [dashboard.index(section) for section in approved_sections]
           assert section_positions == sorted(section_positions), "Dashboard sections must retain the approved order"
           activity_card = dashboard.split("private var todayActivityCard", 1)[1].split("private var activityTrackerCard", 1)[0]
