@@ -47,6 +47,12 @@ struct ContentView: View {
     @State private var importedDailyStepsArchive: [String: Int] = [:]
     @State private var importedArchiveStatus = "No legacy activity daily totals imported."
     @State private var sessionStarted: Date?
+    @State private var sessionSegmentStarted: Date?
+    @State private var accumulatedSessionSteps = 0
+    @State private var accumulatedSessionDistanceMeters = 0.0
+    @State private var isSessionPaused = false
+    @State private var pauseStartedAt: Date?
+    @State private var totalPausedDuration: TimeInterval = 0
     @State private var isFinishingSession = false
     @State private var activeSessionID: UUID?
     @State private var sessionStatus = "Start a session to count steps."
