@@ -259,6 +259,30 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "Selecting Activity must render its own screen rather than leave the Home dashboard visible.")
         XCTAssertTrue(app.staticTexts["ACTIVITY TRACKER"].waitForExistence(timeout: 5),
                       "The Activity screen must show the Activity Tracker controls.")
+        let activityReportIdentifiers = [
+            "gativx-session-report-steps",
+            "gativx-session-report-motion-distance",
+            "gativx-session-report-gps-distance",
+            "gativx-session-report-moving-time",
+            "gativx-session-report-calories"
+        ]
+        for identifier in activityReportIdentifiers {
+            let metric = app.descendants(matching: .any)[identifier].firstMatch
+            XCTAssertTrue(metric.waitForExistence(timeout: 5),
+                          "Activity report is missing a source-aware metric: \(identifier)")
+        }
+        XCTAssertTrue(
+            app.descendants(matching: .any)["gativx-session-report-steps"].firstMatch.label.contains("Not started"),
+            "A session that has not started must say Not started, not display an unexplained dash."
+        )
+        XCTAssertTrue(
+            app.descendants(matching: .any)["gativx-session-report-gps-distance"].firstMatch.label.contains("GPS fixes"),
+            "GPS route distance must identify its GPS-fix source."
+        )
+        XCTAssertTrue(
+            app.descendants(matching: .any)["gativx-session-report-motion-distance"].firstMatch.label.contains("Core Motion"),
+            "Pedometer distance must be identified separately from GPS route distance."
+        )
 
         // Verify the direct Guru action dismisses its sheet before opening Activity.
         homeTab.tap()

@@ -18,6 +18,92 @@ final class GATIVXActivitySessionTests: XCTestCase {
         XCTAssertEqual(record.gpsDistanceMeters, firstLeg + secondLeg, accuracy: 0.01)
     }
 
+    func testActivityReportKeepsPedometerAndGPSDistancesSeparateAndUsesMovingTime() {
+        let points = [
+            routePoint(latitude: 15.8500, longitude: 74.5000, breakBefore: true),
+            routePoint(latitude: 15.8510, longitude: 74.5000)
+        ]
+        let record = activityRecord(
+            routePoints: points,
+            motionDistanceMeters: 150,
+            activeDurationSeconds: 90,
+            bodyWeightKgAtSession: 80
+        )
+
+        XCTAssertEqual(record.motionDistanceMeters, 150)
+        XCTAssertGreaterThan(record.gpsDistanceMeters, 100)
+        XCTAssertEqual(record.calorieEstimateDistanceSource, "Core Motion distance")
+        XCTAssertEqual(record.estimatedActiveCaloriesKcal, 9)
+        XCTAssertEqual(record.durationReportLabel, "Moving time")
+        XCTAssertEqual(record.durationText, "1:30")
+        XCTAssertEqual(
+            record.estimatedActiveCaloriesStatus,
+            "Estimate from Core Motion distance; not a direct sensor reading."
+        )
+    }
+
+    func testWalkingCalorieEstimateUsesGPSOnlyWhenPedometerDistanceIsMissing() {
+        let points = [
+            routePoint(latitude: 15.8500, longitude: 74.5000, breakBefore: true),
+            routePoint(latitude: 15.8510, longitude: 74.5000)
+        ]
+        let record = activityRecord(
+            routePoints: points,
+            motionDistanceMeters: nil,
+            bodyWeightKgAtSession: 80
+        )
+
+        XCTAssertEqual(record.calorieEstimateDistanceSource, "GPS route distance")
+        XCTAssertEqual(
+            record.estimatedActiveCaloriesKcal,
+            MotionFitnessMetrics.estimatedActiveCalories(
+                distanceMeters: record.gpsDistanceMeters,
+                bodyWeightKg: 80
+            )
+        )
+    }
+
+    func testWalkingCalorieEstimateIsUnavailableWithoutSavedValidWeight() {
+        let record = activityRecord(motionDistanceMeters: 150, bodyWeightKgAtSession: nil)
+
+        XCTAssertNil(record.estimatedActiveCaloriesKcal)
+        XCTAssertEqual(record.estimatedActiveCaloriesStatus, "No valid weight was saved for this estimate.")
+    }
+
+    func testNonWalkingActivityDoesNotUseWalkingCalorieEstimate() {
+        let record = activityRecord(
+            activity: "Hiking",
+            motionDistanceMeters: 1_000,
+            bodyWeightKgAtSession: 80
+        )
+
+        XCTAssertNil(record.estimatedActiveCaloriesKcal)
+        XCTAssertEqual(
+            record.estimatedActiveCaloriesStatus,
+            "GATIVX calorie estimate currently supports walking only."
+        )
+    }
+
+    func testLegacyActivityRecordWithoutReportFieldsDecodesAsElapsedTime() throws {
+        let record = activityRecord(
+            activeDurationSeconds: 90,
+            bodyWeightKgAtSession: 80
+        )
+        var payload = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(record)) as? [String: Any]
+        )
+        payload.removeValue(forKey: "activeDurationSeconds")
+        payload.removeValue(forKey: "bodyWeightKgAtSession")
+        let legacyData = try JSONSerialization.data(withJSONObject: payload)
+        let decoded = try JSONDecoder().decode(ActivitySessionRecord.self, from: legacyData)
+
+        XCTAssertNil(decoded.activeDurationSeconds)
+        XCTAssertNil(decoded.bodyWeightKgAtSession)
+        XCTAssertEqual(decoded.durationReportLabel, "Elapsed time")
+        XCTAssertEqual(decoded.durationText, "1:00")
+        XCTAssertNil(decoded.estimatedActiveCaloriesKcal)
+    }
+
     func testLegacyRoutePointWithoutSegmentMarkerStillDecodes() throws {
         let json = """
         {
@@ -731,20 +817,26 @@ final class GATIVXActivitySessionTests: XCTestCase {
     }
 
     private func activityRecord(
+        activity: String = "Walking",
         steps: Int? = 120,
         routePoints: [GATIVXRoutePoint]? = nil,
         startedAt: Date = Date(timeIntervalSince1970: 1_800_000_000),
         finishedAt: Date = Date(timeIntervalSince1970: 1_800_000_060),
-        ownerID: String? = nil
+        ownerID: String? = nil,
+        motionDistanceMeters: Double? = nil,
+        activeDurationSeconds: Int? = nil,
+        bodyWeightKgAtSession: Double? = nil
     ) -> ActivitySessionRecord {
         ActivitySessionRecord(
             id: UUID(),
-            activity: "Walking",
+            activity: activity,
             startedAt: startedAt,
             finishedAt: finishedAt,
             steps: steps,
             routePoints: routePoints,
-            motionDistanceMeters: nil,
+            motionDistanceMeters: motionDistanceMeters,
+            activeDurationSeconds: activeDurationSeconds,
+            bodyWeightKgAtSession: bodyWeightKgAtSession,
             ownerID: ownerID
         )
     }

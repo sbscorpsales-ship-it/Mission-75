@@ -619,6 +619,12 @@ struct ContentView: View {
                 }
                 let finalDistance = queriedDistance.map { self.accumulatedSessionDistanceMeters + $0 }
                     ?? (self.accumulatedSessionDistanceMeters > 0 ? self.accumulatedSessionDistanceMeters : self.sessionMotionDistanceMeters)
+                let reportMovingDuration: Int? = isRecoveredSession
+                    ? nil
+                    : Int(max(0, self.activeSessionElapsedSeconds).rounded())
+                let reportBodyWeight: Double? = (!isRecoveredSession && (25...350).contains(self.profileWeightKilograms))
+                    ? self.profileWeightKilograms
+                    : nil
                 let record = ActivitySessionRecord(
                     id: recordID,
                     activity: activity,
@@ -627,6 +633,8 @@ struct ContentView: View {
                     steps: finalSteps,
                     routePoints: routePoints,
                     motionDistanceMeters: finalDistance,
+                    activeDurationSeconds: reportMovingDuration,
+                    bodyWeightKgAtSession: reportBodyWeight,
                     ownerID: self.routeRecorder.activityOwnerID
                 )
                 var history: [ActivitySessionRecord]
@@ -1400,6 +1408,94 @@ struct ContentView: View {
         }.frame(height: 250).accessibilityLabel("Live GPS route map")
     }
 
+    private var currentSessionDistanceForCalories: Double? {
+        if let distance = sessionMotionDistanceMeters,
+           distance.isFinite,
+           distance > 0 {
+            return distance
+        }
+        let gpsDistance = routeRecorder.routeDistanceMeters
+        return gpsDistance.isFinite && gpsDistance > 0 ? gpsDistance : nil
+    }
+
+    private var currentSessionDistanceSource: String? {
+        if let distance = sessionMotionDistanceMeters,
+           distance.isFinite,
+           distance > 0 {
+            return "iPhone pedometer distance"
+        }
+        return routeRecorder.routeDistanceMeters.isFinite && routeRecorder.routeDistanceMeters > 0
+            ? "GPS route distance"
+            : nil
+    }
+
+    private var currentSessionEstimatedActiveCalories: Int? {
+        guard selectedActivity == "Walking" else { return nil }
+        return MotionFitnessMetrics.estimatedActiveCalories(
+            distanceMeters: currentSessionDistanceForCalories,
+            bodyWeightKg: profileWeightKilograms
+        )
+    }
+
+    private var currentSessionCaloriesValue: String {
+        guard sessionStarted != nil || routeRecorder.recoveredStartedAt != nil else { return "Not started" }
+        guard selectedActivity == "Walking" else { return "Walking only" }
+        guard (25...350).contains(profileWeightKilograms) else { return "Add weight" }
+        return currentSessionEstimatedActiveCalories.map { "\($0) kcal" } ?? "Waiting"
+    }
+
+    private var currentSessionCaloriesDetail: String {
+        guard sessionStarted != nil || routeRecorder.recoveredStartedAt != nil else {
+            return "Start a walk; a valid saved body weight is required."
+        }
+        guard selectedActivity == "Walking" else {
+            return "GATIVX calorie estimate currently supports walking only."
+        }
+        guard (25...350).contains(profileWeightKilograms) else {
+            return "Add a valid body weight in Profile to calculate this estimate."
+        }
+        guard let source = currentSessionDistanceSource else {
+            return "Waiting for a measured distance. No calories are being invented."
+        }
+        return "Estimate from \(source); not a direct sensor reading."
+    }
+
+    private func reportDistanceValue(_ distanceMeters: Double?) -> String {
+        guard let distanceMeters, distanceMeters.isFinite, distanceMeters >= 0 else {
+            return "Not recorded"
+        }
+        return String(format: "%.2f km", distanceMeters / 1_000)
+    }
+
+    private func activityReportMetric(
+        title: String,
+        value: String,
+        detail: String,
+        identifier: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title.uppercased())
+                .font(.caption2.weight(.heavy))
+                .tracking(0.7)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.title3.weight(.bold).monospacedDigit())
+                .foregroundStyle(.primary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.78)
+            Text(detail)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, minHeight: 88, alignment: .leading)
+        .padding(12)
+        .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title): \(value). \(detail)")
+        .accessibilityIdentifier(identifier)
+    }
+
     private var activityScreen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -1412,18 +1508,72 @@ struct ContentView: View {
                         Picker("Activity", selection: $selectedActivity) {
                             ForEach(["Walking", "Running", "Hiking", "Other"], id: \.self) { Text($0) }
                         }.pickerStyle(.segmented)
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(sessionSteps?.formatted() ?? "—").font(.system(size: 36, weight: .bold, design: .rounded))
-                            Text("session steps").font(.subheadline).foregroundStyle(.secondary)
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                            spacing: 10
+                        ) {
+                            activityReportMetric(
+                                title: "Session steps",
+                                value: sessionSteps?.formatted() ?? (
+                                    sessionStarted == nil
+                                        ? (routeRecorder.recoveredStartedAt == nil ? "Not started" : "Resume to restore")
+                                        : "Waiting"
+                                ),
+                                detail: sessionStarted == nil
+                                    ? (routeRecorder.recoveredStartedAt == nil
+                                        ? "Start a walk to collect measured steps"
+                                        : "Resume the recovered session for live readings")
+                                    : "iPhone Core Motion · measured",
+                                identifier: "gativx-session-report-steps"
+                            )
+                            activityReportMetric(
+                                title: "iPhone distance",
+                                value: sessionMotionDistanceMeters.map { reportDistanceValue($0) } ?? (
+                                    sessionStarted == nil
+                                        ? (routeRecorder.recoveredStartedAt == nil ? "Not started" : "Not recorded")
+                                        : "Waiting"
+                                ),
+                                detail: "Core Motion pedometer distance · separate from GPS",
+                                identifier: "gativx-session-report-motion-distance"
+                            )
+                            activityReportMetric(
+                                title: "GPS route distance",
+                                value: routeRecorder.points.isEmpty
+                                    ? (sessionStarted == nil && routeRecorder.recoveredStartedAt == nil ? "Not started" : "Waiting")
+                                    : reportDistanceValue(routeRecorder.routeDistanceMeters),
+                                detail: "\(routeRecorder.points.count) GPS fixes · route measurement only",
+                                identifier: "gativx-session-report-gps-distance"
+                            )
+                            if sessionStarted == nil {
+                                activityReportMetric(
+                                    title: "Moving time",
+                                    value: routeRecorder.recoveredStartedAt == nil ? "Not started" : "Unavailable",
+                                    detail: routeRecorder.recoveredStartedAt == nil
+                                        ? "Timer begins when you start a session"
+                                        : "Recovered session · earlier pause time is unknown",
+                                    identifier: "gativx-session-report-moving-time"
+                                )
+                            } else {
+                                TimelineView(.periodic(from: .now, by: 1)) { context in
+                                    activityReportMetric(
+                                        title: "Moving time",
+                                        value: formattedSessionElapsed(at: context.date),
+                                        detail: isSessionPaused
+                                            ? "Paused · timer held"
+                                            : "Active time · recorded pauses excluded",
+                                        identifier: "gativx-session-report-moving-time"
+                                    )
+                                }
+                            }
+                            activityReportMetric(
+                                title: "Estimated active calories",
+                                value: currentSessionCaloriesValue,
+                                detail: currentSessionCaloriesDetail,
+                                identifier: "gativx-session-report-calories"
+                            )
                         }
-                        Text("GPS distance · " + String(format: "%.2f", routeRecorder.routeDistanceMeters / 1000) + " km")
-                            .font(.subheadline.weight(.semibold))
-                        HStack(spacing: 12) {
-                            Label(sessionFloorsAscended.map(String.init) ?? "—", systemImage: "stairs")
-                            Label(sessionCadenceStepsPerSecond.map { String(format: "%.0f spm", $0 * 60) } ?? "—", systemImage: "metronome")
-                            Label(sessionCurrentPaceSecondsPerMeter.map { String(format: "%.1f min/km", $0 * 1_000 / 60) } ?? "—", systemImage: "speedometer")
-                        }
-                        .font(.caption).foregroundStyle(.secondary)
+                        Text("Core Motion and GPS distances are reported separately. They are never added together.")
+                            .font(.caption2).foregroundStyle(.secondary)
                         if showLiveRouteMap || routeRecorder.isRecording || !routeRecorder.points.isEmpty {
                             liveRouteMap
                         } else {
@@ -1558,14 +1708,60 @@ struct ContentView: View {
                     Text(historyStatus.isEmpty ? "No completed activities saved yet." : historyStatus).foregroundStyle(.secondary)
                 } else {
                     ForEach(visibleActivityHistory.prefix(20)) { item in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack { Text(item.activity).font(.headline); Spacer(); Text(item.startedAt.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary) }
-                            HStack(spacing: 12) {
-                                Label(item.steps.map { $0.formatted() } ?? "—", systemImage: "figure.walk")
-                                Label(String(format: "%.2f km", item.gpsDistanceMeters / 1000), systemImage: "location")
-                                Label(item.durationText, systemImage: "clock")
-                            }.font(.caption).foregroundStyle(.secondary)
-                        }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(cardBackground, in: RoundedRectangle(cornerRadius: 16))
+                        VStack(alignment: .leading, spacing: 11) {
+                            HStack {
+                                Text(item.activity).font(.headline)
+                                Spacer()
+                                Text(item.startedAt.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            LazyVGrid(
+                                columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)],
+                                spacing: 9
+                            ) {
+                                activityReportMetric(
+                                    title: "Steps",
+                                    value: item.steps.map { $0.formatted() } ?? "Not recorded",
+                                    detail: item.steps == nil ? "No measured step count saved" : "Core Motion · measured",
+                                    identifier: "gativx-history-\(item.id.uuidString)-steps"
+                                )
+                                activityReportMetric(
+                                    title: "iPhone distance",
+                                    value: reportDistanceValue(item.motionDistanceMeters),
+                                    detail: item.motionDistanceMeters == nil
+                                        ? "No pedometer distance saved"
+                                        : "Core Motion · separate from GPS",
+                                    identifier: "gativx-history-\(item.id.uuidString)-motion-distance"
+                                )
+                                activityReportMetric(
+                                    title: "GPS route distance",
+                                    value: (item.routePoints?.count ?? 0) > 1
+                                        ? reportDistanceValue(item.gpsDistanceMeters)
+                                        : "Not recorded",
+                                    detail: "\(item.routePoints?.count ?? 0) GPS fixes · route only",
+                                    identifier: "gativx-history-\(item.id.uuidString)-gps-distance"
+                                )
+                                activityReportMetric(
+                                    title: item.durationReportLabel,
+                                    value: item.durationText,
+                                    detail: item.activeDurationSeconds == nil
+                                        ? "Elapsed time · pause history is unavailable"
+                                        : "Moving time · recorded pauses excluded",
+                                    identifier: "gativx-history-\(item.id.uuidString)-duration"
+                                )
+                                activityReportMetric(
+                                    title: "Estimated active calories",
+                                    value: item.estimatedActiveCaloriesKcal.map { "\($0) kcal" } ?? "Unavailable",
+                                    detail: item.estimatedActiveCaloriesStatus,
+                                    identifier: "gativx-history-\(item.id.uuidString)-calories"
+                                )
+                            }
+                            Text("Distances use separate sensor sources; GATIVX does not combine GPS and pedometer distance.")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(cardBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
                 }
             }.padding(16)
