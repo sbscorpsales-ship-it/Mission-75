@@ -250,8 +250,26 @@ final class GATIVXDashboardUITests: XCTestCase {
         )
         XCTAssertFalse(guruCloseButton.exists, "The Guru sheet must be gone before Activity navigation.")
 
+        // The toolbar button can leave the accessibility tree before SwiftUI has
+        // completed removing the sheet's scroll view and restoring the underlying
+        // TabView. Wait for both sides of that transition before querying a tab item.
+        let guruSheetContent = app.scrollViews["gativx-guru-screen"]
+        let guruContentDismissed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"),
+            object: guruSheetContent
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [guruContentDismissed], timeout: 10),
+            .completed,
+            "Guru's content must leave the hierarchy before the underlying tabs are queried."
+        )
+        XCTAssertTrue(
+            app.tabBars.firstMatch.waitForExistence(timeout: 10),
+            "The dashboard tab bar must be restored after Guru is dismissed."
+        )
+
         let activityTab = tabButton(app, label: "Activity")
-        XCTAssertTrue(activityTab.waitForExistence(timeout: 5))
+        XCTAssertTrue(activityTab.waitForExistence(timeout: 10))
         activityTab.tap()
         XCTAssertTrue(activityTab.isSelected, "Selecting Activity must change the active tab.")
         let activityScreen = app.scrollViews["gativx-activity-screen"]
