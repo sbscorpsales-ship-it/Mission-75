@@ -107,6 +107,49 @@ final class GATIVXGoalJourneyTests: XCTestCase {
         XCTAssertTrue(action.contains("10-minute walk"))
     }
 
+    func testGuruBuildsPurposeAwareNutritionHydrationMovementAndRecoveryPlan() {
+        let plan = GATIVXGuruGuidance.dailyPlan(
+            goal: "Lose fat and build muscle",
+            dietPreference: "Vegetarian",
+            fitnessLevel: "Beginner",
+            weightKilograms: 80,
+            targetWeightKilograms: 75
+        )
+        XCTAssertTrue(plan.nutrition.contains("paneer"))
+        XCTAssertTrue(plan.protein.contains("90–120 g/day"))
+        XCTAssertTrue(plan.protein.contains("kidney disease"))
+        XCTAssertTrue(plan.hydration.contains("2500 ml/day"))
+        XCTAssertTrue(plan.movement.contains("2 non-consecutive strength days"))
+        XCTAssertTrue(plan.recovery.contains("7–9 hours"))
+        XCTAssertEqual(plan.recommendedResource.id, "gativx-guided-strength")
+    }
+
+    func testGuruSelectsTaiChiForRecoveryAndDirectInstructorLinks() {
+        let plan = GATIVXGuruGuidance.dailyPlan(
+            goal: "Improve mobility and recovery",
+            dietPreference: "Not set",
+            fitnessLevel: "Beginner",
+            weightKilograms: nil,
+            targetWeightKilograms: nil
+        )
+        XCTAssertEqual(plan.recommendedResource.id, "gativx-guided-tai-chi")
+        XCTAssertEqual(plan.recommendedResource.url, "https://www.youtube.com/@drpaullamtaichiproductions")
+        XCTAssertFalse(GATIVXGuruGuidance.resources.contains { $0.url.contains("results?search_query=") })
+        XCTAssertTrue(GATIVXGuruGuidance.resources.contains { $0.url == "https://www.youtube.com/watch?v=v7AYKMP6rOE" })
+    }
+
+    func testGuruDoesNotInventProteinTargetWithoutMeasuredWeight() {
+        let plan = GATIVXGuruGuidance.dailyPlan(
+            goal: "Build muscle",
+            dietPreference: "Vegan",
+            fitnessLevel: "Beginner",
+            weightKilograms: nil,
+            targetWeightKilograms: nil
+        )
+        XCTAssertTrue(plan.protein.contains("Add a current weight"))
+        XCTAssertTrue(plan.nutrition.contains("tofu"))
+    }
+
     func testAllSupportedJourneyDurationsCalculateProgressAndCompletion() {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_800_000_000))
