@@ -951,11 +951,11 @@ internal object SupabaseApi {
             throw IllegalStateException(parseError(response.second, "Could not load your shared member profile."))
         }
         val row = JSONArray(response.second).optJSONObject(0)
-        val profile = row?.let {
-            fun optionalText(key: String): String? = it.optString(key).takeIf { value -> value.isNotBlank() && value != "null" }
+        val profile = row?.let { profileRow ->
+            fun optionalText(key: String): String? = profileRow.optString(key).takeIf { value -> value.isNotBlank() && value != "null" }
             fun optionalNumber(key: String): Double? {
-                if (!it.has(key) || it.isNull(key)) return null
-                return it.optDouble(key).takeIf { value -> value.isFinite() }
+                if (!profileRow.has(key) || profileRow.isNull(key)) return null
+                return profileRow.optDouble(key).takeIf { value -> value.isFinite() }
             }
             GativxMemberProfile(
                 displayName = optionalText("display_name"),
