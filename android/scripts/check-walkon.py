@@ -96,6 +96,26 @@ checks = {
         and "Your active route draft is preserved" in store
         and "mapNotNull" not in store.split("private fun readSessions", 1)[1].split("private fun writeEncrypted", 1)[0]
     ),
+    "Android shared profile reads are filtered to the authenticated Supabase user": (
+        "/rest/v1/profiles?select=display_name,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg&id=eq.\${session.userId}" in activity
+        and "request(\"GET\", path, activeSession.accessToken, \"\")" in activity
+    ),
+    "Android shared profile writes use the authenticated user ID and RLS-safe merge upsert": (
+        '.put("id", session.userId)' in activity
+        and '"/rest/v1/profiles?on_conflict=id"' in activity
+        and "resolution=merge-duplicates,return=minimal" in activity
+    ),
+    "Android profile sync refreshes expired sessions and persists rotated tokens": (
+        "suspend fun fetchMemberProfile" in activity
+        and "suspend fun saveMemberProfile" in activity
+        and "activeSession = refresh(activeSession)" in activity
+        and "SessionVault.save(context, activeSession)" in activity
+    ),
+    "Android member profile state is reset when the authenticated account signs out": (
+        "LaunchedEffect(session?.userId)" in activity
+        and 'profileName = ""' in activity
+        and 'profileSyncStatus = "Sign in to load your shared member profile."' in activity
+    ),
     "rotated Supabase tokens are saved before retry": activity.count("SessionVault.save(context, activeSession)") >= 3,
 }
 
