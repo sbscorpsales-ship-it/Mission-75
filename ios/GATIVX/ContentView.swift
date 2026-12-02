@@ -62,7 +62,15 @@ struct ContentView: View {
     @State private var liveMotionCurrentPaceSecondsPerMeter: Double?
     @State private var liveMotionCadenceStepsPerSecond: Double?
     @State private var liveMotionActiveMinutes: Int?
-    @State private var hydrationCompleted = false
+    @State private var waterIntakeMillilitres: Int?
+    @State private var waterIntakeStatus = "No water logged yet."
+    @State private var waterGoalMillilitres = 2_000
+    private var dailyWaterIntakeStore: DailyWaterIntakeStore {
+        let accountScope = cloud.isSignedIn
+            ? (cloud.authenticatedUserID ?? "unverified-account")
+            : "local-guest"
+        return DailyWaterIntakeStore(accountScope: accountScope)
+    }
     @State private var stretchCompleted = false
     @State private var sleepRoutineCompleted = false
     @State private var sessionFloorsAscended: Int?
@@ -1872,10 +1880,57 @@ struct ContentView: View {
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
                 VStack(alignment: .leading, spacing: 12) {
                     Text("WELLNESS CHECKLIST").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    Toggle("Hydration check-in", isOn: Binding(
-                        get: { hydrationCompleted },
-                        set: { hydrationCompleted = $0; saveDailyWellness("hydration", completed: $0) }
-                    ))
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Label("Water intake", systemImage: "drop.fill")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text("\((waterIntakeMillilitres ?? 0).formatted()) ml logged")
+                                .font(.headline.monospacedDigit())
+                        }
+                        ProgressView(
+                            value: min(
+                                Double(waterIntakeMillilitres ?? 0) / Double(max(waterGoalMillilitres, 1)),
+                                1
+                            )
+                        )
+                        .tint(.cyan)
+                        HStack {
+                            Button("−250 ml") { adjustWaterIntake(by: -250) }
+                                .buttonStyle(.bordered)
+                                .disabled((waterIntakeMillilitres ?? 0) < 250)
+                            Spacer()
+                            Button("+250 ml") { adjustWaterIntake(by: 250) }
+                                .buttonStyle(.borderedProminent)
+                                .tint(neon)
+                        }
+                        Stepper(
+                            "Daily target · \(waterGoalMillilitres.formatted()) ml",
+                            value: Binding(
+                                get: { waterGoalMillilitres },
+                                set: { newValue in
+                                    guard dailyWaterIntakeStore.saveDailyGoalMillilitres(newValue) else {
+                                        waterIntakeStatus = "Target was not saved. Existing target was kept."
+                                        return
+                                    }
+                                    waterGoalMillilitres = newValue
+                                }
+                            ),
+                            in: 500...5_000,
+                            step: 250
+                        )
+                        Text(
+                            waterIntakeMillilitres == nil
+                                ? "No water logged yet. Add each drink to track today's total."
+                                : "\(waterIntakeStatus) \(Int((Double(waterIntakeMillilitres ?? 0) / Double(max(waterGoalMillilitres, 1)) * 100).rounded()))% of your adjustable target."
+                        )
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        Text("Starting target only, not a medical prescription. Only drinks you log are counted.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityIdentifier("gativx-water-intake")
                     Toggle("Stretch or mobility", isOn: Binding(
                         get: { stretchCompleted },
                         set: { stretchCompleted = $0; saveDailyWellness("stretch", completed: $0) }
@@ -1884,7 +1939,7 @@ struct ContentView: View {
                         get: { sleepRoutineCompleted },
                         set: { sleepRoutineCompleted = $0; saveDailyWellness("sleep", completed: $0) }
                     ))
-                    Text("These are self-reported check-ins saved locally for today.")
+                    Text("Stretch and sleep are self-reported routine check-ins. Actual sleep duration is not measured in this free-sideload build.")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
@@ -1893,6 +1948,7 @@ struct ContentView: View {
         }
         .background(pageBackground.ignoresSafeArea())
         .onAppear { loadDailyWellnessChecklist() }
+        .onChange(of: cloud.authenticatedUserID) { _, _ in loadDailyWellnessChecklist() }
         .accessibilityIdentifier("gativx-missions-screen")
     }
 
@@ -1903,13 +1959,29 @@ struct ContentView: View {
 
     private func loadDailyWellnessChecklist() {
         let defaults = UserDefaults.standard
-        hydrationCompleted = defaults.bool(forKey: "gativx.wellness.\(dailyWellnessDateKey).hydration")
+        // The legacy boolean hydration flag is deliberately not converted into a water volume.
+        waterIntakeMillilitres = dailyWaterIntakeStore.intakeMillilitres(on: Date())
+        waterGoalMillilitres = dailyWaterIntakeStore.dailyGoalMillilitres()
+        waterIntakeStatus = waterIntakeMillilitres == nil ? "No water logged yet." : "Saved locally for today."
         stretchCompleted = defaults.bool(forKey: "gativx.wellness.\(dailyWellnessDateKey).stretch")
         sleepRoutineCompleted = defaults.bool(forKey: "gativx.wellness.\(dailyWellnessDateKey).sleep")
     }
 
     private func saveDailyWellness(_ item: String, completed: Bool) {
         UserDefaults.standard.set(completed, forKey: "gativx.wellness.\(dailyWellnessDateKey).\(item)")
+    }
+
+    private func adjustWaterIntake(by amount: Int) {
+        guard !cloud.isSignedIn || cloud.authenticatedUserID != nil else {
+            waterIntakeStatus = "Waiting for GATIVX account verification. No water total was changed."
+            return
+        }
+        guard let updated = dailyWaterIntakeStore.adjust(by: amount, on: Date()) else {
+            waterIntakeStatus = "Water total was not changed. Check the entry and try again."
+            return
+        }
+        waterIntakeMillilitres = updated
+        waterIntakeStatus = "Saved locally for today."
     }
 
     private func planRow(_ title: String, text: String) -> some View {

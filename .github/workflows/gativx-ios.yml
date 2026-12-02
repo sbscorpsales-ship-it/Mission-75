@@ -81,6 +81,8 @@ jobs:
           guru_store_tests = Path("ios/GATIVXTests/GATIVXGuruProfileStoreTests.swift").read_text()
           guru_tests = Path("ios/GATIVXTests/GATIVXGoalJourneyTests.swift").read_text()
           gps_tests = Path("ios/GATIVXTests/GPSRouteDraftPersistenceTests.swift").read_text()
+          motion_metrics = Path("ios/GATIVX/Models/MotionFitnessMetrics.swift").read_text()
+          motion_tests = Path("ios/GATIVXTests/MotionFitnessMetricsTests.swift").read_text()
           ui_tests = Path("ios/GATIVXUITests/GATIVXDashboardUITests.swift").read_text()
           spec = Path("ios/gativx-project.yml").read_text()
           with Path("ios/GATIVX/Info.plist").open("rb") as stream:
@@ -137,6 +139,9 @@ jobs:
           assert "stepRing.frame(width: ringDiameter, height: ringDiameter)" in view, "Step ring must use the responsive dashboard size"
           assert "GeometryReader { geometry in" in view and "homeDashboardContent(width: geometry.size.width, height: geometry.size.height)" in view and ".frame(height: heroHeight)" in view, "Dashboard hero and spacing must adapt to available screen dimensions"
           assert "motionMonitoringEnabled" in view and "if motionMonitoringEnabled { startLiveMotionMonitor() }" in view, "Daily motion tracking must be opt-in, not prompted at launch"
+          assert "struct DailyWaterIntakeStore" in motion_metrics and all(test in motion_tests for test in ("testDailyWaterIntakeStartsUnloggedAndAccumulatesByLocalDay", "testDailyWaterIntakeAllowsCorrectionsWithoutGoingNegative", "testDailyWaterIntakeRejectsInvalidPortionsAndUnreasonableTotals", "testDailyWaterIntakeAndTargetAreIsolatedByMember")), "Water intake must be locally persisted by member/day, validated, correctable and unit-tested"
+          assert 'Label("Water intake"' in view and "dailyWaterIntakeStore.adjust(by: amount, on: Date())" in view and 'Toggle("Hydration check-in"' not in view, "Missions must log water volume rather than a boolean hydration checkbox"
+          assert "Actual sleep duration is not measured in this free-sideload build." in view, "Sleep routine check-ins must not be represented as measured sleep duration"
           assert "GATIVXGuruCoach.suggestedNextAction" in view and "GATIVXGuruCoach.purposeAnchor" in view, "Guru must generate purpose-aware next actions, not only store form answers"
           assert "moves you toward feeling" in guru_model and "testGuruConnectsGoalPurposeAndEmotionToPracticalNextAction" in guru_tests, "Guru next actions must connect goal, purpose and desired emotion"
           assert (

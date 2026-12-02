@@ -71,4 +71,70 @@ final class MotionFitnessMetricsTests: XCTestCase {
         store.saveDailySteps(2_000, at: today)
         XCTAssertEqual(store.stepGoalStreak(goal: 10_000, endingAt: today), 6)
     }
+
+    func testDailyWaterIntakeStartsUnloggedAndAccumulatesByLocalDay() {
+        let suite = "DailyWaterIntakeTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = DailyWaterIntakeStore(defaults: defaults, keyPrefix: "test-water", accountScope: "member-A")
+        let today = Date(timeIntervalSince1970: 1_800_000_000)
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today)!
+
+        XCTAssertNil(store.intakeMillilitres(on: today), "No log must remain distinct from measured zero.")
+        XCTAssertEqual(store.adjust(by: 250, on: today), 250)
+        XCTAssertEqual(store.adjust(by: 500, on: today), 750)
+        XCTAssertEqual(store.intakeMillilitres(on: today), 750)
+        XCTAssertNil(store.intakeMillilitres(on: tomorrow), "A new local day must start without yesterday's intake.")
+    }
+
+    func testDailyWaterIntakeAllowsCorrectionsWithoutGoingNegative() {
+        let suite = "DailyWaterCorrectionTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = DailyWaterIntakeStore(defaults: defaults, keyPrefix: "test-water")
+        let today = Date(timeIntervalSince1970: 1_800_000_000)
+
+        XCTAssertNil(store.adjust(by: -250, on: today))
+        XCTAssertEqual(store.adjust(by: 500, on: today), 500)
+        XCTAssertEqual(store.adjust(by: -250, on: today), 250)
+        XCTAssertNil(store.adjust(by: -500, on: today))
+        XCTAssertEqual(store.intakeMillilitres(on: today), 250)
+    }
+
+    func testDailyWaterIntakeRejectsInvalidPortionsAndUnreasonableTotals() {
+        let suite = "DailyWaterLimitsTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = DailyWaterIntakeStore(defaults: defaults, keyPrefix: "test-water")
+        let today = Date(timeIntervalSince1970: 1_800_000_000)
+
+        XCTAssertNil(store.adjust(by: 0, on: today))
+        XCTAssertNil(store.adjust(by: 125, on: today))
+        XCTAssertNil(store.adjust(by: 1_050, on: today))
+        for _ in 0..<20 {
+            let updated = store.adjust(by: 1_000, on: today)
+            XCTAssertEqual(updated, store.intakeMillilitres(on: today))
+        }
+        XCTAssertEqual(store.intakeMillilitres(on: today), 20_000)
+        XCTAssertNil(store.adjust(by: 250, on: today), "The safety ceiling must not be exceeded.")
+    }
+
+    func testDailyWaterIntakeAndTargetAreIsolatedByMember() {
+        let suite = "DailyWaterAccountIsolationTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let memberA = DailyWaterIntakeStore(defaults: defaults, keyPrefix: "test-water", accountScope: "account-A")
+        let memberB = DailyWaterIntakeStore(defaults: defaults, keyPrefix: "test-water", accountScope: "account-B")
+        let today = Date(timeIntervalSince1970: 1_800_000_000)
+
+        XCTAssertEqual(memberA.adjust(by: 500, on: today), 500)
+        XCTAssertEqual(memberA.intakeMillilitres(on: today), 500)
+        XCTAssertNil(memberB.intakeMillilitres(on: today))
+        XCTAssertEqual(memberA.dailyGoalMillilitres(), 2_000)
+        XCTAssertTrue(memberA.saveDailyGoalMillilitres(2_500))
+        XCTAssertEqual(memberA.dailyGoalMillilitres(), 2_500)
+        XCTAssertEqual(memberB.dailyGoalMillilitres(), 2_000)
+        XCTAssertFalse(memberA.saveDailyGoalMillilitres(2_625))
+    }
+
 }

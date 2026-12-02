@@ -105,3 +105,79 @@ struct MotionActiveMinuteStore {
         return "\(keyPrefix).\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
     }
 }
+
+/// Stores explicitly logged water intake and its adjustable target by member and
+/// the iPhone's local calendar day. An absent value means "not logged", not zero consumption.
+struct DailyWaterIntakeStore {
+    private let defaults: UserDefaults
+    private let keyPrefix: String
+    private let accountScope: String
+
+    init(
+        defaults: UserDefaults = .standard,
+        keyPrefix: String = "gativx.wellness.water",
+        accountScope: String = "local-guest"
+    ) {
+        self.defaults = defaults
+        self.keyPrefix = keyPrefix
+        self.accountScope = accountScope
+    }
+
+    func intakeMillilitres(on date: Date) -> Int? {
+        let key = storageKey(for: date)
+        guard defaults.object(forKey: key) != nil else { return nil }
+        let value = defaults.integer(forKey: key)
+        return (0...20_000).contains(value) ? value : nil
+    }
+
+    func dailyGoalMillilitres(defaultValue: Int = 2_000) -> Int {
+        let key = goalKey
+        guard defaults.object(forKey: key) != nil else { return defaultValue }
+        let value = defaults.integer(forKey: key)
+        guard (500...5_000).contains(value), value.isMultiple(of: 250) else {
+            return defaultValue
+        }
+        return value
+    }
+
+    @discardableResult
+    func saveDailyGoalMillilitres(_ value: Int) -> Bool {
+        guard (500...5_000).contains(value), value.isMultiple(of: 250) else { return false }
+        defaults.set(value, forKey: goalKey)
+        return defaults.integer(forKey: goalKey) == value
+    }
+
+    /// Adds or corrects a logged amount in 50 ml increments. Invalid changes and
+    /// totals outside 0...20,000 ml are rejected without replacing the saved value.
+    @discardableResult
+    func adjust(by millilitres: Int, on date: Date) -> Int? {
+        guard (-1_000...1_000).contains(millilitres),
+              millilitres != 0,
+              millilitres.isMultiple(of: 50) else { return nil }
+
+        let key = storageKey(for: date)
+        let current: Int
+        if defaults.object(forKey: key) == nil {
+            current = 0
+        } else {
+            let stored = defaults.integer(forKey: key)
+            guard (0...20_000).contains(stored) else { return nil }
+            current = stored
+        }
+
+        let updated = current + millilitres
+        guard (0...20_000).contains(updated) else { return nil }
+        defaults.set(updated, forKey: key)
+        guard defaults.integer(forKey: key) == updated else { return nil }
+        return updated
+    }
+
+    private var goalKey: String {
+        "\(keyPrefix).\(accountScope).goal"
+    }
+
+    private func storageKey(for date: Date) -> String {
+        let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return "\(keyPrefix).\(accountScope).\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
+    }
+}
