@@ -132,7 +132,31 @@ body.authLocked .panel,body.authLocked .bottom,body.authLocked [data-panel]{disp
 
 /* First-time member onboarding gate — preserves the approved dashboard once completed. */
 .onboardingGate{max-width:720px;margin:18px auto;padding:22px;border:1px solid var(--line);border-radius:24px;background:var(--card);box-shadow:0 18px 50px #0003}.onboardingGate h1{margin:8px 0 6px;font-size:clamp(26px,6vw,38px);line-height:1.08}.onboardingGate .stepLabel{color:var(--lime);font-size:11px;font-weight:900;letter-spacing:2px}.onboardingGate .progressTrack{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:16px 0 20px}.onboardingGate .progressTrack span{display:block;height:100%;background:var(--lime);transition:width .2s}.onboardingGate .onboardStep[hidden]{display:none!important}.onboardingGate label{display:block;margin:12px 0;color:var(--muted);font-size:13px;font-weight:750}.onboardingGate input,.onboardingGate select,.onboardingGate textarea{display:block;width:100%;margin-top:7px;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--surface,var(--bg));color:var(--text);font:inherit}.onboardingGate .onboardActions{display:flex;gap:10px;margin-top:20px}.onboardingGate .onboardActions button{flex:1;min-height:48px}.onboardingGate .onboardHint{color:var(--muted);font-size:12px;line-height:1.5}.onboardingRequired .app>*:not(#onboardingGate){display:none!important}
+
+/* GATIVX signature launch experience — orange, midnight navy, white and champagne. */
+:root{--brand-orange:#F36B16;--brand-navy:#0A1A3A;--brand-gold:#C5A16B;--brand-white:#FFFFFF}
+#brandSplash{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#ff8a28 0%,#f36b16 34%,#b93612 72%,#0a1a3a 100%);color:#fff;opacity:1;visibility:visible;transition:opacity .48s ease,visibility .48s ease}
+#brandSplash.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+#brandSplash:before,#brandSplash:after{content:"";position:absolute;border:1px solid #ffffff24;border-radius:50%;width:min(92vw,520px);aspect-ratio:1;animation:brandOrbit 12s linear infinite}
+#brandSplash:after{width:min(116vw,660px);animation-duration:18s;animation-direction:reverse;border-color:#f7d9a033}
+#brandSplash .splashCore{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;text-align:center;padding:30px 24px;animation:splashRise .75s cubic-bezier(.2,.8,.2,1) both}
+#brandSplash .splashLogo{width:min(54vw,230px);height:min(54vw,230px);object-fit:contain;border-radius:28%;filter:drop-shadow(0 18px 34px #35100066)}
+#brandSplash .splashName{margin:18px 0 0;font-size:clamp(34px,9vw,48px);font-weight:950;font-style:italic;letter-spacing:-2px;line-height:1}
+#brandSplash .splashName span{color:#0a1a3a}
+#brandSplash .splashPromise{margin:12px 0 0;font-size:12px;font-weight:850;letter-spacing:2.4px}
+#brandSplash .splashSub{margin:7px 0 0;color:#fffbdc;font-size:10px;letter-spacing:1.3px}
+#brandSplash .splashLoader{display:flex;align-items:center;gap:7px;margin-top:38px}
+#brandSplash .splashLoader i{width:6px;height:6px;border-radius:50%;background:#fff;opacity:.35;animation:splashPulse .9s ease-in-out infinite}
+#brandSplash .splashLoader i:nth-child(2){animation-delay:.15s}#brandSplash .splashLoader i:nth-child(3){animation-delay:.3s}
+#brandSplash .splashFoot{position:absolute;bottom:max(28px,env(safe-area-inset-bottom));font-size:9px;letter-spacing:1.5px;color:#fffbdc;text-align:center}
+@keyframes splashRise{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes splashPulse{50%{opacity:1;transform:scale(1.45)}}@keyframes brandOrbit{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#brandSplash:before,#brandSplash:after,#brandSplash .splashCore,#brandSplash .splashLoader i{animation:none}#brandSplash{transition:none}}
 </style></head><body class="authLocked">
+<div id="brandSplash" role="status" aria-label="GATIVX is loading">
+ <div class="splashCore"><img class="splashLogo" src="./gativx-master.png" alt="GATIVX logo"><div class="splashName">GATIV<span>X</span></div><div class="splashPromise">MOVE WITH PURPOSE</div><div class="splashSub">IMPROVE EVERY DAY</div><div class="splashLoader" aria-hidden="true"><i></i><i></i><i></i></div></div>
+ <div class="splashFoot">A PARAM IT SOLUTIONS PRODUCT · BELGAUM</div>
+</div>
 <div class="app"><header class="top"><div class="brand"><img src="./gativx-master.png" alt="GATIVX"><span>GATI<em>V</em>X</span></div><div class="topActions"><button class="themeToggle" id="themeToggle" type="button" aria-label="Switch appearance" title="Switch Day/Night mode">☼</button><button class="avatar" id="profile">G</button></div></header>
 <section class="intro"><div class="eyebrow" id="dateLine"></div><h1>Every move counts.</h1><p>Your day. Your pace. Your progress.</p></section>
 <p class="notice" style="margin:4px 0 12px">Already a member? <a href="./legacy-runtime.html" style="color:var(--lime);font-weight:800">Open your existing account & saved records</a>.</p>
@@ -636,5 +660,8 @@ const initial=valid(saved)?saved:(window.matchMedia&&window.matchMedia('(prefers
 function apply(theme,save){root.dataset.theme=theme;root.style.colorScheme=theme;button.textContent=theme==='dark'?'☼':'☾';button.setAttribute('aria-label',theme==='dark'?'Switch to Day Mode':'Switch to Night Mode');button.title=theme==='dark'?'Switch to Day Mode':'Switch to Night Mode';const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=theme==='dark'?'#050605':'#f4f7f2';if(save){try{localStorage.setItem(key,theme)}catch{}}}
 apply(initial,false);button.addEventListener('click',()=>apply(root.dataset.theme==='dark'?'light':'dark',true));
 })();
+
+// Dismiss the brand reveal after the app shell is ready; no artificial network status is shown.
+(()=>{const splash=document.getElementById('brandSplash');if(!splash)return;const dismiss=()=>window.setTimeout(()=>splash.classList.add('is-hidden'),850);if(document.readyState==='complete')dismiss();else window.addEventListener('load',dismiss,{once:true});})();
 </script>
 </body></html>
