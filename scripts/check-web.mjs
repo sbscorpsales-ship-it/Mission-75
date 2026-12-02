@@ -34,6 +34,8 @@ for (const [label, ok] of [
   ["GPS walk controls and route history are present", ["gpsStart","gpsPause","gpsFinish","gpsHistory"].every(id => app.includes('id="'+id+'"'))],
   ["GURU purpose and next-action controls are present", ["guruPurpose","guruNextAction","reconnectGuru"].every(id => app.includes('id="'+id+'"'))],
 
+  ["GATIVX premium splash experience is present with official mark, promise and reduced-motion support", app.includes('id="brandSplash"') && app.includes('src="./gativx-master.png"') && app.includes("MOVE WITH PURPOSE") && app.includes("prefers-reduced-motion:reduce")],
+  ["GATIVX web shell and home-screen icon use official orange brand", app.includes('name="theme-color" content="#F36B16"') && app.includes('rel="apple-touch-icon" href="./gativx-master.png"') && app.includes("--brand-orange:#F36B16")],
   ["New signups explicitly return to the currently published GATIVX app URL", app.includes("emailRedirectTo:window.location.origin+window.location.pathname") && app.includes("gativx_onboarding_required:true")],
   ["New members are gated into a three-step profile intake before the dashboard", app.includes('id="onboardingGate"') && app.includes("refreshMemberProfile()") && app.includes("document.body.classList.add('onboardingRequired')")],
   ["Onboarding saves member-owned health and goal fields to the RLS-protected profiles table", app.includes("from('profiles').upsert(payload,{onConflict:'id'})") && ["date_of_birth","height_cm","current_weight_kg","primary_wellness_goal","goal_purpose","goal_feeling","profile_completed_at"].every(field=>app.includes(field))],
