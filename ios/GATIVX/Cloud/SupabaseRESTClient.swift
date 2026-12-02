@@ -307,8 +307,10 @@ final class SupabaseRESTClient: ObservableObject {
 #endif
 
     func signIn(email: String, password: String) async {
+        status = "Signing in to your existing GATIVX account… Your on-device records remain available."
         do {
             var request = URLRequest(url: baseURL.appendingPathComponent("auth/v1/token").appending(queryItems: [URLQueryItem(name: "grant_type", value: "password")]))
+            request.timeoutInterval = 20
             request.httpMethod = "POST"
             request.setValue(publishableKey, forHTTPHeaderField: "apikey")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -326,9 +328,11 @@ final class SupabaseRESTClient: ObservableObject {
             saveSession(session)
             isSignedIn = true
             pendingHealthSyncCount = (loadHealthOutbox() ?? []).filter { $0.ownerID == authenticatedUserID }.count
-            status = "Signed in. Your existing cloud records can be shared with GATIVX."
-            await retryPendingHealthSyncs()
-            await retryPendingActivitySessions()
+            status = "Signed in. Your existing account is connected. Device records remain saved locally while cloud backup runs."
+            Task {
+                await self.retryPendingHealthSyncs()
+                await self.retryPendingActivitySessions()
+            }
         } catch {
             let message = error.localizedDescription
             if message.contains("invalid_credentials") {
@@ -382,8 +386,10 @@ final class SupabaseRESTClient: ObservableObject {
     /// Send Supabase's password-recovery email. The app never handles or stores
     /// a password-reset token; the secure recovery flow is completed by email.
     func sendPasswordReset(email: String) async {
+        status = "Requesting a secure password-reset email for your existing account…"
         do {
             var request = URLRequest(url: baseURL.appendingPathComponent("auth/v1/recover"))
+            request.timeoutInterval = 20
             request.httpMethod = "POST"
             request.setValue(publishableKey, forHTTPHeaderField: "apikey")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -392,7 +398,7 @@ final class SupabaseRESTClient: ObservableObject {
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
                 throw Self.serverError(data)
             }
-            status = "If this email belongs to a GATIVX account, password-recovery instructions have been sent."
+            status = "Password-reset request accepted. Check the inbox for this email address, then return here and sign in with your existing account. Your saved device records are unchanged."
         } catch {
             status = "Password recovery could not be requested: \(error.localizedDescription)"
         }
