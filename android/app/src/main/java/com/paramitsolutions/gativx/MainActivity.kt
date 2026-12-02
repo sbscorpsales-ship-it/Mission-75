@@ -115,6 +115,13 @@ private fun GativxAndroidScreen() {
     var session by remember { mutableStateOf(SessionVault.load(context)) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Connect Health Connect to read today's measured activity.") }
+    var profileName by remember { mutableStateOf("") }
+    var profileGender by remember { mutableStateOf("Prefer not to say") }
+    var profileHeightCm by remember { mutableStateOf("") }
+    var profileCurrentWeightKg by remember { mutableStateOf("") }
+    var profileTargetWeightKg by remember { mutableStateOf("") }
+    var profileStartingWeightKg by remember { mutableStateOf("") }
+    var profileSyncStatus by remember { mutableStateOf("Sign in to load your shared member profile.") }
     var activeWalk by remember { mutableStateOf(WalkOnStore.active(context)?.takeIf { it.ownerUserId == session?.userId }) }
     var latestWalk by remember { mutableStateOf(session?.userId?.let { WalkOnStore.completedFor(context, it).firstOrNull() } ?: if (session == null) WalkOnStore.unassigned(context).firstOrNull() else null) }
     var walkStatus by remember { mutableStateOf(WalkOnStore.status(context)) }
@@ -230,8 +237,98 @@ private fun GativxAndroidScreen() {
         walkStatus = WalkOnStore.status(context)
     }
 
+    suspend fun refreshMemberProfile(userId: String) {
+        val currentSession = session ?: return
+        if (currentSession.userId != userId) return
+        profileSyncStatus = "Loading your shared GATIVX profile…"
+        try {
+            val (activeSession, remote) = SupabaseApi.fetchMemberProfile(context, currentSession)
+            if (session?.userId != userId) return
+            SessionVault.save(context, activeSession)
+            session = activeSession
+            if (remote == null) {
+                profileName = ""
+                profileGender = "Prefer not to say"
+                profileHeightCm = ""
+                profileCurrentWeightKg = ""
+                profileTargetWeightKg = ""
+                profileStartingWeightKg = ""
+                profileSyncStatus = "No shared profile found yet. Enter your details and save them to this account."
+            } else {
+                profileName = remote.displayName.orEmpty()
+                profileGender = GativxMemberProfileRules.displayGender(remote.gender)
+                profileHeightCm = remote.heightCm?.toString().orEmpty()
+                profileCurrentWeightKg = remote.currentWeightKg?.toString().orEmpty()
+                profileTargetWeightKg = remote.targetWeightKg?.toString().orEmpty()
+                profileStartingWeightKg = remote.startingWeightKg?.toString().orEmpty()
+                profileSyncStatus = "Shared member profile loaded from your GATIVX account."
+            }
+        } catch (error: Exception) {
+            if (session?.userId == userId) {
+                profileSyncStatus = error.message ?: "Could not load the shared member profile. Retry when connected."
+            }
+        }
+    }
+
+    fun saveMemberProfile() {
+        val currentSession = session ?: run {
+            profileSyncStatus = "Sign in before saving your shared member profile."
+            return
+        }
+        fun parseOptionalNumber(value: String, label: String): Double? {
+            if (value.isBlank()) return null
+            val parsed = value.trim().toDoubleOrNull()
+            if (parsed == null) profileSyncStatus = "Enter a valid numeric value for $label."
+            return parsed
+        }
+        val height = parseOptionalNumber(profileHeightCm, "height") ?: if (profileHeightCm.isBlank()) null else return
+        val currentWeight = parseOptionalNumber(profileCurrentWeightKg, "current weight") ?: if (profileCurrentWeightKg.isBlank()) null else return
+        val targetWeight = parseOptionalNumber(profileTargetWeightKg, "target weight") ?: if (profileTargetWeightKg.isBlank()) null else return
+        val startingWeight = parseOptionalNumber(profileStartingWeightKg, "starting weight") ?: if (profileStartingWeightKg.isBlank()) null else return
+        val profile = GativxMemberProfile(
+            displayName = profileName.trim().takeIf { it.isNotEmpty() },
+            gender = profileGender,
+            heightCm = height,
+            currentWeightKg = currentWeight,
+            targetWeightKg = targetWeight,
+            startingWeightKg = startingWeight
+        )
+        GativxMemberProfileRules.validationError(profile)?.let {
+            profileSyncStatus = it
+            return
+        }
+        scope.launch {
+            busy = true
+            profileSyncStatus = "Saving your profile to the shared GATIVX account…"
+            try {
+                val activeSession = SupabaseApi.saveMemberProfile(context, currentSession, profile)
+                if (session?.userId != currentSession.userId) return@launch
+                SessionVault.save(context, activeSession)
+                session = activeSession
+                profileSyncStatus = "Member profile saved. Your other GATIVX devices can now load these details."
+            } catch (error: Exception) {
+                if (session?.userId == currentSession.userId) {
+                    profileSyncStatus = error.message ?: "Profile sync failed. Your entered details remain on this screen."
+                }
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     LaunchedEffect(session?.userId) {
-        val userId = session?.userId ?: return@LaunchedEffect
+        val userId = session?.userId
+        if (userId == null) {
+            profileName = ""
+            profileGender = "Prefer not to say"
+            profileHeightCm = ""
+            profileCurrentWeightKg = ""
+            profileTargetWeightKg = ""
+            profileStartingWeightKg = ""
+            profileSyncStatus = "Sign in to load your shared member profile."
+            return@LaunchedEffect
+        }
+        refreshMemberProfile(userId)
         if (WalkOnStore.pendingFor(context, userId).isNotEmpty()) {
             syncWalkOnRoutes()
         }
@@ -681,6 +778,30 @@ private fun GativxAndroidScreen() {
                     }
                 }
 
+                if (session != null) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17232A))) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("SHARED MEMBER PROFILE", color = Color(0xFFD8FF3E), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            OutlinedTextField(value = profileName, onValueChange = { profileName = it }, label = { Text("Full name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = profileGender, onValueChange = { profileGender = it }, label = { Text("Gender: Female, Male, Non-binary, Self-described or Prefer not to say") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = profileHeightCm, onValueChange = { profileHeightCm = it }, label = { Text("Height (cm)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = profileCurrentWeightKg, onValueChange = { profileCurrentWeightKg = it }, label = { Text("Current weight (kg)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = profileTargetWeightKg, onValueChange = { profileTargetWeightKg = it }, label = { Text("Target weight (kg)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = profileStartingWeightKg, onValueChange = { profileStartingWeightKg = it }, label = { Text("Starting weight (kg)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(onClick = { session?.userId?.let { userId -> scope.launch { refreshMemberProfile(userId) } } }, enabled = !busy) {
+                                    Text("Refresh profile")
+                                }
+                                Button(onClick = { saveMemberProfile() }, enabled = !busy) {
+                                    Text(if (busy) "Saving…" else "Save & sync")
+                                }
+                            }
+                            Text(profileSyncStatus, color = Color(0xFF9DAEB6), fontSize = 11.sp)
+                            Text("Profile details are shared through your GATIVX account. Health readings remain sourced from Health Connect.", color = Color(0xFF9DAEB6), fontSize = 10.sp)
+                        }
+                    }
+                }
+
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17232A))) {
                     Column(Modifier.padding(16.dp)) {
                         Text("STATUS", color = Color(0xFFD8FF3E), fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -815,6 +936,66 @@ internal object SupabaseApi {
         if (response.first !in 200..299 && response.first != 401) {
             throw IllegalStateException(parseError(response.second, "Could not revoke the server session."))
         }
+    }
+
+    suspend fun fetchMemberProfile(context: Context, session: GativxSession): Pair<GativxSession, GativxMemberProfile?> = withContext(Dispatchers.IO) {
+        val path = "/rest/v1/profiles?select=display_name,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg&id=eq.${session.userId}"
+        var activeSession = session
+        var response = request("GET", path, activeSession.accessToken, "")
+        if (response.first == 401) {
+            activeSession = refresh(activeSession)
+            SessionVault.save(context, activeSession)
+            response = request("GET", path, activeSession.accessToken, "")
+        }
+        if (response.first !in 200..299) {
+            throw IllegalStateException(parseError(response.second, "Could not load your shared member profile."))
+        }
+        val row = JSONArray(response.second).optJSONObject(0)
+        val profile = row?.let {
+            fun optionalText(key: String): String? = it.optString(key).takeIf { value -> value.isNotBlank() && value != "null" }
+            fun optionalNumber(key: String): Double? {
+                if (!it.has(key) || it.isNull(key)) return null
+                return it.optDouble(key).takeIf { value -> value.isFinite() }
+            }
+            GativxMemberProfile(
+                displayName = optionalText("display_name"),
+                gender = optionalText("gender"),
+                heightCm = optionalNumber("height_cm"),
+                currentWeightKg = optionalNumber("current_weight_kg"),
+                targetWeightKg = optionalNumber("target_weight_kg"),
+                startingWeightKg = optionalNumber("starting_weight_kg")
+            )
+        }
+        activeSession to profile
+    }
+
+    suspend fun saveMemberProfile(
+        context: Context,
+        session: GativxSession,
+        profile: GativxMemberProfile
+    ): GativxSession = withContext(Dispatchers.IO) {
+        GativxMemberProfileRules.validationError(profile)?.let { throw IllegalArgumentException(it) }
+        val body = JSONObject()
+            .put("id", session.userId)
+            .put("gender", GativxMemberProfileRules.databaseGender(profile.gender ?: "Prefer not to say"))
+            .put("updated_at", Instant.now().toString())
+        profile.displayName?.trim()?.takeIf { it.isNotEmpty() }?.let { body.put("display_name", it) }
+        profile.heightCm?.let { body.put("height_cm", it) }
+        profile.currentWeightKg?.let { body.put("current_weight_kg", it) }
+        profile.targetWeightKg?.let { body.put("target_weight_kg", it) }
+        profile.startingWeightKg?.let { body.put("starting_weight_kg", it) }
+
+        var activeSession = session
+        var response = request("POST", "/rest/v1/profiles?on_conflict=id", activeSession.accessToken, body.toString(), true)
+        if (response.first == 401) {
+            activeSession = refresh(activeSession)
+            SessionVault.save(context, activeSession)
+            response = request("POST", "/rest/v1/profiles?on_conflict=id", activeSession.accessToken, body.toString(), true)
+        }
+        if (response.first !in 200..299) {
+            throw IllegalStateException(parseError(response.second, "Could not save your shared member profile."))
+        }
+        activeSession
     }
 
     suspend fun syncWalkSessionRoute(context: Context, session: GativxSession, walk: WalkOnSession): GativxSession = withContext(Dispatchers.IO) {
