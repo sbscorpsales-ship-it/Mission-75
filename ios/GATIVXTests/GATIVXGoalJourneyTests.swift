@@ -168,6 +168,19 @@ final class GATIVXGoalJourneyTests: XCTestCase {
         XCTAssertNotEqual(plan.recommendedResource.id, "gativx-ankle-sprain-rehab")
     }
 
+    func testGuruDoesNotTreatSelfReportedAnkleSprainAsConfirmedDiagnosis() {
+        let plan = GATIVXGuruGuidance.dailyPlan(
+            goal: "Recover from ankle injury",
+            currentConcern: "I think I have an ankle sprain",
+            dietPreference: "Not set",
+            fitnessLevel: "Beginner",
+            weightKilograms: nil,
+            targetWeightKilograms: nil
+        )
+        XCTAssertEqual(plan.recommendedResource.id, "gativx-ankle-pain-assessment")
+        XCTAssertTrue(plan.safetyNote?.contains("not enough to safely choose a rehab video") == true)
+    }
+
     func testGuruBlocksAnkleExerciseWhenWarningSignsAreReported() {
         let plan = GATIVXGuruGuidance.dailyPlan(
             goal: "Return to running",
