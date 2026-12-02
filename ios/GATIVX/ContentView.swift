@@ -1969,7 +1969,7 @@ struct ContentView: View {
                     TextField("e.g. ankle pain after a sprain; knee stiffness; lower-back discomfort", text: $guruProfile.currentConcern, axis: .vertical)
                         .lineLimit(2...4).textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier("gativx-guru-current-concern")
-                    Text("Describe the problem in your own words. Guru checks warning signs and matches guidance to the specific issue; it does not diagnose injuries.")
+                    Text("Describe the problem in your own words. For rehab videos, state whether a clinician confirmed the injury and ruled out fracture. Guru checks warning signs; it does not diagnose injuries.")
                         .font(.caption2).foregroundStyle(.secondary)
                     Picker("Food preference", selection: $guruProfile.dietPreference) {
                         Text("Not set").tag("Not set")
