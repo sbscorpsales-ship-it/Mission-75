@@ -1305,14 +1305,16 @@ struct ContentView: View {
 
     private func wellnessSnapshotCard(_ title: String, value: String, unit: String, symbol: String, tint: Color) -> some View {
         HStack(spacing: 11) {
-            Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(tint)
-                .frame(width: 38, height: 38).background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            Image(systemName: symbol).font(.system(size: 19, weight: .semibold)).foregroundStyle(tint)
+                .frame(width: 32, height: 38).background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(value)
                         .font(.system(size: 19, weight: .bold, design: .rounded))
@@ -1330,7 +1332,7 @@ struct ContentView: View {
             .frame(minWidth: 0, alignment: .leading)
             Spacer(minLength: 0)
         }
-        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
         .background(cardBackground, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title), \(value) \(unit)")
@@ -1426,7 +1428,7 @@ struct ContentView: View {
                     Text("Allow Location access and move outdoors for a clear GPS fix.").font(.caption2)
                 }.padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            Label("\(routeRecorder.points.count) GPS fixes · " + String(format: "%.2f km", routeRecorder.routeDistanceMeters / 1000), systemImage: "location.fill")
+            Label("\(routeRecorder.points.count) GPS fixes · " + String(format: "%.2f km", routeRecorder.routeDistanceMeters / 1000) + (routeRecorder.isRecording && routeRecorder.points.isEmpty ? " · waiting for first accurate fix" : ""), systemImage: "location.fill")
                 .font(.caption.weight(.bold)).padding(9).background(.regularMaterial, in: Capsule()).padding(10)
         }.frame(height: 250).accessibilityLabel("Live GPS route map")
     }
@@ -2077,6 +2079,9 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                     Text(cloud.authenticatedUserEmail ?? "Signed-in member")
                         .font(.body.weight(.semibold))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("gativx-member-login-id")
                 } else {
@@ -2088,10 +2093,16 @@ struct ContentView: View {
                 }
             }
             Section("Body measurements & weight goal") {
-                TextField("Height (cm)", value: $profileHeightCentimetres, format: .number.precision(.fractionLength(1)))
+                TextField("Height (cm) — add measurement", text: Binding(
+                    get: { profileHeightCentimetres > 0 ? String(format: "%.1f", profileHeightCentimetres) : "" },
+                    set: { profileHeightCentimetres = Double($0) ?? 0 }
+                ))
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier("gativx-profile-height")
-                TextField("Current weight (kg)", value: $profileWeightKilograms, format: .number.precision(.fractionLength(1)))
+                TextField("Current weight (kg) — add measurement", text: Binding(
+                    get: { profileWeightKilograms > 0 ? String(format: "%.1f", profileWeightKilograms) : "" },
+                    set: { profileWeightKilograms = Double($0) ?? 0 }
+                ))
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier("gativx-profile-weight")
                     .onChange(of: profileWeightKilograms) { _, value in
@@ -2099,7 +2110,10 @@ struct ContentView: View {
                             profileStartingWeightKilograms = value
                         }
                     }
-                TextField("Target weight (kg, optional)", value: $profileTargetWeightKilograms, format: .number.precision(.fractionLength(1)))
+                TextField("Target weight (kg, optional — not set)", text: Binding(
+                    get: { profileTargetWeightKilograms > 0 ? String(format: "%.1f", profileTargetWeightKilograms) : "" },
+                    set: { profileTargetWeightKilograms = Double($0) ?? 0 }
+                ))
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier("gativx-profile-target-weight")
                 if let bmi = MotionFitnessMetrics.bmi(heightCentimetres: profileHeightCentimetres, weightKilograms: profileWeightKilograms) {
@@ -2264,7 +2278,7 @@ struct ContentView: View {
                 }
             }
             Section("About GATIVX") {
-                Text("From Goals to Xcellence")
+                Text("From Goals to Excellence")
                 Text("Fitness guidance, not medical diagnosis or treatment.").font(.caption).foregroundStyle(.secondary)
                 Text("A Param IT Solutions™ Belgaum Product — Smart IT Solutions")
                     .font(.caption2).foregroundStyle(.secondary)
@@ -2338,7 +2352,7 @@ struct ContentView: View {
                             Text("GATIVX").font(.system(size: 30, weight: .black, design: .rounded))
                                 .accessibilityIdentifier("gativx-welcome-heading")
                                 .id("gativx-welcome-top")
-                            Text("FROM GOALS TO XCELLENCE").font(.caption2.weight(.heavy)).tracking(1.1)
+                            Text("FROM GOALS TO EXCELLENCE").font(.caption2.weight(.heavy)).tracking(1.1)
                             Text("A PARAM IT SOLUTIONS INITIATIVE")
                                 .font(.system(size: 8, weight: .bold))
                                 .tracking(0.8)
