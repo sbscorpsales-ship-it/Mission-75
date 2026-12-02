@@ -198,9 +198,20 @@ final class GATIVXDashboardUITests: XCTestCase {
         }
         XCTAssertTrue(goalField.isHittable, "The Guru goal field must be scrolled into view before editing.")
         goalField.tap()
+        let goalFieldFocused = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "hasKeyboardFocus == true"),
+            object: goalField
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [goalFieldFocused], timeout: 5),
+            .completed,
+            "Tapping the Guru goal field must assign keyboard focus to the sheet's editor."
+        )
         let inputKeyboard = app.keyboards.firstMatch
-        XCTAssertTrue(inputKeyboard.waitForExistence(timeout: 5),
-                      "Tapping the Guru goal field must focus it and open text input.")
+        guard inputKeyboard.waitForExistence(timeout: 5) else {
+            XCTFail("Tapping the Guru goal field must open text input.")
+            return
+        }
         goalField.typeText("Walk consistently")
 
         // Dismiss the multiline goal editor using Guru's explicit keyboard toolbar action.
