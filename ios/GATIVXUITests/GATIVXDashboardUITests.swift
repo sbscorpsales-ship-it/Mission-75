@@ -64,10 +64,38 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(dashboard.waitForExistence(timeout: 10), "The Home dashboard should appear after an explicit entry choice.")
         let appWindow = app.windows.firstMatch
         XCTAssertTrue(appWindow.waitForExistence(timeout: 5), "The app window must be measurable for device-bound layout checks.")
-        XCTAssertGreaterThanOrEqual(dashboard.frame.height, appWindow.frame.height * 0.80,
-                                    "The dashboard must occupy the full usable iPhone window, not a vertically letterboxed half-screen.")
-        XCTAssertGreaterThanOrEqual(dashboard.frame.minY, appWindow.frame.minY - 1,
-                                    "The dashboard must begin within the app window.")
+
+        // Compare the app window with the simulator's actual display bounds.
+        // Measuring the dashboard only against app.windows can give a false pass
+        // if the app itself is running in a smaller/letterboxed compatibility window.
+        let screenBounds = XCUIScreen.main.bounds
+        XCTAssertGreaterThan(screenBounds.height, 700,
+                             "The UI test must run on a modern iPhone-sized display, not a legacy 320x480 canvas.")
+        XCTAssertGreaterThan(screenBounds.width, 350,
+                             "The UI test must use a modern iPhone-width display.")
+        XCTAssertGreaterThanOrEqual(appWindow.frame.width, screenBounds.width * 0.98,
+                                    "The app window must use the full physical display width.")
+        XCTAssertGreaterThanOrEqual(appWindow.frame.height, screenBounds.height * 0.98,
+                                    "The app window must use the full physical display height.")
+        XCTAssertLessThanOrEqual(abs(appWindow.frame.minX - screenBounds.minX), 1,
+                                 "The app window must not be horizontally inset inside the device display.")
+        XCTAssertLessThanOrEqual(abs(appWindow.frame.minY - screenBounds.minY), 1,
+                                 "The app window must start at the device display origin.")
+
+        let statusBar = app.statusBars.firstMatch
+        XCTAssertTrue(statusBar.waitForExistence(timeout: 5))
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
+        let usableHeight = tabBar.frame.minY - statusBar.frame.maxY
+        XCTAssertGreaterThan(usableHeight, 500,
+                             "The usable iPhone content area must not collapse to a short compatibility window.")
+        XCTAssertLessThanOrEqual(dashboard.frame.minY, statusBar.frame.maxY + 2,
+                                 "The dashboard must begin immediately below the status bar, without a large top letterbox.")
+        XCTAssertGreaterThanOrEqual(dashboard.frame.maxY, tabBar.frame.minY - 2,
+                                    "The dashboard must extend to the bottom navigation area.")
+        XCTAssertGreaterThanOrEqual(dashboard.frame.height, usableHeight * 0.95,
+                                    "The dashboard must fill the usable iPhone area between the status bar and tab bar.")
+
         let dashboardHeader = app.descendants(matching: .any)["gativx-dashboard-header"].firstMatch
         XCTAssertTrue(dashboardHeader.exists, "The dashboard header must expose a measurable layout container.")
         XCTAssertGreaterThan(dashboardHeader.frame.width, appWindow.frame.width * 0.9,
@@ -119,8 +147,6 @@ final class GATIVXDashboardUITests: XCTestCase {
                              "Today's mission card must use the available dashboard width.")
         XCTAssertGreaterThan(missionCard.frame.height, 90,
                              "Today's mission card must retain enough height for readable content.")
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
         if missionCard.isHittable {
             XCTAssertLessThanOrEqual(missionCard.frame.maxY, tabBar.frame.minY + 1,
                                      "The visible mission card must not be covered by bottom navigation.")
