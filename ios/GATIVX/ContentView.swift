@@ -13,6 +13,7 @@ struct ContentView: View {
     @StateObject private var routeRecorder = GPSRouteRecorder()
     @State private var routeMapCameraPosition: MapCameraPosition = .automatic
     @State private var showLiveRouteMap = false
+    @State private var launchSplashVisible = !ProcessInfo.processInfo.arguments.contains("-ui-testing")
     private let activityStore = ActivitySessionStore()
     private let importedDailyStepsArchiveStore = ImportedDailyStepsArchiveStore()
     private let memberProfilePhotoStore = MemberProfilePhotoStore()
@@ -2478,23 +2479,25 @@ struct ContentView: View {
                         Image("GATIVXLogo")
                             .resizable()
                             .scaledToFit()
-                            .frame(width: 62, height: 62)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .frame(width: 88, height: 88)
+                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .shadow(color: Color(red: 0.95, green: 0.35, blue: 0.06).opacity(0.30), radius: 18, y: 8)
                             .accessibilityLabel("GATIVX original logo")
                             .accessibilityIdentifier("gativx-welcome-logo")
                         VStack(alignment: .leading, spacing: 3) {
                             Text("GATIVX").font(.system(size: 30, weight: .black, design: .rounded))
                                 .accessibilityIdentifier("gativx-welcome-heading")
                                 .id("gativx-welcome-top")
-                            Text("FROM GOALS TO EXCELLENCE").font(.caption2.weight(.heavy)).tracking(1.1)
-                            Text("A PARAM IT SOLUTIONS INITIATIVE")
+                            Text("MOVE WITH PURPOSE").font(.caption.weight(.heavy)).tracking(1.4).foregroundStyle(Color(red: 0.96, green: 0.43, blue: 0.09))
+                            Text("IMPROVE EVERY DAY").font(.caption2.weight(.bold)).tracking(1.2)
+                            Text("A PARAM IT SOLUTIONS PRODUCT · BELGAUM")
                                 .font(.system(size: 8, weight: .bold))
                                 .tracking(0.8)
                                 .foregroundStyle(.white.opacity(0.82))
                         }
                     }.padding(.top, 42)
                     Spacer(minLength: 20)
-                    Text("Your health journey starts here.").font(.system(size: 32, weight: .bold, design: .rounded))
+                    Text("Move with purpose. Build a stronger you.").font(.system(size: 32, weight: .bold, design: .rounded))
                     Text("Track movement, understand your progress and build healthier habits with a community that keeps you moving.")
                         .font(.subheadline).foregroundStyle(.secondary)
                     Text("Your GATIVX account is required to access the member dashboard and sync your progress. Sign in with your existing account; you do not need to create a new one.")
@@ -2557,7 +2560,7 @@ struct ContentView: View {
                                 Text(isCreatingAccount ? "Create account & continue" : "Sign in & sync").fontWeight(.bold)
                                 Spacer()
                             }
-                            .padding(15).foregroundStyle(.black).background(neon, in: Capsule())
+                            .padding(15).foregroundStyle(.white).background(Color(red: 0.95, green: 0.42, blue: 0.09), in: Capsule())
                         }
                         .accessibilityIdentifier("gativx-auth-submit")
                         .disabled(
@@ -2607,7 +2610,7 @@ struct ContentView: View {
                         } label: {
                             Label("Connect Apple Health", systemImage: "heart.text.square")
                                 .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(12)
-                        }.buttonStyle(.bordered).tint(neon)
+                        }.buttonStyle(.bordered).tint(Color(red: 0.95, green: 0.42, blue: 0.09))
                             .accessibilityIdentifier("gativx-connect-apple-health")
                         Text("If you connect before signing in, HealthKit stays local. Connect again after sign-in to link it to your GATIVX account.")
                             .font(.caption2).foregroundStyle(.secondary)
@@ -2616,7 +2619,7 @@ struct ContentView: View {
                         Label("Enable Motion & Fitness", systemImage: "figure.walk")
                             .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(12)
                     }
-                    .buttonStyle(.bordered).tint(neon)
+                    .buttonStyle(.bordered).tint(Color(red: 0.95, green: 0.42, blue: 0.09))
                     .accessibilityIdentifier("gativx-enable-motion-tracking")
                     Text("Apple Health and Motion & Fitness are separate permissions. Connect Apple Health for combined available sources and enable iPhone step tracking as a live fallback. You control both permissions; you can also change them later in Profile.")
                         .font(.caption2).foregroundStyle(.secondary)
@@ -2648,6 +2651,7 @@ struct ContentView: View {
     var body: some View {
         // Keep the root container stable while switching between welcome and dashboard.
         // Registration/sign-in is the first-run entry point.
+        ZStack {
         Group {
         if canEnterDashboard {
         TabView(selection: $selectedTab) {
@@ -2863,6 +2867,18 @@ struct ContentView: View {
             welcomeScreen
         }
         }
+        if launchSplashVisible {
+            GATIVXLaunchSplashView()
+                .transition(.opacity)
+                .zIndex(10)
+                .accessibilityIdentifier("gativx-launch-splash")
+        }
+        }
+        .task {
+            guard launchSplashVisible else { return }
+            try? await Task.sleep(nanoseconds: 1_350_000_000)
+            withAnimation(.easeOut(duration: 0.35)) { launchSplashVisible = false }
+        }
         // Make the conditional welcome/dashboard root occupy the complete iPhone
         // window. Applying this outside the branch prevents SwiftUI from sizing
         // the first-run screen to its content and leaving letterboxed black areas.
@@ -2876,5 +2892,31 @@ struct ContentView: View {
                 localModeEntered = false
             }
         }
+    }
+}
+
+private struct GATIVXLaunchSplashView: View {
+    @State private var arrowOffset: CGFloat = -5
+    private let orange = Color(red: 0.95, green: 0.42, blue: 0.09)
+    private let navy = Color(red: 0.04, green: 0.10, blue: 0.23)
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red: 1.0, green: 0.48, blue: 0.12), orange, Color(red: 0.68, green: 0.15, blue: 0.08), navy], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+            Circle().stroke(.white.opacity(0.12), lineWidth: 1).frame(width: 340, height: 340).offset(x: 170, y: -220)
+            Circle().stroke(Color.white.opacity(0.08), lineWidth: 1).frame(width: 470, height: 470).offset(x: -190, y: 260)
+            VStack(spacing: 0) {
+                Image("GATIVXLogo").resizable().scaledToFit().frame(width: 188, height: 188)
+                    .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+                    .shadow(color: .black.opacity(0.28), radius: 28, y: 16)
+                Text("GATIVX").font(.system(size: 43, weight: .black, design: .rounded)).italic().tracking(-1.8).foregroundStyle(.white).padding(.top, 18)
+                Text("MOVE WITH PURPOSE").font(.system(size: 12, weight: .heavy, design: .rounded)).tracking(2.5).foregroundStyle(.white).padding(.top, 10)
+                Text("IMPROVE EVERY DAY").font(.system(size: 11, weight: .bold, design: .rounded)).tracking(2.1).foregroundStyle(Color(red: 1, green: 0.88, blue: 0.66)).padding(.top, 6)
+                Image(systemName: "arrow.up.right").font(.system(size: 21, weight: .bold)).foregroundStyle(.white).offset(x: arrowOffset).padding(.top, 34)
+                    .accessibilityHidden(true)
+            }
+            VStack { Spacer(); Text("A PARAM IT SOLUTIONS PRODUCT  ·  BELGAUM").font(.system(size: 9, weight: .bold, design: .rounded)).tracking(1.1).foregroundStyle(.white.opacity(0.78)).padding(.bottom, 30) }
+        }
+        .preferredColorScheme(.dark)
+        .onAppear { withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { arrowOffset = 7 } }
     }
 }
