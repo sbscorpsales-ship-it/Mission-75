@@ -79,6 +79,7 @@ final class SupabaseRESTClient: ObservableObject {
     @Published private(set) var isHealthOutboxReadable = true
     @Published private(set) var pendingActivitySyncCount = 0
     @Published private(set) var isActivityOutboxReadable = true
+    @Published private(set) var profileSyncStatus = "Sign in to sync your member profile across devices."
 
     private let baseURL = URL(string: "https://crarbbsvcczwmtvxyrxo.supabase.co")!
     // Supabase publishable key is a client-side key. Never place a service-role key in the app.
@@ -401,6 +402,147 @@ final class SupabaseRESTClient: ObservableObject {
             status = "Password-reset request accepted. Check the inbox for this email address, then return here and sign in with your existing account. Your saved device records are unchanged."
         } catch {
             status = "Password recovery could not be requested: \(error.localizedDescription)"
+        }
+    }
+
+    /// Fetch the authenticated member's shared profile. The server's RLS policy
+    /// still determines ownership; the decoded JWT subject is only a request filter.
+    func fetchMemberProfile(retryAfterRefresh: Bool = true) async -> GATIVXMemberProfile? {
+        guard let ownerID = authenticatedUserID else {
+            profileSyncStatus = "Sign in to load your shared member profile."
+            return nil
+        }
+        let generation = sessionGeneration
+        do {
+            guard let token = accessToken else { throw ClientError.notSignedIn }
+            var components = URLComponents(url: baseURL.appendingPathComponent("rest/v1/profiles"), resolvingAgainstBaseURL: false)!
+            components.queryItems = [
+                URLQueryItem(name: "id", value: "eq.\(ownerID)"),
+                URLQueryItem(name: "select", value: "id,display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg")
+            ]
+            guard let url = components.url else { throw ClientError.invalidResponse }
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 20
+            request.httpMethod = "GET"
+            request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
+            if http.statusCode == 401 && retryAfterRefresh {
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return nil }
+                try await refreshSession()
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return nil }
+                return await fetchMemberProfile(retryAfterRefresh: false)
+            }
+            guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
+            guard isCurrentSyncSession(generation, ownerID: ownerID) else { return nil }
+            let profiles = try JSONDecoder().decode([GATIVXMemberProfile].self, from: data)
+            guard let profile = profiles.first else {
+                profileSyncStatus = "No cloud profile exists yet. Your account remains signed in; save your profile to create it."
+                return nil
+            }
+            profileSyncStatus = "Shared member profile loaded from your GATIVX account."
+            return profile
+        } catch {
+            if isCurrentSyncSession(generation, ownerID: ownerID) {
+                profileSyncStatus = "Profile download pending: " + error.localizedDescription
+            }
+            return nil
+        }
+    }
+
+    /// Merge only fields the iPhone actually collected. Unrelated profile columns
+    /// (including onboarding purpose and date of birth) are never overwritten.
+    func saveMemberProfile(
+        displayName: String,
+        gender: String,
+        heightCm: Double?,
+        currentWeightKg: Double?,
+        targetWeightKg: Double?,
+        startingWeightKg: Double?,
+        retryAfterRefresh: Bool = true
+    ) async -> Bool {
+        guard let ownerID = authenticatedUserID else {
+            profileSyncStatus = "Sign in before saving your member profile to the cloud."
+            return false
+        }
+        let generation = sessionGeneration
+        var payload: [String: Any] = [
+            "id": ownerID,
+            "updated_at": ISO8601DateFormatter().string(from: Date())
+        ]
+        let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !name.isEmpty {
+            guard name.count <= 100 else {
+                profileSyncStatus = "Profile name must be 100 characters or fewer."
+                return false
+            }
+            payload["display_name"] = name
+        }
+        payload["gender"] = GATIVXMemberProfile.databaseGender(from: gender)
+
+        if let heightCm {
+            guard heightCm.isFinite, (80...250).contains(heightCm) else {
+                profileSyncStatus = "Height must be between 80 and 250 cm."
+                return false
+            }
+            payload["height_cm"] = heightCm
+        }
+        if let currentWeightKg {
+            guard currentWeightKg.isFinite, (25...400).contains(currentWeightKg) else {
+                profileSyncStatus = "Current weight must be between 25 and 400 kg."
+                return false
+            }
+            payload["current_weight_kg"] = currentWeightKg
+        }
+        if let targetWeightKg {
+            guard targetWeightKg.isFinite, (25...300).contains(targetWeightKg) else {
+                profileSyncStatus = "Target weight must be between 25 and 300 kg."
+                return false
+            }
+            payload["target_weight_kg"] = targetWeightKg
+        }
+        if let startingWeightKg {
+            guard startingWeightKg.isFinite, (25...400).contains(startingWeightKg) else {
+                profileSyncStatus = "Starting weight must be between 25 and 400 kg."
+                return false
+            }
+            payload["starting_weight_kg"] = startingWeightKg
+        }
+
+        do {
+            guard let token = accessToken else { throw ClientError.notSignedIn }
+            let url = baseURL.appendingPathComponent("rest/v1/profiles")
+                .appending(queryItems: [URLQueryItem(name: "on_conflict", value: "id")])
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 20
+            request.httpMethod = "POST"
+            request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("resolution=merge-duplicates,return=minimal", forHTTPHeaderField: "Prefer")
+            request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
+            if http.statusCode == 401 && retryAfterRefresh {
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+                try await refreshSession()
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+                return await saveMemberProfile(
+                    displayName: displayName, gender: gender, heightCm: heightCm,
+                    currentWeightKg: currentWeightKg, targetWeightKg: targetWeightKg,
+                    startingWeightKg: startingWeightKg, retryAfterRefresh: false
+                )
+            }
+            guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
+            guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+            profileSyncStatus = "Member profile saved to your GATIVX account. Other devices can now load these details."
+            return true
+        } catch {
+            if isCurrentSyncSession(generation, ownerID: ownerID) {
+                profileSyncStatus = "Profile sync pending: " + error.localizedDescription
+            }
+            return false
         }
     }
 
