@@ -143,10 +143,18 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(calorieRing.waitForExistence(timeout: 5),
                       "Home must render the Active Calories progress ring.")
         XCTAssertEqual(calorieRing.label, "Active Calories progress")
+        XCTAssertGreaterThan(calorieRing.frame.width, appWindow.frame.width * 0.34,
+                             "The calorie ring card must retain enough width for a single-line value and percentage.")
+        XCTAssertLessThanOrEqual(calorieRing.frame.maxX, appWindow.frame.maxX + 1,
+                                 "The calorie ring card must remain inside the iPhone display.")
         let heartPointsRing = app.descendants(matching: .any)["gativx-ring-heart-points"].firstMatch
         XCTAssertTrue(heartPointsRing.waitForExistence(timeout: 5),
                       "Home must render the Heart Points progress ring.")
         XCTAssertEqual(heartPointsRing.label, "Heart Points progress")
+        XCTAssertGreaterThan(heartPointsRing.frame.width, appWindow.frame.width * 0.34,
+                             "The Heart Points card must retain enough width for its value and percentage.")
+        XCTAssertLessThanOrEqual(heartPointsRing.frame.maxX, appWindow.frame.maxX + 1,
+                                 "The Heart Points card must remain inside the iPhone display.")
 
         // The mission card follows the hero, step counter and meters, so it can
         // begin below the initial fold on a phone-sized display. Check its real
@@ -267,9 +275,10 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue((goalField.value as? String)?.contains("Walk consistently") == true,
                       "The Guru goal editor must accept and retain typed text.")
 
-        // Dismiss the multiline goal editor using Guru's explicit keyboard toolbar action.
+        // Dismiss the multiline goal editor using the visible Done action in the goal header.
         let keyboardDone = app.buttons["gativx-guru-keyboard-done"]
         XCTAssertTrue(keyboardDone.waitForExistence(timeout: 5))
+        XCTAssertTrue(keyboardDone.isHittable, "The Guru Done action must remain visible while the keyboard is open.")
         keyboardDone.tap()
         let keyboard = app.keyboards.firstMatch
         let keyboardDismissed = XCTNSPredicateExpectation(

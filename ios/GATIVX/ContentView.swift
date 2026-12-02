@@ -954,8 +954,8 @@ struct ContentView: View {
             VStack(spacing: 5) {
                 Image(systemName: "figure.walk").font(.title2).foregroundStyle(neon)
                 Text(displayedDailySteps?.formatted() ?? "—").font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit().minimumScaleFactor(0.7).lineLimit(1)
-                Text("OF \(max(dailyStepGoal, 1).formatted()) STEPS").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
-                Text(displayedDailySteps.map { String(format: "%.1f%% complete", GATIVXRingProgress.fraction(value: $0, goal: dailyStepGoal) * 100) } ?? (motionMonitoringEnabled ? "Waiting for iPhone pedometer" : "Enable Motion & Fitness in Profile")).font(.caption).foregroundStyle(.secondary)
+                Text("OF \(max(dailyStepGoal, 1).formatted()) STEPS").font(.caption2.weight(.bold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
+                Text(displayedDailySteps.map { String(format: "%.1f%% complete", GATIVXRingProgress.fraction(value: $0, goal: dailyStepGoal) * 100) } ?? (motionMonitoringEnabled ? "Waiting for iPhone pedometer" : "Enable Motion & Fitness in Profile")).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
         .accessibilityElement(children: .combine)
@@ -997,7 +997,7 @@ struct ContentView: View {
             }
             .padding(.horizontal, horizontalInset)
             .padding(.top, 10)
-            .padding(.bottom, 28)
+            .padding(.bottom, 80)
             .frame(width: width, alignment: .leading)
         }
         
@@ -2027,7 +2027,13 @@ struct ContentView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("YOUR GOAL").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                    HStack {
+                        Text("YOUR GOAL").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Done") { dismissGuruKeyboard() }
+                            .font(.caption.weight(.semibold))
+                            .accessibilityIdentifier("gativx-guru-keyboard-done")
+                    }
                     TextField("What do you want to achieve?", text: $guruProfile.goal, axis: .vertical)
                         .focused(isSheet ? $isGuruSheetFieldFocused : $isGuruTabFieldFocused)
                         .submitLabel(.done)
@@ -2525,24 +2531,41 @@ struct ContentView: View {
             HStack(spacing: 7) {
                 Image(systemName: symbol).foregroundStyle(tint)
                 Text(title).font(.subheadline.weight(.bold))
-                Spacer()
+                Spacer(minLength: 0)
             }
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 ZStack {
-                    Circle().stroke(tint.opacity(0.16), lineWidth: 9)
+                    Circle().stroke(tint.opacity(0.16), lineWidth: 7)
                     Circle().trim(from: 0, to: GATIVXRingProgress.fraction(value: value, goal: goal))
-                        .stroke(tint, style: StrokeStyle(lineWidth: 9, lineCap: .round)).rotationEffect(.degrees(-90))
-                    Image(systemName: symbol).font(.title3.weight(.bold)).foregroundStyle(tint)
-                }.frame(width: 58, height: 58)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(value.map(String.init) ?? "—").font(.title2.weight(.bold).monospacedDigit())
-                        Text(unit).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Text("Goal: \(goal) \(unit)").font(.caption2).foregroundStyle(.secondary)
-                    Text(value == nil ? "No current estimate" : "\(Int(GATIVXRingProgress.fraction(value: value, goal: goal) * 100))% of goal")
-                        .font(.caption2.weight(.semibold)).foregroundStyle(tint)
+                        .stroke(tint, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90))
+                    Image(systemName: symbol).font(.system(size: 18, weight: .bold)).foregroundStyle(tint)
                 }
+                .frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text(value.map(String.init) ?? "—")
+                            .font(.system(size: 23, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.62)
+                        Text(unit)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                    Text("Goal: \(goal) \(unit)")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(value == nil ? "No current estimate" : String(format: "%.1f%% of goal", GATIVXRingProgress.fraction(value: value, goal: goal) * 100))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(tint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             Text(explanation).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
@@ -2834,11 +2857,6 @@ struct ContentView: View {
                                 isGuruPresented = false
                             }
                             .accessibilityIdentifier("gativx-guru-close")
-                        }
-                        ToolbarItemGroup(placement: .keyboard) {
-                            Spacer()
-                            Button("Done") { dismissGuruKeyboard() }
-                                .accessibilityIdentifier("gativx-guru-keyboard-done")
                         }
                     }
             }
