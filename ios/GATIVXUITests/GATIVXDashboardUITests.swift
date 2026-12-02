@@ -84,19 +84,25 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertLessThanOrEqual(abs(appWindow.frame.minY), 1,
                                  "The app window must start at the device display origin.")
 
-        let statusBar = app.statusBars.firstMatch
-        XCTAssertTrue(statusBar.waitForExistence(timeout: 5))
+        // On current iOS simulator runtimes, the status bar can be rendered by
+        // SpringBoard without appearing in the app's XCTest accessibility tree.
+        // Measure the app's real full-screen window above, then use the dashboard
+        // container and tab bar as app-owned geometry anchors instead of requiring
+        // an accessibility StatusBar element that may not exist.
         let tabBar = app.tabBars.firstMatch
         XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
-        let usableHeight = tabBar.frame.minY - statusBar.frame.maxY
+        let dashboardTopInset = dashboard.frame.minY - appWindow.frame.minY
+        XCTAssertGreaterThanOrEqual(dashboardTopInset, -1,
+                                    "The dashboard must not begin above the app window.")
+        XCTAssertLessThanOrEqual(dashboardTopInset, 64,
+                                 "The dashboard must begin near the top safe area, without a large letterbox.")
+        let usableHeight = tabBar.frame.minY - dashboard.frame.minY
         XCTAssertGreaterThan(usableHeight, 500,
                              "The usable iPhone content area must not collapse to a short compatibility window.")
-        XCTAssertLessThanOrEqual(dashboard.frame.minY, statusBar.frame.maxY + 2,
-                                 "The dashboard must begin immediately below the status bar, without a large top letterbox.")
         XCTAssertGreaterThanOrEqual(dashboard.frame.maxY, tabBar.frame.minY - 2,
                                     "The dashboard must extend to the bottom navigation area.")
         XCTAssertGreaterThanOrEqual(dashboard.frame.height, usableHeight * 0.95,
-                                    "The dashboard must fill the usable iPhone area between the status bar and tab bar.")
+                                    "The dashboard must fill the usable iPhone area between its top safe area and tab bar.")
 
         let dashboardHeader = app.descendants(matching: .any)["gativx-dashboard-header"].firstMatch
         XCTAssertTrue(dashboardHeader.exists, "The dashboard header must expose a measurable layout container.")
