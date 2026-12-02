@@ -148,17 +148,16 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "Home must render the Heart Points progress ring.")
         XCTAssertEqual(heartPointsRing.label, "Heart Points progress")
 
-        // Catch the compressed/overlapping mission-card defect from the member screenshot.
+        // The mission card follows the hero, step counter and meters, so it can
+        // begin below the initial fold on a phone-sized display. Check its real
+        // layout after scrolling it fully into the visible dashboard viewport;
+        // isHittable alone only means that some part of a card intersects the viewport.
         let missionCard = app.descendants(matching: .any)["gativx-todays-mission"].firstMatch
         XCTAssertTrue(missionCard.waitForExistence(timeout: 5), "Today's mission must render as a real dashboard card.")
         XCTAssertGreaterThan(missionCard.frame.width, appWindow.frame.width * 0.82,
                              "Today's mission card must use the available dashboard width.")
         XCTAssertGreaterThan(missionCard.frame.height, 90,
                              "Today's mission card must retain enough height for readable content.")
-        if missionCard.isHittable {
-            XCTAssertLessThanOrEqual(missionCard.frame.maxY, tabBar.frame.minY + 1,
-                                     "The visible mission card must not be covered by bottom navigation.")
-        }
 
         let approvedLabels = [
             "TODAY'S STEPS",
@@ -181,6 +180,22 @@ final class GATIVXDashboardUITests: XCTestCase {
 
         let scrollView = app.scrollViews["gativx-home-dashboard"]
         XCTAssertTrue(scrollView.waitForExistence(timeout: 5))
+
+        var missionScrollAttempts = 0
+        while missionCard.frame.maxY > tabBar.frame.minY + 1 && missionScrollAttempts < 20 {
+            scrollTowardBottom(scrollView)
+            missionScrollAttempts += 1
+        }
+        XCTAssertTrue(missionCard.isHittable, "Today's mission card must be reachable by scrolling.")
+        XCTAssertGreaterThanOrEqual(missionCard.frame.minY, scrollView.frame.minY - 1,
+                                    "Today's mission card must remain inside the scrollable dashboard viewport.")
+        XCTAssertLessThanOrEqual(missionCard.frame.maxY, tabBar.frame.minY + 1,
+                                 "Today's mission card must be fully visible above bottom navigation when scrolled into view.")
+
+        let missionScreenshot = XCTAttachment(screenshot: app.screenshot())
+        missionScreenshot.name = "GATIVX-Home-Dashboard-Mission-Visible"
+        missionScreenshot.lifetime = .keepAlways
+        add(missionScreenshot)
 
         // The metrics are in a LazyVGrid. Advance in short increments and query
         // after every drag, rather than allowing a full-screen swipe to skip a row.
@@ -236,21 +251,17 @@ final class GATIVXDashboardUITests: XCTestCase {
         }
         XCTAssertTrue(goalField.isHittable, "The Guru goal field must be scrolled into view before editing.")
         goalField.tap()
-        let goalFieldFocused = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "hasKeyboardFocus == true"),
-            object: goalField
-        )
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [goalFieldFocused], timeout: 5),
-            .completed,
-            "Tapping the Guru goal field must assign keyboard focus to the sheet's editor."
-        )
+        // SwiftUI's multiline TextField can open the keyboard without exposing
+        // hasKeyboardFocus in XCTest's accessibility snapshot. Verify actual
+        // editing behavior through keyboard presentation and the entered value.
         let inputKeyboard = app.keyboards.firstMatch
         guard inputKeyboard.waitForExistence(timeout: 5) else {
             XCTFail("Tapping the Guru goal field must open text input.")
             return
         }
         goalField.typeText("Walk consistently")
+        XCTAssertTrue((goalField.value as? String)?.contains("Walk consistently") == true,
+                      "The Guru goal editor must accept and retain typed text.")
 
         // Dismiss the multiline goal editor using Guru's explicit keyboard toolbar action.
         let keyboardDone = app.buttons["gativx-guru-keyboard-done"]
