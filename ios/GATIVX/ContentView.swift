@@ -21,7 +21,7 @@ struct ContentView: View {
     @State private var mobileNumber = ""
     @State private var password = ""
     @FocusState private var authFieldFocused: Bool
-    @State private var isCreatingAccount = true
+    @State private var isCreatingAccount = false
     @AppStorage("gativx.motion.dailyTrackingEnabled") private var motionMonitoringEnabled = false
     @AppStorage("gativx.motion.dailyTrackingAccountID") private var motionTrackingAccountID = ""
     @AppStorage("gativx.profile.name") private var profileName = ""
@@ -2697,6 +2697,11 @@ struct ContentView: View {
             welcomeScreen
         }
         }
+        // Make the conditional welcome/dashboard root occupy the complete iPhone
+        // window. Applying this outside the branch prevents SwiftUI from sizing
+        // the first-run screen to its content and leaving letterboxed black areas.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(pageBackground.ignoresSafeArea())
         .onAppear {
             // Reset persisted local-only entry once at the stable root for UI tests.
             // Keeping this outside the conditional dashboard branch prevents the reset
