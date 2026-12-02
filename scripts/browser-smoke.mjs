@@ -234,6 +234,39 @@ assert((await secondDevicePage.locator("#guruPurpose").textContent()).includes("
 assert(secondDeviceErrors.length===0,"Goal cloud sync browser errors: "+secondDeviceErrors.join("; "));
 await secondDevicePage.close();
 
+// A completed profile remains complete even though Supabase user metadata
+// retains the one-way flag that was set when the account was first created.
+const completedProfilePage=await newPage();
+const completedProfileErrors=[];completedProfilePage.on("pageerror",e=>completedProfileErrors.push(e.message));
+await completedProfilePage.addInitScript(()=>{
+ const profile={id:"completed-user",display_name:"Returning Member",profile_completed_at:"2026-12-02T00:00:00.000Z",goal_type:"General wellbeing",goal_duration:"90 days",goal_purpose:"Stay active with family",goal_feeling:"energetic"};
+ window.__completedProfile={profile,profileReads:0,authListener:null};
+ window.supabase={createClient:()=>({
+  auth:{
+   getSession:async()=>({data:{session:null},error:null}),
+   onAuthStateChange:callback=>{window.__completedProfile.authListener=callback;return {data:{subscription:{unsubscribe(){}}}}},
+   signInWithPassword:async()=>{const user={id:"completed-user",user_metadata:{display_name:"Returning Member",gativx_onboarding_required:true}};setTimeout(()=>window.__completedProfile.authListener?.("SIGNED_IN",{user}),0);return {data:{user},error:null}},
+   signUp:async()=>({data:{user:null,session:null},error:null}),
+   signOut:async()=>({error:null})
+  },
+  from(table){
+   const result={data:table==="profiles"?[window.__completedProfile.profile]:[],error:null};
+   const query={eq:()=>query,maybeSingle:async()=>({data:table==="profiles"?window.__completedProfile.profile:null,error:null}),then:(resolve,reject)=>Promise.resolve(result).then(resolve,reject)};
+   return {select:()=>{if(table==="profiles")window.__completedProfile.profileReads++;return query},upsert:async row=>{if(table==="profiles")window.__completedProfile.profile={...window.__completedProfile.profile,...row};return {error:null}},insert:async()=>({error:null})};
+  }
+ })};
+});
+await completedProfilePage.route("https://**/*",r=>r.abort());
+await completedProfilePage.goto(localURL("app-v2.html"),{waitUntil:"domcontentloaded"});
+await completedProfilePage.locator("#cloudEmail").fill("returning@example.com");
+await completedProfilePage.locator("#cloudPassword").fill("not-a-real-password");
+await completedProfilePage.locator("#cloudSignIn").click();
+await completedProfilePage.waitForFunction(()=>window.__completedProfile.profileReads>0&&document.querySelector("#cloudState")?.textContent==="BACKUP CURRENT");
+assert(!(await completedProfilePage.locator("body").evaluate(el=>el.classList.contains("onboardingRequired"))),"A completed member was incorrectly forced through first-time onboarding because signup metadata still had the required flag");
+assert(await completedProfilePage.locator("#onboardingGate").evaluate(el=>getComputedStyle(el).display==="none"),"Completed member onboarding gate should remain hidden on sign-in");
+assert(completedProfileErrors.length===0,"Completed-profile sign-in browser errors: "+completedProfileErrors.join("; "));
+await completedProfilePage.close();
+
 // A member switch during an in-flight request must cancel the old member's
 // merge/upload work before the new member's sync is allowed to proceed.
 const racePage=await newPage();
