@@ -463,16 +463,19 @@ struct ContentView: View {
         // CMPedometer must still be able to record and save a complete route.
         routeRecorder.start(activity: selectedActivity, ownerID: cloud.authenticatedUserID)
         activeSessionID = routeRecorder.activitySessionID
+        // GPS distance is recorded independently; Core Motion supplies steps.
+        // Never add GPS-derived estimates to the pedometer's measured step count.
+        let gpsStartStatus = "0 GPS fixes · 0.00 km · waiting for first accurate GPS fix"
         guard CMPedometer.isStepCountingAvailable() else {
-            sessionStatus = "Recording GPS route for " + selectedActivity.lowercased() + " · step counter unavailable."
+            sessionStatus = "Recording GPS route for " + selectedActivity.lowercased() + " · step counter unavailable · " + gpsStartStatus
             return
         }
         // Keep the count unknown until Core Motion returns a measured value.
         // Starting a session must never manufacture a zero-step activity record.
-        sessionStatus = "Waiting for iPhone step readings and recording GPS for " + selectedActivity.lowercased() + "…"
+        sessionStatus = "Starting iPhone pedometer for " + selectedActivity.lowercased() + " · " + gpsStartStatus
         pedometer.startUpdates(from: start) { data, error in
             DispatchQueue.main.async {
-                if let error { self.sessionStatus = "GPS is recording; motion step count unavailable: " + error.localizedDescription; return }
+                if let error { self.sessionStatus = "GPS is recording · \(self.routeRecorder.points.count) GPS fixes · " + String(format: "%.2f km", self.routeRecorder.routeDistanceMeters / 1000) + " · motion step count unavailable: " + error.localizedDescription; return }
                 if let segmentSteps = data?.numberOfSteps.intValue {
                     self.sessionSteps = self.accumulatedSessionSteps + segmentSteps
                 }
@@ -482,6 +485,8 @@ struct ContentView: View {
                 self.sessionFloorsAscended = data?.floorsAscended?.intValue
                 self.sessionCurrentPaceSecondsPerMeter = data?.currentPace?.doubleValue
                 self.sessionCadenceStepsPerSecond = data?.currentCadence?.doubleValue
+                let gpsSummary = "\(self.routeRecorder.points.count) GPS fixes · " + String(format: "%.2f km", self.routeRecorder.routeDistanceMeters / 1000)
+                self.sessionStatus = "iPhone pedometer active · measured Core Motion steps kept separate · " + gpsSummary
                 _ = self.motionActiveMinuteStore.record(cadenceStepsPerSecond: data?.currentCadence?.doubleValue, at: Date())
                 self.liveMotionActiveMinutes = self.motionActiveMinuteStore.count(for: Date())
             }
