@@ -2368,6 +2368,10 @@ struct ContentView: View {
                     Text("Your health journey starts here.").font(.system(size: 32, weight: .bold, design: .rounded))
                     Text("Track movement, understand your progress and build healthier habits with a community that keeps you moving.")
                         .font(.subheadline).foregroundStyle(.secondary)
+                    Text("Your GATIVX account is required to access the member dashboard and sync your progress. Sign in with your existing account; you do not need to create a new one.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("gativx-account-required-note")
                     VStack(alignment: .leading, spacing: 12) {
                         Text(isCreatingAccount ? "CREATE YOUR GATIVX ACCOUNT" : "WELCOME BACK TO GATIVX")
                             .font(.caption.weight(.heavy)).tracking(1)
