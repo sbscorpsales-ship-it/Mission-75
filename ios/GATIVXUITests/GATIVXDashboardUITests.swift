@@ -68,18 +68,20 @@ final class GATIVXDashboardUITests: XCTestCase {
         // Compare the app window with the simulator's actual display bounds.
         // Measuring the dashboard only against app.windows can give a false pass
         // if the app itself is running in a smaller/letterboxed compatibility window.
-        let screenBounds = XCUIScreen.main.bounds
-        XCTAssertGreaterThan(screenBounds.height, 700,
+        // XCUIScreen exposes the physical screen through screenshots, not a bounds property.
+        // UIImage.size is reported in logical points, matching XCUIElement.frame coordinates.
+        let screenSize = XCUIScreen.main.screenshot().image.size
+        XCTAssertGreaterThan(screenSize.height, 700,
                              "The UI test must run on a modern iPhone-sized display, not a legacy 320x480 canvas.")
-        XCTAssertGreaterThan(screenBounds.width, 350,
+        XCTAssertGreaterThan(screenSize.width, 350,
                              "The UI test must use a modern iPhone-width display.")
-        XCTAssertGreaterThanOrEqual(appWindow.frame.width, screenBounds.width * 0.98,
+        XCTAssertGreaterThanOrEqual(appWindow.frame.width, screenSize.width * 0.98,
                                     "The app window must use the full physical display width.")
-        XCTAssertGreaterThanOrEqual(appWindow.frame.height, screenBounds.height * 0.98,
+        XCTAssertGreaterThanOrEqual(appWindow.frame.height, screenSize.height * 0.98,
                                     "The app window must use the full physical display height.")
-        XCTAssertLessThanOrEqual(abs(appWindow.frame.minX - screenBounds.minX), 1,
+        XCTAssertLessThanOrEqual(abs(appWindow.frame.minX), 1,
                                  "The app window must not be horizontally inset inside the device display.")
-        XCTAssertLessThanOrEqual(abs(appWindow.frame.minY - screenBounds.minY), 1,
+        XCTAssertLessThanOrEqual(abs(appWindow.frame.minY), 1,
                                  "The app window must start at the device display origin.")
 
         let statusBar = app.statusBars.firstMatch
