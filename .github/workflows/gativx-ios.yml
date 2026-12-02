@@ -520,6 +520,9 @@ jobs:
               raise SystemExit("GATIVX CFBundleVersion must be 1 for this release")
           if info.get("CFBundleShortVersionString") != "1.0.0":
               raise SystemExit("GATIVX marketing version must be 1.0.0 for this release")
+          launch_screen = info.get("UILaunchScreen")
+          if not isinstance(launch_screen, dict) or launch_screen.get("UIImageName") != "GATIVXLogo":
+              raise SystemExit("Built GATIVX Info.plist must include the GATIVXLogo launch screen; without it iPhone may use the legacy 3:2 compatibility viewport")
           for key in (
               "NSMotionUsageDescription",
               "NSLocationWhenInUseUsageDescription",
@@ -588,7 +591,10 @@ jobs:
           for key, value in expected.items():
               if info.get(key) != value:
                   raise SystemExit(f"Release IPA has incorrect {key}: {info.get(key)!r}")
-          print("Release IPA bundle identity and version metadata verified.")
+          launch_screen = info.get("UILaunchScreen")
+          if not isinstance(launch_screen, dict) or launch_screen.get("UIImageName") != "GATIVXLogo":
+              raise SystemExit("Release IPA is missing the configured GATIVXLogo launch screen")
+          print("Release IPA bundle identity, version and launch-screen metadata verified.")
           PY
           test -s ../GATIVX-unsigned.ipa
 

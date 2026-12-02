@@ -3,7 +3,10 @@
 <plist version="1.0">
 <dict>
     <key>UILaunchScreen</key>
-    <dict/>
+    <dict>
+        <key>UIImageName</key>
+        <string>GATIVXLogo</string>
+    </dict>
     <key>NSMotionUsageDescription</key>
     <string>GATIVX uses motion activity to display live step and walking-distance estimates while you use the app.</string>
     <key>NSLocationWhenInUseUsageDescription</key>
