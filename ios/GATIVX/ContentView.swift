@@ -865,6 +865,16 @@ struct ContentView: View {
         )
     }
 
+    private var guruDailyPlan: GATIVXGuruDailyPlan {
+        GATIVXGuruGuidance.dailyPlan(
+            goal: guruProfile.goal,
+            dietPreference: guruProfile.dietPreference,
+            fitnessLevel: guruProfile.fitnessLevel,
+            weightKilograms: profileWeightKilograms > 0 ? profileWeightKilograms : nil,
+            targetWeightKilograms: profileTargetWeightKilograms > 0 ? profileTargetWeightKilograms : nil
+        )
+    }
+
     private var guruPurposeAnchor: String {
         GATIVXGuruCoach.purposeAnchor(goal: guruProfile.goal, purpose: guruProfile.purpose, emotion: guruProfile.emotion)
     }
@@ -1901,6 +1911,15 @@ struct ContentView: View {
         UserDefaults.standard.set(completed, forKey: "gativx.wellness.\(dailyWellnessDateKey).\(item)")
     }
 
+    private func planRow(_ title: String, text: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption.weight(.heavy)).foregroundStyle(.secondary)
+            Text(text).font(.subheadline)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 3)
+    }
+
     private func guruScreen(isSheet: Bool) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -1945,6 +1964,22 @@ struct ContentView: View {
                     Text("THE EMOTION BEHIND IT").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("How will achieving it make you feel?", text: $guruProfile.emotion, axis: .vertical)
                         .lineLimit(2...3).textFieldStyle(.roundedBorder)
+                    Picker("Food preference", selection: $guruProfile.dietPreference) {
+                        Text("Not set").tag("Not set")
+                        Text("Vegetarian").tag("Vegetarian")
+                        Text("Eggetarian").tag("Eggetarian")
+                        Text("Vegan").tag("Vegan")
+                        Text("Non-vegetarian").tag("Non-vegetarian")
+                    }
+                    .accessibilityIdentifier("gativx-guru-diet-preference")
+                    Picker("Current fitness level", selection: $guruProfile.fitnessLevel) {
+                        Text("Beginner").tag("Beginner")
+                        Text("Returning").tag("Returning")
+                        Text("Regular").tag("Regular")
+                    }
+                    .accessibilityIdentifier("gativx-guru-fitness-level")
+                    Text("Guru uses these preferences to tailor suggestions. You can change them any time.")
+                        .font(.caption2).foregroundStyle(.secondary)
                     Text("ONE SMALL NEXT ACTION").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("What is one action you can do today?", text: $guruProfile.nextAction, axis: .vertical)
                         .lineLimit(2...3).textFieldStyle(.roundedBorder)
@@ -2035,35 +2070,46 @@ struct ContentView: View {
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Label("GUIDED MOVEMENT", systemImage: "figure.mind.and.body")
+                    Label("TODAY'S PERSONAL PLAN", systemImage: "target")
                         .font(.headline).foregroundStyle(neon)
-                    Text("Choose a guided session. These links open curated public workout searches.")
+                    Text("Built from your stated goal, food preference, fitness level and saved body measurements. Estimates are starting points, not medical prescriptions.")
                         .font(.caption).foregroundStyle(.secondary)
-                    Link(destination: URL(string: "https://www.youtube.com/results?search_query=beginner+yoga+asanas")!) {
-                        Label("Yoga Asanas", systemImage: "figure.mind.and.body")
+                    planRow("NUTRITION", text: guruDailyPlan.nutrition)
+                    planRow("PROTEIN", text: guruDailyPlan.protein)
+                    planRow("HYDRATION", text: guruDailyPlan.hydration)
+                    planRow("MOVEMENT", text: guruDailyPlan.movement)
+                    planRow("RECOVERY", text: guruDailyPlan.recovery)
+                    Link(destination: URL(string: guruDailyPlan.recommendedResource.url)!) {
+                        Label("Guru recommends: " + guruDailyPlan.recommendedResource.title,
+                              systemImage: "play.rectangle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .accessibilityIdentifier("gativx-guided-yoga")
-                    Link(destination: URL(string: "https://www.youtube.com/results?search_query=beginner+gym+workout")!) {
-                        Label("Gym Workouts", systemImage: "dumbbell.fill")
+                    .accessibilityIdentifier("gativx-guru-recommended-resource")
+                    Text(guruDailyPlan.recommendedResource.instructor + " · " + guruDailyPlan.recommendedResource.detail)
+                        .font(.caption2).foregroundStyle(.secondary)
+                    Text("Stop if you feel pain, dizziness or unwell. If you have a medical condition, injury, or prescribed diet/fluid limit, confirm the plan with your healthcare professional.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("GUIDED MOVEMENT · CURATED INSTRUCTORS", systemImage: "figure.mind.and.body")
+                        .font(.headline).foregroundStyle(neon)
+                    Text("Guru selects a starting point for your goal. These open directly to the instructor or lesson—no YouTube search required.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    ForEach(GATIVXGuruGuidance.resources) { resource in
+                        Link(destination: URL(string: resource.url)!) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Label(resource.title, systemImage: "play.rectangle.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                Text(resource.instructor + " · " + resource.detail)
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .accessibilityIdentifier(resource.id)
                     }
-                    .accessibilityIdentifier("gativx-guided-gym")
-                    Link(destination: URL(string: "https://www.youtube.com/results?search_query=zumba+beginner+workout")!) {
-                        Label("Zumba", systemImage: "music.note")
-                    }
-                    .accessibilityIdentifier("gativx-guided-zumba")
-                    Link(destination: URL(string: "https://www.youtube.com/results?search_query=tai+chi+walking+beginner")!) {
-                        Label("Tai Chi Walking", systemImage: "figure.walk")
-                    }
-                    .accessibilityIdentifier("gativx-guided-tai-chi")
-                    Divider()
-                    Link(destination: URL(string: "https://open.spotify.com/search/workout%20music")!) {
-                        Label("Workout music on Spotify", systemImage: "music.note.list")
-                    }
-                    .accessibilityIdentifier("gativx-guided-spotify")
-                    Link(destination: URL(string: "https://www.youtube.com/results?search_query=walking+workout+music")!) {
-                        Label("Workout music on YouTube", systemImage: "play.rectangle")
-                    }
-                    .accessibilityIdentifier("gativx-guided-youtube")
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
             }
