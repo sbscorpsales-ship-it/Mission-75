@@ -238,6 +238,9 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["YOUR GOAL JOURNEY"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["gativx-journey-duration"].exists)
         XCTAssertTrue(app.staticTexts["ONE PRACTICAL NEXT ACTION"].exists)
+        XCTAssertTrue(app.staticTexts["TODAY'S PERSONAL PLAN"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-guru-diet-preference"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-guru-fitness-level"].exists)
 
         let guruScrollViews = app.scrollViews
         XCTAssertGreaterThan(guruScrollViews.count, 0, "The Guru sheet should expose its scrollable form.")
@@ -413,11 +416,9 @@ final class GATIVXDashboardUITests: XCTestCase {
         let guidedLinksScrollView = app.scrollViews["gativx-guru-screen"]
         let guidedLinks = [
             app.descendants(matching: .any)["gativx-guided-yoga"],
-            app.descendants(matching: .any)["gativx-guided-gym"],
-            app.descendants(matching: .any)["gativx-guided-zumba"],
-            app.descendants(matching: .any)["gativx-guided-tai-chi"],
-            app.descendants(matching: .any)["gativx-guided-spotify"],
-            app.descendants(matching: .any)["gativx-guided-youtube"]
+            app.descendants(matching: .any)["gativx-guided-strength"],
+            app.descendants(matching: .any)["gativx-guided-cardio"],
+            app.descendants(matching: .any)["gativx-guided-tai-chi"]
         ]
         // Guru is a long scroll view. Bring its lower guided-session links into
         // the accessibility tree before asserting that all six destinations exist.
@@ -427,8 +428,10 @@ final class GATIVXDashboardUITests: XCTestCase {
         for link in guidedLinks {
             XCTAssertTrue(link.waitForExistence(timeout: 5), "Missing a guided wellness destination.")
         }
-        XCTAssertTrue(guidedLinks[0].label.contains("Yoga Asanas"),
-                      "The first guided movement destination must retain its Yoga Asanas label.")
+        XCTAssertTrue(guidedLinks[0].label.contains("Beginner yoga"),
+                      "The first curated movement destination must retain its beginner yoga label.")
+        XCTAssertTrue(guidedLinks[3].label.contains("Dr Paul Lam"),
+                      "Tai Chi must open a named instructor channel rather than a generic search page.")
 
 
     }
