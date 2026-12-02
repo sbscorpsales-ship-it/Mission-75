@@ -239,6 +239,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["gativx-journey-duration"].exists)
         XCTAssertTrue(app.staticTexts["ONE PRACTICAL NEXT ACTION"].exists)
         XCTAssertTrue(app.staticTexts["TODAY'S PERSONAL PLAN"].exists)
+        XCTAssertTrue(app.textFields["gativx-guru-current-concern"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["gativx-guru-diet-preference"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["gativx-guru-fitness-level"].exists)
 
