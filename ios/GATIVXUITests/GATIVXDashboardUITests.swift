@@ -471,7 +471,13 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(welcomeHeading.waitForExistence(timeout: 10))
         XCTAssertTrue(welcomeHeading.isHittable, "The welcome heading must be visible on first launch.")
 
-        app.buttons["gativx-auth-mode-toggle"].tap()
+        // The production welcome screen now defaults to existing-member sign-in.
+        // Do not toggle into account creation: this test must exercise the failed
+        // sign-in recovery path and must never submit a real signup request.
+        XCTAssertTrue(app.staticTexts["WELCOME BACK TO GATIVX"].exists,
+                      "The first-run form must be the existing-member sign-in form.")
+        XCTAssertFalse(app.textFields["gativx-mobile-field"].exists,
+                       "A failed-sign-in test must not enter the new-account form.")
         let welcomeScroll = app.scrollViews.firstMatch
         XCTAssertTrue(welcomeScroll.waitForExistence(timeout: 5))
 
