@@ -25,6 +25,7 @@ final class GATIVXGuruProfileStoreTests: XCTestCase {
         XCTAssertEqual(decoded.goal, "Build strength")
         XCTAssertEqual(decoded.dietPreference, "Not set")
         XCTAssertEqual(decoded.fitnessLevel, "Beginner")
+        XCTAssertEqual(decoded.currentConcern, "")
     }
 
     func testGuruProfilesAreIsolatedByAuthenticatedAccount() throws {
@@ -41,7 +42,8 @@ final class GATIVXGuruProfileStoreTests: XCTestCase {
             journeyStartedAt: 1_800_000_000,
             journeyGoal: "Build strength",
             dietPreference: "Vegetarian",
-            fitnessLevel: "Returning"
+            fitnessLevel: "Returning",
+            currentConcern: "Recovering from ankle sprain"
         )
         let second = GATIVXGuruProfile(goal: "Improve mobility", purpose: "Move comfortably")
 
@@ -49,6 +51,7 @@ final class GATIVXGuruProfileStoreTests: XCTestCase {
         try store.save(second, for: "account-B")
 
         XCTAssertEqual(try store.load(for: "account-A"), first)
+        XCTAssertEqual(try store.load(for: "account-A").currentConcern, "Recovering from ankle sprain")
         XCTAssertEqual(try store.load(for: "account-B"), second)
         XCTAssertEqual(try store.load(for: nil), GATIVXGuruProfile())
     }
