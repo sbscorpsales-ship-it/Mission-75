@@ -138,6 +138,50 @@ final class GATIVXGoalJourneyTests: XCTestCase {
         XCTAssertTrue(GATIVXGuruGuidance.resources.contains { $0.url == "https://www.youtube.com/watch?v=v7AYKMP6rOE" })
     }
 
+    func testGuruRoutesConfirmedAnkleSprainToSpecificRehabilitationVideo() {
+        let plan = GATIVXGuruGuidance.dailyPlan(
+            goal: "Recover and return to walking",
+            currentConcern: "Clinician confirmed ankle sprain; fracture ruled out",
+            dietPreference: "Not set",
+            fitnessLevel: "Returning",
+            weightKilograms: nil,
+            targetWeightKilograms: nil
+        )
+        XCTAssertEqual(plan.recommendedResource.id, "gativx-ankle-sprain-rehab")
+        XCTAssertEqual(plan.recommendedResource.url, "https://www.youtube.com/watch?v=377TGNXS4sI")
+        XCTAssertTrue(plan.movement.contains("ankle-sprain rehabilitation"))
+        XCTAssertTrue(plan.safetyNote?.contains("fracture has been ruled out") == true)
+    }
+
+    func testGuruDoesNotGuessExerciseVideoForUnspecifiedAnklePain() {
+        let plan = GATIVXGuruGuidance.dailyPlan(
+            goal: "Get better",
+            currentConcern: "My ankle hurts",
+            dietPreference: "Not set",
+            fitnessLevel: "Beginner",
+            weightKilograms: nil,
+            targetWeightKilograms: nil
+        )
+        XCTAssertEqual(plan.recommendedResource.id, "gativx-ankle-pain-assessment")
+        XCTAssertEqual(plan.recommendedResource.url, "https://www.nhs.uk/symptoms/foot-pain/ankle-pain/")
+        XCTAssertTrue(plan.movement.contains("First clarify"))
+        XCTAssertNotEqual(plan.recommendedResource.id, "gativx-ankle-sprain-rehab")
+    }
+
+    func testGuruBlocksAnkleExerciseWhenWarningSignsAreReported() {
+        let plan = GATIVXGuruGuidance.dailyPlan(
+            goal: "Return to running",
+            currentConcern: "Ankle pain, severe swelling and cannot bear weight",
+            dietPreference: "Not set",
+            fitnessLevel: "Regular",
+            weightKilograms: nil,
+            targetWeightKilograms: nil
+        )
+        XCTAssertEqual(plan.recommendedResource.id, "gativx-ankle-red-flag-care")
+        XCTAssertTrue(plan.safetyNote?.contains("urgent medical help") == true)
+        XCTAssertTrue(plan.movement.contains("Do not start"))
+    }
+
     func testGuruDoesNotInventProteinTargetWithoutMeasuredWeight() {
         let plan = GATIVXGuruGuidance.dailyPlan(
             goal: "Build muscle",
