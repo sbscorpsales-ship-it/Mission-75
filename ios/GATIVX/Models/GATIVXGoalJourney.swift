@@ -184,12 +184,15 @@ enum GATIVXGuruGuidance {
         let strengthFocused = ["muscle", "strength", "build", "gain", "tone"].contains { text.contains($0) }
         let fatLossFocused = ["weight loss", "lose", "fat loss", "reduce weight"].contains { text.contains($0) }
         let mentionsAnkle = ["ankle", "sprained ankle", "ankle sprain"].contains { combinedConcern.contains($0) }
-        let confirmedSprain = combinedConcern.contains("sprain")
+        let confirmedSprain = combinedConcern.contains("clinician confirmed ankle sprain") ||
+            combinedConcern.contains("diagnosed ankle sprain") ||
+            (combinedConcern.contains("sprain") && combinedConcern.contains("fracture ruled out"))
         let urgentAnkleWarningTerms = [
             "cannot walk", "can't walk", "unable to walk", "cannot bear weight", "can't bear weight",
             "cannot put weight", "severe pain", "very severe pain", "deformity", "odd angle",
             "bone sticking out", "open wound", "numb", "blue toes", "white toes", "heard a snap",
-            "heard a pop", "popping sound", "fever", "hot red swollen"
+            "heard a pop", "popping sound", "fever", "hot red swollen", "large swelling",
+            "large bruising", "worsening swelling", "shivering"
         ]
         let ankleWarning = mentionsAnkle && urgentAnkleWarningTerms.contains { combinedConcern.contains($0) }
 
