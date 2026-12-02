@@ -111,6 +111,7 @@ struct GATIVXGuruDailyPlan: Equatable {
     let hydration: String
     let movement: String
     let recovery: String
+    let safetyNote: String?
     let recommendedResource: GATIVXGuidedResource
 }
 
@@ -145,19 +146,52 @@ enum GATIVXGuruGuidance {
             instructor: "Dr Paul Lam · Tai Chi Productions",
             detail: "Direct instructor channel with beginner lessons and Tai Chi walking",
             url: "https://www.youtube.com/@drpaullamtaichiproductions"
+        ),
+        GATIVXGuidedResource(
+            id: "gativx-ankle-pain-assessment",
+            title: "Ankle pain: understand the cause first",
+            instructor: "NHS",
+            detail: "Symptom guidance and when to seek medical assessment; not a generic exercise video",
+            url: "https://www.nhs.uk/symptoms/foot-pain/ankle-pain/"
+        ),
+        GATIVXGuidedResource(
+            id: "gativx-ankle-sprain-rehab",
+            title: "Ankle sprain rehabilitation exercises",
+            instructor: "Dr David Geier · Orthopaedic surgeon, with a physical therapist",
+            detail: "Specific video demonstrating rehabilitation exercises for a sprained ankle",
+            url: "https://www.youtube.com/watch?v=377TGNXS4sI"
+        ),
+        GATIVXGuidedResource(
+            id: "gativx-ankle-red-flag-care",
+            title: "Ankle pain: get medical help",
+            instructor: "NHS urgent-care guidance",
+            detail: "Use this guidance instead of exercise when warning signs are present",
+            url: "https://www.nhs.uk/symptoms/foot-pain/ankle-pain/"
         )
     ]
 
     static func dailyPlan(
         goal: String,
+        currentConcern: String = "",
         dietPreference: String,
         fitnessLevel: String,
         weightKilograms: Double?,
         targetWeightKilograms: Double?
     ) -> GATIVXGuruDailyPlan {
         let text = goal.lowercased()
+        let concern = currentConcern.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let combinedConcern = concern
         let strengthFocused = ["muscle", "strength", "build", "gain", "tone"].contains { text.contains($0) }
         let fatLossFocused = ["weight loss", "lose", "fat loss", "reduce weight"].contains { text.contains($0) }
+        let mentionsAnkle = ["ankle", "sprained ankle", "ankle sprain"].contains { combinedConcern.contains($0) }
+        let confirmedSprain = combinedConcern.contains("sprain")
+        let urgentAnkleWarningTerms = [
+            "cannot walk", "can't walk", "unable to walk", "cannot bear weight", "can't bear weight",
+            "cannot put weight", "severe pain", "very severe pain", "deformity", "odd angle",
+            "bone sticking out", "open wound", "numb", "blue toes", "white toes", "heard a snap",
+            "heard a pop", "popping sound", "fever", "hot red swollen"
+        ]
+        let ankleWarning = mentionsAnkle && urgentAnkleWarningTerms.contains { combinedConcern.contains($0) }
 
         let proteinBasis: Double? = {
             guard let weight = weightKilograms, (30...250).contains(weight) else { return nil }
@@ -195,7 +229,13 @@ enum GATIVXGuruGuidance {
         }
 
         let movement: String
-        if strengthFocused {
+        if ankleWarning {
+            movement = "Do not start an ankle exercise video. Pause training and seek urgent medical assessment because you reported a warning sign."
+        } else if mentionsAnkle && !confirmedSprain {
+            movement = "Do not guess which ankle exercise is right. First clarify how the pain started, where it is, how long it has lasted, and whether a clinician has diagnosed a sprain."
+        } else if confirmedSprain {
+            movement = "Use ankle-sprain rehabilitation only if a clinician has ruled out fracture and advised that gentle rehabilitation is appropriate. Stop if pain or swelling worsens."
+        } else if strengthFocused {
             movement = fitnessLevel == "Beginner"
                 ? "Start with 15–20 minutes of comfortable, simple strength movements. Begin with 2 non-consecutive strength days each week and build gradually."
                 : "Plan a balanced strength session today if recovered. Train major muscle groups across 2–3 non-consecutive days weekly, increasing load gradually."
@@ -208,14 +248,28 @@ enum GATIVXGuruGuidance {
         let recovery = "Prioritise 7–9 hours of sleep, an easier day between demanding strength sessions, and stop if you feel pain, dizziness or unwell."
 
         let resource: GATIVXGuidedResource
-        if ["recovery", "mobility", "balance", "tai chi", "joint", "gentle"].contains(where: { text.contains($0) }) {
+        let safetyNote: String?
+        if ankleWarning {
+            resource = resources[6]
+            safetyNote = "You mentioned a possible warning sign. Do not exercise the ankle or rely on a video. Seek urgent medical help. Severe pain, deformity, inability to walk, numb or discoloured toes, or a snap/pop after injury can need urgent assessment."
+        } else if mentionsAnkle && !confirmedSprain {
+            resource = resources[4]
+            safetyNote = "Ankle pain can have different causes, including sprain, tendon injury or fracture. This symptom alone is not enough to safely choose a rehab video. Please clarify the cause or get assessed before exercising."
+        } else if confirmedSprain {
+            resource = resources[5]
+            safetyNote = "This video is specifically about ankle-sprain rehabilitation, not every type of ankle pain. Use it only after fracture has been ruled out and a clinician has advised that rehabilitation is suitable."
+        } else if ["recovery", "mobility", "balance", "tai chi", "joint", "gentle"].contains(where: { text.contains($0) }) {
             resource = resources[3]
+            safetyNote = nil
         } else if strengthFocused {
             resource = resources[1]
+            safetyNote = nil
         } else if fatLossFocused {
             resource = resources[2]
+            safetyNote = nil
         } else {
             resource = resources[0]
+            safetyNote = nil
         }
 
         return GATIVXGuruDailyPlan(
@@ -224,6 +278,7 @@ enum GATIVXGuruGuidance {
             hydration: hydration,
             movement: movement,
             recovery: recovery,
+            safetyNote: safetyNote,
             recommendedResource: resource
         )
     }
