@@ -734,7 +734,7 @@ struct ContentView: View {
     private var displayedExerciseMinutes: Int? { liveMotionActiveMinutes ?? health.todayExerciseMinutes }
 
     private var displayedStepSource: String {
-        if let liveMotionSteps { return "iPhone Core Motion · today's cumulative steps" }
+        if liveMotionSteps != nil { return "iPhone Core Motion · today's cumulative steps" }
         if health.todaySteps != nil { return "Optional Apple Health source" }
         return motionStatus
     }
