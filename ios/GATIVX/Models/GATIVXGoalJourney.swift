@@ -95,3 +95,142 @@ enum GATIVXGuruCoach {
         return "You are working toward \(cleanGoal) because \(cleanPurpose). Keep \(cleanEmotion) in view; today's small action is one vote for that future."
     }
 }
+
+
+struct GATIVXGuidedResource: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let instructor: String
+    let detail: String
+    let url: String
+}
+
+struct GATIVXGuruDailyPlan: Equatable {
+    let nutrition: String
+    let protein: String
+    let hydration: String
+    let movement: String
+    let recovery: String
+    let recommendedResource: GATIVXGuidedResource
+}
+
+/// Conservative, transparent first-pass guidance. Targets are estimates, not
+/// diagnoses or medical prescriptions; missing measurements remain explicitly unknown.
+enum GATIVXGuruGuidance {
+    static let resources: [GATIVXGuidedResource] = [
+        GATIVXGuidedResource(
+            id: "gativx-guided-yoga",
+            title: "Beginner yoga",
+            instructor: "Yoga With Adriene",
+            detail: "A free, complete-beginner 20-minute practice",
+            url: "https://www.youtube.com/watch?v=v7AYKMP6rOE"
+        ),
+        GATIVXGuidedResource(
+            id: "gativx-guided-strength",
+            title: "Strength and flexibility",
+            instructor: "NHS Fitness Studio",
+            detail: "Instructor-led strength and flexibility how-to videos",
+            url: "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        ),
+        GATIVXGuidedResource(
+            id: "gativx-guided-cardio",
+            title: "Beginner aerobic workout",
+            instructor: "NHS Fitness Studio",
+            detail: "A guided aerobic session with safety guidance",
+            url: "https://www.nhs.uk/live-well/exercise/aerobic-exercises/aerobics-for-beginners/"
+        ),
+        GATIVXGuidedResource(
+            id: "gativx-guided-tai-chi",
+            title: "Tai Chi for beginners",
+            instructor: "Dr Paul Lam · Tai Chi Productions",
+            detail: "Direct instructor channel with beginner lessons and Tai Chi walking",
+            url: "https://www.youtube.com/@drpaullamtaichiproductions"
+        )
+    ]
+
+    static func dailyPlan(
+        goal: String,
+        dietPreference: String,
+        fitnessLevel: String,
+        weightKilograms: Double?,
+        targetWeightKilograms: Double?
+    ) -> GATIVXGuruDailyPlan {
+        let text = goal.lowercased()
+        let strengthFocused = ["muscle", "strength", "build", "gain", "tone"].contains { text.contains($0) }
+        let fatLossFocused = ["weight loss", "lose", "fat loss", "reduce weight"].contains { text.contains($0) }
+
+        let proteinBasis: Double? = {
+            guard let weight = weightKilograms, (30...250).contains(weight) else { return nil }
+            if fatLossFocused, let target = targetWeightKilograms, (30...250).contains(target) {
+                return target
+            }
+            return weight
+        }()
+        let protein = proteinBasis.map { basis in
+            let lower = Int((basis * (strengthFocused ? 1.2 : 1.0)).rounded())
+            let upper = Int((basis * (strengthFocused ? 1.6 : 1.2)).rounded())
+            return "Estimated planning range: \(lower)–\(upper) g/day, based on \(Int(basis.rounded())) kg. Confirm suitability if you have kidney disease or a prescribed protein restriction."
+        } ?? "Add a current weight in Profile before Guru estimates a daily protein range."
+
+        let nutrition: String
+        switch dietPreference {
+        case "Vegetarian":
+            nutrition = "Build meals around dal, beans, curd, paneer, tofu, soy and sprouts. Include vegetables, fruit and whole grains; spread protein across meals."
+        case "Vegan":
+            nutrition = "Build meals around dal, beans, chickpeas, tofu, tempeh, soy and nuts. Include varied vegetables, fruit and whole grains; plan reliable B12 sources."
+        case "Eggetarian":
+            nutrition = "Combine eggs, curd or paneer with dal, beans, soy, vegetables, fruit and whole grains. Spread protein across meals."
+        case "Non-vegetarian":
+            nutrition = "Combine eggs, fish or lean poultry with dal, beans, curd, vegetables, fruit and whole grains. Prefer minimally processed options."
+        default:
+            nutrition = "Choose a protein-rich food at each meal, plenty of vegetables and fruit, and mostly minimally processed whole grains. Set your food preference to receive more relevant meal ideas."
+        }
+
+        let hydration: String
+        if let weight = weightKilograms, (30...250).contains(weight) {
+            let estimate = Int((weight * 30).rounded(to: 250))
+            hydration = "A rough starting fluid estimate is about \(estimate) ml/day. Increase appropriately for heat and exercise; follow clinician advice if you have a fluid restriction."
+        } else {
+            hydration = "Drink regularly through the day and around activity. Add your current weight in Profile for a rough starting estimate; follow any clinician-set fluid limit."
+        }
+
+        let movement: String
+        if strengthFocused {
+            movement = fitnessLevel == "Beginner"
+                ? "Start with 15–20 minutes of comfortable, simple strength movements. Begin with 2 non-consecutive strength days each week and build gradually."
+                : "Plan a balanced strength session today if recovered. Train major muscle groups across 2–3 non-consecutive days weekly, increasing load gradually."
+        } else if fatLossFocused {
+            movement = "Combine comfortable walking or low-impact cardio with strength work on 2–3 non-consecutive days weekly. Start at a level you can repeat."
+        } else {
+            movement = "Choose a comfortable walk, mobility practice or enjoyable low-impact activity today. Build duration and intensity gradually."
+        }
+
+        let recovery = "Prioritise 7–9 hours of sleep, an easier day between demanding strength sessions, and stop if you feel pain, dizziness or unwell."
+
+        let resource: GATIVXGuidedResource
+        if ["recovery", "mobility", "balance", "tai chi", "joint", "gentle"].contains(where: { text.contains($0) }) {
+            resource = resources[3]
+        } else if strengthFocused {
+            resource = resources[1]
+        } else if fatLossFocused {
+            resource = resources[2]
+        } else {
+            resource = resources[0]
+        }
+
+        return GATIVXGuruDailyPlan(
+            nutrition: nutrition,
+            protein: protein,
+            hydration: hydration,
+            movement: movement,
+            recovery: recovery,
+            recommendedResource: resource
+        )
+    }
+}
+
+private extension Double {
+    func rounded(to increment: Double) -> Double {
+        (self / increment).rounded() * increment
+    }
+}
