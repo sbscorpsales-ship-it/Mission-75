@@ -784,7 +784,10 @@ struct ContentView: View {
     @State private var profilePhotoStatus = "No member photo selected."
     @State private var isGuruPresented = false
     @State private var pendingGuruDismissalTab: Int?
-    @FocusState private var isGuruFieldFocused: Bool
+    // Guru is rendered twice at once (the dedicated tab remains mounted under the sheet).
+    // Separate focus bindings prevent the hidden tab editor from stealing sheet focus.
+    @FocusState private var isGuruSheetFieldFocused: Bool
+    @FocusState private var isGuruTabFieldFocused: Bool
     @State private var isNotificationsPresented = false
     @State private var guruProfile = GATIVXGuruProfile()
     @State private var canImportLegacyGuruProfile = false
@@ -864,7 +867,8 @@ struct ContentView: View {
     /// Clear SwiftUI focus and synchronously ask UIKit to resign the active editor.
     /// Repeat on the next main-loop turn to cover SwiftUI keyboard-toolbar timing.
     private func dismissGuruKeyboard() {
-        isGuruFieldFocused = false
+        isGuruSheetFieldFocused = false
+        isGuruTabFieldFocused = false
         UIApplication.shared.sendAction(
             #selector(UIResponder.resignFirstResponder),
             to: nil,
@@ -872,7 +876,8 @@ struct ContentView: View {
             for: nil
         )
         DispatchQueue.main.async {
-            self.isGuruFieldFocused = false
+            self.isGuruSheetFieldFocused = false
+            self.isGuruTabFieldFocused = false
             UIApplication.shared.sendAction(
                 #selector(UIResponder.resignFirstResponder),
                 to: nil,
@@ -1216,7 +1221,11 @@ struct ContentView: View {
     }
 
     private var guruEntryCard: some View {
-        Button { isGuruPresented = true } label: {
+        Button {
+            isGuruTabFieldFocused = false
+            isGuruSheetFieldFocused = false
+            isGuruPresented = true
+        } label: {
             HStack(alignment: .top, spacing: 13) {
                 Image(systemName: "sparkles").font(.system(size: 27, weight: .bold)).foregroundStyle(neon).frame(width: 38)
                 VStack(alignment: .leading, spacing: 5) {
@@ -1871,7 +1880,7 @@ struct ContentView: View {
         UserDefaults.standard.set(completed, forKey: "gativx.wellness.\(dailyWellnessDateKey).\(item)")
     }
 
-    private var guruScreen: some View {
+    private func guruScreen(isSheet: Bool) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -1904,7 +1913,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("YOUR GOAL").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("What do you want to achieve?", text: $guruProfile.goal, axis: .vertical)
-                        .focused($isGuruFieldFocused)
+                        .focused(isSheet ? $isGuruSheetFieldFocused : $isGuruTabFieldFocused)
                         .submitLabel(.done)
                         .onSubmit { dismissGuruKeyboard() }
                         .accessibilityIdentifier("gativx-guru-goal")
@@ -1991,7 +2000,8 @@ struct ContentView: View {
                         // Let the sheet finish dismissing before switching the underlying tab.
                         // Changing both presentation and TabView selection in the same update
                         // can leave the iOS accessibility/UI event loop waiting on the transition.
-                        isGuruFieldFocused = false
+                        isGuruSheetFieldFocused = false
+                        isGuruTabFieldFocused = false
                         pendingGuruDismissalTab = 1
                         isGuruPresented = false
                     } label: {
@@ -2486,7 +2496,7 @@ struct ContentView: View {
             }
                 .tabItem { Label("Missions", systemImage: "target").accessibilityLabel("Missions").accessibilityIdentifier("gativx-tab-missions") }.tag(2)
             NavigationStack {
-                guruScreen
+                guruScreen(isSheet: false)
                     .navigationTitle("Guru")
                     .toolbar(.hidden, for: .navigationBar)
             }
@@ -2543,7 +2553,7 @@ struct ContentView: View {
             }
         }) {
             NavigationStack {
-                guruScreen
+                guruScreen(isSheet: true)
                     .navigationTitle("GATIVX Guru")
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
@@ -2551,7 +2561,8 @@ struct ContentView: View {
                                 // Dismissing the sheet also dismisses its keyboard.
                                 // Avoid scheduling a second responder-resign action during
                                 // the sheet's transition.
-                                isGuruFieldFocused = false
+                                isGuruSheetFieldFocused = false
+                                isGuruTabFieldFocused = false
                                 isGuruPresented = false
                             }
                             .accessibilityIdentifier("gativx-guru-close")
