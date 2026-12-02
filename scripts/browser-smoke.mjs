@@ -240,7 +240,7 @@ const completedProfilePage=await newPage();
 const completedProfileErrors=[];completedProfilePage.on("pageerror",e=>completedProfileErrors.push(e.message));
 await completedProfilePage.addInitScript(()=>{
  const profile={id:"completed-user",display_name:"Returning Member",profile_completed_at:"2026-12-02T00:00:00.000Z",goal_type:"General wellbeing",goal_duration:"90 days",goal_purpose:"Stay active with family",goal_feeling:"energetic"};
- window.__completedProfile={profile,profileReads:0,authListener:null};
+ window.__completedProfile={profile,profileRefreshReads:0,authListener:null};
  window.supabase={createClient:()=>({
   auth:{
    getSession:async()=>({data:{session:null},error:null}),
@@ -251,8 +251,8 @@ await completedProfilePage.addInitScript(()=>{
   },
   from(table){
    const result={data:table==="profiles"?[window.__completedProfile.profile]:[],error:null};
-   const query={eq:()=>query,maybeSingle:async()=>({data:table==="profiles"?window.__completedProfile.profile:null,error:null}),then:(resolve,reject)=>Promise.resolve(result).then(resolve,reject)};
-   return {select:()=>{if(table==="profiles")window.__completedProfile.profileReads++;return query},upsert:async row=>{if(table==="profiles")window.__completedProfile.profile={...window.__completedProfile.profile,...row};return {error:null}},insert:async()=>({error:null})};
+   const query={eq:()=>query,maybeSingle:async()=>{if(table==="profiles")window.__completedProfile.profileRefreshReads++;return {data:table==="profiles"?window.__completedProfile.profile:null,error:null}},then:(resolve,reject)=>Promise.resolve(result).then(resolve,reject)};
+   return {select:()=>query,upsert:async row=>{if(table==="profiles")window.__completedProfile.profile={...window.__completedProfile.profile,...row};return {error:null}},insert:async()=>({error:null})};
   }
  })};
 });
@@ -261,7 +261,7 @@ await completedProfilePage.goto(localURL("app-v2.html"),{waitUntil:"domcontentlo
 await completedProfilePage.locator("#cloudEmail").fill("returning@example.com");
 await completedProfilePage.locator("#cloudPassword").fill("not-a-real-password");
 await completedProfilePage.locator("#cloudSignIn").click();
-await completedProfilePage.waitForFunction(()=>window.__completedProfile.profileReads>0&&document.querySelector("#cloudState")?.textContent==="BACKUP CURRENT");
+await completedProfilePage.waitForFunction(()=>window.__completedProfile.profileRefreshReads>0&&document.querySelector("#cloudState")?.textContent==="BACKUP CURRENT");
 assert(!(await completedProfilePage.locator("body").evaluate(el=>el.classList.contains("onboardingRequired"))),"A completed member was incorrectly forced through first-time onboarding because signup metadata still had the required flag");
 assert(await completedProfilePage.locator("#onboardingGate").evaluate(el=>getComputedStyle(el).display==="none"),"Completed member onboarding gate should remain hidden on sign-in");
 assert(completedProfileErrors.length===0,"Completed-profile sign-in browser errors: "+completedProfileErrors.join("; "));
