@@ -35,7 +35,16 @@ struct ContentView: View {
     @AppStorage("gativx.profile.startingWeightKilograms") private var profileStartingWeightKilograms = 0.0
     @AppStorage("gativx.profile.storageScope") private var profileStorageScope = "legacy"
     @State private var pedometer = CMPedometer()
-    private let motionActiveMinuteStore = MotionActiveMinuteStore()
+    private var motionDataAccountScope: String {
+        if let accountID = cloud.authenticatedUserID?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !accountID.isEmpty {
+            return accountID
+        }
+        return cloud.isSignedIn ? "unverified-account" : "guest"
+    }
+    private var motionActiveMinuteStore: MotionActiveMinuteStore {
+        MotionActiveMinuteStore(accountScope: motionDataAccountScope)
+    }
     @State private var livePedometer = CMPedometer()
     @State private var selectedActivity = "Walking"
     @State private var sessionSteps: Int?
@@ -196,6 +205,20 @@ struct ContentView: View {
             currentAccountID: cloud.authenticatedUserID,
             isSignedIn: cloud.isSignedIn || cloud.authenticatedUserID != nil
         )
+    }
+
+    /// Never leave a previous member's live sensor snapshot visible after an
+    /// authentication transition. Persisted history is read from the new scope.
+    private func resetLiveMotionSnapshotForAccountChange() {
+        liveMotionSteps = nil
+        liveMotionDistanceMeters = nil
+        liveMotionFloorsAscended = nil
+        liveMotionCurrentPaceSecondsPerMeter = nil
+        liveMotionCadenceStepsPerSecond = nil
+        liveMotionActiveMinutes = nil
+        lastMotionCloudSyncAt = nil
+        lastMotionCloudSteps = -1
+        motionStatus = "Daily iPhone step tracking is off. Enable Motion & Fitness for this account to show live steps."
     }
 
     private var canAccessCurrentRouteDraft: Bool {
@@ -2872,6 +2895,7 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(dashboardColorScheme)
         .onAppear {
+            _ = motionActiveMinuteStore.migrateLegacyDataToGuestIfNeeded()
             bindMemberProfileStorage(to: cloud.authenticatedUserID)
             if let accountID = cloud.authenticatedUserID {
                 refreshMemberProfileFromCloud(for: accountID)
@@ -2925,6 +2949,8 @@ struct ContentView: View {
             }
         }
         .onChange(of: cloud.authenticatedUserID) { _, accountID in
+            resetLiveMotionSnapshotForAccountChange()
+            _ = motionActiveMinuteStore.migrateLegacyDataToGuestIfNeeded()
             bindMemberProfileStorage(to: accountID)
             if let accountID { refreshMemberProfileFromCloud(for: accountID) }
             // A GPS draft belongs to the account that started it. Pause location
@@ -2953,6 +2979,8 @@ struct ContentView: View {
             saveGuruProfile(profile)
         }
         .onChange(of: cloud.isSignedIn) { _, signedIn in
+            resetLiveMotionSnapshotForAccountChange()
+            _ = motionActiveMinuteStore.migrateLegacyDataToGuestIfNeeded()
             localModeEntered = signedIn
             health.resumeIfPreviouslyConnected(
                 for: signedIn ? cloud.authenticatedUserID : nil,

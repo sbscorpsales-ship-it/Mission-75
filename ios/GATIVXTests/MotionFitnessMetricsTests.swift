@@ -41,6 +41,66 @@ final class MotionFitnessMetricsTests: XCTestCase {
         XCTAssertEqual(store.count(for: start), 2)
     }
 
+    func testDailyMotionDataIsIsolatedByAccount() {
+        let suite = "MotionAccountIsolationTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let accountA = MotionActiveMinuteStore(defaults: defaults, keyPrefix: "scoped-motion", accountScope: "account-A")
+        let accountB = MotionActiveMinuteStore(defaults: defaults, keyPrefix: "scoped-motion", accountScope: "account-B")
+        let today = Date(timeIntervalSince1970: 1_800_000_000)
+
+        accountA.saveDailySteps(4_321, at: today)
+        XCTAssertEqual(accountA.record(cadenceStepsPerSecond: 0.8, at: today), 1)
+
+        XCTAssertEqual(accountA.dailySteps(at: today), 4_321)
+        XCTAssertEqual(accountA.count(for: today), 1)
+        XCTAssertNil(accountB.dailySteps(at: today))
+        XCTAssertEqual(accountB.count(for: today), 0)
+        XCTAssertEqual(accountB.weeklyStepTotal(endingAt: today), 0)
+    }
+
+    func testLegacyMotionDataMigratesOnlyToGuestAndPreservesOriginalValues() {
+        let suite = "MotionGuestMigrationTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let legacy = MotionActiveMinuteStore(defaults: defaults, keyPrefix: "legacy-motion")
+        let guest = MotionActiveMinuteStore(defaults: defaults, keyPrefix: "legacy-motion", accountScope: "guest")
+        let accountA = MotionActiveMinuteStore(defaults: defaults, keyPrefix: "legacy-motion", accountScope: "account-A")
+        let today = Date(timeIntervalSince1970: 1_800_000_000)
+
+        legacy.saveDailySteps(3_210, at: today)
+        XCTAssertEqual(legacy.record(cadenceStepsPerSecond: 0.7, at: today), 1)
+
+        XCTAssertTrue(guest.migrateLegacyDataToGuestIfNeeded())
+        XCTAssertEqual(guest.dailySteps(at: today), 3_210)
+        XCTAssertEqual(guest.count(for: today), 1)
+        XCTAssertFalse(accountA.migrateLegacyDataToGuestIfNeeded())
+        XCTAssertNil(accountA.dailySteps(at: today))
+        XCTAssertEqual(accountA.count(for: today), 0)
+
+        // Migration is copy-only: the unscoped source remains recoverable.
+        XCTAssertEqual(legacy.dailySteps(at: today), 3_210)
+        XCTAssertEqual(legacy.count(for: today), 1)
+        XCTAssertTrue(guest.migrateLegacyDataToGuestIfNeeded())
+        XCTAssertEqual(guest.dailySteps(at: today), 3_210)
+    }
+
+    func testLegacyMotionMigrationDoesNotOverwriteExistingGuestValues() {
+        let suite = "MotionGuestMigrationConflictTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let legacy = MotionActiveMinuteStore(defaults: defaults, keyPrefix: "legacy-motion-conflict")
+        let guest = MotionActiveMinuteStore(defaults: defaults, keyPrefix: "legacy-motion-conflict", accountScope: "guest")
+        let today = Date(timeIntervalSince1970: 1_800_000_000)
+
+        legacy.saveDailySteps(1_000, at: today)
+        guest.saveDailySteps(2_000, at: today)
+
+        XCTAssertTrue(guest.migrateLegacyDataToGuestIfNeeded())
+        XCTAssertEqual(guest.dailySteps(at: today), 2_000)
+        XCTAssertEqual(legacy.dailySteps(at: today), 1_000)
+    }
+
     func testMissingDailyStepRecordRemainsUnavailableInsteadOfFabricatingZero() {
         let suite = "MotionMissingDailyStepTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!

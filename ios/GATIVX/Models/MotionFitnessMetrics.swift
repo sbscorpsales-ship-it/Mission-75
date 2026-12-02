@@ -34,10 +34,56 @@ enum MotionFitnessMetrics {
 struct MotionActiveMinuteStore {
     private let defaults: UserDefaults
     private let keyPrefix: String
+    private let accountScope: String
 
-    init(defaults: UserDefaults = .standard, keyPrefix: String = "gativx.motion.activeMinuteBuckets") {
+    /// The default "legacy" scope preserves the pre-account-scoping keys for
+    /// migration and compatibility tests. App code must pass a verified member
+    /// ID, "guest", or "unverified-account".
+    init(
+        defaults: UserDefaults = .standard,
+        keyPrefix: String = "gativx.motion.activeMinuteBuckets",
+        accountScope: String = "legacy"
+    ) {
         self.defaults = defaults
         self.keyPrefix = keyPrefix
+        let cleanedScope = accountScope.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.accountScope = cleanedScope.isEmpty ? "unverified-account" : cleanedScope
+    }
+
+    /// Copies old device-global daily totals into the local guest namespace only.
+    /// Original keys are deliberately retained; signed-in accounts never inherit
+    /// unowned historical sensor data automatically.
+    @discardableResult
+    func migrateLegacyDataToGuestIfNeeded() -> Bool {
+        guard accountScope == "guest" else { return false }
+        let migrationKey = "\(keyPrefix).migration.legacy-to-guest.v1"
+        guard !defaults.bool(forKey: migrationKey) else { return true }
+
+        let legacyPrefix = "\(keyPrefix)."
+        let legacyKeys = defaults.dictionaryRepresentation().keys.filter { key in
+            guard key.hasPrefix(legacyPrefix) else { return false }
+            let suffix = String(key.dropFirst(legacyPrefix.count))
+            if suffix.hasPrefix("steps.") {
+                return Self.isLegacyDayKey(String(suffix.dropFirst("steps.".count)))
+            }
+            return Self.isLegacyDayKey(suffix)
+        }.sorted()
+
+        for legacyKey in legacyKeys {
+            let suffix = String(legacyKey.dropFirst(legacyPrefix.count))
+            let guestKey = "\(keyPrefix).guest.\(suffix)"
+            guard let legacyValue = defaults.object(forKey: legacyKey) else { continue }
+            if defaults.object(forKey: guestKey) == nil {
+                defaults.set(legacyValue, forKey: guestKey)
+                guard let savedValue = defaults.object(forKey: guestKey),
+                      String(describing: savedValue) == String(describing: legacyValue) else {
+                    return false
+                }
+            }
+        }
+
+        defaults.set(true, forKey: migrationKey)
+        return defaults.bool(forKey: migrationKey)
     }
 
     @discardableResult
@@ -95,17 +141,25 @@ struct MotionActiveMinuteStore {
         return streak
     }
 
+    private var scopedKeyPrefix: String {
+        accountScope == "legacy" ? keyPrefix : "\(keyPrefix).\(accountScope)"
+    }
+
     private func dailyStepsKey(for date: Date) -> String {
         let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
-        return "\(keyPrefix).steps.\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
+        return "\(scopedKeyPrefix).steps.\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
     }
 
     private func storageKey(for date: Date) -> String {
         let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
-        return "\(keyPrefix).\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
+        return "\(scopedKeyPrefix).\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
+    }
+
+    private static func isLegacyDayKey(_ value: String) -> Bool {
+        let components = value.split(separator: "-", omittingEmptySubsequences: false)
+        return components.count == 3 && components.allSatisfy { Int($0) != nil }
     }
 }
-
 /// Stores explicitly logged water intake and its adjustable target by member and
 /// the iPhone's local calendar day. An absent value means "not logged", not zero consumption.
 struct DailyWaterIntakeStore {

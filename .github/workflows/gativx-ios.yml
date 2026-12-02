@@ -147,6 +147,18 @@ jobs:
           assert "struct DailyWaterIntakeStore" in motion_metrics and all(test in motion_tests for test in ("testDailyWaterIntakeStartsUnloggedAndAccumulatesByLocalDay", "testDailyWaterIntakeAllowsCorrectionsWithoutGoingNegative", "testDailyWaterIntakeRejectsInvalidPortionsAndUnreasonableTotals", "testDailyWaterIntakeAndTargetAreIsolatedByMember")), "Water intake must be locally persisted by member/day, validated, correctable and unit-tested"
           assert 'Label("Water intake"' in view and "dailyWaterIntakeStore.adjust(by: amount, on: Date())" in view and 'Toggle("Hydration check-in"' not in view, "Missions must log water volume rather than a boolean hydration checkbox"
           assert "Actual sleep duration is not measured in this free-sideload build." in view, "Sleep routine check-ins must not be represented as measured sleep duration"
+           assert (
+               "struct MotionActiveMinuteStore" in motion_metrics
+               and "accountScope" in motion_metrics
+               and "migrateLegacyDataToGuestIfNeeded" in motion_metrics
+               and "motionDataAccountScope" in view
+               and "resetLiveMotionSnapshotForAccountChange" in view
+               and all(test in motion_tests for test in (
+                   "testDailyMotionDataIsIsolatedByAccount",
+                   "testLegacyMotionDataMigratesOnlyToGuestAndPreservesOriginalValues",
+                   "testLegacyMotionMigrationDoesNotOverwriteExistingGuestValues",
+               ))
+           ), "Daily Core Motion totals must be isolated by account; legacy readings may migrate to guest only without deleting the source"
           assert "GATIVXGuruCoach.suggestedNextAction" in view and "GATIVXGuruCoach.purposeAnchor" in view, "Guru must generate purpose-aware next actions, not only store form answers"
           assert "moves you toward feeling" in guru_model and "testGuruConnectsGoalPurposeAndEmotionToPracticalNextAction" in guru_tests, "Guru next actions must connect goal, purpose and desired emotion"
           assert (
@@ -198,6 +210,7 @@ jobs:
           print("PASS: publishable Supabase configuration and both auth endpoints")
           print("PASS: authenticated Release dashboard gate; Debug-only local test entry; email/mobile registration")
           print("PASS: opt-in Motion permission and portrait-only native layout")
+          print("PASS: account-scoped Core Motion totals with guest-only legacy migration")
           print("PASS: Motion & Fitness and GPS usage descriptions; no HealthKit permission prompt")
           print("PASS: no unnecessary Contacts permission")
           PY
