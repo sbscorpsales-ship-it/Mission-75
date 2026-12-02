@@ -414,8 +414,9 @@ $('obNext').onclick=saveOnboardingStep;
 async function refreshMemberProfile(){
  const user=cloudUser;if(!user||!cloudClient)return;
  try{const {data,error}=await cloudClient.from('profiles').select('*').eq('id',user.id).maybeSingle();if(error)throw error;if(!cloudUser||cloudUser.id!==user.id)return;memberProfile=data||null;
-  const flagged=user.user_metadata?.gativx_onboarding_required===true;
-  if(flagged||!data||!data.profile_completed_at)showOnboarding(data||{});
+  // Signup metadata is a one-way marker; the profile row is the source of truth.
+  // A completed profile must not be forced through first-time onboarding again.
+  if(!data||!data.profile_completed_at)showOnboarding(data||{});
   else{document.body.classList.remove('onboardingRequired');$('onboardingGate').style.display='none'}
  }catch(error){cloudMsg('Your account is signed in, but we could not check your onboarding profile: '+(error?.message||'Please retry.'),'PROFILE CHECK ISSUE')}
 }
