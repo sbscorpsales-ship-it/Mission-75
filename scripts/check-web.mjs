@@ -33,6 +33,10 @@ for (const [label, ok] of [
   ["Web Hub hides workspace navigation until an authenticated session exists", app.includes('<body class="authLocked">') && app.includes("document.body.classList.toggle('authLocked',!signed)") && app.includes("ACCOUNT REQUIRED")],
   ["GPS walk controls and route history are present", ["gpsStart","gpsPause","gpsFinish","gpsHistory"].every(id => app.includes('id="'+id+'"'))],
   ["GURU purpose and next-action controls are present", ["guruPurpose","guruNextAction","reconnectGuru"].every(id => app.includes('id="'+id+'"'))],
+
+  ["New signups explicitly return to the currently published GATIVX app URL", app.includes("emailRedirectTo:window.location.origin+window.location.pathname") && app.includes("gativx_onboarding_required:true")],
+  ["New members are gated into a three-step profile intake before the dashboard", app.includes('id="onboardingGate"') && app.includes("refreshMemberProfile()") && app.includes("document.body.classList.add('onboardingRequired')")],
+  ["Onboarding saves member-owned health and goal fields to the RLS-protected profiles table", app.includes("from('profiles').upsert(payload,{onConflict:'id'})") && ["date_of_birth","height_cm","current_weight_kg","primary_wellness_goal","goal_purpose","goal_feeling","profile_completed_at"].every(field=>app.includes(field))],
   ["No privileged Supabase secret is embedded in the browser app", !/service_role|service-role|sb_secret_/.test(app)]
 ]) ok ? pass(label) : fail(label);
 
