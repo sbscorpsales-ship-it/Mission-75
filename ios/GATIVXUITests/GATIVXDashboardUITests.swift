@@ -33,25 +33,25 @@ final class GATIVXDashboardUITests: XCTestCase {
         let app = XCUIApplication()
         launchFreshGuestApp(app)
 
-        XCTAssertTrue(app.staticTexts["CREATE YOUR GATIVX ACCOUNT"].waitForExistence(timeout: 10),
-                      "First launch must show registration/sign-in before the member dashboard.")
+        XCTAssertTrue(app.staticTexts["WELCOME BACK TO GATIVX"].waitForExistence(timeout: 10),
+                      "Returning members must see existing-account sign-in first; registration must never be the default.")
         XCTAssertTrue(app.images["gativx-welcome-logo"].exists,
                       "First launch must display the original GATIVX logo.")
         XCTAssertTrue(app.staticTexts["A PARAM IT SOLUTIONS INITIATIVE"].exists,
                       "First launch must carry Param IT Solutions branding.")
         XCTAssertTrue(app.textFields["gativx-email-field"].exists)
-        XCTAssertTrue(app.textFields["gativx-mobile-field"].exists)
         XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists)
         let authModeToggle = app.buttons["gativx-auth-mode-toggle"]
         XCTAssertTrue(authModeToggle.exists)
-        authModeToggle.tap()
-        XCTAssertTrue(app.staticTexts["WELCOME BACK TO GATIVX"].waitForExistence(timeout: 5),
-                      "Existing members must have a real sign-in form.")
         let forgotPassword = app.buttons["gativx-forgot-password"]
         XCTAssertTrue(forgotPassword.waitForExistence(timeout: 5),
-                      "Existing members must be able to start password recovery.")
+                      "Existing members must be able to start password recovery without creating another account.")
         authModeToggle.tap()
-        XCTAssertTrue(app.staticTexts["CREATE YOUR GATIVX ACCOUNT"].exists)
+        XCTAssertTrue(app.staticTexts["CREATE YOUR GATIVX ACCOUNT"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["gativx-mobile-field"].exists,
+                      "The mobile field belongs only to the optional new-account flow.")
+        authModeToggle.tap()
+        XCTAssertTrue(app.staticTexts["WELCOME BACK TO GATIVX"].exists)
         XCTAssertFalse(app.buttons["gativx-connect-apple-health"].exists,
                        "Free sideload build must not expose an Apple Health control without its entitlement.")
         XCTAssertTrue(app.buttons["gativx-enable-motion-tracking"].exists,
@@ -64,6 +64,10 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(dashboard.waitForExistence(timeout: 10), "The Home dashboard should appear after an explicit entry choice.")
         let appWindow = app.windows.firstMatch
         XCTAssertTrue(appWindow.waitForExistence(timeout: 5), "The app window must be measurable for device-bound layout checks.")
+        XCTAssertGreaterThanOrEqual(dashboard.frame.height, appWindow.frame.height * 0.80,
+                                    "The dashboard must occupy the full usable iPhone window, not a vertically letterboxed half-screen.")
+        XCTAssertGreaterThanOrEqual(dashboard.frame.minY, appWindow.frame.minY - 1,
+                                    "The dashboard must begin within the app window.")
         let dashboardHeader = app.descendants(matching: .any)["gativx-dashboard-header"].firstMatch
         XCTAssertTrue(dashboardHeader.exists, "The dashboard header must expose a measurable layout container.")
         XCTAssertGreaterThan(dashboardHeader.frame.width, appWindow.frame.width * 0.9,
