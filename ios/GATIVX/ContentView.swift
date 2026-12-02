@@ -928,7 +928,7 @@ struct ContentView: View {
                 Image(systemName: "figure.walk").font(.title2).foregroundStyle(neon)
                 Text(displayedDailySteps?.formatted() ?? "—").font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit().minimumScaleFactor(0.7).lineLimit(1)
                 Text("OF \(max(dailyStepGoal, 1).formatted()) STEPS").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
-                Text(displayedDailySteps.map { "\(Int(GATIVXRingProgress.fraction(value: $0, goal: dailyStepGoal) * 100))% complete" } ?? (motionMonitoringEnabled ? "Waiting for iPhone pedometer" : "Enable Motion & Fitness in Profile")).font(.caption).foregroundStyle(.secondary)
+                Text(displayedDailySteps.map { String(format: "%.1f%% complete", GATIVXRingProgress.fraction(value: $0, goal: dailyStepGoal) * 100) } ?? (motionMonitoringEnabled ? "Waiting for iPhone pedometer" : "Enable Motion & Fitness in Profile")).font(.caption).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
