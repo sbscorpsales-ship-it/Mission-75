@@ -868,6 +868,7 @@ struct ContentView: View {
     private var guruDailyPlan: GATIVXGuruDailyPlan {
         GATIVXGuruGuidance.dailyPlan(
             goal: guruProfile.goal,
+            currentConcern: guruProfile.currentConcern,
             dietPreference: guruProfile.dietPreference,
             fitnessLevel: guruProfile.fitnessLevel,
             weightKilograms: profileWeightKilograms > 0 ? profileWeightKilograms : nil,
@@ -1964,6 +1965,12 @@ struct ContentView: View {
                     Text("THE EMOTION BEHIND IT").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("How will achieving it make you feel?", text: $guruProfile.emotion, axis: .vertical)
                         .lineLimit(2...3).textFieldStyle(.roundedBorder)
+                    Text("CURRENT PAIN OR RECOVERY NEED (OPTIONAL)").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                    TextField("e.g. ankle pain after a sprain; knee stiffness; lower-back discomfort", text: $guruProfile.currentConcern, axis: .vertical)
+                        .lineLimit(2...4).textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("gativx-guru-current-concern")
+                    Text("Describe the problem in your own words. Guru checks warning signs and matches guidance to the specific issue; it does not diagnose injuries.")
+                        .font(.caption2).foregroundStyle(.secondary)
                     Picker("Food preference", selection: $guruProfile.dietPreference) {
                         Text("Not set").tag("Not set")
                         Text("Vegetarian").tag("Vegetarian")
@@ -2079,6 +2086,10 @@ struct ContentView: View {
                     planRow("HYDRATION", text: guruDailyPlan.hydration)
                     planRow("MOVEMENT", text: guruDailyPlan.movement)
                     planRow("RECOVERY", text: guruDailyPlan.recovery)
+                    if let safetyNote = guruDailyPlan.safetyNote {
+                        Text(safetyNote).font(.caption.weight(.semibold)).foregroundStyle(.orange)
+                            .accessibilityIdentifier("gativx-guru-safety-note")
+                    }
                     Link(destination: URL(string: guruDailyPlan.recommendedResource.url)!) {
                         Label("Guru recommends: " + guruDailyPlan.recommendedResource.title,
                               systemImage: "play.rectangle.fill")
