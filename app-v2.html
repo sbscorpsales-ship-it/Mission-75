@@ -143,8 +143,9 @@ body.authLocked .panel,body.authLocked .bottom,body.authLocked [data-panel]{disp
   <label class="wide" id="cloudNameWrap" style="display:none">Name (for new account)<input id="cloudName" type="text" autocomplete="name" placeholder="Your name"><span>Mobile number (+91 or country code)</span><input id="cloudMobile" type="tel" autocomplete="tel" placeholder="+91 98765 43210"></label>
  </div>
  <div class="gpsbuttons" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-  <button class="primarybtn" id="cloudSignIn" type="button">Sign in</button>
+  <button class="primarybtn" id="cloudSignIn" type="button">Sign in to existing account</button>
   <button class="secondary" id="cloudSignUp" type="button">Create account</button>
+  <button class="secondary wide" id="cloudReset" type="button">Forgot password? Send reset email</button>
   <button class="secondary" id="cloudSyncNow" type="button" style="display:none">Sync now</button>
   <button class="secondary" id="cloudSignOut" type="button" style="display:none">Sign out</button>
  </div>
@@ -426,18 +427,37 @@ async function cloudSync(){
  finally{cloudBusy=false;if(cloudSyncQueued){cloudSyncQueued=false;queueMicrotask(()=>cloudSync())}}
 }
 async function cloudAuth(mode){
- if(!cloudClient){cloudMsg('Cloud service is still loading. Please try again shortly.','CONNECTING');return}
+ if(!cloudClient){cloudMsg('Cloud service is still loading. Your device records remain available. Try again shortly.','CONNECTING');return}
  const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value,name=$('cloudName').value.trim(),mobileRaw=$('cloudMobile').value.trim(),mobileDigits=mobileRaw.replace(/\D/g,''),mobile=mobileRaw.startsWith('+')?'+'+mobileDigits:(mobileDigits.length===10?'+91'+mobileDigits:'+'+mobileDigits);
- if(!email||!password){cloudMsg('Enter your email and password first.','DETAILS NEEDED');return}
- if(password.length<6){cloudMsg('Use a password with at least 6 characters.','DETAILS NEEDED');return}
+ if(!email||!password){cloudMsg('Enter your existing account email and password. Your local records are unchanged.','DETAILS NEEDED');return}
+ if(password.length<6){cloudMsg('Check your password, or use Forgot password to recover your existing account.','DETAILS NEEDED');return}
  if(mode==='signup'&&!name){cloudMsg('Enter your name before creating the account.','DETAILS NEEDED');return}
  if(mode==='signup'&&(mobileDigits.length<10||mobileDigits.length>15)){cloudMsg('Enter a valid mobile number with country code, or a 10-digit Indian mobile number.','DETAILS NEEDED');return}
- cloudMsg(mode==='signup'?'Creating your account…':'Signing in…','AUTHENTICATING');
- const result=mode==='signup'?await cloudClient.auth.signUp({email,password,options:{data:{display_name:name,mobile_number:mobile}}}):await cloudClient.auth.signInWithPassword({email,password});
- if(result.error){cloudMsg(result.error.message,'SIGN-IN ISSUE');return}
- if(mode==='signup'&&!result.data.session){cloudMsg('Account created. Confirm your email, then sign in here.','CONFIRM EMAIL');return}
- activateCloudUser(result.data.user);applyPendingShortcutToActiveAccount();cloudUi();await cloudSync();
+ cloudMsg(mode==='signup'?'Creating your account…':'Signing in to your existing account…','AUTHENTICATING');
+ try{
+  const authPromise=mode==='signup'?cloudClient.auth.signUp({email,password,options:{data:{display_name:name,mobile_number:mobile}}}):cloudClient.auth.signInWithPassword({email,password});
+  const result=await Promise.race([authPromise,new Promise((_,reject)=>setTimeout(()=>reject(new Error('The authentication request is taking longer than expected. Check your connection and retry; your device records are unchanged.')),20000))]);
+  if(result.error){cloudMsg(result.error.message,'SIGN-IN ISSUE');return}
+  if(mode==='signup'&&!result.data.session){cloudMsg('Account request accepted. Confirm the email, then return and sign in. No existing account or local records were changed.','CONFIRM EMAIL');return}
+  activateCloudUser(result.data.user);applyPendingShortcutToActiveAccount();cloudUi();
+  cloudMsg('Signed in. Your local records are preserved; checking cloud backup…','CONNECTED');
+  await cloudSync();
+ }catch(error){cloudMsg((error&&error.message)||'Authentication failed. Your device records remain available.','SIGN-IN ISSUE')}
 }
+$('cloudReset').onclick=async()=>{
+ const email=$('cloudEmail').value.trim();
+ if(!cloudClient){cloudMsg('Cloud service is still loading. Try again shortly.','CONNECTING');return}
+ if(!email){cloudMsg('Enter the email address used for your existing GATIVX account first.','EMAIL REQUIRED');$('cloudEmail').focus();return}
+ cloudMsg('Requesting secure password reset…','RESET REQUEST');
+ try{
+  const result=await Promise.race([
+   cloudClient.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname}),
+   new Promise((_,reject)=>setTimeout(()=>reject(new Error('Password-reset request timed out. Check your connection and retry.')),20000))
+  ]);
+  if(result.error)throw result.error;
+  cloudMsg('Password-reset email requested. Open the link in your email, then return here and sign in with the same account. Your local journal and walks are unchanged.','RESET EMAIL REQUESTED');
+ }catch(error){cloudMsg('Password reset failed: '+(error&&error.message?error.message:'Please retry.'),'RESET ISSUE')}
+};
 $('cloudSignIn').onclick=()=>cloudAuth('signin');
 $('cloudSignUp').onclick=()=>{if(!signupReady){signupReady=true;$('cloudNameWrap').style.display='block';$('cloudSignUp').textContent='Confirm account creation';cloudMsg('Enter your name and mobile number, then confirm account creation.','CREATE ACCOUNT');return}cloudAuth('signup')};
 $('cloudSyncNow').onclick=()=>cloudSync();
