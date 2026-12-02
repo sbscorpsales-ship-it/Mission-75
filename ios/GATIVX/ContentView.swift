@@ -2273,7 +2273,7 @@ struct ContentView: View {
                     Label("Cloud account connected", systemImage: "checkmark.icloud")
                     Button("Sign out", role: .destructive) { cloud.signOut() }
                 }
-                Text("Your GATIVX account is required to access your dashboard and synchronise your records.")
+                Text("Your activities and profile stay saved on this iPhone. Sign in to back them up and sync them with your existing GATIVX account. If sync is pending, your local records remain available.")
                     .font(.caption).foregroundStyle(.secondary)
                 Text(cloud.status).font(.caption).foregroundStyle(.secondary)
                 if !cloud.isHealthOutboxReadable {
