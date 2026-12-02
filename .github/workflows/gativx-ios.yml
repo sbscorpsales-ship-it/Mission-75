@@ -118,7 +118,7 @@ jobs:
           assert 'Image("GATIVXLogo")' in view and 'accessibilityIdentifier("gativx-welcome-logo")' in view, "First launch must display the original GATIVX logo"
           logo_asset = Path("ios/GATIVX/Assets.xcassets/GATIVXLogo.imageset/Contents.json")
           assert logo_asset.is_file() and Path("ios/GATIVX/Assets.xcassets/GATIVXLogo.imageset/gativx-logo.jpg").is_file(), "Original GATIVX logo asset must be included in the iOS app"
-          assert "A PARAM IT SOLUTIONS INITIATIVE" in view and "gativx-welcome-logo" in ui_tests, "First launch must show Param IT Solutions branding and test it"
+          assert 'Text("A PARAM IT SOLUTIONS PRODUCT · BELGAUM")' in view and 'app.staticTexts["A PARAM IT SOLUTIONS PRODUCT · BELGAUM"]' in ui_tests, "First launch must show and test the exact Param IT Solutions product lockup"
           assert "GATIVX_UI_TEST_INVALID_CREDENTIALS" in view and "simulateInvalidCredentialsForUITest" in cloud, "Failed sign-in UI test must use a deterministic local auth response"
           assert "authenticatedUserEmail" in cloud and "gativx-dashboard-member-identity" in view and "gativx-member-login-id" in view, "Authenticated login ID must be visible in the dashboard and Profile"
           assert 'accessibilityIdentifier("gativx-home-dashboard")' in view, "Dashboard needs a stable test identifier"
