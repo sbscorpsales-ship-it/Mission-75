@@ -11,6 +11,52 @@ struct GATIVXGuruProfile: Codable, Equatable {
     var activeJourneyDurationDays: Int = 0
     var journeyStartedAt: Double = 0
     var journeyGoal: String = ""
+    var dietPreference: String = "Not set"
+    var fitnessLevel: String = "Beginner"
+
+    init(
+        goal: String = "",
+        purpose: String = "",
+        emotion: String = "",
+        nextAction: String = "",
+        journeyDurationDays: Int = 90,
+        activeJourneyDurationDays: Int = 0,
+        journeyStartedAt: Double = 0,
+        journeyGoal: String = "",
+        dietPreference: String = "Not set",
+        fitnessLevel: String = "Beginner"
+    ) {
+        self.goal = goal
+        self.purpose = purpose
+        self.emotion = emotion
+        self.nextAction = nextAction
+        self.journeyDurationDays = journeyDurationDays
+        self.activeJourneyDurationDays = activeJourneyDurationDays
+        self.journeyStartedAt = journeyStartedAt
+        self.journeyGoal = journeyGoal
+        self.dietPreference = dietPreference
+        self.fitnessLevel = fitnessLevel
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case goal, purpose, emotion, nextAction, journeyDurationDays
+        case activeJourneyDurationDays, journeyStartedAt, journeyGoal
+        case dietPreference, fitnessLevel
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        goal = try values.decodeIfPresent(String.self, forKey: .goal) ?? ""
+        purpose = try values.decodeIfPresent(String.self, forKey: .purpose) ?? ""
+        emotion = try values.decodeIfPresent(String.self, forKey: .emotion) ?? ""
+        nextAction = try values.decodeIfPresent(String.self, forKey: .nextAction) ?? ""
+        journeyDurationDays = try values.decodeIfPresent(Int.self, forKey: .journeyDurationDays) ?? 90
+        activeJourneyDurationDays = try values.decodeIfPresent(Int.self, forKey: .activeJourneyDurationDays) ?? 0
+        journeyStartedAt = try values.decodeIfPresent(Double.self, forKey: .journeyStartedAt) ?? 0
+        journeyGoal = try values.decodeIfPresent(String.self, forKey: .journeyGoal) ?? ""
+        dietPreference = try values.decodeIfPresent(String.self, forKey: .dietPreference) ?? "Not set"
+        fitnessLevel = try values.decodeIfPresent(String.self, forKey: .fitnessLevel) ?? "Beginner"
+    }
 
     var isEmpty: Bool {
         goal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
@@ -20,7 +66,9 @@ struct GATIVXGuruProfile: Codable, Equatable {
         journeyDurationDays == 90 &&
         activeJourneyDurationDays == 0 &&
         journeyStartedAt == 0 &&
-        journeyGoal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        journeyGoal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        dietPreference == "Not set" &&
+        fitnessLevel == "Beginner"
     }
 }
 
