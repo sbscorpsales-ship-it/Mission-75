@@ -1308,12 +1308,26 @@ struct ContentView: View {
             Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(tint)
                 .frame(width: 38, height: 38).background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(value).font(.system(size: 19, weight: .bold, design: .rounded)).monospacedDigit()
-                    Text(unit).font(.caption2).foregroundStyle(.secondary)
+                    Text(value)
+                        .font(.system(size: 19, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.62)
+                        .layoutPriority(1)
+                    Text(unit)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
             }
+            .frame(minWidth: 0, alignment: .leading)
             Spacer(minLength: 0)
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
