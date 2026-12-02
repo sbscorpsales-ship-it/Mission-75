@@ -129,6 +129,9 @@ body.authLocked .panel,body.authLocked .bottom,body.authLocked [data-panel]{disp
 #cloudEmail,.memberEmail,.emailValue{min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;word-break:normal;hyphens:none}
 .brandingFooter{margin:22px 0 10px;text-align:center;color:var(--muted);font-size:9px;letter-spacing:.25px}.brandingFooter strong{color:var(--muted);font-weight:700}
 @media(max-width:390px){.intro{padding-bottom:30px}.mission{margin-top:12px}.metric{padding:13px}.metric .label{font-size:8px;letter-spacing:.8px}.metric strong{font-size:29px}}
+
+/* First-time member onboarding gate — preserves the approved dashboard once completed. */
+.onboardingGate{max-width:720px;margin:18px auto;padding:22px;border:1px solid var(--line);border-radius:24px;background:var(--card);box-shadow:0 18px 50px #0003}.onboardingGate h1{margin:8px 0 6px;font-size:clamp(26px,6vw,38px);line-height:1.08}.onboardingGate .stepLabel{color:var(--lime);font-size:11px;font-weight:900;letter-spacing:2px}.onboardingGate .progressTrack{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:16px 0 20px}.onboardingGate .progressTrack span{display:block;height:100%;background:var(--lime);transition:width .2s}.onboardingGate .onboardStep[hidden]{display:none!important}.onboardingGate label{display:block;margin:12px 0;color:var(--muted);font-size:13px;font-weight:750}.onboardingGate input,.onboardingGate select,.onboardingGate textarea{display:block;width:100%;margin-top:7px;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--surface,var(--bg));color:var(--text);font:inherit}.onboardingGate .onboardActions{display:flex;gap:10px;margin-top:20px}.onboardingGate .onboardActions button{flex:1;min-height:48px}.onboardingGate .onboardHint{color:var(--muted);font-size:12px;line-height:1.5}.onboardingRequired .app>*:not(#onboardingGate){display:none!important}
 </style></head><body class="authLocked">
 <div class="app"><header class="top"><div class="brand"><img src="./gativx-master.png" alt="GATIVX"><span>GATI<em>V</em>X</span></div><div class="topActions"><button class="themeToggle" id="themeToggle" type="button" aria-label="Switch appearance" title="Switch Day/Night mode">☼</button><button class="avatar" id="profile">G</button></div></header>
 <section class="intro"><div class="eyebrow" id="dateLine"></div><h1>Every move counts.</h1><p>Your day. Your pace. Your progress.</p></section>
@@ -151,6 +154,33 @@ body.authLocked .panel,body.authLocked .bottom,body.authLocked [data-panel]{disp
  </div>
  <p class="notice">Your GATIVX v2 journal and saved walks sync only after you sign in. Existing legacy records are not imported, changed or deleted.</p>
 </article>
+
+<section id="onboardingGate" class="onboardingGate" style="display:none" aria-live="polite">
+ <div class="stepLabel" id="onboardStepLabel">YOUR GATIVX STARTING PROFILE · STEP 1 OF 3</div>
+ <h1 id="onboardTitle">Let's understand you.</h1><p class="onboardHint" id="onboardIntro">Your answers create your personal starting point. You can update them later in Profile.</p>
+ <div class="progressTrack"><span id="onboardProgress" style="width:33%"></span></div>
+ <div class="onboardStep" data-onboard-step="1">
+  <label>Full name<input id="obName" autocomplete="name" maxlength="100" required></label>
+  <label>Date of birth<input id="obDob" type="date" autocomplete="bday" min="1900-01-01" required></label>
+  <label>Gender<select id="obGender" required><option value="">Select</option><option value="female">Female</option><option value="male">Male</option><option value="non_binary">Non-binary</option><option value="self_described">Self-described</option><option value="prefer_not_to_say">Prefer not to say</option></select></label>
+  <label>Height (cm)<input id="obHeight" type="number" min="80" max="250" step="0.1" inputmode="decimal" required></label>
+  <label>Current weight (kg)<input id="obWeight" type="number" min="25" max="400" step="0.1" inputmode="decimal" required></label>
+ </div>
+ <div class="onboardStep" data-onboard-step="2" hidden>
+  <label>What matters most to you right now?<select id="obGoal" required><option value="">Choose your primary goal</option><option value="weight_management">Weight management</option><option value="build_strength">Build strength / muscle</option><option value="improve_fitness">Improve fitness and stamina</option><option value="heart_health">Support heart health</option><option value="mobility">Improve mobility and flexibility</option><option value="better_sleep">Improve sleep and recovery</option><option value="general_wellness">General wellbeing</option><option value="other">Another personal goal</option></select></label>
+  <label>Describe the outcome you want<textarea id="obGoalText" rows="2" maxlength="500" placeholder="What would success look like for you?"></textarea></label>
+  <label>Target weight (kg), if relevant<input id="obTargetWeight" type="number" min="25" max="300" step="0.1" inputmode="decimal"></label>
+  <label>Your time horizon<select id="obDuration" required><option value="">Choose a journey</option><option value="30 days">30 days</option><option value="90 days">90 days</option><option value="180 days">180 days</option><option value="365 days">365 days</option></select></label>
+  <label>Current activity level<select id="obActivity" required><option value="">Select activity level</option><option value="sedentary">Mostly sitting / little exercise</option><option value="light">Light activity</option><option value="moderate">Moderately active</option><option value="active">Very active</option><option value="very_active">Extremely active</option></select></label>
+ </div>
+ <div class="onboardStep" data-onboard-step="3" hidden>
+  <label>Why does this goal matter to you?<textarea id="obPurpose" rows="3" maxlength="1000" placeholder="Use your own words. This helps GATIVX Guru understand your WHY."></textarea></label>
+  <label>How do you hope to feel when you achieve it?<textarea id="obFeeling" rows="2" maxlength="500" placeholder="For example: confident, energetic, independent…"></textarea></label>
+  <p class="onboardHint">Your purpose and feelings are private profile information. Health integrations and device permissions are requested separately, with your consent.</p>
+ </div>
+ <p class="onboardHint" id="onboardStatus" role="status"></p>
+ <div class="onboardActions"><button type="button" class="secondary" id="obBack" style="display:none">Back</button><button type="button" class="primarybtn" id="obNext">Continue</button></div>
+</section>
 <section class="panel active" id="home">
 <div class="summaryHero"><div class="ring" id="activityRing"><div class="ringInner"><b id="missionRingValue">—</b><small>MISSION</small></div></div><div class="summaryMove"><div class="label">TODAY'S ACTIVITY</div><strong>Every move counts.</strong><p id="todayDate"></p><div class="source" id="source">AWAITING HEALTH DATA</div></div></div>
 <div class="healthRings" aria-label="Daily health progress">
@@ -334,6 +364,61 @@ function cloudUi(){
  $('cloudFields').style.display=signed?'none':'grid';
  cloudMsg(signed?'Signed in. New records are saved on this device and backed up to your account when sync completes.':'DEVICE ONLY · Not signed in. Your GATIVX journal and saved walks remain on this device until you sign in.',signed?'CONNECTED':'DEVICE ONLY');
 }
+
+// Authenticated first-time onboarding is account-scoped and saved to public.profiles.
+let memberProfile=null,onboardingStep=1,onboardingSaving=false;
+const onboardingFields={name:'obName',dob:'obDob',gender:'obGender',height:'obHeight',weight:'obWeight',goal:'obGoal',goalText:'obGoalText',targetWeight:'obTargetWeight',duration:'obDuration',activity:'obActivity',purpose:'obPurpose',feeling:'obFeeling'};
+function onboardingValue(id){return $(id)?.value?.trim()||''}
+function setOnboardingField(id,value){const el=$(id);if(el&&value!=null)el.value=String(value)}
+function showOnboarding(profile={}){
+ memberProfile=profile||{};onboardingStep=1;
+ setOnboardingField('obName',profile.display_name||cloudUser?.user_metadata?.display_name||'');
+ setOnboardingField('obDob',profile.date_of_birth||'');setOnboardingField('obGender',profile.gender||'');
+ setOnboardingField('obHeight',profile.height_cm??'');setOnboardingField('obWeight',profile.current_weight_kg??'');
+ setOnboardingField('obGoal',profile.primary_wellness_goal||'');setOnboardingField('obGoalText',profile.goal_text||'');
+ setOnboardingField('obTargetWeight',profile.target_weight_kg??'');setOnboardingField('obDuration',profile.goal_duration||'');
+ setOnboardingField('obActivity',profile.activity_level||'');setOnboardingField('obPurpose',profile.goal_purpose||'');setOnboardingField('obFeeling',profile.goal_feeling||'');
+ document.body.classList.add('onboardingRequired');$('onboardingGate').style.display='block';renderOnboardingStep();
+}
+function renderOnboardingStep(){
+ document.querySelectorAll('[data-onboard-step]').forEach(el=>el.hidden=Number(el.dataset.onboardStep)!==onboardingStep);
+ $('onboardStepLabel').textContent='YOUR GATIVX STARTING PROFILE · STEP '+onboardingStep+' OF 3';
+ $('onboardTitle').textContent=['','Let’s understand you.','What would you like to achieve?','Your reason matters.'][onboardingStep];
+ $('onboardIntro').textContent=['','A few basics help us establish your starting point.','Choose a goal that matters to you. There is no one-size-fits-all mission.','Tell GATIVX Guru why this change matters and how you hope to feel.'][onboardingStep];
+ $('onboardProgress').style.width=(onboardingStep*100/3)+'%';$('obBack').style.display=onboardingStep>1?'block':'none';$('obNext').textContent=onboardingStep===3?'Save my profile':'Continue';$('onboardStatus').textContent='';
+}
+function onboardingPayload(finalize=false){
+ const number=(id)=>{const v=onboardingValue(id);return v===''?null:Number(v)};
+ const payload={id:cloudUser.id,display_name:onboardingValue('obName'),mobile_number:cloudUser.user_metadata?.mobile_number||null,date_of_birth:onboardingValue('obDob'),gender:onboardingValue('obGender'),height_cm:number('obHeight'),current_weight_kg:number('obWeight'),primary_wellness_goal:onboardingValue('obGoal'),goal_type:onboardingValue('obGoal'),goal_text:onboardingValue('obGoalText')||null,target_weight_kg:number('obTargetWeight')??memberProfile?.target_weight_kg??75,goal_duration:onboardingValue('obDuration'),activity_level:onboardingValue('obActivity'),goal_purpose:onboardingValue('obPurpose')||null,goal_feeling:onboardingValue('obFeeling')||null,goal_updated_at:new Date().toISOString()};
+ if(finalize){payload.profile_completed_at=new Date().toISOString();payload.goal_started_at=memberProfile?.goal_started_at||new Date().toISOString()}
+ return payload;
+}
+async function saveOnboardingStep(){
+ if(!cloudUser||onboardingSaving)return;
+ if(onboardingStep===1){for(const [id,label] of [['obName','name'],['obDob','date of birth'],['obGender','gender'],['obHeight','height'],['obWeight','current weight']])if(!onboardingValue(id)){ $('onboardStatus').textContent='Please enter your '+label+' to continue.';$(id).focus();return}}
+ if(onboardingStep===2){for(const [id,label] of [['obGoal','primary goal'],['obDuration','time horizon'],['obActivity','activity level']])if(!onboardingValue(id)){ $('onboardStatus').textContent='Please select your '+label+'.';$(id).focus();return}}
+ const numericChecks=[['obHeight',80,250,'Height'],['obWeight',25,400,'Current weight'],['obTargetWeight',25,300,'Target weight']];
+ for(const [id,min,max,label] of numericChecks){const raw=onboardingValue(id);if(raw!==''&&(!Number.isFinite(Number(raw))||Number(raw)<min||Number(raw)>max)){ $('onboardStatus').textContent=label+' must be between '+min+' and '+max+'.';$(id).focus();return}}
+ onboardingSaving=true;$('obNext').disabled=true;$('onboardStatus').textContent='Saving securely to your GATIVX account…';
+ try{
+  const payload=onboardingPayload(onboardingStep===3);
+  const {data,error}=await cloudClient.from('profiles').upsert(payload,{onConflict:'id'}).select('*').single();
+  if(error)throw error;memberProfile=data;
+  if(onboardingStep<3){onboardingStep++;renderOnboardingStep()}else{document.body.classList.remove('onboardingRequired');$('onboardingGate').style.display='none';cloudMsg('Your personal starting profile is saved. Welcome to GATIVX.','PROFILE COMPLETE');render();if(cloudUser)cloudSync()}
+ }catch(error){$('onboardStatus').textContent='We could not save your profile: '+(error?.message||'Please retry. Your answers remain on this screen.')}
+ finally{onboardingSaving=false;$('obNext').disabled=false}
+}
+$('obBack').onclick=()=>{if(onboardingStep>1){onboardingStep--;renderOnboardingStep()}};
+$('obNext').onclick=saveOnboardingStep;
+async function refreshMemberProfile(){
+ const user=cloudUser;if(!user||!cloudClient)return;
+ try{const {data,error}=await cloudClient.from('profiles').select('*').eq('id',user.id).maybeSingle();if(error)throw error;if(!cloudUser||cloudUser.id!==user.id)return;memberProfile=data||null;
+  const flagged=user.user_metadata?.gativx_onboarding_required===true;
+  if(flagged||!data||!data.profile_completed_at)showOnboarding(data||{});
+  else{document.body.classList.remove('onboardingRequired');$('onboardingGate').style.display='none'}
+ }catch(error){cloudMsg('Your account is signed in, but we could not check your onboarding profile: '+(error?.message||'Please retry.'),'PROFILE CHECK ISSUE')}
+}
+
 function validDay(day){return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day)&&!Number.isNaN(Date.parse(day+'T00:00:00'))}
 function cloudDailyRow(day,x,userId){
  const bounded=(v,min,max)=>v==null?null:(Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):null);
@@ -435,7 +520,7 @@ async function cloudAuth(mode){
  if(mode==='signup'&&(mobileDigits.length<10||mobileDigits.length>15)){cloudMsg('Enter a valid mobile number with country code, or a 10-digit Indian mobile number.','DETAILS NEEDED');return}
  cloudMsg(mode==='signup'?'Creating your account…':'Signing in to your existing account…','AUTHENTICATING');
  try{
-  const authPromise=mode==='signup'?cloudClient.auth.signUp({email,password,options:{data:{display_name:name,mobile_number:mobile}}}):cloudClient.auth.signInWithPassword({email,password});
+  const authPromise=mode==='signup'?cloudClient.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin+window.location.pathname,data:{display_name:name,mobile_number:mobile,gativx_onboarding_required:true}}}):cloudClient.auth.signInWithPassword({email,password});
   const result=await Promise.race([authPromise,new Promise((_,reject)=>setTimeout(()=>reject(new Error('The authentication request is taking longer than expected. Check your connection and retry; your device records are unchanged.')),20000))]);
   if(result.error){cloudMsg(result.error.message,'SIGN-IN ISSUE');return}
   if(mode==='signup'&&!result.data.session){cloudMsg('Account request accepted. Confirm the email, then return and sign in. No existing account or local records were changed.','CONFIRM EMAIL');return}
@@ -465,8 +550,8 @@ $('cloudSignOut').onclick=async()=>{const r=await cloudClient.auth.signOut();if(
 function initCloud(){
  if(!cloudClient&&window.supabase&&window.supabase.createClient)cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
  if(!cloudClient)return;
- cloudClient.auth.getSession().then(r=>{if(r.error)throw r.error;activateCloudUser(r.data.session&&r.data.session.user||null);cloudUi();applyPendingShortcutToActiveAccount();if(cloudUser)cloudSync()}).catch(e=>cloudMsg(e.message||'Could not restore your account session.','SESSION ISSUE'));
- cloudClient.auth.onAuthStateChange((event,session)=>{activateCloudUser(session&&session.user||null);cloudUi();if(cloudUser&&event==='SIGNED_IN'){applyPendingShortcutToActiveAccount();setTimeout(cloudSync,0)}});
+ cloudClient.auth.getSession().then(r=>{if(r.error)throw r.error;activateCloudUser(r.data.session&&r.data.session.user||null);cloudUi();applyPendingShortcutToActiveAccount();if(cloudUser){refreshMemberProfile();cloudSync()}}).catch(e=>cloudMsg(e.message||'Could not restore your account session.','SESSION ISSUE'));
+ cloudClient.auth.onAuthStateChange((event,session)=>{activateCloudUser(session&&session.user||null);cloudUi();if(cloudUser&&event==='SIGNED_IN'){applyPendingShortcutToActiveAccount();refreshMemberProfile();setTimeout(cloudSync,0)}});
 }
 initCloud();
 async function refreshPedometerFromCloud(){if(!cloudClient||!cloudUser)return;const userId=cloudUser.id,day=date();try{const [motion,daily]=await Promise.all([cloudClient.from('motion_daily_steps').select('log_date,steps,distance_m,measured_at').eq('user_id',userId),cloudClient.from('daily_logs').select('log_date,steps,steps_source,steps_updated_at,active_energy_kcal,active_energy_source,active_energy_updated_at,walking_km,water_ml,protein_g,weight_kg').eq('user_id',userId)]);if(motion.error)throw motion.error;if(daily.error)throw daily.error;if(!cloudUser||cloudUser.id!==userId||date()!==day)return;motionDaily={};(motion.data||[]).forEach(item=>{const key=String(item.log_date);if(validDay(key))motionDaily[key]={steps:Number(item.steps)||0,distanceMeters:item.distance_m==null?null:Number(item.distance_m),measuredAt:item.measured_at||null}});(daily.data||[]).forEach(item=>{const key=String(item.log_date);if(!validDay(key))return;const remote={steps:item.steps==null?null:Number(item.steps),stepsSource:item.steps_source||null,stepsUpdatedAt:item.steps_updated_at||null,activeEnergyKcal:item.active_energy_kcal==null?null:Number(item.active_energy_kcal),activeEnergySource:item.active_energy_source||null,activeEnergyUpdatedAt:item.active_energy_updated_at||null,distance:item.walking_km==null?null:Number(item.walking_km),water:item.water_ml==null?null:Number(item.water_ml),protein:item.protein_g==null?null:Number(item.protein_g),weight:item.weight_kg==null?null:Number(item.weight_kg)};state.entries[key]=mergeCloudDaily(remote,state.entries[key]||{})});persist();render()}catch(error){console.warn('GATIVX measured activity refresh unavailable',error)}}
