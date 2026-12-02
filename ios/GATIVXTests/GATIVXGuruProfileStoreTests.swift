@@ -8,6 +8,25 @@ final class GATIVXGuruProfileStoreTests: XCTestCase {
         return (GATIVXGuruProfileStore(userDefaults: defaults), defaults, suite)
     }
 
+    func testPreviouslySavedGuruProfileDecodesWithNewPreferencesDefaulted() throws {
+        let legacyJSON = """
+        {
+          "goal": "Build strength",
+          "purpose": "Stay active",
+          "emotion": "Confident",
+          "nextAction": "Walk ten minutes",
+          "journeyDurationDays": 90,
+          "activeJourneyDurationDays": 30,
+          "journeyStartedAt": 1800000000,
+          "journeyGoal": "Build strength"
+        }
+        """.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(GATIVXGuruProfile.self, from: legacyJSON)
+        XCTAssertEqual(decoded.goal, "Build strength")
+        XCTAssertEqual(decoded.dietPreference, "Not set")
+        XCTAssertEqual(decoded.fitnessLevel, "Beginner")
+    }
+
     func testGuruProfilesAreIsolatedByAuthenticatedAccount() throws {
         let (store, defaults, suite) = makeStore()
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -20,7 +39,9 @@ final class GATIVXGuruProfileStoreTests: XCTestCase {
             journeyDurationDays: 90,
             activeJourneyDurationDays: 90,
             journeyStartedAt: 1_800_000_000,
-            journeyGoal: "Build strength"
+            journeyGoal: "Build strength",
+            dietPreference: "Vegetarian",
+            fitnessLevel: "Returning"
         )
         let second = GATIVXGuruProfile(goal: "Improve mobility", purpose: "Move comfortably")
 
