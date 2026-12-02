@@ -2032,7 +2032,7 @@ struct ContentView: View {
                         Spacer()
                         Button("Done") { dismissGuruKeyboard() }
                             .font(.caption.weight(.semibold))
-                            .accessibilityIdentifier("gativx-guru-keyboard-done")
+                            .accessibilityIdentifier("gativx-guru-inline-done")
                     }
                     TextField("What do you want to achieve?", text: $guruProfile.goal, axis: .vertical)
                         .focused(isSheet ? $isGuruSheetFieldFocused : $isGuruTabFieldFocused)
@@ -2209,6 +2209,13 @@ struct ContentView: View {
         }
         .background(pageBackground.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { dismissGuruKeyboard() }
+                    .accessibilityIdentifier("gativx-guru-keyboard-done")
+            }
+        }
         .accessibilityIdentifier("gativx-guru-screen")
     }
 
