@@ -13,6 +13,7 @@ struct GATIVXGuruProfile: Codable, Equatable {
     var journeyGoal: String = ""
     var dietPreference: String = "Not set"
     var fitnessLevel: String = "Beginner"
+    var currentConcern: String = ""
 
     init(
         goal: String = "",
@@ -24,7 +25,8 @@ struct GATIVXGuruProfile: Codable, Equatable {
         journeyStartedAt: Double = 0,
         journeyGoal: String = "",
         dietPreference: String = "Not set",
-        fitnessLevel: String = "Beginner"
+        fitnessLevel: String = "Beginner",
+        currentConcern: String = ""
     ) {
         self.goal = goal
         self.purpose = purpose
@@ -36,12 +38,13 @@ struct GATIVXGuruProfile: Codable, Equatable {
         self.journeyGoal = journeyGoal
         self.dietPreference = dietPreference
         self.fitnessLevel = fitnessLevel
+        self.currentConcern = currentConcern
     }
 
     private enum CodingKeys: String, CodingKey {
         case goal, purpose, emotion, nextAction, journeyDurationDays
         case activeJourneyDurationDays, journeyStartedAt, journeyGoal
-        case dietPreference, fitnessLevel
+        case dietPreference, fitnessLevel, currentConcern
     }
 
     init(from decoder: Decoder) throws {
@@ -56,6 +59,7 @@ struct GATIVXGuruProfile: Codable, Equatable {
         journeyGoal = try values.decodeIfPresent(String.self, forKey: .journeyGoal) ?? ""
         dietPreference = try values.decodeIfPresent(String.self, forKey: .dietPreference) ?? "Not set"
         fitnessLevel = try values.decodeIfPresent(String.self, forKey: .fitnessLevel) ?? "Beginner"
+        currentConcern = try values.decodeIfPresent(String.self, forKey: .currentConcern) ?? ""
     }
 
     var isEmpty: Bool {
@@ -68,7 +72,8 @@ struct GATIVXGuruProfile: Codable, Equatable {
         journeyStartedAt == 0 &&
         journeyGoal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         dietPreference == "Not set" &&
-        fitnessLevel == "Beginner"
+        fitnessLevel == "Beginner" &&
+        currentConcern.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }
 
