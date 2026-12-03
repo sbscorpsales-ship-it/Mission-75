@@ -54,6 +54,12 @@ struct ActivitySessionStore {
         return updated
     }
 
+    /// A successful Finish & Save read-back must match both the stable session ID and its owner.
+    /// IDs are normally UUIDs, but ownership is part of the persistence identity boundary.
+    func containsVerifiedRecord(_ record: ActivitySessionRecord, in records: [ActivitySessionRecord]) -> Bool {
+        records.contains { $0.id == record.id && $0.ownerID == record.ownerID }
+    }
+
     private func fileURL() throws -> URL {
         if let directoryOverride {
             return directoryOverride.appendingPathComponent(fileName, isDirectory: false)
