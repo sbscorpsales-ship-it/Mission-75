@@ -505,7 +505,7 @@ async function cloudSync(){
   const localWalks=state.walks.slice();
   const walkStartMs=w=>{const first=w.points&&w.points.length?(w.points[0].time??w.points[0].timestamp):null;return timestampMs(first??w.startedAt??w.createdAt)};
   const matches=(a,b)=>Math.abs(walkStartMs(a)-walkStartMs(b))<=10000&&Math.abs((Number(a.distance)||0)-(Number(b.distance)||0))<=0.02;
-  for(const rw of remoteWalks){const i=localWalks.findIndex(l=>matches(l,rw));if(i>=0)localWalks[i]={...localWalks[i],...rw};else localWalks.push(rw)}
+  const stableSessionId=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;for(const rw of remoteWalks){let i=localWalks.findIndex(l=>String(l.id||'').toLowerCase()===String(rw.cloudId||'').toLowerCase());if(i<0)i=localWalks.findIndex(l=>!stableSessionId.test(String(l.id||''))&&matches(l,rw));if(i>=0)localWalks[i]={...localWalks[i],...rw,id:localWalks[i].id||rw.cloudId};else localWalks.push({...rw,id:rw.cloudId})}
   const syncedKey='gativx.v2.cloud.walks.'+syncAccountId;
   let sent=[];try{sent=JSON.parse(localStorage.getItem(syncedKey)||'[]');if(!Array.isArray(sent))sent=[]}catch{}
   for(const w of localWalks.filter(x=>!x.cloudId&&!sent.includes(x.createdAt))){
