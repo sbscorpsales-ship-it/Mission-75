@@ -36,6 +36,7 @@ struct ContentView: View {
     @AppStorage("gativx.motion.dailyTrackingAccountID") private var motionTrackingAccountID = ""
     @AppStorage("gativx.profile.name") private var profileName = ""
     @AppStorage("gativx.profile.age") private var profileAge = 0
+    @AppStorage("gativx.profile.dateOfBirth") private var profileDateOfBirth = ""
     @AppStorage("gativx.profile.gender") private var profileGender = "Prefer not to say"
     @AppStorage("gativx.profile.heightCentimetres") private var profileHeightCentimetres = 0.0
     @AppStorage("gativx.profile.weightKilograms") private var profileWeightKilograms = 0.0
@@ -2263,6 +2264,7 @@ struct ContentView: View {
         GATIVXMemberProfileSnapshot(
             name: profileName,
             age: profileAge,
+            dateOfBirth: profileDateOfBirth.isEmpty ? nil : profileDateOfBirth,
             gender: profileGender,
             heightCm: profileHeightCentimetres,
             currentWeightKg: profileWeightKilograms,
@@ -2274,6 +2276,7 @@ struct ContentView: View {
     private func applyMemberProfileSnapshot(_ snapshot: GATIVXMemberProfileSnapshot) {
         profileName = snapshot.name
         profileAge = snapshot.age
+        profileDateOfBirth = snapshot.dateOfBirth ?? ""
         profileGender = snapshot.gender
         profileHeightCentimetres = snapshot.heightCm
         profileWeightKilograms = snapshot.currentWeightKg
@@ -2366,6 +2369,7 @@ struct ContentView: View {
             if let starting = remote.startingWeightKg { snapshot.startingWeightKg = starting }
             if let dateOfBirth = remote.dateOfBirth,
                let age = GATIVXMemberProfile.age(from: dateOfBirth) {
+                snapshot.dateOfBirth = dateOfBirth
                 snapshot.age = age
             }
             applyMemberProfileSnapshot(snapshot)
@@ -2380,6 +2384,7 @@ struct ContentView: View {
         Task {
             let saved = await cloud.saveMemberProfile(
                 displayName: snapshot.name,
+                dateOfBirth: snapshot.dateOfBirth,
                 gender: snapshot.gender,
                 heightCm: snapshot.heightCm > 0 ? snapshot.heightCm : nil,
                 currentWeightKg: snapshot.currentWeightKg > 0 ? snapshot.currentWeightKg : nil,
@@ -2476,9 +2481,25 @@ struct ContentView: View {
                 TextField("Full name", text: $profileName)
                     .textContentType(.name)
                     .accessibilityIdentifier("gativx-profile-name")
-                TextField("Age", value: $profileAge, format: .number)
-                    .keyboardType(.numberPad)
-                    .accessibilityIdentifier("gativx-profile-age")
+                TextField("Date of birth (YYYY-MM-DD)", text: $profileDateOfBirth)
+                    .keyboardType(.numbersAndPunctuation)
+                    .textInputAutocapitalization(.never)
+                    .accessibilityIdentifier("gativx-profile-date-of-birth")
+                    .onChange(of: profileDateOfBirth) { _, value in
+                        if let age = GATIVXMemberProfile.age(from: value) {
+                            profileAge = age
+                        }
+                    }
+                if !profileDateOfBirth.isEmpty, let age = GATIVXMemberProfile.age(from: profileDateOfBirth) {
+                    Text("Age: \(age) years")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("gativx-profile-age")
+                } else {
+                    Text("Enter a valid date of birth to calculate your age.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Picker("Gender", selection: $profileGender) {
                     Text("Female").tag("Female")
                     Text("Male").tag("Male")
@@ -2535,7 +2556,7 @@ struct ContentView: View {
                     Label("Save & sync member profile", systemImage: "icloud.and.arrow.up")
                 }
                 .disabled(!cloud.isSignedIn)
-                Text("Name, gender, height and weight goals sync to your shared GATIVX account. Age and member photo remain on this iPhone because this screen does not collect a date of birth or upload photos.")
+                Text("Date of birth, name, gender, height and weight goals sync to your shared GATIVX account. Age is calculated from date of birth. Member photo remains on this iPhone only.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
