@@ -265,6 +265,8 @@ struct ContentView: View {
             profilePhotoData = try memberProfilePhotoStore.load()
             if profilePhotoData != nil {
                 profilePhotoStatus = "Member photo saved for this account on this iPhone only."
+            } else {
+                profilePhotoStatus = "No profile photo saved for this account on this iPhone."
             }
         } catch {
             // Keep an unreadable original file in place for recovery.
