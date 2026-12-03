@@ -62,7 +62,11 @@ internal object GativxRegistrationRules {
         if (digits.length !in 10..15) return null
         if (trimmed.any { !(it.isDigit() || it == '+' || it.isWhitespace() || it == '-' || it == '(' || it == ')' ) }) return null
         if (trimmed.count { it == '+' } > 1 || ('+' in trimmed && !trimmed.startsWith('+'))) return null
-        return (if (trimmed.startsWith('+')) "+" else "") + digits
+        return when {
+            trimmed.startsWith("+") -> "+$digits"
+            digits.length == 10 -> "+91$digits"
+            else -> "+$digits"
+        }
     }
 
     fun validationError(email: String, mobile: String): String? {
