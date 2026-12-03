@@ -474,7 +474,7 @@ final class GATIVXDashboardUITests: XCTestCase {
             ("gativx-profile-weight", app.descendants(matching: .any)["gativx-profile-weight"].firstMatch),
             ("gativx-profile-target-weight", app.descendants(matching: .any)["gativx-profile-target-weight"].firstMatch),
             ("gativx-profile-name", app.descendants(matching: .any)["gativx-profile-name"].firstMatch),
-            ("gativx-profile-age", app.descendants(matching: .any)["gativx-profile-age"].firstMatch)
+            ("gativx-profile-date-of-birth", app.descendants(matching: .any)["gativx-profile-date-of-birth"].firstMatch)
         ]
         for (identifier, field) in profileFields {
             for _ in 0..<12 where !field.exists {
