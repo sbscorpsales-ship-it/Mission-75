@@ -179,6 +179,31 @@ final class LegacyActivityBackupImporterTests: XCTestCase {
         XCTAssertEqual(importer.merging(imported, into: existing).count, 1)
     }
 
+    func testSameSessionUUIDIsNotDeduplicatedAcrossDifferentOwners() throws {
+        let data = Data("""
+        {
+          "app": "RunJeet", "schema": 1,
+          "state": {"stepsByDay": {}, "sessions": [{
+            "id": "c79090d9-9753-4fab-8183-426f2ceec150",
+            "startedAt": 1794985731513, "endedAt": 1794985743724,
+            "durationSec": 12, "distanceM": 0, "points": [], "sessionSteps": 42
+          }]}
+        }
+        """.utf8)
+        let imported = try importer.decode(data).activities
+        let guestRecord = importer.assigningOwnerID(nil, to: imported)
+        let accountRecord = importer.assigningOwnerID("account-B", to: imported)
+
+        let merged = importer.merging(accountRecord, into: guestRecord)
+
+        XCTAssertEqual(merged.count, 2)
+        XCTAssertEqual(Set(merged.map(\.id)).count, 1)
+        XCTAssertEqual(Set(merged.compactMap(\.ownerID)), ["account-B"])
+        XCTAssertTrue(merged.contains { $0.ownerID == nil })
+        XCTAssertTrue(merged.contains { $0.ownerID == "account-B" })
+        XCTAssertEqual(importer.merging(accountRecord, into: merged).count, 2)
+    }
+
     func testRejectsWrongAppAndInvalidStepDay() {
         let wrongApp = Data("""
         {"app":"Other","schema":1,"state":{"stepsByDay":{},"sessions":[]}}
