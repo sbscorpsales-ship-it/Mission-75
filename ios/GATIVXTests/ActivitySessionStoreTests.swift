@@ -92,6 +92,16 @@ final class ActivitySessionStoreTests: XCTestCase {
         XCTAssertEqual(result.last?.steps, 120)
     }
 
+    func testVerifiedSaveReadbackRequiresMatchingAccountOwner() {
+        let sessionID = UUID()
+        let expected = record(id: sessionID, ownerID: "member-A")
+        let sameIDDifferentOwner = record(id: sessionID, ownerID: "member-B", steps: 210)
+        let store = ActivitySessionStore()
+
+        XCTAssertFalse(store.containsVerifiedRecord(expected, in: [sameIDDifferentOwner]))
+        XCTAssertTrue(store.containsVerifiedRecord(expected, in: [sameIDDifferentOwner, expected]))
+    }
+
     func testLegacyMigrationRemovesOldCopyOnlyAfterVerifiedFileWrite() throws {
         let directory = try makeDirectory()
         let (defaults, suite) = makeDefaults()
