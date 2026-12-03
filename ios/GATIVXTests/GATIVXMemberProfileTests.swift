@@ -71,4 +71,26 @@ final class GATIVXMemberProfileTests: XCTestCase {
         XCTAssertNil(store.load(scope: "account-C"))
         XCTAssertNil(store.load(scope: ""))
     }
+
+    func testMemberProfilePhotosAreIsolatedByAccountScope() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GATIVXMemberPhotoScopeTests-\\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let memberA = MemberProfilePhotoStore(directoryOverride: directory, scope: "account-A")
+        let memberB = MemberProfilePhotoStore(directoryOverride: directory, scope: "account-B")
+        let photoA = Data([0x01, 0x02, 0x03])
+        let photoB = Data([0x04, 0x05, 0x06])
+
+        try memberA.save(photoA)
+        try memberB.save(photoB)
+
+        XCTAssertEqual(try memberA.load(), photoA)
+        XCTAssertEqual(try memberB.load(), photoB)
+
+        try memberA.delete()
+        XCTAssertNil(try memberA.load())
+        XCTAssertEqual(try memberB.load(), photoB)
+    }
+
 }
