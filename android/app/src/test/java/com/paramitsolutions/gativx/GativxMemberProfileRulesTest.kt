@@ -109,6 +109,18 @@ class GativxMemberProfileRulesTest {
     }
 
     @Test
+    fun androidBrandAccentMatchesApprovedNeonLimeAndHasReadableInk() {
+        assertEquals(0xFFADF71FL, GativxAndroidPalette.BRAND_LIME_ARGB)
+        assertTrue(
+            "Dark text on the approved neon-lime accent must be readable",
+            GativxAndroidPalette.contrastRatio(
+                0xFF0B1115L,
+                GativxAndroidPalette.BRAND_LIME_ARGB
+            ) >= 4.5
+        )
+    }
+
+    @Test
     fun androidDashboardAndFormPaletteMeetsContrastRequirements() {
         assertTrue(
             "Primary text must be readable on dashboard cards",
