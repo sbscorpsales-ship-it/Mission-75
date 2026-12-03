@@ -108,6 +108,7 @@ private fun GativxAndroidScreen() {
     var measuredDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var measuredAt by remember { mutableStateOf<String?>(null) }
     var email by remember { mutableStateOf("") }
+    var mobileNumber by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var isRegistering by remember { mutableStateOf(false) }
@@ -477,8 +478,10 @@ private fun GativxAndroidScreen() {
 
     fun register() {
         val cleanEmail = email.trim()
-        if (cleanEmail.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
-            status = "Enter a valid email address to create your GATIVX account."
+        val cleanMobile = GativxRegistrationRules.normalizeMobile(mobileNumber)
+        val contactError = GativxRegistrationRules.validationError(cleanEmail, mobileNumber)
+        if (contactError != null || cleanMobile == null) {
+            status = contactError ?: "Enter a valid mobile number."
             return
         }
         if (password.length < 8) {
@@ -492,7 +495,7 @@ private fun GativxAndroidScreen() {
         scope.launch {
             busy = true
             try {
-                val createdSession = SupabaseApi.signUp(cleanEmail, password)
+                val createdSession = SupabaseApi.signUp(cleanEmail, password, cleanMobile)
                 password = ""
                 confirmPassword = ""
                 if (createdSession != null) {
@@ -731,6 +734,9 @@ private fun GativxAndroidScreen() {
                                 fontSize = 12.sp
                             )
                             OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            if (isRegistering) {
+                                OutlinedTextField(value = mobileNumber, onValueChange = { mobileNumber = it }, label = { Text("Mobile number (include country code)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            }
                             OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text(if (isRegistering) "Create password (8+ characters)" else "Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                             if (isRegistering) {
                                 OutlinedTextField(value = confirmPassword, onValueChange = { confirmPassword = it }, label = { Text("Confirm password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -908,9 +914,10 @@ private fun MetricTile(label: String, value: String, modifier: Modifier = Modifi
 internal object SupabaseApi {
     private const val TIMEOUT_MS = 15_000
 
-    suspend fun signUp(email: String, password: String): GativxSession? = withContext(Dispatchers.IO) {
+    suspend fun signUp(email: String, password: String, mobileNumber: String): GativxSession? = withContext(Dispatchers.IO) {
+        val metadata = JSONObject().put("mobile_number", mobileNumber)
         val response = request("POST", "/auth/v1/signup", null,
-            JSONObject().put("email", email).put("password", password).toString())
+            JSONObject().put("email", email).put("password", password).put("data", metadata).toString())
         if (response.first !in 200..299) throw IllegalStateException(parseError(response.second, "Account creation failed."))
         val json = JSONObject(response.second)
         val user = json.optJSONObject("user") ?: json
