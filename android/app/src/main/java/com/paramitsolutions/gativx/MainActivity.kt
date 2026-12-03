@@ -30,6 +30,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -557,14 +559,30 @@ private fun GativxAndroidScreen() {
         }
     }
 
-    MaterialTheme {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Color(0xFFFF6A00),
+            onPrimary = Color.White,
+            secondary = Color(0xFFD8FF3E),
+            onSecondary = Color(0xFF101820),
+            background = Color(0xFF0B1115),
+            onBackground = Color(0xFFF5F7FA),
+            surface = Color(0xFF17232A),
+            onSurface = Color(0xFFF5F7FA),
+            surfaceVariant = Color(0xFF24323B),
+            onSurfaceVariant = Color(0xFFD1D9E0),
+            outline = Color(0xFF9AA8B5),
+            outlineVariant = Color(0xFF60717F),
+            error = Color(0xFFFF6B6B)
+        )
+    ) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF0B1115)) {
             Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text("GATIVX", color = Color(0xFFD8FF3E), fontSize = 34.sp, fontWeight = FontWeight.Black)
-                Text("MOVE. GROW. EXCEL.", color = Color(0xFF9DAEB6), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("MOVE. GROW. EXCEL.", color = Color(0xFFD1D9E0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
 
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17232A))) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -733,7 +751,9 @@ private fun GativxAndroidScreen() {
                                 color = Color(0xFF9DAEB6),
                                 fontSize = 12.sp
                             )
-                            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(
+                                colors = gativxOutlinedTextFieldColors(),
+                                value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             if (isRegistering) {
                                 OutlinedTextField(value = mobileNumber, onValueChange = { mobileNumber = it }, label = { Text("Mobile number (include country code)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             }
@@ -900,6 +920,27 @@ private fun TextButtonCompat(text: String, enabled: Boolean, onClick: () -> Unit
         Text(text, color = Color(0xFFD8FF3E), fontSize = 12.sp)
     }
 }
+
+@Composable
+private fun gativxOutlinedTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = Color(0xFFF5F7FA),
+    unfocusedTextColor = Color(0xFFF5F7FA),
+    disabledTextColor = Color(0xFFB7C1CB),
+    focusedContainerColor = Color(0xFF101820),
+    unfocusedContainerColor = Color(0xFF101820),
+    disabledContainerColor = Color(0xFF101820),
+    cursorColor = Color(0xFFFF8A32),
+    focusedBorderColor = Color(0xFFFF8A32),
+    unfocusedBorderColor = Color(0xFF9AA8B5),
+    disabledBorderColor = Color(0xFF60717F),
+    errorBorderColor = Color(0xFFFF6B6B),
+    focusedLabelColor = Color(0xFFFFB06E),
+    unfocusedLabelColor = Color(0xFFD1D9E0),
+    disabledLabelColor = Color(0xFFB7C1CB),
+    errorLabelColor = Color(0xFFFF8A8A),
+    focusedPlaceholderColor = Color(0xFFB7C1CB),
+    unfocusedPlaceholderColor = Color(0xFFB7C1CB)
+)
 
 @Composable
 private fun MetricTile(label: String, value: String, modifier: Modifier = Modifier) {
