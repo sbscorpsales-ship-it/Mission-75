@@ -452,9 +452,10 @@ final class SupabaseRESTClient: ObservableObject {
     }
 
     /// Merge only fields the iPhone actually collected. Unrelated profile columns
-    /// (including onboarding purpose and date of birth) are never overwritten.
+    /// (including onboarding purpose) are never overwritten.
     func saveMemberProfile(
         displayName: String,
+        dateOfBirth: String?,
         gender: String,
         heightCm: Double?,
         currentWeightKg: Double?,
@@ -480,6 +481,13 @@ final class SupabaseRESTClient: ObservableObject {
             payload["display_name"] = name
         }
         payload["gender"] = GATIVXMemberProfile.databaseGender(from: gender)
+        if let dateOfBirth, !dateOfBirth.isEmpty {
+            guard GATIVXMemberProfile.age(from: dateOfBirth) != nil else {
+                profileSyncStatus = "Enter a valid date of birth in YYYY-MM-DD format, not in the future."
+                return false
+            }
+            payload["date_of_birth"] = dateOfBirth
+        }
 
         if let heightCm {
             guard heightCm.isFinite, (80...250).contains(heightCm) else {
