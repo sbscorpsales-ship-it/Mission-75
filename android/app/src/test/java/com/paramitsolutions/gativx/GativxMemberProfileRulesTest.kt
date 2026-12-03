@@ -5,8 +5,22 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import java.time.LocalDate
 import org.junit.Test
+import java.time.LocalDate
 
 class GativxMemberProfileRulesTest {
+    @Test
+    fun derivesAgeFromDateOfBirthAndRejectsInvalidOrFutureDates() {
+        val today = LocalDate.of(2026, 12, 3)
+        assertEquals(49, GativxMemberProfileRules.ageFromDateOfBirth("1977-02-24", today))
+        assertEquals(48, GativxMemberProfileRules.ageFromDateOfBirth("1977-12-04", today))
+        assertNull(GativxMemberProfileRules.ageFromDateOfBirth("2027-01-01", today))
+        assertNull(GativxMemberProfileRules.ageFromDateOfBirth("not-a-date", today))
+        assertEquals(
+            "Enter a valid date of birth in YYYY-MM-DD format, not in the future.",
+            GativxMemberProfileRules.validationError(GativxMemberProfile(dateOfBirth = "2027-01-01"))
+        )
+    }
+
     @Test
     fun mapsMemberGenderToSupabaseAllowedValues() {
         assertEquals("female", GativxMemberProfileRules.databaseGender("Female"))
