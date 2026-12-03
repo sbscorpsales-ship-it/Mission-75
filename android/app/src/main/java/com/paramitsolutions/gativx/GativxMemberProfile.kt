@@ -51,3 +51,27 @@ internal object GativxMemberProfileRules {
         return null
     }
 }
+
+
+/** Client-side contact validation for account creation. Server-side uniqueness remains mandatory. */
+internal object GativxRegistrationRules {
+    fun normalizeMobile(input: String): String? {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) return null
+        val digits = trimmed.filter(Char::isDigit)
+        if (digits.length !in 10..15) return null
+        if (trimmed.any { !(it.isDigit() || it == '+' || it.isWhitespace() || it == '-' || it == '(' || it == ')' ) }) return null
+        if (trimmed.count { it == '+' } > 1 || ('+' in trimmed && !trimmed.startsWith('+'))) return null
+        return (if (trimmed.startsWith('+')) "+" else "") + digits
+    }
+
+    fun validationError(email: String, mobile: String): String? {
+        if (email.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
+            return "Enter a valid email address to create your GATIVX account."
+        }
+        if (normalizeMobile(mobile) == null) {
+            return "Enter a valid mobile number with country code (10–15 digits)."
+        }
+        return null
+    }
+}
