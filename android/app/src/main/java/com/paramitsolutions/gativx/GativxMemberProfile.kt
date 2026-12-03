@@ -66,7 +66,14 @@ internal object GativxRegistrationRules {
     }
 
     fun validationError(email: String, mobile: String): String? {
-        if (email.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
+        // Keep validation deterministic in local JVM unit tests; android.util.Patterns is
+        // a framework stub in the Gradle local-test runtime and matcher() can return null.
+        val normalizedEmail = email.trim()
+        val emailPattern = Regex(
+            "^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+$",
+            RegexOption.IGNORE_CASE
+        )
+        if (normalizedEmail.isEmpty() || !emailPattern.matches(normalizedEmail)) {
             return "Enter a valid email address to create your GATIVX account."
         }
         if (normalizeMobile(mobile) == null) {
