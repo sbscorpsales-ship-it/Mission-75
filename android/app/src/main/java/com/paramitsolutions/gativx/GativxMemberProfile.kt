@@ -1,12 +1,17 @@
 package com.paramitsolutions.gativx
 
+import java.time.LocalDate
+import java.time.Period
+import java.time.format.DateTimeParseException
+
 internal data class GativxMemberProfile(
     val displayName: String? = null,
     val gender: String? = null,
     val heightCm: Double? = null,
     val currentWeightKg: Double? = null,
     val targetWeightKg: Double? = null,
-    val startingWeightKg: Double? = null
+    val startingWeightKg: Double? = null,
+    val dateOfBirth: String? = null
 )
 
 /** Validation and wire-value mapping shared by the Android profile UI and Supabase API. */
@@ -27,7 +32,18 @@ internal object GativxMemberProfileRules {
         else -> "Prefer not to say"
     }
 
+    fun ageFromDateOfBirth(value: String, today: LocalDate = LocalDate.now()): Int? = try {
+        val birthDate = LocalDate.parse(value)
+        if (birthDate.year < 1900 || birthDate.isAfter(today)) null
+        else Period.between(birthDate, today).years.takeIf { it in 0..120 }
+    } catch (_: DateTimeParseException) {
+        null
+    }
+
     fun validationError(profile: GativxMemberProfile): String? {
+        if (!profile.dateOfBirth.isNullOrBlank() && ageFromDateOfBirth(profile.dateOfBirth) == null) {
+            return "Enter a valid date of birth in YYYY-MM-DD format, not in the future."
+        }
         val allowedGenderLabels = setOf(
             "female", "male", "non-binary", "non_binary",
             "self-described", "self_described", "prefer not to say", "prefer_not_to_say"
