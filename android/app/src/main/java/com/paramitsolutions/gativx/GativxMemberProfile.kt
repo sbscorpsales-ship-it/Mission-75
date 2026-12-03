@@ -75,3 +75,32 @@ internal object GativxRegistrationRules {
         return null
     }
 }
+
+
+/** Shared high-contrast GATIVX Android palette; values are opaque ARGB. */
+internal object GativxAndroidPalette {
+    const val CARD_BACKGROUND_ARGB: Long = 0xFF17232AL
+    const val INPUT_BACKGROUND_ARGB: Long = 0xFF101820L
+    const val PRIMARY_TEXT_ARGB: Long = 0xFFF5F7FAL
+    const val SECONDARY_TEXT_ARGB: Long = 0xFFD1D9E0L
+    const val INPUT_BORDER_ARGB: Long = 0xFF9AA8B5L
+    const val BRAND_ORANGE_ARGB: Long = 0xFFFF6A00L
+
+    fun contrastRatio(foregroundArgb: Long, backgroundArgb: Long): Double {
+        fun channel(value: Long, shift: Int): Double {
+            val encoded = ((value shr shift) and 0xFF).toDouble() / 255.0
+            return if (encoded <= 0.04045) encoded / 12.92
+            else Math.pow((encoded + 0.055) / 1.055, 2.4)
+        }
+        fun luminance(value: Long): Double =
+            0.2126 * channel(value, 16) +
+                0.7152 * channel(value, 8) +
+                0.0722 * channel(value, 0)
+
+        val first = luminance(foregroundArgb)
+        val second = luminance(backgroundArgb)
+        val lighter = maxOf(first, second)
+        val darker = minOf(first, second)
+        return (lighter + 0.05) / (darker + 0.05)
+    }
+}
