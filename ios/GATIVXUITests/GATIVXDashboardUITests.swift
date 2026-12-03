@@ -549,10 +549,22 @@ final class GATIVXDashboardUITests: XCTestCase {
         let profileAgain = tabButton(app, label: "Profile")
         XCTAssertTrue(profileAgain.waitForExistence(timeout: 5))
         profileAgain.tap()
-        XCTAssertTrue(app.staticTexts["Member account"].waitForExistence(timeout: 5))
+
+        // SwiftUI Form preserves its previous scroll offset when the Profile tab
+        // is reopened. Return to the top before asserting the account section,
+        // then scroll back to the measurement controls if they are off-screen.
+        let memberAccountHeading = app.staticTexts["Member account"]
+        for _ in 0..<12 where !memberAccountHeading.isHittable {
+            app.swipeDown()
+        }
+        XCTAssertTrue(memberAccountHeading.waitForExistence(timeout: 5),
+                      "Reopened Profile must expose its account section after returning to the top.")
 
         let restoredHeight = app.textFields["gativx-profile-height"]
         let restoredWeight = app.textFields["gativx-profile-weight"]
+        for _ in 0..<12 where !restoredHeight.exists || !restoredWeight.exists {
+            app.swipeUp()
+        }
         XCTAssertTrue(restoredHeight.waitForExistence(timeout: 5))
         XCTAssertTrue(restoredWeight.waitForExistence(timeout: 5))
         XCTAssertTrue((restoredHeight.value as? String ?? "").contains("176"),
@@ -610,7 +622,12 @@ final class GATIVXDashboardUITests: XCTestCase {
 
         let email = app.textFields["gativx-email-field"]
         XCTAssertTrue(email.waitForExistence(timeout: 5))
-        email.tap()
+        // Use the field's centre rather than relying on a scroll-adjusted
+        // accessibility tap; wait for the keyboard before typing so XCTest does
+        // not race the welcome Form's first-responder transition.
+        email.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5),
+                      "Tapping the email field must present the keyboard before typing.")
         email.typeText("not-a-real-member@example.com")
 
         let password = app.secureTextFields["gativx-password-field"]
