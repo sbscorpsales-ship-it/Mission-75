@@ -102,6 +102,11 @@ checks = {
         and all(field in activity for field in ("display_name", "date_of_birth", "gender", "height_cm", "current_weight_kg", "target_weight_kg", "starting_weight_kg"))
         and "request(\"GET\", path, activeSession.accessToken, \"\")" in activity
     ),
+    "Android member profile captures DOB, derives age and saves DOB to the shared profile": (
+        "profileDateOfBirth" in activity
+        and "ageFromDateOfBirth(profileDateOfBirth)" in activity
+        and '.put("date_of_birth", it)' in activity
+    ),
     "Android shared profile writes use the authenticated user ID and RLS-safe merge upsert": (
         '.put("id", session.userId)' in activity
         and '"/rest/v1/profiles?on_conflict=id"' in activity
