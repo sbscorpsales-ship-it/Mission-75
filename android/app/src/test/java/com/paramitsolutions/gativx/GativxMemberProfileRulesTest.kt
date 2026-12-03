@@ -2,6 +2,7 @@ package com.paramitsolutions.gativx
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GativxMemberProfileRulesTest {
@@ -87,7 +88,39 @@ class GativxMemberProfileRulesTest {
     fun normalizesMobileWithoutChangingItsCountryCode() {
         assertEquals("+919876543210", GativxRegistrationRules.normalizeMobile("+91 98765-43210"))
         assertEquals("9876543210", GativxRegistrationRules.normalizeMobile("98765 43210"))
-        assertEquals(null, GativxRegistrationRules.normalizeMobile("+91+9876543210"))
-        assertEquals(null, GativxRegistrationRules.normalizeMobile("98765abc"))
+        assertNull(GativxRegistrationRules.normalizeMobile("+91+9876543210"))
+        assertNull(GativxRegistrationRules.normalizeMobile("98765abc"))
     }
 }
+
+    @Test
+    fun androidDashboardAndFormPaletteMeetsContrastRequirements() {
+        assertTrue(
+            "Primary text must be readable on dashboard cards",
+            GativxAndroidPalette.contrastRatio(
+                GativxAndroidPalette.PRIMARY_TEXT_ARGB,
+                GativxAndroidPalette.CARD_BACKGROUND_ARGB
+            ) >= 4.5
+        )
+        assertTrue(
+            "Supporting dashboard text must remain readable",
+            GativxAndroidPalette.contrastRatio(
+                GativxAndroidPalette.SECONDARY_TEXT_ARGB,
+                GativxAndroidPalette.CARD_BACKGROUND_ARGB
+            ) >= 4.5
+        )
+        assertTrue(
+            "Text must be readable inside dark login/profile fields",
+            GativxAndroidPalette.contrastRatio(
+                GativxAndroidPalette.PRIMARY_TEXT_ARGB,
+                GativxAndroidPalette.INPUT_BACKGROUND_ARGB
+            ) >= 4.5
+        )
+        assertTrue(
+            "Input outlines must remain visible against their fill",
+            GativxAndroidPalette.contrastRatio(
+                GativxAndroidPalette.INPUT_BORDER_ARGB,
+                GativxAndroidPalette.INPUT_BACKGROUND_ARGB
+            ) >= 3.0
+        )
+    }
