@@ -64,6 +64,7 @@ struct GATIVXMemberProfile: Decodable, Equatable {
 struct GATIVXMemberProfileSnapshot: Codable, Equatable {
     var name: String = ""
     var age: Int = 0
+    var dateOfBirth: String? = nil
     var gender: String = "Prefer not to say"
     var heightCm: Double = 0
     var currentWeightKg: Double = 0
