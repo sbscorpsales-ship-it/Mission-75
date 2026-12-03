@@ -22,7 +22,9 @@ struct ContentView: View {
     @State private var launchSplashVisible = !ProcessInfo.processInfo.arguments.contains("-ui-testing")
     private let activityStore = ActivitySessionStore()
     private let importedDailyStepsArchiveStore = ImportedDailyStepsArchiveStore()
-    private let memberProfilePhotoStore = MemberProfilePhotoStore()
+    private var memberProfilePhotoStore: MemberProfilePhotoStore {
+        MemberProfilePhotoStore(scope: cloud.authenticatedUserID ?? "guest")
+    }
     private let memberProfileLocalStore = GATIVXMemberProfileLocalStore()
     private let guruProfileStore = GATIVXGuruProfileStore()
     @State private var email = ""
@@ -258,10 +260,11 @@ struct ContentView: View {
     }
 
     private func loadMemberProfilePhoto() {
+        profilePhotoData = nil
         do {
             profilePhotoData = try memberProfilePhotoStore.load()
             if profilePhotoData != nil {
-                profilePhotoStatus = "Member photo saved on this iPhone only."
+                profilePhotoStatus = "Member photo saved for this account on this iPhone only."
             }
         } catch {
             // Keep an unreadable original file in place for recovery.
@@ -2939,6 +2942,9 @@ struct ContentView: View {
         .toolbarColorScheme(dashboardIsNight ? .dark : .light, for: .tabBar)
         .onChange(of: selectedTab) { _, newTab in
             if newTab != 4 { previousTabBeforeProfile = newTab }
+        }
+        .onChange(of: cloud.authenticatedUserID) { _, _ in
+            loadMemberProfilePhoto()
         }
         .sheet(isPresented: $isNotificationsPresented) {
             NavigationStack {
