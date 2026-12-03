@@ -5,6 +5,12 @@ import UniformTypeIdentifiers
 import PhotosUI
 import UIKit
 
+private enum GATIVXProfileMeasurementField: Hashable {
+    case height
+    case weight
+    case targetWeight
+}
+
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
@@ -818,9 +824,15 @@ struct ContentView: View {
     @AppStorage("gativx.heartPointsGoal") private var heartPointsGoal = 30
     @AppStorage("gativx.dailyStepGoal") private var dailyStepGoal = 10_000
     @State private var selectedTab = 0
+    @State private var previousTabBeforeProfile = 0
     @State private var selectedProfilePhoto: PhotosPickerItem?
     @State private var profilePhotoData: Data?
     @State private var profilePhotoStatus = "No member photo selected."
+    @State private var profileLocalSaveStatus = "Profile measurements save automatically on this iPhone."
+    @FocusState private var focusedProfileMeasurement: GATIVXProfileMeasurementField?
+    @State private var profileHeightInput = ""
+    @State private var profileWeightInput = ""
+    @State private var profileTargetWeightInput = ""
     @State private var isGuruPresented = false
     @State private var pendingGuruDismissalTab: Int?
     // Guru is rendered twice at once (the dedicated tab remains mounted under the sheet).
@@ -2264,6 +2276,62 @@ struct ContentView: View {
         profileStartingWeightKilograms = snapshot.startingWeightKg
     }
 
+    private func saveMemberProfileLocally(_ snapshot: GATIVXMemberProfileSnapshot) {
+        let scope: String
+        if let accountID = cloud.authenticatedUserID, !accountID.isEmpty {
+            scope = accountID
+        } else if cloud.isSignedIn {
+            profileLocalSaveStatus = "Profile was not saved because the signed-in account could not be verified."
+            return
+        } else {
+            scope = "guest"
+        }
+
+        profileLocalSaveStatus = memberProfileLocalStore.save(snapshot, scope: scope)
+            ? "Saved on this iPhone."
+            : "Profile could not be verified in local storage. Please try again."
+    }
+
+    private func formattedProfileMeasurement(_ value: Double) -> String {
+        value > 0 ? String(format: "%.1f", value) : ""
+    }
+
+    private func syncProfileMeasurementInputs() {
+        if focusedProfileMeasurement != .height {
+            profileHeightInput = formattedProfileMeasurement(profileHeightCentimetres)
+        }
+        if focusedProfileMeasurement != .weight {
+            profileWeightInput = formattedProfileMeasurement(profileWeightKilograms)
+        }
+        if focusedProfileMeasurement != .targetWeight {
+            profileTargetWeightInput = formattedProfileMeasurement(profileTargetWeightKilograms)
+        }
+    }
+
+    private func commitProfileMeasurement(_ field: GATIVXProfileMeasurementField) {
+        let raw: String
+        switch field {
+        case .height: raw = profileHeightInput
+        case .weight: raw = profileWeightInput
+        case .targetWeight: raw = profileTargetWeightInput
+        }
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let value: Double
+        if cleaned.isEmpty {
+            value = 0
+        } else if let parsed = Double(cleaned), parsed.isFinite, parsed > 0 {
+            value = parsed
+        } else {
+            syncProfileMeasurementInputs()
+            return
+        }
+        switch field {
+        case .height: profileHeightCentimetres = value
+        case .weight: profileWeightKilograms = value
+        case .targetWeight: profileTargetWeightKilograms = value
+        }
+    }
+
     /// Keep the local profile cache isolated by Supabase account. The old
     /// unscoped values are preserved under the guest scope on first migration.
     private func bindMemberProfileStorage(to accountID: String?) {
@@ -2303,6 +2371,7 @@ struct ContentView: View {
     private func saveMemberProfileToCloud() {
         guard cloud.isSignedIn, let accountID = cloud.authenticatedUserID else { return }
         let snapshot = currentMemberProfileSnapshot
+        saveMemberProfileLocally(snapshot)
         Task {
             let saved = await cloud.saveMemberProfile(
                 displayName: snapshot.name,
@@ -2343,29 +2412,40 @@ struct ContentView: View {
                 }
             }
             Section("Body measurements & weight goal") {
-                TextField("Height (cm) — add measurement", text: Binding(
-                    get: { profileHeightCentimetres > 0 ? String(format: "%.1f", profileHeightCentimetres) : "" },
-                    set: { profileHeightCentimetres = Double($0) ?? 0 }
-                ))
+                TextField("Height (cm) — add measurement", text: $profileHeightInput)
                     .keyboardType(.decimalPad)
+                    .focused($focusedProfileMeasurement, equals: .height)
+                    .onChange(of: profileHeightInput) { _, text in
+                        if let value = Double(text), value.isFinite, value > 0 {
+                            profileHeightCentimetres = value
+                        }
+                    }
                     .accessibilityIdentifier("gativx-profile-height")
-                TextField("Current weight (kg) — add measurement", text: Binding(
-                    get: { profileWeightKilograms > 0 ? String(format: "%.1f", profileWeightKilograms) : "" },
-                    set: { profileWeightKilograms = Double($0) ?? 0 }
-                ))
+                TextField("Current weight (kg) — add measurement", text: $profileWeightInput)
                     .keyboardType(.decimalPad)
+                    .focused($focusedProfileMeasurement, equals: .weight)
+                    .onChange(of: profileWeightInput) { _, text in
+                        if let value = Double(text), value.isFinite, value > 0 {
+                            profileWeightKilograms = value
+                        }
+                    }
                     .accessibilityIdentifier("gativx-profile-weight")
                     .onChange(of: profileWeightKilograms) { _, value in
                         if profileStartingWeightKilograms <= 0, value > 0 {
                             profileStartingWeightKilograms = value
                         }
                     }
-                TextField("Target weight (kg, optional — not set)", text: Binding(
-                    get: { profileTargetWeightKilograms > 0 ? String(format: "%.1f", profileTargetWeightKilograms) : "" },
-                    set: { profileTargetWeightKilograms = Double($0) ?? 0 }
-                ))
+                TextField("Target weight (kg, optional — not set)", text: $profileTargetWeightInput)
                     .keyboardType(.decimalPad)
+                    .focused($focusedProfileMeasurement, equals: .targetWeight)
+                    .onChange(of: profileTargetWeightInput) { _, text in
+                        if let value = Double(text), value.isFinite, value > 0 {
+                            profileTargetWeightKilograms = value
+                        }
+                    }
                     .accessibilityIdentifier("gativx-profile-target-weight")
+                Text("Current measurements save automatically on this iPhone. Target weight is separate from current weight.")
+                    .font(.caption2).foregroundStyle(.secondary)
                 if let bmi = MotionFitnessMetrics.bmi(heightCentimetres: profileHeightCentimetres, weightKilograms: profileWeightKilograms) {
                     Text("BMI · " + String(format: "%.1f", bmi)).font(.headline)
                     if let target = effectiveWeightGoalKg {
@@ -2400,6 +2480,7 @@ struct ContentView: View {
                     Text("Non-binary").tag("Non-binary")
                     Text("Prefer not to say").tag("Prefer not to say")
                 }
+                .accessibilityIdentifier("gativx-profile-gender")
                 HStack(spacing: 12) {
                     Group {
                         if let data = profilePhotoData, let image = UIImage(data: data) {
@@ -2549,8 +2630,36 @@ struct ContentView: View {
             }
         }
         .onAppear {
+            syncProfileMeasurementInputs()
             if let accountID = cloud.authenticatedUserID {
                 refreshMemberProfileFromCloud(for: accountID)
+            }
+        }
+        .onChange(of: currentMemberProfileSnapshot) { _, snapshot in
+            // Save every edit to the current account's local cache immediately.
+            // Do not depend on the optional cloud-sync button for local durability.
+            saveMemberProfileLocally(snapshot)
+            syncProfileMeasurementInputs()
+        }
+        .onChange(of: focusedProfileMeasurement) { oldField, newField in
+            if let oldField, oldField != newField {
+                commitProfileMeasurement(oldField)
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    focusedProfileMeasurement = nil
+                    selectedTab = previousTabBeforeProfile
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
+                }
+                .accessibilityIdentifier("gativx-profile-back")
+            }
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { focusedProfileMeasurement = nil }
+                    .accessibilityIdentifier("gativx-profile-keyboard-done")
             }
         }
         .accessibilityIdentifier("gativx-profile-screen")
@@ -2828,6 +2937,9 @@ struct ContentView: View {
         .toolbarBackground(pageBackground, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .toolbarColorScheme(dashboardIsNight ? .dark : .light, for: .tabBar)
+        .onChange(of: selectedTab) { _, newTab in
+            if newTab != 4 { previousTabBeforeProfile = newTab }
+        }
         .sheet(isPresented: $isNotificationsPresented) {
             NavigationStack {
                 VStack(spacing: 12) {
