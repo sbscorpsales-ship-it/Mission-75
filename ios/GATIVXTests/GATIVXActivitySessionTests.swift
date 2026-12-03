@@ -6,8 +6,21 @@ final class GATIVXActivitySessionTests: XCTestCase {
     func testVerifiedActivityReadBackRequiresMatchingSessionAndOwner() {
         let store = ActivitySessionStore()
         let sessionID = UUID()
-        let memberA = activityRecord(id: sessionID, ownerID: "account-A")
-        let sameSessionOtherOwner = activityRecord(id: sessionID, ownerID: "account-B")
+        let startedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let memberA = ActivitySessionRecord(
+            id: sessionID, activity: "Walking", startedAt: startedAt,
+            finishedAt: startedAt.addingTimeInterval(60), steps: 120,
+            routePoints: nil, motionDistanceMeters: nil,
+            activeDurationSeconds: nil, bodyWeightKgAtSession: nil,
+            ownerID: "account-A"
+        )
+        let sameSessionOtherOwner = ActivitySessionRecord(
+            id: sessionID, activity: "Walking", startedAt: startedAt,
+            finishedAt: startedAt.addingTimeInterval(60), steps: 120,
+            routePoints: nil, motionDistanceMeters: nil,
+            activeDurationSeconds: nil, bodyWeightKgAtSession: nil,
+            ownerID: "account-B"
+        )
 
         XCTAssertTrue(store.containsVerifiedRecord(memberA, in: [memberA]))
         XCTAssertFalse(store.containsVerifiedRecord(memberA, in: [sameSessionOtherOwner]),
