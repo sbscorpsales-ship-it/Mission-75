@@ -3,6 +3,7 @@ package com.paramitsolutions.gativx
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import java.time.LocalDate
 import org.junit.Test
 
 class GativxMemberProfileRulesTest {
@@ -60,6 +61,19 @@ class GativxMemberProfileRulesTest {
         assertEquals(
             "Starting weight must be between 25 and 400 kg.",
             GativxMemberProfileRules.validationError(GativxMemberProfile(startingWeightKg = Double.POSITIVE_INFINITY))
+        )
+    }
+
+    @Test
+    fun validatesDateOfBirthAndCalculatesCompletedAge() {
+        val today = LocalDate.of(2026, 12, 3)
+        assertEquals(49, GativxMemberProfileRules.ageFromDateOfBirth("1977-02-24", today))
+        assertEquals(16, GativxMemberProfileRules.ageFromDateOfBirth("2009-12-03", today))
+        assertNull(GativxMemberProfileRules.ageFromDateOfBirth("2027-01-01", today))
+        assertNull(GativxMemberProfileRules.ageFromDateOfBirth("not-a-date", today))
+        assertEquals(
+            "Enter a valid date of birth in YYYY-MM-DD format, not in the future.",
+            GativxMemberProfileRules.validationError(GativxMemberProfile(dateOfBirth = "2027-01-01"))
         )
     }
 
