@@ -5,14 +5,23 @@ import Foundation
 struct MemberProfilePhotoStore {
     private let fileManager: FileManager
     private let directoryOverride: URL?
-    private let fileName = "member-profile-photo.jpg"
+    private let scope: String
+
+    private var fileName: String {
+        let safeScope = String(scope.lowercased().map { character in
+            character.isLetter || character.isNumber || character == "-" ? character : "-"
+        })
+        return "member-profile-photo-\(safeScope).jpg"
+    }
 
     init(
         fileManager: FileManager = .default,
-        directoryOverride: URL? = nil
+        directoryOverride: URL? = nil,
+        scope: String = "guest"
     ) {
         self.fileManager = fileManager
         self.directoryOverride = directoryOverride
+        self.scope = scope.isEmpty ? "guest" : scope
     }
 
     func load() throws -> Data? {
