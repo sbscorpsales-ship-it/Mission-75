@@ -91,7 +91,6 @@ class GativxMemberProfileRulesTest {
         assertNull(GativxRegistrationRules.normalizeMobile("+91+9876543210"))
         assertNull(GativxRegistrationRules.normalizeMobile("98765abc"))
     }
-}
 
     @Test
     fun androidDashboardAndFormPaletteMeetsContrastRequirements() {
@@ -124,3 +123,4 @@ class GativxMemberProfileRulesTest {
             ) >= 3.0
         )
     }
+}
