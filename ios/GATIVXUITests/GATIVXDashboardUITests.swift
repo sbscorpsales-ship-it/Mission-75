@@ -457,7 +457,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         let profileTab = tabButton(app, label: "Profile")
         XCTAssertTrue(profileTab.waitForExistence(timeout: 5))
         profileTab.tap()
-        XCTAssertTrue(app.scrollViews["gativx-profile-screen"].waitForExistence(timeout: 10), "Selecting Profile must render the Profile module.")
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-profile-screen"].waitForExistence(timeout: 10), "Selecting Profile must render the Profile Form. SwiftUI Form is exposed as a table on current iOS simulators, not consistently as a ScrollView.")
         // SwiftUI Form is not consistently exposed as an XCUI Table across
         // simulator runtimes. Anchor on real Profile content, then query fields
         // by stable identifiers without assuming their accessibility element type.
@@ -571,13 +571,23 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "Height must remain saved after leaving and reopening Profile.")
         XCTAssertTrue((restoredWeight.value as? String ?? "").contains("84.5"),
                       "Current weight must remain saved after leaving and reopening Profile.")
-        // Reacquire the picker after the Profile tab has been removed and rebuilt.
-        // XCUIElement handles from the previous tab instance are stale.
+        // SwiftUI Form may expose Picker as a button/menu item rather than
+        // an element of type .any carrying the Picker's identifier after tab
+        // reconstruction. Prefer the stable identifier, then fall back to the
+        // visible Gender control and verify its selected value.
         let restoredGender = app.descendants(matching: .any)["gativx-profile-gender"].firstMatch
-        XCTAssertTrue(restoredGender.waitForExistence(timeout: 5),
-                      "The gender picker must be present after reopening Profile.")
-        XCTAssertTrue(restoredGender.label.localizedCaseInsensitiveContains("male"),
-                      "Gender must remain saved after leaving and reopening Profile.")
+        if restoredGender.waitForExistence(timeout: 3) {
+            XCTAssertTrue(restoredGender.label.localizedCaseInsensitiveContains("male"),
+                          "Gender must remain saved after leaving and reopening Profile.")
+        } else {
+            let genderControl = app.buttons.matching(
+                NSPredicate(format: "label CONTAINS[c] %@", "Gender")
+            ).firstMatch
+            XCTAssertTrue(genderControl.waitForExistence(timeout: 5),
+                          "Reopened Profile must expose its selected Gender control.")
+            XCTAssertTrue(genderControl.label.localizedCaseInsensitiveContains("male"),
+                          "Gender must remain saved after leaving and reopening Profile.")
+        }
     }
 
     func testHomeStartWalkNavigatesWithoutStartingSession() {
