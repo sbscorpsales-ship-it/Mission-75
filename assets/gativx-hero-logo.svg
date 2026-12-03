@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="620" viewBox="0 0 1600 620" role="img" aria-labelledby="t d">
+<title id="t">GATIVX hero banner</title><desc id="d">GATIVX orange-red hero banner with white GX runner-arrow identity, purpose-led slogan and runner silhouette.</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff8a00"/><stop offset=".48" stop-color="#f63808"/><stop offset="1" stop-color="#8d1722"/></linearGradient>
+ <radialGradient id="sun"><stop stop-color="#fff6c7" stop-opacity=".95"/><stop offset="1" stop-color="#ffb51b" stop-opacity="0"/></radialGradient>
+ <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#120d28" stop-opacity=".58"/></linearGradient>
+</defs>
+<rect width="1600" height="620" rx="48" fill="url(#bg)"/>
+<circle cx="1290" cy="180" r="270" fill="url(#sun)"/>
+<path d="M890 620 L1060 370 L1170 440 L1310 260 L1450 380 L1600 180 V620Z" fill="#6b1a28" opacity=".42"/>
+<path d="M980 620 L1160 420 L1270 480 L1410 330 L1600 465 V620Z" fill="#23172d" opacity=".48"/>
+<path d="M1280 620 C1298 520 1300 420 1324 350 L1360 292 L1380 330 L1358 390 L1398 445 L1440 620Z" fill="#14131b"/>
+<circle cx="1360" cy="254" r="38" fill="#14131b"/>
+<path d="M1340 285 L1284 350 L1250 442 L1280 454 L1335 385 L1385 430 L1435 520 L1465 500 L1420 405 L1405 340 L1378 292Z" fill="#14131b"/>
+<path d="M1285 350 L1208 385 L1182 420 L1205 438 L1260 410 L1310 380Z" fill="#14131b"/>
+<path d="M1390 420 L1450 470 L1495 500 L1512 475 L1460 420 L1418 380Z" fill="#14131b"/>
+<path d="M95 110 C95 50 140 35 195 35 H930" stroke="#fff" stroke-opacity=".25" stroke-width="3" fill="none"/>
+<g transform="translate(95 90)">
+ <path d="M0 160 C0 60 75 0 165 0 C215 0 255 17 286 50 L240 99 C220 77 192 65 163 65 C104 65 62 107 62 163 C62 219 104 259 160 259 C190 259 218 248 238 229 L282 274 C249 307 207 325 158 325 C66 325 0 260 0 160Z" fill="#fff"/>
+ <path d="M260 6 H335 L405 110 L480 6 H560 L451 165 L553 322 H476 L404 215 L327 322 H249 L356 164Z" fill="#fff"/>
+ <path d="M87 175 l80 -45 44 -2 39 -32 27 8 -20 31 -31 20 28 23 -18 24 -39 -19 -35 42 -17 52 -22 4 -5 -24 12 -54 -39 21 -25 34 -20 -7 19 -44 -43 19 -24 -7Z" fill="#fff"/>
+</g>
+<text x="96" y="480" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="94" font-style="italic" font-weight="900" letter-spacing="-6">GATIV<tspan fill="#071d63">X</tspan><tspan font-size="30" baseline-shift="super">™</tspan></text>
+<text x="100" y="536" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="800" letter-spacing="5">MOVE WITH PURPOSE</text>
+<text x="100" y="578" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="700" letter-spacing="4">IMPROVE EVERY DAY</text>
+<text x="1540" y="590" fill="#fff" opacity=".85" font-family="Arial,Helvetica,sans-serif" font-size="16" text-anchor="end">A Product of Param IT Solution, Belgaum™</text>
+<rect width="1600" height="620" rx="48" fill="url(#fade)"/>
+</svg>
