@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="t d">
+<title id="t">GATIVX official brand mark</title><desc id="d">Orange-red GATIVX brand tile with the GX runner-arrow mark, GATIVX wordmark and official tagline.</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff8a00"/><stop offset=".48" stop-color="#ff3b08"/><stop offset="1" stop-color="#c81712"/></linearGradient>
+ <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".08"/></linearGradient>
+ <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="16"/></filter>
+</defs>
+<rect width="1024" height="1024" rx="150" fill="#8b160d"/><rect x="18" y="18" width="988" height="988" rx="142" fill="url(#bg)"/><rect x="18" y="18" width="988" height="988" rx="142" fill="url(#shine)"/>
+<path d="M145 375 C145 205 270 105 432 105 C510 105 575 132 625 182 L552 260 C519 226 477 207 429 207 C329 207 256 278 256 378 C256 474 326 541 420 541 C467 541 510 524 542 495 L612 568 C561 621 493 649 413 649 C253 649 145 536 145 375Z" fill="#fff"/>
+<path d="M565 118 H690 L797 272 L917 115 H1000 L843 372 L992 616 H866 L790 491 L699 616 H570 L727 380Z" fill="#fff" transform="translate(-42 -4) scale(1.03)"/>
+<path d="M315 398 l110 -60 68 -7 47 -43 34 9 -24 42 -40 25 35 27 -23 30 -51 -25 -45 53 -22 69 -28 6 -7 -31 15 -72 -49 28 -32 44 -25 -9 24 -58 -55 25 -30 -8Z" fill="#fff" transform="translate(15 -3)"/>
+<path d="M92 692 H932" stroke="#fff" stroke-opacity=".5" stroke-width="3"/>
+<text x="512" y="790" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="132" font-style="italic" font-weight="900" letter-spacing="-9" text-anchor="middle">GATIV<tspan fill="#071d63">X</tspan></text>
+<text x="512" y="855" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="29" font-weight="700" letter-spacing="2.8" text-anchor="middle">GOAL  |  ACTION  |  TRACK  |  IMPROVE</text>
+<text x="512" y="895" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="29" font-weight="700" letter-spacing="2.8" text-anchor="middle">VITALITY  |  eXCEL</text>
+<text x="512" y="957" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="25" font-style="italic" text-anchor="middle">A Product of Param IT Solution, Belgaum™</text>
+</svg>
