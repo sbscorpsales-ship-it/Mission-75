@@ -11,7 +11,7 @@ on:
       - "scripts/browser-smoke.mjs"
       - ".github/workflows/web-checks.yml"
   pull_request:
-    branches: [main]
+    branches: [main, "feat/consolidated-gativx-runjeet"]
     paths:
       - "index.html"
       - "app-v2.html"
