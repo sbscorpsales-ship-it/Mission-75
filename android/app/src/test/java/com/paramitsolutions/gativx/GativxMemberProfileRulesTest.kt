@@ -69,4 +69,25 @@ class GativxMemberProfileRulesTest {
             GativxMemberProfileRules.validationError(GativxMemberProfile(displayName = "x".repeat(101)))
         )
     }
+
+    @Test
+    fun requiresValidEmailAndMobileForRegistration() {
+        assertEquals(
+            "Enter a valid email address to create your GATIVX account.",
+            GativxRegistrationRules.validationError("not-an-email", "+919876543210")
+        )
+        assertEquals(
+            "Enter a valid mobile number with country code (10–15 digits).",
+            GativxRegistrationRules.validationError("member@example.com", "12345")
+        )
+        assertNull(GativxRegistrationRules.validationError(" member@example.com ", "+91 98765-43210"))
+    }
+
+    @Test
+    fun normalizesMobileWithoutChangingItsCountryCode() {
+        assertEquals("+919876543210", GativxRegistrationRules.normalizeMobile("+91 98765-43210"))
+        assertEquals("9876543210", GativxRegistrationRules.normalizeMobile("98765 43210"))
+        assertEquals(null, GativxRegistrationRules.normalizeMobile("+91+9876543210"))
+        assertEquals(null, GativxRegistrationRules.normalizeMobile("98765abc"))
+    }
 }
