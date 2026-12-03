@@ -3,6 +3,18 @@ import CoreLocation
 @testable import GATIVX
 
 final class GATIVXActivitySessionTests: XCTestCase {
+    func testVerifiedActivityReadBackRequiresMatchingSessionAndOwner() {
+        let store = ActivitySessionStore()
+        let sessionID = UUID()
+        let memberA = activityRecord(id: sessionID, ownerID: "account-A")
+        let sameSessionOtherOwner = activityRecord(id: sessionID, ownerID: "account-B")
+
+        XCTAssertTrue(store.containsVerifiedRecord(memberA, in: [memberA]))
+        XCTAssertFalse(store.containsVerifiedRecord(memberA, in: [sameSessionOtherOwner]),
+                       "A matching session UUID under another account must not verify this member's save.")
+        XCTAssertFalse(store.containsVerifiedRecord(memberA, in: []))
+    }
+
     func testRouteDistanceDoesNotBridgeGPSSegmentBreaks() {
         let points = [
             routePoint(latitude: 15.8500, longitude: 74.5000, breakBefore: true),
