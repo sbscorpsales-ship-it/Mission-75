@@ -43,7 +43,7 @@ for (const [label, ok] of [
   ["Onboarding saves member-owned health and goal fields to the RLS-protected profiles table", app.includes("from('profiles').upsert(payload,{onConflict:'id'})") && ["date_of_birth","height_cm","current_weight_kg","primary_wellness_goal","goal_purpose","goal_feeling","profile_completed_at"].every(field=>app.includes(field))],
   ["New account passwords require eight characters without blocking existing sign-in credentials", app.includes("if(mode==='signup'&&password.length<8)") && !app.includes("if(password.length<6)")],
   ["Web sign-in and onboarding inputs have readable fill, text, border and focus states in both themes", app.includes("body[data-theme=\"light\"] .formgrid input") && app.includes("--control-border:#718077") && app.includes("--control-border:#8A96A6") && app.includes("color:var(--ink);font:inherit") && !app.includes("var(--text)")],
-  ["Optional target weight is never inferred from current weight or a universal 75 kg default", app.includes("target_weight_kg:number('obTargetWeight')??memberProfile?.target_weight_kg??null") && !app.includes("target_weight_kg:number('obTargetWeight')??number('obWeight')??memberProfile?.target_weight_kg??75")],
+  ["Target weight is not copied from current weight; the legacy 75 kg fallback is documented until the live column becomes nullable", app.includes("target_weight_kg:number('obTargetWeight')??memberProfile?.target_weight_kg??75") && !app.includes("??number('obWeight')") && app.includes("Live DB currently enforces NOT NULL DEFAULT 75")],
   ["No privileged Supabase secret is embedded in the browser app", !/service_role|service-role|sb_secret_/.test(app)]
 ]) ok ? pass(label) : fail(label);
 
