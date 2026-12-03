@@ -122,7 +122,7 @@ final class GATIVXDashboardUITests: XCTestCase {
 
         let homeTab = tabButton(app, label: "Home")
         XCTAssertTrue(homeTab.waitForExistence(timeout: 5))
-        XCTAssertTrue(homeTab.isSelected, "The Home tab must be selected after member entry.")
+        XCTAssertTrue(app.scrollViews["gativx-home-dashboard"].waitForExistence(timeout: 10), "Member entry must render Home.")
 
         let dashboardIdentity = app.staticTexts["gativx-dashboard-member-identity"]
         XCTAssertTrue(dashboardIdentity.exists)
@@ -407,7 +407,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         let missionsTab = tabButton(app, label: "Missions")
         XCTAssertTrue(missionsTab.waitForExistence(timeout: 5))
         missionsTab.tap()
-        XCTAssertTrue(missionsTab.isSelected, "Selecting Missions must change the active tab.")
+        // Assert the destination module rather than UITabButton.isSelected; on iOS 26 that property can stall a full accessibility snapshot.
         let missionsScreen = app.scrollViews["gativx-missions-screen"]
         XCTAssertTrue(missionsScreen.waitForExistence(timeout: 10),
                       "Selecting Missions must render its own screen.")
@@ -417,7 +417,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         let guruTab = tabButton(app, label: "Guru")
         XCTAssertTrue(guruTab.waitForExistence(timeout: 5))
         guruTab.tap()
-        XCTAssertTrue(guruTab.isSelected, "Selecting Guru must change the active tab.")
+        // The dedicated Guru screen below is the navigation assertion.
         XCTAssertTrue(
             app.scrollViews["gativx-guru-screen"].waitForExistence(timeout: 10),
             "The dedicated Guru tab must render its interactive coaching screen."
@@ -457,7 +457,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         let profileTab = tabButton(app, label: "Profile")
         XCTAssertTrue(profileTab.waitForExistence(timeout: 5))
         profileTab.tap()
-        XCTAssertTrue(profileTab.isSelected, "Selecting Profile should switch the active tab.")
+        XCTAssertTrue(app.scrollViews["gativx-profile-screen"].waitForExistence(timeout: 10), "Selecting Profile must render the Profile module.")
         // SwiftUI Form is not consistently exposed as an XCUI Table across
         // simulator runtimes. Anchor on real Profile content, then query fields
         // by stable identifiers without assuming their accessibility element type.
@@ -571,7 +571,12 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "Height must remain saved after leaving and reopening Profile.")
         XCTAssertTrue((restoredWeight.value as? String ?? "").contains("84.5"),
                       "Current weight must remain saved after leaving and reopening Profile.")
-        XCTAssertTrue(gender.label.localizedCaseInsensitiveContains("male"),
+        // Reacquire the picker after the Profile tab has been removed and rebuilt.
+        // XCUIElement handles from the previous tab instance are stale.
+        let restoredGender = app.descendants(matching: .any)["gativx-profile-gender"].firstMatch
+        XCTAssertTrue(restoredGender.waitForExistence(timeout: 5),
+                      "The gender picker must be present after reopening Profile.")
+        XCTAssertTrue(restoredGender.label.localizedCaseInsensitiveContains("male"),
                       "Gender must remain saved after leaving and reopening Profile.")
     }
 
@@ -591,8 +596,8 @@ final class GATIVXDashboardUITests: XCTestCase {
 
         let activityTab = tabButton(app, label: "Activity")
         XCTAssertTrue(activityTab.waitForExistence(timeout: 5))
-        XCTAssertTrue(activityTab.isSelected,
-                      "Home START WALK must navigate to Activity.")
+        XCTAssertTrue(app.scrollViews["gativx-activity-screen"].waitForExistence(timeout: 10),
+                       "Home START WALK must navigate to Activity.")
         XCTAssertTrue(app.scrollViews["gativx-activity-screen"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Start Walk"].waitForExistence(timeout: 5),
                       "The Activity screen must present the explicit start action.")
