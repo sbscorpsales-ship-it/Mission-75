@@ -120,6 +120,7 @@ private fun GativxAndroidScreen() {
     var status by remember { mutableStateOf("Connect Health Connect to read today's measured activity.") }
     var profileName by remember { mutableStateOf("") }
     var profileGender by remember { mutableStateOf("Prefer not to say") }
+    var profileDateOfBirth by remember { mutableStateOf("") }
     var profileHeightCm by remember { mutableStateOf("") }
     var profileCurrentWeightKg by remember { mutableStateOf("") }
     var profileTargetWeightKg by remember { mutableStateOf("") }
@@ -252,6 +253,7 @@ private fun GativxAndroidScreen() {
             if (remote == null) {
                 profileName = ""
                 profileGender = "Prefer not to say"
+                profileDateOfBirth = ""
                 profileHeightCm = ""
                 profileCurrentWeightKg = ""
                 profileTargetWeightKg = ""
@@ -260,6 +262,7 @@ private fun GativxAndroidScreen() {
             } else {
                 profileName = remote.displayName.orEmpty()
                 profileGender = GativxMemberProfileRules.displayGender(remote.gender)
+                profileDateOfBirth = remote.dateOfBirth.orEmpty()
                 profileHeightCm = remote.heightCm?.toString().orEmpty()
                 profileCurrentWeightKg = remote.currentWeightKg?.toString().orEmpty()
                 profileTargetWeightKg = remote.targetWeightKg?.toString().orEmpty()
@@ -291,6 +294,7 @@ private fun GativxAndroidScreen() {
         val profile = GativxMemberProfile(
             displayName = profileName.trim().takeIf { it.isNotEmpty() },
             gender = profileGender,
+            dateOfBirth = profileDateOfBirth.trim().takeIf { it.isNotEmpty() },
             heightCm = height,
             currentWeightKg = currentWeight,
             targetWeightKg = targetWeight,
@@ -324,6 +328,7 @@ private fun GativxAndroidScreen() {
         if (userId == null) {
             profileName = ""
             profileGender = "Prefer not to say"
+            profileDateOfBirth = ""
             profileHeightCm = ""
             profileCurrentWeightKg = ""
             profileTargetWeightKg = ""
@@ -822,6 +827,17 @@ private fun GativxAndroidScreen() {
                                 value = profileGender, onValueChange = { profileGender = it }, label = { Text("Gender: Female, Male, Non-binary, Self-described or Prefer not to say") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
+                                value = profileDateOfBirth,
+                                onValueChange = { profileDateOfBirth = it },
+                                label = { Text("Date of birth (YYYY-MM-DD)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            GativxMemberProfileRules.ageFromDateOfBirth(profileDateOfBirth)?.let { age ->
+                                Text("Age: $age years", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
+                            }
+                            OutlinedTextField(
+                                colors = gativxOutlinedTextFieldColors(),
                                 value = profileHeightCm, onValueChange = { profileHeightCm = it }, label = { Text("Height (cm)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
@@ -841,7 +857,7 @@ private fun GativxAndroidScreen() {
                                 }
                             }
                             Text(profileSyncStatus, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
-                            Text("Profile details are shared through your GATIVX account. Health readings remain sourced from Health Connect.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
+                            Text("Date of birth and profile measurements are shared through your GATIVX account. Health readings remain sourced from Health Connect.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
                         }
                     }
                 }
@@ -1005,7 +1021,7 @@ internal object SupabaseApi {
     }
 
     suspend fun fetchMemberProfile(context: Context, session: GativxSession): Pair<GativxSession, GativxMemberProfile?> = withContext(Dispatchers.IO) {
-        val path = "/rest/v1/profiles?select=display_name,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg&id=eq.${session.userId}"
+        val path = "/rest/v1/profiles?select=display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg&id=eq.${session.userId}"
         var activeSession = session
         var response = request("GET", path, activeSession.accessToken, "")
         if (response.first == 401) {
@@ -1025,6 +1041,7 @@ internal object SupabaseApi {
             }
             GativxMemberProfile(
                 displayName = optionalText("display_name"),
+                dateOfBirth = optionalText("date_of_birth"),
                 gender = optionalText("gender"),
                 heightCm = optionalNumber("height_cm"),
                 currentWeightKg = optionalNumber("current_weight_kg"),
@@ -1046,6 +1063,7 @@ internal object SupabaseApi {
             .put("gender", GativxMemberProfileRules.databaseGender(profile.gender ?: "Prefer not to say"))
             .put("updated_at", Instant.now().toString())
         profile.displayName?.trim()?.takeIf { it.isNotEmpty() }?.let { body.put("display_name", it) }
+        profile.dateOfBirth?.takeIf { it.isNotBlank() }?.let { body.put("date_of_birth", it) }
         profile.heightCm?.let { body.put("height_cm", it) }
         profile.currentWeightKg?.let { body.put("current_weight_kg", it) }
         profile.targetWeightKg?.let { body.put("target_weight_kg", it) }
