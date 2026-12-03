@@ -2380,6 +2380,12 @@ struct ContentView: View {
     private func saveMemberProfileToCloud() {
         guard cloud.isSignedIn, let accountID = cloud.authenticatedUserID else { return }
         let snapshot = currentMemberProfileSnapshot
+        if let dateOfBirth = snapshot.dateOfBirth,
+           !dateOfBirth.isEmpty,
+           GATIVXMemberProfile.age(from: dateOfBirth) == nil {
+            profileLocalSaveStatus = "Enter a valid date of birth in YYYY-MM-DD format, not in the future."
+            return
+        }
         saveMemberProfileLocally(snapshot)
         Task {
             let saved = await cloud.saveMemberProfile(
