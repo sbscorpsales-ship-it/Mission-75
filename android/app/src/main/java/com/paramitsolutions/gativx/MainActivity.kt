@@ -566,9 +566,9 @@ private fun GativxAndroidScreen() {
 
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB),
-            onPrimary = Color.White,
-            secondary = Color(0xFFD8FF3E),
+            primary = Color(GativxAndroidPalette.BRAND_LIME_ARGB),
+            onPrimary = Color(0xFF0B1115),
+            secondary = Color(GativxAndroidPalette.BRAND_LIME_ARGB),
             onSecondary = Color(GativxAndroidPalette.INPUT_BACKGROUND_ARGB),
             background = Color(0xFF0B1115),
             onBackground = Color(GativxAndroidPalette.PRIMARY_TEXT_ARGB),
@@ -586,7 +586,7 @@ private fun GativxAndroidScreen() {
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("GATIVX", color = Color(0xFFD8FF3E), fontSize = 34.sp, fontWeight = FontWeight.Black)
+                Text("GATIVX", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontSize = 34.sp, fontWeight = FontWeight.Black)
                 Text("MOVE. GROW. EXCEL.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp, fontWeight = FontWeight.Bold)
 
                 Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
@@ -963,12 +963,12 @@ private fun gativxOutlinedTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = Color(GativxAndroidPalette.INPUT_BACKGROUND_ARGB),
     unfocusedContainerColor = Color(GativxAndroidPalette.INPUT_BACKGROUND_ARGB),
     disabledContainerColor = Color(GativxAndroidPalette.INPUT_BACKGROUND_ARGB),
-    cursorColor = Color(0xFFFF8A32),
+    cursorColor = Color(GativxAndroidPalette.BRAND_LIME_ARGB),
     focusedBorderColor = Color(0xFFFF8A32),
     unfocusedBorderColor = Color(GativxAndroidPalette.INPUT_BORDER_ARGB),
     disabledBorderColor = Color(0xFF60717F),
     errorBorderColor = Color(0xFFFF6B6B),
-    focusedLabelColor = Color(0xFFFFB06E),
+    focusedLabelColor = Color(GativxAndroidPalette.BRAND_LIME_ARGB),
     unfocusedLabelColor = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB),
     disabledLabelColor = Color(0xFFB7C1CB),
     errorLabelColor = Color(0xFFFF8A8A),
