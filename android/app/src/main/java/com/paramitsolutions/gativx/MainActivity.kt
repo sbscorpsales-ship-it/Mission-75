@@ -561,17 +561,17 @@ private fun GativxAndroidScreen() {
 
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Color(0xFFFF6A00),
+            primary = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB),
             onPrimary = Color.White,
             secondary = Color(0xFFD8FF3E),
-            onSecondary = Color(0xFF101820),
+            onSecondary = Color(GativxAndroidPalette.INPUT_BACKGROUND_ARGB),
             background = Color(0xFF0B1115),
-            onBackground = Color(0xFFF5F7FA),
-            surface = Color(0xFF17232A),
-            onSurface = Color(0xFFF5F7FA),
+            onBackground = Color(GativxAndroidPalette.PRIMARY_TEXT_ARGB),
+            surface = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB),
+            onSurface = Color(GativxAndroidPalette.PRIMARY_TEXT_ARGB),
             surfaceVariant = Color(0xFF24323B),
-            onSurfaceVariant = Color(0xFFD1D9E0),
-            outline = Color(0xFF9AA8B5),
+            onSurfaceVariant = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB),
+            outline = Color(GativxAndroidPalette.INPUT_BORDER_ARGB),
             outlineVariant = Color(0xFF60717F),
             error = Color(0xFFFF6B6B)
         )
@@ -582,15 +582,15 @@ private fun GativxAndroidScreen() {
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text("GATIVX", color = Color(0xFFD8FF3E), fontSize = 34.sp, fontWeight = FontWeight.Black)
-                Text("MOVE. GROW. EXCEL.", color = Color(0xFFD1D9E0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("MOVE. GROW. EXCEL.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp, fontWeight = FontWeight.Bold)
 
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17232A))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("EXPLORE GATIVX", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Text("EARLY ACCESS", color = Color(0xFFFFC66D), fontWeight = FontWeight.Bold, fontSize = 10.sp)
                         }
-                        Text("Your fitness journey, all in one place. Tap any section to explore its current status.", color = Color(0xFFD1D9E0), fontSize = 11.sp)
+                        Text("Your fitness journey, all in one place. Tap any section to explore its current status.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
                         val featureRows = listOf(
                             listOf("Home", "Mission", "Activity"),
                             listOf("Wellness", "Strength", "GURU"),
@@ -642,10 +642,10 @@ private fun GativxAndroidScreen() {
                 }
                 Text("Android Health Connect", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
 
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17232A))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("TODAY'S MEASURED ACTIVITY", color = Color(0xFFD8FF3E), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Text(measuredDate, color = Color(0xFFD1D9E0), fontSize = 12.sp)
+                        Text(measuredDate, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             MetricTile("STEPS", steps?.toString() ?: "—", Modifier.weight(1f))
                             MetricTile("ACTIVE ENERGY", activeEnergy?.let { "${it.toInt()} kcal" } ?: "—", Modifier.weight(1f))
@@ -658,14 +658,14 @@ private fun GativxAndroidScreen() {
                         ) { Text("Connect / refresh Health Connect", fontWeight = FontWeight.Bold) }
                         Text(
                             if (healthReady) "SOURCE: HEALTH CONNECT · AGGREGATED" else "SOURCE: NOT CONNECTED",
-                            color = if (healthReady) Color(0xFFD8FF3E) else Color(0xFFD1D9E0),
+                            color = if (healthReady) Color(0xFFD8FF3E) else Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
 
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17232A))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("WalkOn · GPS ROUTE TRACKING", color = Color(0xFFD8FF3E), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         val foreignActiveWalk = WalkOnStore.active(context) != null && activeWalk == null
@@ -680,7 +680,7 @@ private fun GativxAndroidScreen() {
                                 Text("Finish & save WalkOn")
                             }
                         } else {
-                            Text("Record a GPS route while your screen is locked. Precise location and the ongoing notification are required.", color = Color(0xFFD1D9E0), fontSize = 12.sp)
+                            Text("Record a GPS route while your screen is locked. Precise location and the ongoing notification are required.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                             Button(
                                 onClick = { startWalkOn() },
                                 enabled = !busy && !walkSyncBusy,
@@ -692,7 +692,7 @@ private fun GativxAndroidScreen() {
                             ?: latestWalk?.points?.takeIf { it.size > 1 }
                         if (routePreviewPoints != null) {
                             WalkOnRoutePreview(routePreviewPoints)
-                            Text("GPS route trace preview · not a street map", color = Color(0xFFD1D9E0), fontSize = 10.sp)
+                            Text("GPS route trace preview · not a street map", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
                         }
                         latestWalk?.let { walk ->
                             Text(
@@ -726,7 +726,7 @@ private fun GativxAndroidScreen() {
                                 Text("Assign offline routes to this account ($unassignedWalkCount)")
                             }
                         } else if (session == null && unassignedWalkCount > 0) {
-                            Text("$unassignedWalkCount device-only route(s) saved while signed out. Sign in to choose an account before uploading.", color = Color(0xFFD1D9E0), fontSize = 11.sp)
+                            Text("$unassignedWalkCount device-only route(s) saved while signed out. Sign in to choose an account before uploading.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
                         }
                         if (pendingWalkCount > 0) {
                             Button(
@@ -737,18 +737,18 @@ private fun GativxAndroidScreen() {
                                 Text(if (walkSyncBusy) "Backing up routes…" else "Sync saved routes ($pendingWalkCount)")
                             }
                         }
-                        Text(walkStatus, color = Color(0xFFD1D9E0), fontSize = 11.sp)
+                        Text(walkStatus, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
                     }
                 }
 
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17232A))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("PRIVATE CLOUD BACKUP", color = Color.White, fontWeight = FontWeight.Bold)
                         if (session == null) {
                             Text(
                                 if (isRegistering) "Create your free GATIVX account to keep your walks and measured activity backed up privately."
                                 else "Sign in to access your private GATIVX cloud backup, or create a free account to get started.",
-                                color = Color(0xFFD1D9E0),
+                                color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB),
                                 fontSize = 12.sp
                             )
                             OutlinedTextField(
@@ -811,7 +811,7 @@ private fun GativxAndroidScreen() {
                 }
 
                 if (session != null) {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17232A))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("SHARED MEMBER PROFILE", color = Color(0xFFD8FF3E), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             OutlinedTextField(
@@ -840,19 +840,19 @@ private fun GativxAndroidScreen() {
                                     Text(if (busy) "Saving…" else "Save & sync")
                                 }
                             }
-                            Text(profileSyncStatus, color = Color(0xFFD1D9E0), fontSize = 11.sp)
-                            Text("Profile details are shared through your GATIVX account. Health readings remain sourced from Health Connect.", color = Color(0xFFD1D9E0), fontSize = 10.sp)
+                            Text(profileSyncStatus, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
+                            Text("Profile details are shared through your GATIVX account. Health readings remain sourced from Health Connect.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
                         }
                     }
                 }
 
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17232A))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(16.dp)) {
                         Text("STATUS", color = Color(0xFFD8FF3E), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Spacer(Modifier.height(8.dp))
                         Text(status, color = Color.White, fontSize = 14.sp)
-                        Text("GATIVX reads aggregated Health Connect totals to reduce duplicate-source counting. It does not estimate missing steps or calories.", color = Color(0xFFD1D9E0), fontSize = 11.sp)
-                        Text("Your session is encrypted with Android Keystore and can be revoked when you sign out.", color = Color(0xFFD1D9E0), fontSize = 11.sp)
+                        Text("GATIVX reads aggregated Health Connect totals to reduce duplicate-source counting. It does not estimate missing steps or calories.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
+                        Text("Your session is encrypted with Android Keystore and can be revoked when you sign out.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
                     }
                 }
             }
@@ -941,19 +941,19 @@ private fun TextButtonCompat(text: String, enabled: Boolean, onClick: () -> Unit
 
 @Composable
 private fun gativxOutlinedTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = Color(0xFFF5F7FA),
-    unfocusedTextColor = Color(0xFFF5F7FA),
+    focusedTextColor = Color(GativxAndroidPalette.PRIMARY_TEXT_ARGB),
+    unfocusedTextColor = Color(GativxAndroidPalette.PRIMARY_TEXT_ARGB),
     disabledTextColor = Color(0xFFB7C1CB),
-    focusedContainerColor = Color(0xFF101820),
-    unfocusedContainerColor = Color(0xFF101820),
-    disabledContainerColor = Color(0xFF101820),
+    focusedContainerColor = Color(GativxAndroidPalette.INPUT_BACKGROUND_ARGB),
+    unfocusedContainerColor = Color(GativxAndroidPalette.INPUT_BACKGROUND_ARGB),
+    disabledContainerColor = Color(GativxAndroidPalette.INPUT_BACKGROUND_ARGB),
     cursorColor = Color(0xFFFF8A32),
     focusedBorderColor = Color(0xFFFF8A32),
-    unfocusedBorderColor = Color(0xFF9AA8B5),
+    unfocusedBorderColor = Color(GativxAndroidPalette.INPUT_BORDER_ARGB),
     disabledBorderColor = Color(0xFF60717F),
     errorBorderColor = Color(0xFFFF6B6B),
     focusedLabelColor = Color(0xFFFFB06E),
-    unfocusedLabelColor = Color(0xFFD1D9E0),
+    unfocusedLabelColor = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB),
     disabledLabelColor = Color(0xFFB7C1CB),
     errorLabelColor = Color(0xFFFF8A8A),
     focusedPlaceholderColor = Color(0xFFB7C1CB),
@@ -964,7 +964,7 @@ private fun gativxOutlinedTextFieldColors() = OutlinedTextFieldDefaults.colors(
 private fun MetricTile(label: String, value: String, modifier: Modifier = Modifier) {
     Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color(0xFF0D171D))) {
         Column(Modifier.padding(12.dp)) {
-            Text(label, color = Color(0xFFD1D9E0), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text(value, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
     }
