@@ -704,7 +704,7 @@ struct ContentView: View {
                     // Atomic file replacement plus a read-back check protects the route draft.
                     try self.activityStore.save(history)
                     let persistedHistory = try self.activityStore.load()
-                    guard persistedHistory.contains(where: { $0.id == recordID }) else {
+                    guard self.activityStore.containsVerifiedRecord(record, in: persistedHistory) else {
                         throw NSError(domain: "GATIVXActivityStorage", code: 1, userInfo: [NSLocalizedDescriptionKey: "The saved activity could not be read back and verified. Your GPS draft remains preserved."])
                     }
                     self.activityHistory = persistedHistory
