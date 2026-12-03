@@ -2912,7 +2912,7 @@ struct ContentView: View {
                         Label("Enable Motion & Fitness", systemImage: "figure.walk")
                             .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(12)
                     }
-                    .buttonStyle(.bordered).tint(Color(red: 0.95, green: 0.42, blue: 0.09))
+                    .buttonStyle(.bordered).tint(neon)
                     .accessibilityIdentifier("gativx-enable-motion-tracking")
                     Text("Apple Health and Motion & Fitness are separate permissions. Connect Apple Health for combined available sources and enable iPhone step tracking as a live fallback. You control both permissions; you can also change them later in Profile.")
                         .font(.caption2).foregroundStyle(.secondary)
