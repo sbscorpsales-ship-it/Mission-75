@@ -2483,6 +2483,7 @@ struct ContentView: View {
                     Text("Female").tag("Female")
                     Text("Male").tag("Male")
                     Text("Non-binary").tag("Non-binary")
+                    Text("Self-described").tag("Self-described")
                     Text("Prefer not to say").tag("Prefer not to say")
                 }
                 .accessibilityIdentifier("gativx-profile-gender")
