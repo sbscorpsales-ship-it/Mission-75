@@ -272,8 +272,15 @@ final class GATIVXDashboardUITests: XCTestCase {
             return
         }
         goalField.typeText("Walk consistently")
-        XCTAssertTrue((goalField.value as? String)?.contains("Walk consistently") == true,
-                      "The Guru goal editor must accept and retain typed text.")
+        let enteredGoal = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS %@", "Walk consistently"),
+            object: goalField
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [enteredGoal], timeout: 5),
+            .completed,
+            "The Guru goal editor must accept and retain typed text."
+        )
 
         // Dismiss the multiline goal editor using the visible Done action in the goal header.
         let keyboardDone = app.buttons["gativx-guru-keyboard-done"]
@@ -571,23 +578,17 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "Height must remain saved after leaving and reopening Profile.")
         XCTAssertTrue((restoredWeight.value as? String ?? "").contains("84.5"),
                       "Current weight must remain saved after leaving and reopening Profile.")
-        // SwiftUI Form may expose Picker as a button/menu item rather than
-        // an element of type .any carrying the Picker's identifier after tab
-        // reconstruction. Prefer the stable identifier, then fall back to the
-        // visible Gender control and verify its selected value.
+        // Gender sits below the measurement fields in the Profile Form.
+        // Reopen the lazy Form section in the viewport before querying its picker.
         let restoredGender = app.descendants(matching: .any)["gativx-profile-gender"].firstMatch
-        if restoredGender.waitForExistence(timeout: 3) {
-            XCTAssertTrue(restoredGender.label.localizedCaseInsensitiveContains("male"),
-                          "Gender must remain saved after leaving and reopening Profile.")
-        } else {
-            let genderControl = app.buttons.matching(
-                NSPredicate(format: "label CONTAINS[c] %@", "Gender")
-            ).firstMatch
-            XCTAssertTrue(genderControl.waitForExistence(timeout: 5),
-                          "Reopened Profile must expose its selected Gender control.")
-            XCTAssertTrue(genderControl.label.localizedCaseInsensitiveContains("male"),
-                          "Gender must remain saved after leaving and reopening Profile.")
+        for _ in 0..<12 where !restoredGender.isHittable {
+            app.swipeUp()
         }
+        XCTAssertTrue(restoredGender.waitForExistence(timeout: 5),
+                      "Reopened Profile must expose its selected Gender control.")
+        let restoredGenderValue = (restoredGender.value as? String ?? "") + " " + restoredGender.label
+        XCTAssertTrue(restoredGenderValue.localizedCaseInsensitiveContains("male"),
+                      "Gender must remain saved after leaving and reopening Profile.")
     }
 
     func testHomeStartWalkNavigatesWithoutStartingSession() {
