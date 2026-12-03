@@ -38,9 +38,8 @@ struct GATIVXMemberProfile: Decodable, Equatable {
         case "female": return "Female"
         case "male": return "Male"
         case "non_binary": return "Non-binary"
+        case "self_described": return "Self-described"
         case "prefer_not_to_say": return "Prefer not to say"
-        // The current iPhone picker has no self-described option. Do not
-        // misrepresent that value as another gender; leave the local choice.
         default: return nil
         }
     }
