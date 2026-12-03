@@ -414,7 +414,7 @@ function renderOnboardingStep(){
 }
 function onboardingPayload(finalize=false){
  const number=(id)=>{const v=onboardingValue(id);return v===''?null:Number(v)};
- const payload={id:cloudUser.id,display_name:onboardingValue('obName'),mobile_number:cloudUser.user_metadata?.mobile_number||null,date_of_birth:onboardingValue('obDob'),gender:onboardingValue('obGender'),height_cm:number('obHeight'),current_weight_kg:number('obWeight'),primary_wellness_goal:onboardingValue('obGoal'),goal_type:onboardingValue('obGoal'),goal_text:onboardingValue('obGoalText')||null,target_weight_kg:number('obTargetWeight')??number('obWeight')??memberProfile?.target_weight_kg??75,goal_duration:onboardingValue('obDuration'),activity_level:onboardingValue('obActivity'),goal_purpose:onboardingValue('obPurpose')||null,goal_feeling:onboardingValue('obFeeling')||null,goal_updated_at:new Date().toISOString()};
+ const payload={id:cloudUser.id,display_name:onboardingValue('obName'),mobile_number:cloudUser.user_metadata?.mobile_number||null,date_of_birth:onboardingValue('obDob'),gender:onboardingValue('obGender'),height_cm:number('obHeight'),current_weight_kg:number('obWeight'),primary_wellness_goal:onboardingValue('obGoal'),goal_type:onboardingValue('obGoal'),goal_text:onboardingValue('obGoalText')||null,target_weight_kg:number('obTargetWeight')??memberProfile?.target_weight_kg??null,goal_duration:onboardingValue('obDuration'),activity_level:onboardingValue('obActivity'),goal_purpose:onboardingValue('obPurpose')||null,goal_feeling:onboardingValue('obFeeling')||null,goal_updated_at:new Date().toISOString()};
  if(finalize){payload.profile_completed_at=new Date().toISOString();payload.goal_started_at=memberProfile?.goal_started_at||new Date().toISOString()}
  return payload;
 }
@@ -541,7 +541,7 @@ async function cloudAuth(mode){
  if(!cloudClient){cloudMsg('Cloud service is still loading. Your device records remain available. Try again shortly.','CONNECTING');return}
  const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value,name=$('cloudName').value.trim(),mobileRaw=$('cloudMobile').value.trim(),mobileDigits=mobileRaw.replace(/\D/g,''),mobile=mobileRaw.startsWith('+')?'+'+mobileDigits:(mobileDigits.length===10?'+91'+mobileDigits:'+'+mobileDigits);
  if(!email||!password){cloudMsg('Enter your existing account email and password. Your local records are unchanged.','DETAILS NEEDED');return}
- if(password.length<6){cloudMsg('Check your password, or use Forgot password to recover your existing account.','DETAILS NEEDED');return}
+ if(mode==='signup'&&password.length<8){cloudMsg('Use at least 8 characters for a new GATIVX password.','DETAILS NEEDED');return}
  if(mode==='signup'&&!name){cloudMsg('Enter your name before creating the account.','DETAILS NEEDED');return}
  if(mode==='signup'&&(mobileDigits.length<10||mobileDigits.length>15)){cloudMsg('Enter a valid mobile number with country code, or a 10-digit Indian mobile number.','DETAILS NEEDED');return}
  cloudMsg(mode==='signup'?'Creating your account…':'Signing in to your existing account…','AUTHENTICATING');
