@@ -111,7 +111,7 @@ internal object GativxAndroidPalette {
     const val PRIMARY_TEXT_ARGB: Long = 0xFFF5F7FAL
     const val SECONDARY_TEXT_ARGB: Long = 0xFFD1D9E0L
     const val INPUT_BORDER_ARGB: Long = 0xFF9AA8B5L
-    const val BRAND_ORANGE_ARGB: Long = 0xFFFF6A00L
+    const val BRAND_LIME_ARGB: Long = 0xFFADF71FL
 
     fun contrastRatio(foregroundArgb: Long, backgroundArgb: Long): Double {
         fun channel(value: Long, shift: Int): Double {
