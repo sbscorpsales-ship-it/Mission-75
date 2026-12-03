@@ -35,7 +35,7 @@ final class GATIVXMemberProfileTests: XCTestCase {
         XCTAssertEqual(GATIVXMemberProfile.databaseGender(from: "Non-binary"), "non_binary")
         XCTAssertEqual(GATIVXMemberProfile.databaseGender(from: "Prefer not to say"), "prefer_not_to_say")
         XCTAssertEqual(GATIVXMemberProfile.displayGender(from: "non_binary"), "Non-binary")
-        XCTAssertNil(GATIVXMemberProfile.displayGender(from: "self_described"))
+        XCTAssertEqual(GATIVXMemberProfile.displayGender(from: "self_described"), "Self-described")
     }
 
     func testAgeUsesCompletedCalendarYearsAndRejectsFutureOrInvalidDates() throws {
