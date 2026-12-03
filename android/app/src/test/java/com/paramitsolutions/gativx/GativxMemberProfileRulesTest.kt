@@ -12,7 +12,7 @@ class GativxMemberProfileRulesTest {
         val today = LocalDate.of(2026, 12, 3)
         assertEquals(49, GativxMemberProfileRules.ageFromDateOfBirth("1977-02-24", today))
         assertEquals(48, GativxMemberProfileRules.ageFromDateOfBirth("1977-12-04", today))
-        assertEquals(16, GativxMemberProfileRules.ageFromDateOfBirth("2009-12-03", today))
+        assertEquals(17, GativxMemberProfileRules.ageFromDateOfBirth("2009-12-03", today))
         assertNull(GativxMemberProfileRules.ageFromDateOfBirth("2027-01-01", today))
         assertNull(GativxMemberProfileRules.ageFromDateOfBirth("not-a-date", today))
         assertEquals(
