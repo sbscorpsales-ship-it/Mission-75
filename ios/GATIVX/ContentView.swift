@@ -2075,12 +2075,14 @@ struct ContentView: View {
                             .font(.caption.weight(.semibold))
                             .accessibilityIdentifier("gativx-guru-inline-done")
                     }
-                    TextField("What do you want to achieve?", text: $guruProfile.goal, axis: .vertical)
+                    // A single-line editor is deliberate here: goals are short labels,
+                    // and it gives VoiceOver/XCTest a stable editable value on iPhone.
+                    TextField("What do you want to achieve?", text: $guruProfile.goal)
                         .focused(isSheet ? $isGuruSheetFieldFocused : $isGuruTabFieldFocused)
                         .submitLabel(.done)
                         .onSubmit { dismissGuruKeyboard() }
                         .accessibilityIdentifier("gativx-guru-goal")
-                        .lineLimit(2...4).textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.roundedBorder)
                     Text("YOUR PURPOSE").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("Why does this matter to you?", text: $guruProfile.purpose, axis: .vertical)
                         .lineLimit(2...4).textFieldStyle(.roundedBorder)
@@ -2513,6 +2515,8 @@ struct ContentView: View {
                     Text("Self-described").tag("Self-described")
                     Text("Prefer not to say").tag("Prefer not to say")
                 }
+                .pickerStyle(.menu)
+                .accessibilityLabel("Gender")
                 .accessibilityIdentifier("gativx-profile-gender")
                 HStack(spacing: 12) {
                     Group {
