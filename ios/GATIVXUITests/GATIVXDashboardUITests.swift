@@ -494,6 +494,75 @@ final class GATIVXDashboardUITests: XCTestCase {
 
     }
 
+    func testProfileMeasurementsAndGenderPersistAcrossTabNavigation() {
+        let app = XCUIApplication()
+        launchFreshGuestApp(app)
+
+        let guestEntry = app.buttons["gativx-continue-guest"]
+        XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
+        guestEntry.tap()
+
+        let missionsTab = tabButton(app, label: "Missions")
+        XCTAssertTrue(missionsTab.waitForExistence(timeout: 5))
+        missionsTab.tap()
+        XCTAssertTrue(app.scrollViews["gativx-missions-screen"].waitForExistence(timeout: 10))
+
+        let profileTab = tabButton(app, label: "Profile")
+        XCTAssertTrue(profileTab.waitForExistence(timeout: 5))
+        profileTab.tap()
+        XCTAssertTrue(app.staticTexts["Member account"].waitForExistence(timeout: 5))
+
+        let height = app.textFields["gativx-profile-height"]
+        XCTAssertTrue(height.waitForExistence(timeout: 5))
+        height.tap()
+        height.typeText("176")
+        let keyboardDone = app.buttons["gativx-profile-keyboard-done"]
+        XCTAssertTrue(keyboardDone.waitForExistence(timeout: 5),
+                      "The numeric Profile keyboard must provide a visible Done action.")
+        keyboardDone.tap()
+        XCTAssertFalse(app.keyboards.firstMatch.exists,
+                       "Done must dismiss the numeric keyboard and restore navigation.")
+
+        let weight = app.textFields["gativx-profile-weight"]
+        XCTAssertTrue(weight.waitForExistence(timeout: 5))
+        weight.tap()
+        weight.typeText("84.5")
+        XCTAssertTrue(keyboardDone.waitForExistence(timeout: 5))
+        keyboardDone.tap()
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+
+        let gender = app.descendants(matching: .any)["gativx-profile-gender"].firstMatch
+        for _ in 0..<12 where !gender.exists { app.swipeUp() }
+        XCTAssertTrue(gender.waitForExistence(timeout: 5))
+        gender.tap()
+        let maleOption = app.buttons["Male"]
+        XCTAssertTrue(maleOption.waitForExistence(timeout: 5),
+                      "The gender picker must expose the selected option.")
+        maleOption.tap()
+
+        let back = app.buttons["gativx-profile-back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        back.tap()
+        XCTAssertTrue(app.scrollViews["gativx-missions-screen"].waitForExistence(timeout: 10),
+                      "Profile Back must return to the module that was open before Profile.")
+
+        let profileAgain = tabButton(app, label: "Profile")
+        XCTAssertTrue(profileAgain.waitForExistence(timeout: 5))
+        profileAgain.tap()
+        XCTAssertTrue(app.staticTexts["Member account"].waitForExistence(timeout: 5))
+
+        let restoredHeight = app.textFields["gativx-profile-height"]
+        let restoredWeight = app.textFields["gativx-profile-weight"]
+        XCTAssertTrue(restoredHeight.waitForExistence(timeout: 5))
+        XCTAssertTrue(restoredWeight.waitForExistence(timeout: 5))
+        XCTAssertTrue((restoredHeight.value as? String ?? "").contains("176"),
+                      "Height must remain saved after leaving and reopening Profile.")
+        XCTAssertTrue((restoredWeight.value as? String ?? "").contains("84.5"),
+                      "Current weight must remain saved after leaving and reopening Profile.")
+        XCTAssertTrue(gender.label.localizedCaseInsensitiveContains("male"),
+                      "Gender must remain saved after leaving and reopening Profile.")
+    }
+
     func testHomeStartWalkNavigatesWithoutStartingSession() {
         let app = XCUIApplication()
         launchFreshGuestApp(app)
