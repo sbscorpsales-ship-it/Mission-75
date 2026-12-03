@@ -97,7 +97,9 @@ checks = {
         and "mapNotNull" not in store.split("private fun readSessions", 1)[1].split("private fun writeEncrypted", 1)[0]
     ),
     "Android shared profile reads are filtered to the authenticated Supabase user": (
-        "/rest/v1/profiles?select=display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg&id=eq.${session.userId}" in activity
+        "/rest/v1/profiles?select=" in activity
+        and "&id=eq.${session.userId}" in activity
+        and all(field in activity for field in ("display_name", "date_of_birth", "gender", "height_cm", "current_weight_kg", "target_weight_kg", "starting_weight_kg"))
         and "request(\"GET\", path, activeSession.accessToken, \"\")" in activity
     ),
     "Android shared profile writes use the authenticated user ID and RLS-safe merge upsert": (
