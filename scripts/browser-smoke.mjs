@@ -71,6 +71,30 @@ for(const tab of ["home","journey","record","walk","coach"]){await page.locator(
 await page.locator('[data-panel="home"]').click();assert(await page.locator("#missionTitle").textContent().then(x=>x.includes("Weight loss")),"Saved mission changed after navigation");
 assert(errors.length===0,"Browser errors: "+errors.join("; "));
 
+const themePage=await newPage();
+await themePage.addInitScript(()=>localStorage.setItem("gativx.appearance.v1","dark"));
+await themePage.route("https://**/*",r=>r.abort());
+await themePage.goto(localURL("app-v2.html"),{waitUntil:"domcontentloaded"});
+await themePage.locator("#cloudEmail").waitFor({state:"visible"});
+const measureForm=()=>themePage.evaluate(()=>{
+ const el=document.querySelector("#cloudEmail"),s=getComputedStyle(el);
+ const rgb=value=>value.match(/[\d.]+/g).slice(0,3).map(Number);
+ const luminance=value=>{const c=rgb(value).map(v=>v/255).map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4));return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+ const contrast=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+ return {theme:document.body.dataset.theme,accent:getComputedStyle(document.body).getPropertyValue("--lime").trim(),text:s.color,background:s.backgroundColor,border:s.borderTopColor,textRatio:contrast(s.color,s.backgroundColor),borderRatio:contrast(s.borderTopColor,s.backgroundColor)};
+});
+const darkForm=await measureForm();
+assert(darkForm.theme==="dark"&&darkForm.accent==="#ADF71F","Night mode did not use the approved GATIVX lime token: "+JSON.stringify(darkForm));
+assert(darkForm.textRatio>=4.5&&darkForm.borderRatio>=3,"Night login fields fail readable text/border contrast: "+JSON.stringify(darkForm));
+await themePage.locator("#themeToggle").click();
+await themePage.waitForFunction(()=>document.body.dataset.theme==="light");
+const lightForm=await measureForm();
+assert(lightForm.theme==="light"&&lightForm.accent==="#ADF71F","Day mode did not preserve the same approved GATIVX lime token: "+JSON.stringify(lightForm));
+assert(lightForm.textRatio>=4.5&&lightForm.borderRatio>=3,"Day login fields fail readable text/border contrast: "+JSON.stringify(lightForm));
+await themePage.close();
+
+
+
 const healthImport=await newPage();
 const healthErrors=[];healthImport.on("pageerror",e=>healthErrors.push(e.message));
 await healthImport.route("https://**/*",r=>r.abort());
