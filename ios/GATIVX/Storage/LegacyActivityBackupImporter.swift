@@ -80,12 +80,18 @@ struct LegacyActivityBackupImporter {
         }
     }
 
-    /// Merge imported sessions without overwriting existing records. Existing IDs win.
+    /// Merge imported sessions without overwriting existing records.
+    /// A session's identity includes both its UUID and owner: the same legacy UUID
+    /// may legitimately exist in a guest archive and in a separately owned account.
     func merging(_ imported: [ActivitySessionRecord], into existing: [ActivitySessionRecord]) -> [ActivitySessionRecord] {
         var merged = existing
-        var knownIDs = Set(existing.map(\.id))
-        for record in imported where knownIDs.insert(record.id).inserted {
-            merged.append(record)
+        for record in imported {
+            let alreadyPresent = merged.contains {
+                $0.id == record.id && $0.ownerID == record.ownerID
+            }
+            if !alreadyPresent {
+                merged.append(record)
+            }
         }
         return merged.sorted { $0.finishedAt > $1.finishedAt }
     }
