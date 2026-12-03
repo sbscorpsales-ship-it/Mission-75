@@ -87,7 +87,9 @@ class GativxMemberProfileRulesTest {
     @Test
     fun normalizesMobileWithoutChangingItsCountryCode() {
         assertEquals("+919876543210", GativxRegistrationRules.normalizeMobile("+91 98765-43210"))
-        assertEquals("9876543210", GativxRegistrationRules.normalizeMobile("98765 43210"))
+        assertEquals("+919876543210", GativxRegistrationRules.normalizeMobile("98765 43210"))
+        assertEquals("+919876543210", GativxRegistrationRules.normalizeMobile("919876543210"))
+        assertEquals("+447911123456", GativxRegistrationRules.normalizeMobile("+44 7911 123456"))
         assertNull(GativxRegistrationRules.normalizeMobile("+91+9876543210"))
         assertNull(GativxRegistrationRules.normalizeMobile("98765abc"))
     }
