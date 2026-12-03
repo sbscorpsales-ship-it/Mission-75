@@ -50,6 +50,13 @@ final class GATIVXMemberProfileTests: XCTestCase {
         XCTAssertNil(GATIVXMemberProfile.age(from: "not-a-date", now: now, calendar: calendar))
     }
 
+    func testLegacyLocalProfileSnapshotDecodesWithoutDateOfBirth() throws {
+        let json = Data(#"{"name":"Member","age":49,"gender":"Male","heightCm":176,"currentWeightKg":84,"targetWeightKg":75,"startingWeightKg":91}"#.utf8)
+        let snapshot = try JSONDecoder().decode(GATIVXMemberProfileSnapshot.self, from: json)
+        XCTAssertNil(snapshot.dateOfBirth)
+        XCTAssertEqual(snapshot.age, 49)
+    }
+
     func testLocalProfileSnapshotsAreIsolatedByAccount() {
         let suite = "GATIVXMemberProfileLocalStoreTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
