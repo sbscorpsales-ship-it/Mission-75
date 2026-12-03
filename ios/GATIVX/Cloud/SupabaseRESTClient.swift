@@ -537,7 +537,7 @@ final class SupabaseRESTClient: ObservableObject {
                 try await refreshSession()
                 guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
                 return await saveMemberProfile(
-                    displayName: displayName, gender: gender, heightCm: heightCm,
+                    displayName: displayName, dateOfBirth: dateOfBirth, gender: gender, heightCm: heightCm,
                     currentWeightKg: currentWeightKg, targetWeightKg: targetWeightKg,
                     startingWeightKg: startingWeightKg, retryAfterRefresh: false
                 )
