@@ -84,12 +84,12 @@ const measureForm=()=>themePage.evaluate(()=>{
  return {theme:document.body.dataset.theme,accent:getComputedStyle(document.body).getPropertyValue("--lime").trim(),text:s.color,background:s.backgroundColor,border:s.borderTopColor,textRatio:contrast(s.color,s.backgroundColor),borderRatio:contrast(s.borderTopColor,s.backgroundColor)};
 });
 const darkForm=await measureForm();
-assert(darkForm.theme==="dark"&&darkForm.accent==="#ADF71F","Night mode did not use the approved GATIVX lime token: "+JSON.stringify(darkForm));
+assert(darkForm.theme==="dark"&&darkForm.accent==="#d5ff32","Night mode did not use the approved GATIVX lime token: "+JSON.stringify(darkForm));
 assert(darkForm.textRatio>=4.5&&darkForm.borderRatio>=3,"Night login fields fail readable text/border contrast: "+JSON.stringify(darkForm));
 await themePage.locator("#themeToggle").click();
 await themePage.waitForFunction(()=>document.body.dataset.theme==="light");
 const lightForm=await measureForm();
-assert(lightForm.theme==="light"&&lightForm.accent==="#ADF71F","Day mode did not preserve the same approved GATIVX lime token: "+JSON.stringify(lightForm));
+assert(lightForm.theme==="light"&&lightForm.accent==="#F36B16","Day mode did not use the locked light-theme orange accent: "+JSON.stringify(lightForm));
 assert(lightForm.textRatio>=4.5&&lightForm.borderRatio>=3,"Day login fields fail readable text/border contrast: "+JSON.stringify(lightForm));
 await themePage.close();
 
