@@ -774,7 +774,7 @@ final class GATIVXActivitySessionTests: XCTestCase {
 
         XCTAssertEqual(try store.load(), photoData)
         XCTAssertTrue(FileManager.default.fileExists(
-            atPath: directory.appendingPathComponent("member-profile-photo.jpg").path
+            atPath: directory.appendingPathComponent("member-profile-photo-guest.jpg").path
         ))
     }
 
