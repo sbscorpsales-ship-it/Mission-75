@@ -199,6 +199,37 @@ const persistedDeviceState=JSON.parse(reloadedDeviceState.device);
 assert(Object.keys(persistedDeviceState.entries||{}).length===0&&reloadedDeviceState.steps==="—","Signed-out device exposed cached records after reload: "+JSON.stringify(reloadedDeviceState));
 await cloudPage.close();
 
+// Stable cloud session IDs must win over approximate time/distance matching.
+const walkMergePage=await newPage();
+const walkMergeErrors=[];walkMergePage.on("pageerror",e=>walkMergeErrors.push(e.message));
+await walkMergePage.addInitScript(()=>{
+ const base=Date.now()-120000,iso=t=>new Date(t).toISOString(),day=iso(base).slice(0,10);
+ const idA="11111111-1111-4111-8111-111111111111",idB="22222222-2222-4222-8222-222222222222",idC="33333333-3333-4333-8333-333333333333";
+ const points=(offset)=>[{lat:12.97,lon:77.59,time:base+offset},{lat:12.9701,lon:77.59,time:base+offset+60000}];
+ const localA={id:idA,date:day,distance:.03,points:points(0),startedAt:iso(base),finishedAt:iso(base+60000),durationSeconds:60,createdAt:iso(base+60000)};
+ const localB={id:idB,date:day,distance:.03,points:points(5000),startedAt:iso(base+5000),finishedAt:iso(base+65000),durationSeconds:60,createdAt:iso(base+65000)};
+ localStorage.setItem("gativx.v2.fresh.state",JSON.stringify({version:2,goal:null,entries:{},walks:[localA,localB]}));
+ window.__walkMerge={uploads:[],rows:[
+  {id:idA,started_at:iso(base),finished_at:iso(base+60000),duration_seconds:60,distance_m:100,route_points:points(0),steps:null},
+  {id:idC,started_at:iso(base+5000),finished_at:iso(base+65000),duration_seconds:60,distance_m:30,route_points:points(5000),steps:null}
+ ]};
+ window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signInWithPassword:async()=>({data:{user:{id:"walk-merge-user"}},error:null}),signUp:async()=>({data:{user:null,session:null},error:null}),signOut:async()=>({error:null})},from(table){return {select(){return {eq:async()=>({data:table==="walk_sessions"?window.__walkMerge.rows:[],error:null})}},upsert:async(rows)=>{if(table==="walk_sessions")window.__walkMerge.uploads.push(rows);return {error:null}},insert:async()=>({error:null})}}})};
+});
+await walkMergePage.route("https://**/*",r=>r.abort());
+await walkMergePage.goto(localURL("app-v2.html"),{waitUntil:"domcontentloaded"});
+await walkMergePage.locator("#cloudEmail").fill("walkmerge@example.com");
+await walkMergePage.locator("#cloudPassword").fill("not-a-real-password");
+await walkMergePage.locator("#cloudSignIn").click();
+await walkMergePage.waitForFunction(()=>document.querySelector("#cloudState")?.textContent==="BACKUP CURRENT");
+const mergedWalks=await walkMergePage.evaluate(()=>({state:JSON.parse(localStorage.getItem("gativx.v2.fresh.state.user.walk-merge-user")||"null"),uploads:window.__walkMerge.uploads}));
+assert(mergedWalks.state?.walks?.length===3,"Cloud route merge lost a distinct walk or duplicated the same stable session ID");
+assert(mergedWalks.state.walks.filter(w=>w.id==="11111111-1111-4111-8111-111111111111").length===1,"A recovered route with the same UUID but corrected distance was duplicated");
+assert(mergedWalks.state.walks.filter(w=>w.id==="22222222-2222-4222-8222-222222222222").length===1,"A separate local route was lost during cloud merge");
+assert(mergedWalks.state.walks.filter(w=>w.id==="33333333-3333-4333-8333-333333333333").length===1,"A distinct nearby cloud route was incorrectly merged by approximate time/distance");
+assert(mergedWalks.uploads.length===1&&mergedWalks.uploads[0].id==="22222222-2222-4222-8222-222222222222","The separate local route was not independently backed up");
+assert(walkMergeErrors.length===0,"Cloud route merge browser errors: "+walkMergeErrors.join("; "));
+await walkMergePage.close();
+
 // Goal and personal purpose must survive a sign-in on another device through the shared profile row.
 const goalCloudPage=await newPage();
 const goalCloudErrors=[];goalCloudPage.on("pageerror",e=>goalCloudErrors.push(e.message));
