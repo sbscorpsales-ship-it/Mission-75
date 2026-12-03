@@ -2517,6 +2517,7 @@ struct ContentView: View {
                 }
                 .pickerStyle(.menu)
                 .accessibilityLabel("Gender")
+                .accessibilityValue(profileGender)
                 .accessibilityIdentifier("gativx-profile-gender")
                 HStack(spacing: 12) {
                     Group {
