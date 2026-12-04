@@ -250,7 +250,7 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         lastAcceptedLocation = Location(location)
         segmentBreak = false
 
-        if (points.size - lastPersistedPointCount >= 5) persistDraft()
+        if (points.size == 1 || points.size - lastPersistedPointCount >= 5) persistDraft()
         val now = System.currentTimeMillis()
         if (points.size == 1) {
             WalkOnStore.setStatus(this, "GPS fix acquired · recording precise route coordinates. Accuracy %.0f m.".format(location.accuracy))
