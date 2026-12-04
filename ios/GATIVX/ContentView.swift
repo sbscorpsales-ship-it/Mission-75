@@ -2748,7 +2748,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, alignment: .center)
 
             VStack(spacing: 3) {
-                Text("Goal: \\(goal) \\(unit)")
+                Text("Goal: \(goal) \(unit)")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -2771,8 +2771,8 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(cardBackground, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\\(title) progress")
-        .accessibilityValue(value.map { "\\($0) of \\(goal) \\(unit)" } ?? "No current estimate")
+        .accessibilityLabel("\(title) progress")
+        .accessibilityValue(value.map { "\($0) of \(goal) \(unit)" } ?? "No current estimate")
         .accessibilityIdentifier(title == "Active Calories" ? "gativx-ring-active-calories" : "gativx-ring-heart-points")
     }
 
@@ -3264,7 +3264,20 @@ private struct GATIVXLaunchSplashView: View {
                 Image(systemName: "arrow.up.right").font(.system(size: 21, weight: .bold)).foregroundStyle(lime).offset(x: arrowOffset).padding(.top, 34)
                     .accessibilityHidden(true)
             }
-            VStack { Spacer(); Text("A Product of Param IT Solutions™ | Belgaum").font(.system(size: 9, weight: .bold, design: .rounded)).tracking(1.1).foregroundStyle(.white.opacity(0.78)).padding(.bottom, 30) }
+            VStack(spacing: 7) {
+                Spacer()
+                Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")
+                    .font(.system(size: 8, weight: .heavy, design: .rounded))
+                    .tracking(0.35)
+                    .foregroundStyle(.white.opacity(0.94))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Text("A Product of Param IT Solutions™ | Belgaum")
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .tracking(0.7)
+                    .foregroundStyle(.white.opacity(0.78))
+                    .padding(.bottom, 30)
+            }
         }
         .preferredColorScheme(.dark)
         .onAppear { withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { arrowOffset = 7 } }
