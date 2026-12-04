@@ -108,24 +108,26 @@ internal object WalkOnStore {
             points = points.toList(),
             synced = false
         )
-        if (finished.points.isNotEmpty()) {
-            val history = readSessions(context, COMPLETED_KEY)?.filterNot { it.id == finished.id }
-                ?.toMutableList() ?: run {
-                    setStatus(context, "Saved route history could not be read. Your active route draft is preserved; no history was replaced.")
-                    return null
-                }
-            history.add(0, finished)
-            val encodedHistory = encodeSessions(history.take(100))
-            if (!writeEncrypted(context, COMPLETED_KEY, encodedHistory)) {
-                setStatus(context, "WalkOn could not verify the completed route history write. Your active GPS draft is preserved; do not clear app data.")
+        // A temporary GPS outage must never delete a session that may already
+        // contain measured steps. Keep the encrypted active draft recoverable.
+        if (finished.points.isEmpty()) {
+            setStatus(context, "No reliable GPS points were recorded. Your active walk draft and measured steps are retained; reopen WalkOn when location is available and retry.")
+            return null
+        }
+        val history = readSessions(context, COMPLETED_KEY)?.filterNot { it.id == finished.id }
+            ?.toMutableList() ?: run {
+                setStatus(context, "Saved route history could not be read. Your active route draft is preserved; no history was replaced.")
                 return null
             }
-            setStatus(context, "WalkOn route saved and verified on this device. Cloud backup is pending.")
-        } else {
-            setStatus(context, "No reliable GPS points were recorded. No route was saved.")
+        history.add(0, finished)
+        val encodedHistory = encodeSessions(history.take(100))
+        if (!writeEncrypted(context, COMPLETED_KEY, encodedHistory)) {
+            setStatus(context, "WalkOn could not verify the completed route history write. Your active GPS draft is preserved; do not clear app data.")
+            return null
         }
+        setStatus(context, "WalkOn route saved and verified on this device. Cloud backup is pending.")
         clearActive(context)
-        return finished.takeIf { it.points.isNotEmpty() }
+        return finished
     }
 
     fun markSynced(context: Context, id: String): Boolean {
