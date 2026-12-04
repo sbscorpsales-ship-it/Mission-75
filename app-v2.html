@@ -232,14 +232,61 @@ body.authLocked .panel,body.authLocked .bottom,body.authLocked [data-panel]{disp
 <div class="section tight"><h2>Your mission</h2><span id="missionPct">GOAL NOT SET</span></div>
 <article class="mission"><div class="eyebrow">YOUR ACTIVE MISSION</div><h2 id="missionTitle">Your next chapter starts here.</h2><p id="missionSub">Choose a goal. Make today count.</p><div class="mission-foot"><div class="bar"><i id="missionBar"></i></div><b>GATIVX</b></div></article>
 <div class="guruCard"><div class="guruTop"><div class="guruIcon">ॐ</div><div><div class="eyebrow" style="color:#ffbd69">YOUR PERSONAL GUIDE</div><h3>GURU Mode</h3></div></div><p>Ask. Learn. Improve. Your daily guidance for movement, nutrition, recovery and mindset.</p><button class="guruButton" data-go="coach">ENTER GURU MODE&nbsp; →</button></div>
+<div class="section"><h2>Discover & Listen</h2><span>LEARN · MUSIC · RESET</span></div><button class="action" data-go="discover" style="width:100%"><b>YouTube channels & Music</b><small>Learning, workouts, focus and guided audio</small></button>
 <div class="section"><h2>Quick actions</h2><span>MAKE TODAY COUNT</span></div><div class="quick"><button class="action" data-go="walk">↗<b>Start a walk</b><small>Record a GPS route</small></button><button class="action" data-go="record">＋<b>Record progress</b><small>Update your journal</small></button><button class="action" data-go="journey">⌁<b>Your journey</b><small>Set milestones</small></button><button class="action" data-go="coach">ॐ<b>Ask GURU</b><small>Personal guidance</small></button></div>
 <div class="section"><h2>Recent progress</h2><span>YOUR JOURNAL</span></div><div class="card" id="recent"><div class="empty">Your new GATIVX journey begins here.</div></div></section>
+<section class="panel" id="activity">
+ <div class="section"><h2>Activity</h2><span>MOVE · TRACK · REVIEW</span></div>
+ <article class="card"><div class="label">YOUR MOVEMENT HISTORY</div><p class="notice">Your measured health readings appear on Home. Your completed GPS routes are stored separately from pedometer steps.</p>
+  <div class="quick">
+   <button class="action" data-go="walk"><b>WalkOn GPS</b><small>Open the live route tracker</small></button>
+   <button class="action" data-go="record"><b>Daily journal</b><small>Record weight, water and nutrition</small></button>
+  </div>
+ </article>
+ <div class="section"><h2>Recent activity</h2><span>MEASURED & SAVED</span></div>
+ <article class="card" id="activityHistory"><div class="empty">Your saved walks and daily entries will appear here.</div></article>
+</section>
+<section class="panel" id="community">
+ <div class="section"><h2>GATIVX Community</h2><span>MOVE TOGETHER</span></div>
+ <article class="mission"><div class="eyebrow">SHARED PURPOSE</div><h2>Move together. Grow together.</h2><p>Share milestones, encourage one another and take part in meaningful challenges.</p></article>
+ <article class="card"><div class="label">COMMUNITY EXPERIENCES</div>
+  <div class="entry"><b>Member feed & achievements</b><span>Planned</span></div>
+  <div class="entry"><b>Walking groups & team challenges</b><span>Planned</span></div>
+  <div class="entry"><b>Encouragement & reactions</b><span>Planned</span></div>
+  <div class="entry"><b>Community leaderboards</b><span>Planned</span></div>
+  <p class="notice">Live member posts, groups and leaderboards are not connected yet. No sample members or fabricated posts are shown; secure account-scoped services and moderation are required.</p>
+  <button class="primarybtn" id="communityInvite" style="width:100%">Invite a friend</button>
+ </article>
+</section>
+<section class="panel" id="discover">
+ <div class="section"><h2>Discover & Listen</h2><span>LEARN · MUSIC · RESET</span></div>
+ <article class="card"><h3>Choose your language</h3><select id="discoverLanguage" aria-label="Choose media language"><option>English</option><option>Hindi</option><option>Kannada</option><option>Marathi</option><option>Telugu</option><option>Tamil</option></select></article>
+ <div class="section"><h2>YouTube channels</h2><span>DISCOVER TOPICS</span></div>
+ <article class="card" id="discoverYoutubeLinks"></article>
+ <div class="section"><h2>Music & guided audio</h2><span>EXTERNAL SHORTCUTS</span></div>
+ <div class="quick">
+  <a class="action" href="https://music.youtube.com/search?q=workout%20music" target="_blank" rel="noopener"><b>Workout music</b><small>Open YouTube Music</small></a>
+  <a class="action" href="https://music.youtube.com/search?q=focus%20music" target="_blank" rel="noopener"><b>Focus music</b><small>Open YouTube Music</small></a>
+  <a class="action" href="https://music.youtube.com/search?q=relaxation%20sleep%20music" target="_blank" rel="noopener"><b>Relax & sleep</b><small>Open YouTube Music</small></a>
+  <a class="action" href="https://www.youtube.com/results?search_query=guided%20meditation" target="_blank" rel="noopener"><b>Guided meditation</b><small>Open YouTube</small></a>
+ </div>
+ <p class="notice">These are topic-based YouTube discovery searches and music shortcuts, not a verified editorial channel catalogue. Playback stays in the provider app or website and never counts as fitness activity.</p>
+</section>
+<section class="panel" id="profilePanel">
+ <div class="section"><h2>Profile & Settings</h2><span>YOUR ACCOUNT</span></div>
+ <article class="card"><div class="label">DATA & PRIVACY</div><p class="notice">GATIVX keeps measured health readings separate from manual journal entries and GPS estimates. Review your connected health source and cloud sync status on Home.</p>
+  <button class="secondary" data-go="home" style="width:100%">Return to Home</button>
+  <a class="metricAction" href="./apple-health-shortcut.html">Apple Health Shortcut setup</a>
+ </article>
+ <article class="card"><div class="label">APPEARANCE</div><p class="notice">Use the sun/moon control in the header to switch between Day and Night modes. Your preference is saved on this device.</p><button class="secondary" id="profileThemeToggle" style="width:100%">Switch Day / Night mode</button></article>
+ <article class="card"><div class="label">GATIVX BRAND</div><h3>Param IT Solutions™, Belgaum</h3><p class="notice">GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL</p></article>
+</section>
 <section class="panel" id="journey"><div class="section"><h2>Your journey</h2><span>NEW START</span></div><div class="card"><div class="empty" id="journeyText">Your milestones will appear after your first new entry.</div></div><div class="section"><h2>Set your mission</h2></div><div class="card"><div class="formgrid"><label>Goal<select id="goalType"><option value="">Choose a goal</option><option>Weight loss</option><option>Build strength</option><option>Daily movement</option><option>Improve fitness</option><option>Better health habits</option></select></label><label>Duration<select id="goalDuration"><option value="">Choose duration</option><option>30 days</option><option>90 days</option><option>6 months</option><option>1 year</option></select></label><label class="wide">Why does this goal matter to you?<textarea id="goalPurpose" rows="3" maxlength="500" placeholder="Your health, family, confidence, independence, energy — write the real reason you want this."></textarea></label><label>Target weight (kg, optional)<input id="goalTargetWeight" type="number" min="1" max="500" step=".1" placeholder="e.g. 75"></label><label class="wide">How do you hope to feel when you achieve it?<input id="goalFeeling" maxlength="120" placeholder="e.g. stronger, energetic, confident, independent"></label><button class="primarybtn wide" id="saveGoal">Start my mission</button></div></div></section>
 <section class="panel" id="record"><div class="section"><h2>Daily journal</h2><span>NEW DATA ONLY</span></div><div class="card"><div class="formgrid"><label>Weight (kg)<input id="weightIn" type="number" step=".1" min="1" placeholder="Enter weight"></label><label>Water (ml)<input id="waterIn" type="number" min="0" placeholder="Enter water"></label><label>Protein (g)<input id="proteinIn" type="number" min="0" placeholder="Enter protein"></label><label>Steps<input id="stepsIn" type="number" min="0" placeholder="Only if measured"></label><button class="primarybtn wide" id="saveEntry">Save new entry</button></div><p class="notice">Manually entered steps are labelled as manual. No old records are imported.</p></div></section>
 <section class="panel" id="walk"><div class="section"><h2>GPS walk tracker</h2><span>NEW SESSIONS</span></div><div class="card"><div class="label">LIVE WALK</div><strong id="walkStatus">Ready when you are</strong><div class="metrics" style="margin-top:12px"><div><div class="label">DISTANCE</div><strong id="gpsDistance">0.00 km</strong></div><div><div class="label">FIXES</div><strong id="gpsFixes">0</strong></div><div><div class="label">EST. STEPS</div><strong id="gpsSteps">0</strong></div></div><div class="gpsbuttons"><button class="primarybtn" id="gpsStart">Start</button><button class="secondary" id="gpsPause" disabled>Pause</button><button class="secondary" id="gpsFinish" disabled>Finish</button></div><p class="notice">Keep this screen open during a walk. GPS uses this device's browser location and saves only new sessions on this device.</p><div id="gpsMap" class="routeMap"><div class="mapEmpty">Your live route will appear here after GPS fixes arrive.</div></div><div id="gpsHistory"></div></div></section>
 <section class="panel" id="coach"><div class="section"><h2>GURU Mode</h2><span>YOUR PERSONAL GUIDE</span></div><div class="guruCard"><div class="guruTop"><div class="guruIcon">ॐ</div><div><div class="eyebrow" style="color:#ffbd69">GATIVX INTELLIGENCE</div><h3>Progress over perfection.</h3></div></div><p>When your motivation drops, GURU reconnects you with why you started and helps you choose one manageable next action. Guidance is supportive, not judgemental.</p><div class="card" id="guruPurposeCard"><div class="eyebrow">WHY YOU STARTED</div><h3 id="guruGoal" style="margin:8px 0">Your mission is waiting</h3><p id="guruPurpose" class="notice">Set a goal and write your personal reason in Journey.</p><div class="section"><h2>One small next action</h2></div><p id="guruNextAction" class="notice">Your next step will appear after you define your mission.</p><div class="goalPlan" id="guruPlan"><div class="eyebrow">YOUR DAILY TARGET PLAN</div><p id="guruPlanText" class="notice">Starting targets: 5,000 steps and 250 active kcal. GURU will adjust these using your measured baseline.</p><button class="secondary" id="acceptGuruPlan" type="button" style="width:100%">Use these daily targets</button></div><button class="secondary" id="reconnectGuru" style="width:100%">Reconnect me to my purpose</button></div><button class="guruButton" data-go="walk">START TODAY'S WALK&nbsp; →</button></div></section></div>
-<footer class="brandingFooter">Param IT Solutions™ • Belgaum | Smart IT Solutions</footer>
-<nav class="bottom" aria-label="Main navigation"><button class="active" data-panel="home"><i>⌂</i>Home</button><button data-panel="journey"><i>⌁</i>Journey</button><button data-panel="record"><i>＋</i>Record</button><button data-panel="walk"><i>↗</i>Walk</button><button data-panel="coach"><i>ॐ</i>GURU</button></nav>
+<footer class="brandingFooter"><strong>GATIVX™</strong><br>GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL<br><strong>Param IT Solutions™, Belgaum</strong></footer>
+<nav class="bottom" aria-label="Main navigation"><button class="active" data-panel="home"><i>⌂</i>Home</button><button data-panel="activity"><i>↗</i>Activity</button><button data-panel="community"><i>♧</i>Community</button><button data-panel="coach"><i>◎</i>Guru</button><button data-panel="journey"><i>⌁</i>Mission</button><button data-panel="profilePanel"><i>♙</i>Profile</button></nav>
 <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (()=>{'use strict';const KEY='gativx.v2.fresh.state';// Keep legacy Mission-75/GATIVX browser records and auth sessions untouched.
@@ -318,8 +365,13 @@ function migrateLegacyActivity(){
 }
 migrateLegacyActivity();
 const fmt=n=>Number(n||0).toLocaleString('en-IN');let watch=null,paused=false,points=[],distance=0,lastAcceptedFix=null,segmentBreak=true,walkStartedAt=null,pausedAt=null,pausedMilliseconds=0;
-function show(name){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===name));document.querySelectorAll('[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===name));if(name==='walk')renderWalk();if(name==='journey')renderJourney()}document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>show(b.dataset.panel));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));$('profile').onclick=()=>show('journey');
+function show(name){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===name));document.querySelectorAll('[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===name));if(name==='walk')renderWalk();if(name==='journey')renderJourney();if(name==='activity'){renderWalk();$('activityHistory').innerHTML=$('recent').innerHTML+'<div class="entry"><b>Saved GPS walks</b><span>'+state.walks.length+'</span></div>'}}document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>show(b.dataset.panel));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));$('profile').onclick=()=>show('profilePanel');
 $('dateLine').textContent=new Intl.DateTimeFormat('en-IN',{weekday:'long',month:'long',day:'numeric'}).format(new Date()).toUpperCase();$('todayDate').textContent=date();
+const discoverTopics=['Walking motivation and self-control','NLP and communication skills','Mindfulness and meditation','Yoga and mobility','Strength training and workouts','Vegetarian nutrition and healthy cooking'];
+function renderDiscoverLinks(){const language=$('discoverLanguage')?.value||'English';$('discoverYoutubeLinks').innerHTML=discoverTopics.map(topic=>'<a class="entry" href="https://www.youtube.com/results?search_query='+encodeURIComponent(topic+' '+language)+'" target="_blank" rel="noopener"><b>'+topic+'</b><span>YouTube ↗</span></a>').join('')}
+$('discoverLanguage')?.addEventListener('change',renderDiscoverLinks);renderDiscoverLinks();
+$('communityInvite')?.addEventListener('click',async()=>{const message='Join me on GATIVX™ — Goal | Action | Track | Improve | Vitality | eXCEL. Let’s move with purpose.';try{if(navigator.share)await navigator.share({title:'GATIVX Community',text:message});else if(navigator.clipboard){await navigator.clipboard.writeText(message);$('communityInvite').textContent='Invite message copied'}else{$('communityInvite').textContent='Share is not available in this browser'}}catch(error){if(error?.name!=='AbortError')$('communityInvite').textContent='Could not open sharing on this device'}});
+$('profileThemeToggle')?.addEventListener('click',()=>$('themeToggle')?.click());
 function gpsStepsForDay(day){return state.walks.filter(w=>w.date===day).reduce((sum,w)=>sum+Math.max(0,Math.round(Number(w.gpsStepsEstimate??((Number(w.distance)||0)*1000/0.73))||0)),0)}
 function gpsDistanceForDay(day){return state.walks.filter(w=>w.date===day).reduce((sum,w)=>sum+Math.max(0,Number(w.distance)||0),0)}
 function completedWalkMinutesForDay(day){return Math.round(state.walks.filter(w=>w.date===day&&w.finishedAt).reduce((sum,w)=>sum+Math.max(0,Math.min(86400,Number(w.durationSeconds)||0)),0)/60)}
