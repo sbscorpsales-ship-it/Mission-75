@@ -25,9 +25,8 @@ final class GATIVXDashboardUITests: XCTestCase {
     }
 
     private func tabButton(_ app: XCUIApplication, label: String) -> XCUIElement {
-        // Scope tab lookups to the tab bar. Searching every app button forces
-        // XCTest to snapshot large off-screen dashboard and sheet hierarchies.
-        app.tabBars.buttons["gativx-tab-\(label.lowercased())"]
+        // The app uses a custom six-item navigation bar so every destination stays visible.
+        app.buttons["gativx-tab-\(label.lowercased())"]
     }
 
     func testLaunchSplashShowsApprovedOrangeBrandLockup() {
@@ -139,9 +138,8 @@ final class GATIVXDashboardUITests: XCTestCase {
         // On current iOS simulator runtimes, the status bar can be rendered by
         // SpringBoard without appearing in the app's XCTest accessibility tree.
         // Measure the app's real full-screen window above, then use the dashboard
-        // container and tab bar as app-owned geometry anchors instead of requiring
-        // an accessibility StatusBar element that may not exist.
-        let tabBar = app.tabBars.firstMatch
+        // container and a visible custom-navigation item as app-owned geometry anchors.
+        let tabBar = app.buttons["gativx-tab-home"]
         XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
         let dashboardTopInset = dashboard.frame.minY - appWindow.frame.minY
         XCTAssertGreaterThanOrEqual(dashboardTopInset, -1,
@@ -169,6 +167,8 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(notificationControl.frame.minX, appWindow.frame.minX - 1)
         XCTAssertLessThanOrEqual(notificationControl.frame.maxX, appWindow.frame.maxX + 1)
         XCTAssertGreaterThanOrEqual(profileControl.frame.minX, appWindow.frame.minX - 1)
+        XCTAssertGreaterThanOrEqual(profileControl.frame.width, 40,
+                                     "The member's real profile photo must have a clearly visible tap target.")
         XCTAssertLessThanOrEqual(profileControl.frame.maxX, appWindow.frame.maxX - 6,
                                  "The member profile control must retain a visible trailing inset.")
 
@@ -409,8 +409,8 @@ final class GATIVXDashboardUITests: XCTestCase {
             "Guru's content must leave the hierarchy before the underlying tabs are queried."
         )
         XCTAssertTrue(
-            app.tabBars.firstMatch.waitForExistence(timeout: 10),
-            "The dashboard tab bar must be restored after Guru is dismissed."
+            app.buttons["gativx-tab-home"].waitForExistence(timeout: 10),
+            "The custom dashboard navigation must be restored after Guru is dismissed."
         )
 
         let activityTab = tabButton(app, label: "Activity")
@@ -476,7 +476,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(activityScreen.waitForExistence(timeout: 10),
                       "Guru's Start a walk action must open the Activity screen.")
 
-        let missionsTab = tabButton(app, label: "Missions")
+        let missionsTab = tabButton(app, label: "Mission")
         XCTAssertTrue(missionsTab.waitForExistence(timeout: 5))
         missionsTab.tap()
         // Assert the destination module rather than UITabButton.isSelected; on iOS 26 that property can stall a full accessibility snapshot.
@@ -581,7 +581,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
         guestEntry.tap()
 
-        let missionsTab = tabButton(app, label: "Missions")
+        let missionsTab = tabButton(app, label: "Mission")
         XCTAssertTrue(missionsTab.waitForExistence(timeout: 5))
         missionsTab.tap()
         XCTAssertTrue(app.scrollViews["gativx-missions-screen"].waitForExistence(timeout: 10))
@@ -748,6 +748,70 @@ final class GATIVXDashboardUITests: XCTestCase {
             .completed,
             "After a failed sign-in, GATIVX must return the welcome heading to the visible top of the screen."
         )
+    }
+
+    func testCommunityAndDiscoverDestinationsAreReachable() {
+        let app = XCUIApplication()
+        launchFreshGuestApp(app)
+
+        let guestEntry = app.buttons["gativx-continue-guest"]
+        XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
+        guestEntry.tap()
+
+        let communityTab = tabButton(app, label: "Community")
+        XCTAssertTrue(communityTab.waitForExistence(timeout: 5),
+                      "Community must be a first-class destination in the primary navigation.")
+        communityTab.tap()
+        XCTAssertTrue(app.staticTexts["GATIVX COMMUNITY"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["gativx-community-invite"].exists,
+                      "Community must provide a real invite/share action without fabricating member posts.")
+
+        let homeTab = tabButton(app, label: "Home")
+        XCTAssertTrue(homeTab.waitForExistence(timeout: 5))
+        homeTab.tap()
+        let homeScroll = app.scrollViews["gativx-home-dashboard"]
+        let progressEntry = app.descendants(matching: .any)["gativx-progress-entry"]
+        XCTAssertTrue(homeScroll.waitForExistence(timeout: 5))
+        for _ in 0..<8 where !progressEntry.isHittable {
+            scrollTowardBottom(homeScroll)
+        }
+        XCTAssertTrue(progressEntry.isHittable, "Progress & Insights must be reachable from Home.")
+        progressEntry.tap()
+        XCTAssertTrue(app.staticTexts["GATIVX PROGRESS"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["TREND HISTORY"].exists,
+                      "Progress must explain that trends require dated measurements.")
+        let progressBack = app.buttons["gativx-progress-back"]
+        XCTAssertTrue(progressBack.waitForExistence(timeout: 5))
+        progressBack.tap()
+
+        let discoverEntry = app.descendants(matching: .any)["gativx-discover-entry"]
+        XCTAssertTrue(homeScroll.waitForExistence(timeout: 5))
+        for _ in 0..<6 where !discoverEntry.isHittable {
+            scrollTowardBottom(homeScroll)
+        }
+        XCTAssertTrue(discoverEntry.isHittable,
+                      "Discover & Listen must be reachable from Home without hiding Guru or Community.")
+        discoverEntry.tap()
+        XCTAssertTrue(app.staticTexts["GATIVX DISCOVER"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["YOUTUBE CHANNEL DISCOVERY"].exists)
+        XCTAssertTrue(app.staticTexts["MUSIC & AUDIO"].exists)
+        let discoverBack = app.buttons["gativx-discover-back"]
+        XCTAssertTrue(discoverBack.waitForExistence(timeout: 5))
+        discoverBack.tap()
+    }
+
+    func testAllSixPrimaryDestinationsRemainVisibleWithoutMoreMenu() {
+        let app = XCUIApplication()
+        launchFreshGuestApp(app)
+        let guestEntry = app.buttons["gativx-continue-guest"]
+        XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
+        guestEntry.tap()
+
+        for label in ["Home", "Activity", "Community", "Guru", "Mission", "Profile"] {
+            let destination = tabButton(app, label: label)
+            XCTAssertTrue(destination.waitForExistence(timeout: 5), "\(label) must have a dedicated navigation item.")
+            XCTAssertTrue(destination.isHittable, "\(label) must remain directly visible; it must not be hidden in a More menu.")
+        }
     }
 
 }

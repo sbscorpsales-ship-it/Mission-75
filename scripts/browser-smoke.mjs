@@ -59,15 +59,39 @@ assert(await page.locator(".summaryTile").count()===4,"Expected four summary met
 assert(await page.locator('.tileSteps a[href="shortcuts://run-shortcut?name=try%202"]').filter({hasText:"Sync Apple Health now"}).count()===1,"Step tile must launch the configured Apple Health Shortcut directly");
 assert(await page.locator('.tileSteps a[href="./apple-health-shortcut.html"]').filter({hasText:"Shortcut setup guide"}).count()===1,"Step tile must retain access to the Shortcut setup guide");
 await page.locator('[data-panel="home"]').click();
-await page.locator('.quick [data-go="walk"]').click();
+await page.locator('#home .quick [data-go="walk"]').click();
 assert(await page.locator("#walk").evaluate(el=>el.classList.contains("active")),"Today's Walk action did not open the GPS recorder");
 assert(await page.locator("#home .guruCard").count()===1,"GURU mode home card missing");
 assert(await page.locator("#vActiveEnergy").textContent().then(x=>x.trim())==="—","Active calories must not be fabricated before HealthKit data");
-assert((await page.locator('[data-panel="coach"]').textContent()).includes("GURU"),"GURU navigation label missing");
-assert(await page.locator(".bottom button").count()===5,"Expected five navigation destinations");
+assert((await page.locator('[data-panel="coach"]').textContent()).toLowerCase().includes("guru"),"Guru navigation label missing");
+assert(await page.locator(".bottom button").count()===6,"Expected six primary navigation destinations");
+assert((await Promise.all(["Home","Activity","Community","Guru","Mission","Profile"].map(async label=>await page.locator(".bottom button").filter({hasText:label}).count()===1))).every(Boolean),"The six primary destinations must each be individually visible");
+await page.locator('[data-panel="community"]').click();
+assert(await page.locator("#community").evaluate(el=>el.classList.contains("active")),"Community tab did not open its own page");
+assert(await page.locator("#communityInvite").isVisible(),"Community invite/share action missing");
+assert((await page.locator("#community").textContent()).includes("No sample members or fabricated posts are shown"),"Community must not invent live member content");
+await page.locator('[data-panel="home"]').click();
+await page.locator('#home [data-go="discover"]').click();
+assert(await page.locator("#discover").evaluate(el=>el.classList.contains("active")),"Discover page did not open from Home");
+assert(await page.locator("#discoverYoutubeLinks a").count()===6,"Discover must provide six language-aware YouTube topic links");
+assert(await page.locator('#discover a[href^="https://music.youtube.com/"]').count()===3,"Discover must expose workout, focus and relaxation music shortcuts");
+await page.locator('[data-panel="home"]').click();
+await page.locator('#home [data-go="progress"]').click();
+assert(await page.locator("#progress").evaluate(el=>el.classList.contains("active")),"Progress & Insights page did not open from Home");
+assert(await page.locator("#progressHistory").isVisible(),"Progress history panel missing");
+assert((await page.locator("#progressHistory").textContent()).includes("No dated measurements saved yet") || (await page.locator("#progressHistory").textContent()).includes("Weight") || (await page.locator("#progressHistory").textContent()).includes("Steps"),"Progress page must show saved records or an honest empty state");
+await page.locator('[data-panel="profilePanel"]').click();
+assert(await page.locator("#profilePanel").evaluate(el=>el.classList.contains("active")),"Profile and settings page missing");
+await page.locator('[data-panel="activity"]').click();
+await page.locator('#activity [data-go="walk"]').click();
+assert(await page.locator("#walk").evaluate(el=>el.classList.contains("active")),"Activity must provide access to the WalkOn sub-page");
+await page.locator('[data-panel="activity"]').click();
+await page.locator('#activity [data-go="record"]').click();
+assert(await page.locator("#record").evaluate(el=>el.classList.contains("active")),"Activity must provide access to the daily journal sub-page");
+await page.locator('[data-panel="home"]').click();
 assert(await page.locator('a[href="./legacy-runtime.html"]').count()===1,"Existing account and saved-record access link missing");
 assert(await page.locator("#cloudAccount").count()===1,"New GATIVX account and cloud backup panel missing");
-for(const tab of ["home","journey","record","walk","coach"]){await page.locator('[data-panel="'+tab+'"]').click();assert(await page.locator("#"+tab+".panel.active").count()===1,"Navigation failed: "+tab)}
+for(const tab of ["home","activity","community","coach","journey","profilePanel"]){await page.locator('[data-panel="'+tab+'"]').click();assert(await page.locator("#"+tab+".panel.active").count()===1,"Navigation failed: "+tab)}
 await page.locator('[data-panel="home"]').click();assert(await page.locator("#missionTitle").textContent().then(x=>x.includes("Weight loss")),"Saved mission changed after navigation");
 assert(errors.length===0,"Browser errors: "+errors.join("; "));
 
@@ -84,12 +108,12 @@ const measureForm=()=>themePage.evaluate(()=>{
  return {theme:document.body.dataset.theme,accent:getComputedStyle(document.body).getPropertyValue("--lime").trim(),text:s.color,background:s.backgroundColor,border:s.borderTopColor,textRatio:contrast(s.color,s.backgroundColor),borderRatio:contrast(s.borderTopColor,s.backgroundColor)};
 });
 const darkForm=await measureForm();
-assert(darkForm.theme==="dark"&&darkForm.accent==="#ADF71F","Night mode did not use the approved GATIVX lime token: "+JSON.stringify(darkForm));
+assert(darkForm.theme==="dark"&&darkForm.accent==="#FF7A1A","Night mode must use the approved GATIVX orange accent: "+JSON.stringify(darkForm));
 assert(darkForm.textRatio>=4.5&&darkForm.borderRatio>=3,"Night login fields fail readable text/border contrast: "+JSON.stringify(darkForm));
 await themePage.locator("#themeToggle").click();
 await themePage.waitForFunction(()=>document.body.dataset.theme==="light");
 const lightForm=await measureForm();
-assert(lightForm.theme==="light"&&lightForm.accent==="#ADF71F","Day mode did not use the locked light-theme orange accent: "+JSON.stringify(lightForm));
+assert(lightForm.theme==="light"&&lightForm.accent==="#FF7A1A","Day mode must use the locked orange accent: "+JSON.stringify(lightForm));
 assert(lightForm.textRatio>=4.5&&lightForm.borderRatio>=3,"Day login fields fail readable text/border contrast: "+JSON.stringify(lightForm));
 await themePage.close();
 
@@ -414,7 +438,8 @@ await v2.addInitScript(()=>{
 });
 await v2.route("https://**/*",r=>r.abort());
 await v2.goto(localURL("app-v2.html"),{waitUntil:"domcontentloaded"});
-await v2.locator('[data-panel="walk"]').click();
+await v2.locator('[data-panel="activity"]').click();
+await v2.locator('#activity [data-go="walk"]').click();
 await v2.locator("#gpsStart").click();
 const baseTime=Date.now();
 await v2.evaluate(t=>window.__emitGPS(12.97000,77.59000,5,t),baseTime+1000);
@@ -438,7 +463,8 @@ console.log("PASS: Apple Health Shortcut imports measured steps and active energ
 console.log("PASS: GATIVX v2 account sign-in, private cloud backup and HealthKit source reconciliation");
 console.log("PASS: GATIVX v2 uses its own namespaced data store");
 console.log("PASS: existing Mission-75 records and auth/session storage are preserved");
-console.log("PASS: mission, metrics and all five navigation tabs render without browser errors");
+console.log("PASS: mission, metrics and all six primary destinations render without browser errors");
+console.log("PASS: Community invite, Discover YouTube/Music shortcuts and Activity sub-pages are reachable");
 
 // The ring is a completed-walk-minutes metric, never a fabricated Heart Points value.
 const ringPage=await newPage();

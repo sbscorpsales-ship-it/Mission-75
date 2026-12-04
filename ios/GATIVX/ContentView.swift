@@ -1014,33 +1014,76 @@ struct ContentView: View {
 
     private var memberMissionBanner: some View {
         let mission = guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines)
-        return VStack(alignment: .leading, spacing: 9) {
-            Label("MY MISSION", systemImage: "scope")
-                .font(.caption.weight(.heavy))
-                .tracking(1)
-                .foregroundStyle(.white.opacity(0.94))
-            Text(mission.isEmpty ? "Set your personal mission in Guru" : mission)
-                .font(.system(size: 27, weight: .black, design: .rounded))
+        let target = profileTargetWeightKilograms > 0
+            ? String(format: "%.0f KG", profileTargetWeightKilograms)
+            : "YOUR MISSION"
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 7) {
+                Image(systemName: "figure.run")
+                    .font(.system(size: 23, weight: .black))
+                    .foregroundStyle(.white)
+                Text("GATIVX™")
+                    .font(.system(size: 23, weight: .black, design: .rounded))
+                    .italic()
+                    .foregroundStyle(.white)
+                Spacer(minLength: 0)
+                Text("MOVE · TRACK · GROW · ACHIEVE")
+                    .font(.system(size: 7, weight: .heavy))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+            }
+            Text("A Product of Param IT Solutions™, Belgaum")
+                .font(.system(size: 9, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.92))
+            HStack(alignment: .center, spacing: 8) {
+                Image(systemName: "scope")
+                    .font(.system(size: 24, weight: .black))
+                    .foregroundStyle(Color.yellow)
+                Text("MY MISSION")
+                    .font(.system(size: 14, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+            }
+            Text(target)
+                .font(.system(size: 38, weight: .black, design: .rounded))
+                .italic()
+                .foregroundStyle(Color.black)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 2)
+                .background(Color.yellow, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .accessibilityIdentifier("gativx-member-mission-title")
+            Text(mission.isEmpty ? "My Journey to a Fitter, Stronger & Healthier Me" : mission)
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .italic()
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("gativx-member-mission-title")
+            HStack(spacing: 8) {
+                Label("Be Active", systemImage: "figure.run")
+                Label("Stay Healthy", systemImage: "heart.fill")
+            }
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(.white)
         }
-        .padding(18)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             LinearGradient(
-                colors: [Color(red: 0.78, green: 0.16, blue: 0.04), Color(red: 1.0, green: 0.48, blue: 0.02), Color(red: 0.98, green: 0.68, blue: 0.05)],
-                startPoint: .leading,
-                endPoint: .trailing
+                colors: [Color(red: 0.98, green: 0.19, blue: 0.015), Color(red: 1.0, green: 0.43, blue: 0.015), Color(red: 0.98, green: 0.66, blue: 0.02)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
             ),
             in: RoundedRectangle(cornerRadius: 22, style: .continuous)
         )
-        .overlay(alignment: .bottomTrailing) {
+        .overlay(alignment: .trailing) {
             Image(systemName: "figure.hiking")
-                .font(.system(size: 54, weight: .black))
-                .foregroundStyle(.white.opacity(0.16))
-                .padding(12)
+                .font(.system(size: 88, weight: .black))
+                .foregroundStyle(.white.opacity(0.20))
+                .padding(.trailing, 12)
                 .accessibilityHidden(true)
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color.black.opacity(0.72)).frame(height: 5)
+                .clipShape(Capsule()).padding(.horizontal, 20).padding(.bottom, 5)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("gativx-member-mission-banner")
@@ -1063,6 +1106,59 @@ struct ContentView: View {
         .accessibilityIdentifier("gativx-brand-signature")
     }
 
+    private var discoverEntryCard: some View {
+        NavigationLink {
+            GATIVXDiscoverView()
+        } label: {
+            HStack(spacing: 13) {
+                Image(systemName: "play.rectangle.fill")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(neon)
+                    .frame(width: 38, height: 38)
+                    .background(neon.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Discover & Listen").font(.headline)
+                    Text("YouTube channels · Music · Guided audio").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+            }
+            .padding(15)
+            .background(cardBackground, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("gativx-discover-entry")
+    }
+
+    private var progressEntryCard: some View {
+        NavigationLink {
+            GATIVXProgressView(
+                steps: displayedDailySteps,
+                stepGoal: dailyStepGoal,
+                activeCalories: displayedActiveCaloriesKcal,
+                distanceKm: displayedDailyDistanceKm
+            )
+        } label: {
+            HStack(spacing: 13) {
+                Image(systemName: "chart.line.uptrend.xyaxis")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(neon)
+                    .frame(width: 38, height: 38)
+                    .background(neon.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Progress & Insights").font(.headline)
+                    Text("Measured activity · trends · milestones").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+            }
+            .padding(15)
+            .background(cardBackground, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("gativx-progress-entry")
+    }
+
     private var homeDashboard: some View {
         GeometryReader { geometry in
             homeDashboardContent(width: geometry.size.width, height: geometry.size.height)
@@ -1073,7 +1169,7 @@ struct ContentView: View {
     private func homeDashboardContent(width: CGFloat, height: CGFloat) -> some View {
         let horizontalInset = min(max(width * 0.035, 12), 18)
         let contentWidth = max(width - horizontalInset * 2, 0)
-        let titleWidth = max(contentWidth - 34 - 34 - 32 - 36 - 24 - 40, 72)
+        let titleWidth = max(contentWidth - 34 - 34 - 32 - 36 - 24 - 48, 72)
         let heroHeight = min(max(width * 0.49, 178), 204)
         let spacing: CGFloat = height < 780 ? 12 : 15
 
@@ -1089,6 +1185,8 @@ struct ContentView: View {
                 guruEntryCard
                 myJourneyCard
                 guidedWellnessCard
+                discoverEntryCard
+                progressEntryCard
                 brandSignature
             }
             .padding(.horizontal, horizontalInset)
@@ -1149,7 +1247,7 @@ struct ContentView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Daily summary")
                     .accessibilityIdentifier("gativx-header-notifications")
-                    Button { selectedTab = 4 } label: {
+                    Button { selectedTab = 5 } label: {
                         Group {
                             if let data = profilePhotoData, let image = UIImage(data: data) {
                                 Image(uiImage: image).resizable().scaledToFill()
@@ -1157,14 +1255,20 @@ struct ContentView: View {
                                 Image(systemName: "person.crop.circle.fill").resizable().scaledToFit().padding(3)
                             }
                         }
-                        .frame(width: 32, height: 32)
+                        .frame(width: 40, height: 40)
                         .foregroundStyle(.white)
                         .clipShape(Circle())
                         .padding(2)
-                        .overlay(Circle().stroke(neon, lineWidth: 1.8))
+                        .overlay(Circle().stroke(neon, lineWidth: 2))
+                        .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Open member profile")
+                    .contextMenu {
+                        PhotosPicker(selection: $selectedProfilePhoto, matching: .images, photoLibrary: .shared()) {
+                            Label(profilePhotoData == nil ? "Add profile photo" : "Change profile photo", systemImage: "camera")
+                        }
+                    }
+                    .accessibilityLabel(profilePhotoData == nil ? "Open member profile. No photo selected." : "Open member profile. Profile photo set.")
                     .accessibilityIdentifier("gativx-header-profile")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1419,7 +1523,7 @@ struct ContentView: View {
     }
 
     private var guidedWellnessCard: some View {
-        Button { selectedTab = 3 } label: {
+        Button { selectedTab = 4 } label: {
             HStack(spacing: 13) {
                 Image(systemName: "figure.mind.and.body").font(.system(size: 25, weight: .semibold)).foregroundStyle(neon).frame(width: 38)
                 VStack(alignment: .leading, spacing: 4) {
@@ -2055,7 +2159,7 @@ struct ContentView: View {
                         .font(.caption2).foregroundStyle(.secondary)
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-                Button("Open GATIVX Guru") { selectedTab = 3 }.buttonStyle(.bordered)
+                Button("Open GATIVX Guru") { selectedTab = 4 }.buttonStyle(.bordered)
                 brandSignature
             }.padding(16)
         }
@@ -3103,6 +3207,48 @@ struct ContentView: View {
         #endif
     }
 
+    private var primaryTabBar: some View {
+        HStack(spacing: 3) {
+            primaryTabItem("Home", symbol: "house.fill", tab: 0)
+            primaryTabItem("Activity", symbol: "figure.walk", tab: 1)
+            primaryTabItem("Community", symbol: "person.3.fill", tab: 2)
+            primaryTabItem("Guru", symbol: "sparkles", tab: 4)
+            primaryTabItem("Mission", symbol: "target", tab: 3)
+            primaryTabItem("Profile", symbol: "person.crop.circle", tab: 5)
+        }
+        .padding(.horizontal, 5)
+        .padding(.top, 7)
+        .padding(.bottom, 5)
+        .background(cardBackground.shadow(color: .black.opacity(dashboardIsNight ? 0.24 : 0.08), radius: 12, y: -3))
+        .accessibilityIdentifier("gativx-primary-navigation")
+    }
+
+    private func primaryTabItem(_ title: String, symbol: String, tab: Int) -> some View {
+        Button {
+            selectedTab = tab
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: symbol)
+                    .font(.system(size: 16, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 8.5, weight: selectedTab == tab ? .bold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+            }
+            .foregroundStyle(selectedTab == tab ? neon : (dashboardIsNight ? Color.white.opacity(0.68) : Color.black.opacity(0.55)))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .background(
+                selectedTab == tab ? neon.opacity(0.13) : .clear,
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("gativx-tab-\(title.lowercased())")
+        .accessibilityLabel(title)
+    }
+
     var body: some View {
         // Keep the root container stable while switching between welcome and dashboard.
         // Registration/sign-in is the first-run entry point.
@@ -3111,29 +3257,30 @@ struct ContentView: View {
         if canEnterDashboard {
         TabView(selection: $selectedTab) {
             NavigationStack { homeDashboard.navigationTitle("").toolbar(.hidden, for: .navigationBar) }
-                .tabItem { Label("Home", systemImage: "house.fill").accessibilityLabel("Home").accessibilityIdentifier("gativx-tab-home") }.tag(0)
+                .tabItem { Label("Home", systemImage: "house.fill") }.tag(0)
             NavigationStack { activityScreen.navigationTitle("").toolbar(.hidden, for: .navigationBar) }
-                .tabItem { Label("Activity", systemImage: "figure.walk").accessibilityLabel("Activity").accessibilityIdentifier("gativx-tab-activity") }.tag(1)
+                .tabItem { Label("Activity", systemImage: "figure.walk") }.tag(1)
+            NavigationStack { GATIVXCommunityView() }
+                .tabItem { Label("Community", systemImage: "person.3.fill") }.tag(2)
             NavigationStack {
                 missionsScreen
                     .navigationTitle("")
                     .toolbar(.hidden, for: .navigationBar)
             }
-                .tabItem { Label("Missions", systemImage: "target").accessibilityLabel("Missions").accessibilityIdentifier("gativx-tab-missions") }.tag(2)
+                .tabItem { Label("Mission", systemImage: "target") }.tag(3)
             NavigationStack {
                 guruScreen(isSheet: false)
                     .navigationTitle("Guru")
                     .toolbar(.hidden, for: .navigationBar)
             }
-                .tabItem { Label("Guru", systemImage: "leaf.fill").accessibilityLabel("Guru").accessibilityIdentifier("gativx-tab-guru") }.tag(3)
+                .tabItem { Label("Guru", systemImage: "leaf.fill") }.tag(4)
             NavigationStack { profileScreen.navigationTitle("Profile") }
-                .tabItem { Label("Profile", systemImage: "person.crop.circle").accessibilityLabel("Profile").accessibilityIdentifier("gativx-tab-profile") }.tag(4)
+                .tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(5)
         }
-        .toolbarBackground(pageBackground, for: .tabBar)
-        .toolbarBackground(.visible, for: .tabBar)
-        .toolbarColorScheme(dashboardIsNight ? .dark : .light, for: .tabBar)
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) { primaryTabBar }
         .onChange(of: selectedTab) { _, newTab in
-            if newTab != 4 { previousTabBeforeProfile = newTab }
+            if newTab != 5 { previousTabBeforeProfile = newTab }
         }
         .onChange(of: cloud.authenticatedUserID) { _, _ in
             loadMemberProfilePhoto()
@@ -3454,9 +3601,10 @@ private struct GATIVXModuleDrawer: View {
     private let items = [
         GATIVXModuleItem(id: 0, title: "Home", symbol: "house.fill"),
         GATIVXModuleItem(id: 1, title: "Activity", symbol: "figure.walk"),
-        GATIVXModuleItem(id: 2, title: "Missions", symbol: "target"),
-        GATIVXModuleItem(id: 3, title: "Guru", symbol: "leaf.fill"),
-        GATIVXModuleItem(id: 4, title: "Profile", symbol: "person.crop.circle")
+        GATIVXModuleItem(id: 2, title: "Community", symbol: "person.3.fill"),
+        GATIVXModuleItem(id: 3, title: "Missions", symbol: "target"),
+        GATIVXModuleItem(id: 4, title: "Guru", symbol: "leaf.fill"),
+        GATIVXModuleItem(id: 5, title: "Profile", symbol: "person.crop.circle")
     ]
 
     private let orange = Color(red: 0.953, green: 0.420, blue: 0.086)
