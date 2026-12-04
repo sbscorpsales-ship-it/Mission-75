@@ -1924,6 +1924,7 @@ struct ContentView: View {
                         .background(cardBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
                 }
+                brandSignature
             }.padding(16)
         }
         .background(pageBackground.ignoresSafeArea())
@@ -2055,6 +2056,7 @@ struct ContentView: View {
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
                 Button("Open GATIVX Guru") { selectedTab = 3 }.buttonStyle(.bordered)
+                brandSignature
             }.padding(16)
         }
         .background(pageBackground.ignoresSafeArea())
@@ -2128,7 +2130,8 @@ struct ContentView: View {
                         }
                         .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
                     }
-                    .padding(16).background(cardBackground, in: RoundedRectangle(cornerRadius: 18))
+                        brandSignature
+            .padding(16).background(cardBackground, in: RoundedRectangle(cornerRadius: 18))
                 }
                 if !guruProfileStatus.isEmpty {
                     Text(guruProfileStatus).font(.caption).foregroundStyle(.secondary)
@@ -2730,8 +2733,7 @@ struct ContentView: View {
             Section("About GATIVX") {
                 Text("From Goals to Excellence")
                 Text("Fitness guidance, not medical diagnosis or treatment.").font(.caption).foregroundStyle(.secondary)
-                Text("A Param IT Solutions™ Belgaum Product — Smart IT Solutions")
-                    .font(.caption2).foregroundStyle(.secondary)
+                brandSignature
             }
         }
         .onAppear {
