@@ -102,6 +102,15 @@ final class ActivitySessionStoreTests: XCTestCase {
         XCTAssertTrue(store.containsVerifiedRecord(expected, in: [sameIDDifferentOwner, expected]))
     }
 
+    func testPersistedReadbackIdentityRejectsSameUUIDWithDifferentOwner() {
+        let sessionID = UUID()
+        let memberA = record(id: sessionID, ownerID: "member-A")
+        let memberB = record(id: sessionID, ownerID: "member-B")
+
+        XCTAssertFalse(ActivitySessionStore.hasMatchingPersistedIdentity([memberA], [memberB]))
+        XCTAssertTrue(ActivitySessionStore.hasMatchingPersistedIdentity([memberA], [memberA]))
+    }
+
     func testLegacyMigrationRemovesOldCopyOnlyAfterVerifiedFileWrite() throws {
         let directory = try makeDirectory()
         let (defaults, suite) = makeDefaults()
