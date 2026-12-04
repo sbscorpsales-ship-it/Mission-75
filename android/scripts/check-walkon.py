@@ -44,6 +44,13 @@ checks = {
         and "MAX_SPEED_METERS_PER_SECOND = 8.0" in service
         and "MAX_GAP_SECONDS = 30.0" in service
     ),
+    "route geometry uses satellite GPS only, not network-provider fixes": (
+        "val providers = listOf(LocationManager.GPS_PROVIDER)" in service
+        and "LocationManager.NETWORK_PROVIDER" not in service
+    ),
+    "first accepted GPS fix is persisted immediately before batching later fixes": (
+        "if (points.size == 1 || points.size - lastPersistedPointCount >= 5) persistDraft()" in service
+    ),
     "route distance never bridges a broken segment": (
         "if (!breakBefore) distanceMeters += delta.toDouble()" in service
         and "if (points[index].breakBefore) continue" in activity
