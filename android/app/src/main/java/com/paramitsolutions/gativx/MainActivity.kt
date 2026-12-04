@@ -115,10 +115,10 @@ private fun GativxAndroidScreen() {
     var confirmPassword by remember { mutableStateOf("") }
     var isRegistering by remember { mutableStateOf(false) }
     var selectedFeature by remember { mutableStateOf("Home") }
+    var session by remember { mutableStateOf(SessionVault.load(context)) }
     val missionPreferences = remember { context.getSharedPreferences("gativx_member_missions", Context.MODE_PRIVATE) }
     val missionScope = session?.userId ?: "guest"
     var memberMission by remember(missionScope) { mutableStateOf(missionPreferences.getString("mission_$missionScope", "").orEmpty()) }
-    var session by remember { mutableStateOf(SessionVault.load(context)) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Connect Health Connect to read today's measured activity.") }
     var profileName by remember { mutableStateOf("") }
