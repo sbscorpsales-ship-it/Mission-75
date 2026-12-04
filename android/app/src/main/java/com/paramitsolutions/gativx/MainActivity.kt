@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -693,11 +696,11 @@ private fun GativxAndroidScreen() {
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(GativxAndroidPalette.BRAND_LIME_ARGB), contentColor = Color(0xFF111820))
                             ) { Text("Start WalkOn", fontWeight = FontWeight.Bold) }
                         }
-                        val routePreviewPoints = activeWalk?.points?.takeIf { it.size > 1 }
-                            ?: latestWalk?.points?.takeIf { it.size > 1 }
+                        val routePreviewPoints = activeWalk?.points?.takeIf { it.isNotEmpty() }
+                            ?: latestWalk?.points?.takeIf { it.isNotEmpty() }
                         if (routePreviewPoints != null) {
-                            WalkOnRoutePreview(routePreviewPoints)
-                            Text("GPS route trace preview · not a street map", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
+                            WalkOnRouteMap(routePreviewPoints)
+                            Text("LIVE ROUTE MAP · OpenStreetMap tiles · GPS coordinates", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
                         }
                         latestWalk?.let { walk ->
                             Text(
@@ -882,38 +885,79 @@ private fun startWalkOnService(context: Context) {
 }
 
 @Composable
-private fun WalkOnRoutePreview(points: List<WalkOnPoint>) {
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(132.dp)
-            .background(Color(0xFF0D171D), RoundedCornerShape(12.dp))
-    ) {
-        if (points.size < 2) return@Canvas
-        val minLatitude = points.minOf { it.latitude }
-        val maxLatitude = points.maxOf { it.latitude }
-        val minLongitude = points.minOf { it.longitude }
-        val maxLongitude = points.maxOf { it.longitude }
-        val latitudeRange = (maxLatitude - minLatitude).coerceAtLeast(0.000001)
-        val longitudeRange = (maxLongitude - minLongitude).coerceAtLeast(0.000001)
-        val inset = 12.dp.toPx()
-        val drawWidth = (size.width - inset * 2).coerceAtLeast(1f)
-        val drawHeight = (size.height - inset * 2).coerceAtLeast(1f)
-        fun position(point: WalkOnPoint): Offset = Offset(
-            inset + ((point.longitude - minLongitude) / longitudeRange).toFloat() * drawWidth,
-            inset + ((maxLatitude - point.latitude) / latitudeRange).toFloat() * drawHeight
-        )
-        for (index in 1 until points.size) {
-            if (points[index].breakBefore) continue
-            drawLine(
-                color = Color(GativxAndroidPalette.BRAND_LIME_ARGB),
-                start = position(points[index - 1]),
-                end = position(points[index]),
-                strokeWidth = 4.dp.toPx(),
-                cap = StrokeCap.Round
-            )
+private fun WalkOnRouteMap(points: List<WalkOnPoint>) {
+    val routeJson = remember(points) {
+        val segments = JSONArray()
+        var segment = JSONArray()
+        points.forEachIndexed { index, point ->
+            if (index == 0 || point.breakBefore) {
+                if (segment.length() > 0) segments.put(segment)
+                segment = JSONArray()
+            }
+            segment.put(JSONArray().put(point.latitude).put(point.longitude))
         }
+        if (segment.length() > 0) segments.put(segment)
+        segments.toString()
     }
+    val html = remember(routeJson) {
+        """
+        <!doctype html><html><head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+        <style>
+          html,body,#map{height:100%;width:100%;margin:0;background:#101820}
+          .leaflet-container{font:12px sans-serif}
+          .map-status{position:absolute;z-index:1000;top:8px;left:8px;right:8px;padding:7px 10px;
+            border-radius:8px;background:rgba(10,18,24,.88);color:#fff;font:12px sans-serif}
+          .leaflet-control-attribution{font-size:9px}
+        </style></head><body>
+        <div id="map"><div class="map-status" id="mapStatus">Loading street map…</div></div>
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        <script>
+          const routeSegments = $routeJson;
+          const all = routeSegments.flat();
+          const map = L.map('map',{zoomControl:true,scrollWheelZoom:false}).setView([20.5937,78.9629],5);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+            maxZoom:19,attribution:'© OpenStreetMap contributors'
+          }).addTo(map);
+          const bounds=[];
+          routeSegments.forEach(segment=>{
+            if(!segment.length)return;
+            segment.forEach(p=>bounds.push(p));
+            if(segment.length>1)L.polyline(segment,{color:'#ff6a00',weight:5,opacity:.95,lineCap:'round',lineJoin:'round'}).addTo(map);
+          });
+          if(all.length){
+            const first=all[0],last=all[all.length-1];
+            L.circleMarker(first,{radius:7,color:'#fff',weight:2,fillColor:'#16a34a',fillOpacity:1}).addTo(map).bindPopup('Start');
+            L.circleMarker(last,{radius:7,color:'#fff',weight:2,fillColor:'#ff6a00',fillOpacity:1}).addTo(map).bindPopup('Latest GPS fix');
+            if(bounds.length>1)map.fitBounds(bounds,{padding:[28,28],maxZoom:17});else map.setView(first,17);
+            document.getElementById('mapStatus').textContent='GPS route loaded · '+all.length+' coordinate points';
+          }else document.getElementById('mapStatus').textContent='Waiting for GPS coordinates…';
+          setTimeout(()=>{const s=document.getElementById('mapStatus');if(s&&s.textContent.startsWith('Loading'))s.textContent='Map tiles may be unavailable. Check your internet connection.';},9000);
+        </script></body></html>
+        """.trimIndent()
+    }
+    AndroidView(
+        factory = { context ->
+            WebView(context).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.loadsImagesAutomatically = true
+                isVerticalScrollBarEnabled = false
+                isHorizontalScrollBarEnabled = false
+                webViewClient = WebViewClient()
+                setBackgroundColor(android.graphics.Color.rgb(16,24,32))
+                tag = ""
+            }
+        },
+        update = { webView ->
+            if (webView.tag != routeJson) {
+                webView.tag = routeJson
+                webView.loadDataWithBaseURL("https://unpkg.com",html,"text/html","UTF-8",null)
+            }
+        },
+        modifier = Modifier.fillMaxWidth().height(240.dp)
+    )
 }
 
 @Composable
