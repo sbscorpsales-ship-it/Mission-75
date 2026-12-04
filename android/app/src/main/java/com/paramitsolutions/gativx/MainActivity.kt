@@ -115,6 +115,9 @@ private fun GativxAndroidScreen() {
     var confirmPassword by remember { mutableStateOf("") }
     var isRegistering by remember { mutableStateOf(false) }
     var selectedFeature by remember { mutableStateOf("Home") }
+    val missionPreferences = remember { context.getSharedPreferences("gativx_member_missions", Context.MODE_PRIVATE) }
+    val missionScope = session?.userId ?: "guest"
+    var memberMission by remember(missionScope) { mutableStateOf(missionPreferences.getString("mission_$missionScope", "").orEmpty()) }
     var session by remember { mutableStateOf(SessionVault.load(context)) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Connect Health Connect to read today's measured activity.") }
@@ -566,9 +569,9 @@ private fun GativxAndroidScreen() {
 
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Color(GativxAndroidPalette.BRAND_LIME_ARGB),
+            primary = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB),
             onPrimary = Color(0xFF0B1115),
-            secondary = Color(GativxAndroidPalette.BRAND_LIME_ARGB),
+            secondary = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB),
             onSecondary = Color(GativxAndroidPalette.INPUT_BACKGROUND_ARGB),
             background = Color(0xFF0B1115),
             onBackground = Color(GativxAndroidPalette.PRIMARY_TEXT_ARGB),
@@ -586,16 +589,27 @@ private fun GativxAndroidScreen() {
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("GATIVX", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontSize = 34.sp, fontWeight = FontWeight.Black)
-                Text("MOVE. GROW. EXCEL.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("GATIVX™", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontSize = 34.sp, fontWeight = FontWeight.Black)
+                Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("Param IT Solutions™, Belgaum", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
 
                 Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("EXPLORE GATIVX", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text("EARLY ACCESS", color = Color(0xFFFFC66D), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                            Text("MY MISSION", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("YOUR PURPOSE. YOUR PACE.", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontWeight = FontWeight.Bold, fontSize = 10.sp)
                         }
-                        Text("Your fitness journey, all in one place. Tap any section to explore its current status.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
+                        Text("Your mission is personal. Write it in your own words; fitness measurements and targets stay separate.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
+                        OutlinedTextField(
+                            value = memberMission,
+                            onValueChange = { value -> memberMission = value; missionPreferences.edit().putString("mission_$missionScope", value).apply() },
+                            label = { Text("What is your mission?") },
+                            placeholder = { Text("e.g. Build confidence, improve fitness, learn a skill…") },
+                            singleLine = false,
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = gativxOutlinedTextFieldColors()
+                        )
                         val featureRows = listOf(
                             listOf("Home", "Mission", "Activity"),
                             listOf("Wellness", "Strength", "GURU"),
@@ -610,7 +624,7 @@ private fun GativxAndroidScreen() {
                                         status = when (feature) {
                                             "Home", "Activity", "Profile" -> "Available"
                                             "Mission" -> "Testing"
-                                            else -> "Coming soon"
+                                            else -> "In progress"
                                         },
                                         selected = selectedFeature == feature,
                                         modifier = Modifier.weight(1f),
@@ -619,11 +633,11 @@ private fun GativxAndroidScreen() {
                                             status = when (feature) {
                                                 "Home" -> "Home dashboard: your GATIVX starting point."
                                                 "Activity" -> "Activity tracking: WalkOn GPS is available for testing. Health data depends on device permissions."
-                                                "Mission" -> "Mission setup is being tested. Full goal planning and milestones are expanding soon."
+                                                "Mission" -> "Your personal mission is saved on this device for this account. Measurable targets remain in your profile."
                                                 "Profile" -> "Profile and account access are available in the cloud backup section below."
                                                 "Wellness" -> "Wellness journal, food, water and sleep tracking — coming soon."
                                                 "Strength" -> "Strength workouts and guided exercise library — expanding soon."
-                                                "GURU" -> "GURU personal guidance and daily coaching — under development."
+                                                "GURU" -> "Guru coaching is being expanded. Your mission and purpose remain member-defined."
                                                 "Community" -> "Friends, groups and community challenges — coming soon."
                                                 "Motion 3D" -> "3D route replay and elevation insights — under development."
                                                 "Rewards" -> "Achievements, learning rewards and milestones — coming soon."
@@ -645,7 +659,7 @@ private fun GativxAndroidScreen() {
                         )
                     }
                 }
-                Text("Android Health Connect", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("YOUR DAILY MOVEMENT", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
 
                 Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
