@@ -233,6 +233,7 @@ body.authLocked .panel,body.authLocked .bottom,body.authLocked [data-panel]{disp
 <article class="mission"><div class="eyebrow">YOUR ACTIVE MISSION</div><h2 id="missionTitle">Your next chapter starts here.</h2><p id="missionSub">Choose a goal. Make today count.</p><div class="mission-foot"><div class="bar"><i id="missionBar"></i></div><b>GATIVX</b></div></article>
 <div class="guruCard"><div class="guruTop"><div class="guruIcon">ॐ</div><div><div class="eyebrow" style="color:#ffbd69">YOUR PERSONAL GUIDE</div><h3>GURU Mode</h3></div></div><p>Ask. Learn. Improve. Your daily guidance for movement, nutrition, recovery and mindset.</p><button class="guruButton" data-go="coach">ENTER GURU MODE&nbsp; →</button></div>
 <div class="section"><h2>Discover & Listen</h2><span>LEARN · MUSIC · RESET</span></div><button class="action" data-go="discover" style="width:100%"><b>YouTube channels & Music</b><small>Learning, workouts, focus and guided audio</small></button>
+<button class="action" data-go="progress" style="width:100%;margin-top:10px"><b>Progress & Insights</b><small>Saved measurements, activity and milestones</small></button>
 <div class="section"><h2>Quick actions</h2><span>MAKE TODAY COUNT</span></div><div class="quick"><button class="action" data-go="walk">↗<b>Start a walk</b><small>Record a GPS route</small></button><button class="action" data-go="record">＋<b>Record progress</b><small>Update your journal</small></button><button class="action" data-go="journey">⌁<b>Your journey</b><small>Set milestones</small></button><button class="action" data-go="coach">ॐ<b>Ask GURU</b><small>Personal guidance</small></button></div>
 <div class="section"><h2>Recent progress</h2><span>YOUR JOURNAL</span></div><div class="card" id="recent"><div class="empty">Your new GATIVX journey begins here.</div></div></section>
 <section class="panel" id="activity">
@@ -245,6 +246,22 @@ body.authLocked .panel,body.authLocked .bottom,body.authLocked [data-panel]{disp
  </article>
  <div class="section"><h2>Recent activity</h2><span>MEASURED & SAVED</span></div>
  <article class="card" id="activityHistory"><div class="empty">Your saved walks and daily entries will appear here.</div></article>
+<button class="secondary" data-go="progress" style="width:100%">Open Progress & Insights</button>
+</section>
+<section class="panel" id="progress">
+ <div class="section"><h2>Progress & Insights</h2><span>MEASURED HISTORY</span></div>
+ <article class="card"><div class="label">SAVED ACTIVITY SUMMARY</div>
+  <div class="entry"><b>Completed GPS walks</b><span id="progressWalkCount">0</span></div>
+  <div class="entry"><b>Total GPS distance</b><span id="progressDistance">0.00 km</span></div>
+  <div class="entry"><b>Saved weight readings</b><span id="progressWeightCount">0</span></div>
+  <p class="notice">Only saved entries and completed GPS sessions are counted. No trend is inferred from one reading.</p>
+ </article>
+ <div class="section"><h2>Recent measurements</h2><span>LAST 7 RECORDS</span></div>
+ <article class="card" id="progressHistory"><div class="empty">No dated measurements saved yet.</div></article>
+ <div class="quick">
+  <button class="action" data-go="journey"><b>Review Mission</b><small>Purpose and measurable goal</small></button>
+  <button class="action" data-go="activity"><b>Open Activity</b><small>Walks and journal</small></button>
+ </div>
 </section>
 <section class="panel" id="community">
  <div class="section"><h2>GATIVX Community</h2><span>MOVE TOGETHER</span></div>
@@ -365,7 +382,7 @@ function migrateLegacyActivity(){
 }
 migrateLegacyActivity();
 const fmt=n=>Number(n||0).toLocaleString('en-IN');let watch=null,paused=false,points=[],distance=0,lastAcceptedFix=null,segmentBreak=true,walkStartedAt=null,pausedAt=null,pausedMilliseconds=0;
-function show(name){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===name));document.querySelectorAll('[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===name));if(name==='walk')renderWalk();if(name==='journey')renderJourney();if(name==='activity'){renderWalk();$('activityHistory').innerHTML=$('recent').innerHTML+'<div class="entry"><b>Saved GPS walks</b><span>'+state.walks.length+'</span></div>'}}document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>show(b.dataset.panel));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));$('profile').onclick=()=>show('profilePanel');
+function show(name){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===name));document.querySelectorAll('[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===name));if(name==='walk')renderWalk();if(name==='journey')renderJourney();if(name==='progress')renderProgress();if(name==='activity'){renderWalk();$('activityHistory').innerHTML=$('recent').innerHTML+'<div class="entry"><b>Saved GPS walks</b><span>'+state.walks.length+'</span></div>'}}document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>show(b.dataset.panel));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));$('profile').onclick=()=>show('profilePanel');
 $('dateLine').textContent=new Intl.DateTimeFormat('en-IN',{weekday:'long',month:'long',day:'numeric'}).format(new Date()).toUpperCase();$('todayDate').textContent=date();
 const discoverTopics=['Walking motivation and self-control','NLP and communication skills','Mindfulness and meditation','Yoga and mobility','Strength training and workouts','Vegetarian nutrition and healthy cooking'];
 function renderDiscoverLinks(){const language=$('discoverLanguage')?.value||'English';$('discoverYoutubeLinks').innerHTML=discoverTopics.map(topic=>'<a class="entry" href="https://www.youtube.com/results?search_query='+encodeURIComponent(topic+' '+language)+'" target="_blank" rel="noopener"><b>'+topic+'</b><span>YouTube ↗</span></a>').join('')}
@@ -695,6 +712,21 @@ function importAppleHealthShortcut(){
  window.history.replaceState({},'',clean);
 }
 function renderJourney(){const n=Object.keys(state.entries).length;$('journeyText').textContent=n?n+' new days recorded. Keep building from here.':'Your milestones will appear after your first new entry.'}
+function renderProgress(){
+ const entries=Object.entries(state.entries||{}).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,7);
+ const weights=entries.filter(([,e])=>Number.isFinite(Number(e.weight))&&Number(e.weight)>0);
+ const totalDistance=(state.walks||[]).reduce((sum,w)=>sum+Math.max(0,Number(w.distance)||0),0);
+ $('progressWalkCount').textContent=String((state.walks||[]).length);
+ $('progressDistance').textContent=totalDistance.toFixed(2)+' km';
+ $('progressWeightCount').textContent=String(Object.values(state.entries||{}).filter(e=>Number.isFinite(Number(e.weight))&&Number(e.weight)>0).length);
+ $('progressHistory').innerHTML=entries.length?entries.map(([day,e])=>'<div class="entry"><b>'+day+'</b><span>'+[
+   Number(e.weight)>0?'Weight '+Number(e.weight).toFixed(1)+' kg':null,
+   Number.isFinite(Number(e.steps))?'Steps '+fmt(e.steps)+(e.stepsSource?' · '+e.stepsSource:' · manual'):null,
+   Number(e.water)>0?'Water '+fmt(e.water)+' ml':null,
+   Number(e.protein)>0?'Protein '+fmt(e.protein)+' g':null
+ ].filter(Boolean).join(' · ')+'</span></div>').join(''):'<div class="empty">No dated measurements saved yet.</div>';
+ if(weights.length<2)$('progressHistory').innerHTML+='<p class="notice">A weight trend needs at least two dated weight readings.</p>';
+}
 function routeGraphic(route){const valid=(Array.isArray(route)?route:[]).map(p=>{if(!p||typeof p!=='object')return null;const lat=Number(p.lat??p.latitude),lon=Number(p.lon??p.longitude),rawTime=p.time??p.timestamp;const time=typeof rawTime==='number'?rawTime:(rawTime?Date.parse(rawTime):null);return {...p,lat,lon,time,breakBefore:!!(p.breakBefore??p.break_before)}}).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180);if(valid.length<2)return '<div class="mapEmpty">Route preview appears after at least two accurate GPS fixes.</div>';const lats=valid.map(p=>Number(p.lat)),lons=valid.map(p=>Number(p.lon)),minLat=Math.min(...lats),maxLat=Math.max(...lats),minLon=Math.min(...lons),maxLon=Math.max(...lons),dx=maxLon-minLon||0.00001,dy=maxLat-minLat||0.00001,pad=24,w=600,h=190,scale=Math.min((w-2*pad)/dx,(h-2*pad)/dy),usedW=dx*scale,usedH=dy*scale,ox=(w-usedW)/2,oy=(h-usedH)/2,segments=[];valid.forEach(p=>{if(!segments.length||p.breakBefore)segments.push([]);segments[segments.length-1].push(p)});const draw=segments.filter(segment=>segment.length>=2);if(!draw.length)return '<div class="mapEmpty">Route preview appears after two connected accurate GPS fixes.</div>';const xy=p=>(ox+(Number(p.lon)-minLon)*scale).toFixed(1)+','+(h-oy-(Number(p.lat)-minLat)*scale).toFixed(1),first=draw[0][0],last=draw[draw.length-1][draw[draw.length-1].length-1],lines=draw.map(segment=>'<polyline points="'+segment.map(xy).join(' ')+'" fill="none" stroke="#d5ff32" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>').join(''),a=xy(first).split(','),b=xy(last).split(',');return '<svg viewBox="0 0 600 190" role="img" aria-label="Recorded GPS route"><rect width="600" height="190" fill="#17221a"/>'+lines+'<circle cx="'+a[0]+'" cy="'+a[1]+'" r="7" fill="#63d9ff"/><circle cx="'+b[0]+'" cy="'+b[1]+'" r="7" fill="#ff8a26"/></svg>'}
 function renderTodayWalk(){const walks=state.walks.filter(w=>w.date===date()).slice().reverse();$('todayWalkCount').textContent=walks.length+' WALK'+(walks.length===1?'':'S');$('todayWalkSummary').innerHTML=walks.length?walks.map(w=>{const total=Math.max(0,Number(w.durationSeconds||0)),minutes=Math.floor(total/60),seconds=Math.floor(total%60),time=w.startedAt?new Date(w.startedAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}):'Time not recorded';return '<div class="entry"><b>'+time+' · '+Number(w.distance||0).toFixed(2)+' km</b><span>'+minutes+':'+String(seconds).padStart(2,'0')+' · '+fmt(w.gpsStepsEstimate||0)+' GPS-estimated steps</span></div>'}).join(''):'<div class="empty">No walk recorded today. Start a walk when you head out.</div>'}
 function renderWalk(){$('gpsMap').innerHTML=routeGraphic(points);$('gpsSteps').textContent=fmt(Math.round(distance/0.73));const history=state.walks.slice().sort((a,b)=>Date.parse(b.startedAt||b.createdAt||b.date||0)-Date.parse(a.startedAt||a.createdAt||a.date||0));$('gpsHistory').innerHTML=history.length?history.map(w=>{const km=Number(w.distance)||0,day=w.date||String(w.startedAt||w.createdAt||'').slice(0,10)||'Date unavailable',estimate=Number(w.gpsStepsEstimate??Math.round(km*1000/0.73));return '<div class="entry"><b>'+day+' · '+km.toFixed(2)+' km</b><span>'+(w.points||[]).length+' GPS fixes · ~'+fmt(estimate)+' estimated steps'+(w.importedFromLegacy?' · imported history':'')+'</span></div><div class="routeMap">'+routeGraphic(w.points)+'</div>'}).join(''):'<div class="empty">No saved GPS walks yet. Completed walks will appear here.</div>'}
