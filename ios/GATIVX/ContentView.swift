@@ -2828,10 +2828,11 @@ struct ContentView: View {
                                 .id("gativx-welcome-top")
                             Text("GOAL  ·  ACTION  ·  TRACK").font(.caption.weight(.heavy)).tracking(1.4).foregroundStyle(neon)
                             Text("IMPROVE  ·  VITALITY  ·  eXCEL").font(.caption2.weight(.bold)).tracking(1.2)
-                            Text("A Product of Param IT Solutions™ | Belgaum")
+                            Text("A PARAM IT SOLUTIONS PRODUCT · BELGAUM")
                                 .font(.system(size: 8, weight: .bold))
                                 .tracking(0.8)
                                 .foregroundStyle(.white.opacity(0.82))
+                                .accessibilityIdentifier("gativx-product-lockup")
                         }
                     }.padding(.top, 42)
                     Spacer(minLength: 20)
