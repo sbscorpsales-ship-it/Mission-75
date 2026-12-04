@@ -742,4 +742,37 @@ final class GATIVXDashboardUITests: XCTestCase {
         )
     }
 
+    func testCommunityAndDiscoverDestinationsAreReachable() {
+        let app = XCUIApplication()
+        launchFreshGuestApp(app)
+
+        let guestEntry = app.buttons["gativx-continue-guest"]
+        XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
+        guestEntry.tap()
+
+        let communityTab = tabButton(app, label: "Community")
+        XCTAssertTrue(communityTab.waitForExistence(timeout: 5),
+                      "Community must be a first-class destination in the primary navigation.")
+        communityTab.tap()
+        XCTAssertTrue(app.staticTexts["GATIVX COMMUNITY"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["gativx-community-invite"].exists,
+                      "Community must provide a real invite/share action without fabricating member posts.")
+
+        let homeTab = tabButton(app, label: "Home")
+        XCTAssertTrue(homeTab.waitForExistence(timeout: 5))
+        homeTab.tap()
+        let homeScroll = app.scrollViews["gativx-home-dashboard"]
+        let discoverEntry = app.buttons["gativx-discover-entry"]
+        XCTAssertTrue(homeScroll.waitForExistence(timeout: 5))
+        for _ in 0..<6 where !discoverEntry.isHittable {
+            scrollTowardBottom(homeScroll)
+        }
+        XCTAssertTrue(discoverEntry.isHittable,
+                      "Discover & Listen must be reachable from Home without hiding Guru or Community.")
+        discoverEntry.tap()
+        XCTAssertTrue(app.staticTexts["GATIVX DISCOVER"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["YOUTUBE CHANNEL DISCOVERY"].exists)
+        XCTAssertTrue(app.staticTexts["MUSIC & AUDIO"].exists)
+    }
+
 }
