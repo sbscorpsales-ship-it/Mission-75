@@ -71,7 +71,7 @@ checks = {
         "if (finished.points.isEmpty())" in store
         and "Your active walk draft and measured steps are retained" in store
         and store.index("if (finished.points.isEmpty())") < store.index("clearActive(context)", store.index("fun finishActive"))
-        and "Your active walk draft and measured steps are retained" in service
+        and "Your encrypted active walk draft and measured steps are retained" in service
     ),
     "GPS recording starts only after the initial encrypted draft is verified": (
         "val initialDraftSaved = WalkOnStore.saveActive(" in service
