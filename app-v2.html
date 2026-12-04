@@ -721,7 +721,7 @@ function renderProgress(){
  $('progressWeightCount').textContent=String(Object.values(state.entries||{}).filter(e=>Number.isFinite(Number(e.weight))&&Number(e.weight)>0).length);
  $('progressHistory').innerHTML=entries.length?entries.map(([day,e])=>'<div class="entry"><b>'+day+'</b><span>'+[
    Number(e.weight)>0?'Weight '+Number(e.weight).toFixed(1)+' kg':null,
-   Number.isFinite(Number(e.steps))?'Steps '+fmt(e.steps)+(e.stepsSource?' · '+e.stepsSource:' · manual'):null,
+   e.steps!=null&&Number.isFinite(Number(e.steps))?'Steps '+fmt(e.steps)+(e.stepsSource?' · '+e.stepsSource:' · manual'):null,
    Number(e.water)>0?'Water '+fmt(e.water)+' ml':null,
    Number(e.protein)>0?'Protein '+fmt(e.protein)+' g':null
  ].filter(Boolean).join(' · ')+'</span></div>').join(''):'<div class="empty">No dated measurements saved yet.</div>';
