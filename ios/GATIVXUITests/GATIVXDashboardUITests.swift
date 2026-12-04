@@ -322,8 +322,11 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(missionBanner.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["gativx-member-mission-title"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["gativx-member-mission-title"].label, "Walk consistently")
-        XCTAssertTrue(app.staticTexts["gativx-brand-signature"].exists,
+        let brandSignature = app.descendants(matching: .any)["gativx-brand-signature"].firstMatch
+        XCTAssertTrue(brandSignature.exists,
                       "Home must show the single-line GATIVX acronym and Param IT Solutions, Belgaum brand signature.")
+        XCTAssertTrue(brandSignature.label.contains("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL"))
+        XCTAssertTrue(brandSignature.label.contains("Param IT Solutions"))
 
         // A tab bar button can remain queryable behind a sheet while its
         // dismissal animation is still running. Never tap through the modal:
