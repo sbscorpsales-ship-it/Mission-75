@@ -112,7 +112,8 @@ struct ActivitySessionStore {
         }
 
         let savedRecords = try JSONDecoder().decode([ActivitySessionRecord].self, from: savedData)
-        guard Self.hasMatchingPersistedIdentity(records, savedRecords) else {
+        guard savedRecords.map(\.id) == records.map(\.id),
+              Self.hasMatchingPersistedIdentity(records, savedRecords) else {
             throw NSError(
                 domain: "GATIVXActivityStorage",
                 code: 11,
