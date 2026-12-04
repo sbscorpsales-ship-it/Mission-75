@@ -1019,12 +1019,19 @@ private fun WalkOnRouteMap(points: List<WalkOnPoint>) {
         <div id="map"><div class="map-status" id="mapStatus">Loading street map…</div></div>
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
         <script>
+          window.addEventListener('error', function(){
+            const status=document.getElementById('mapStatus');
+            if(status)status.textContent='Street map service could not load. Check your internet connection and retry.';
+          });
           const routeSegments = $routeJson;
           const all = routeSegments.flat();
           const map = L.map('map',{zoomControl:true,scrollWheelZoom:false}).setView([20.5937,78.9629],5);
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+          const mapTiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
             maxZoom:19,attribution:'© OpenStreetMap contributors'
-          }).addTo(map);
+          });
+          mapTiles.on('tileerror',()=>{const s=document.getElementById('mapStatus');if(s)s.textContent='Street map tiles are not downloading. Check mobile data or Wi-Fi.';});
+          mapTiles.on('tileload',()=>{const s=document.getElementById('mapStatus');if(s)s.textContent='Street map connected · OpenStreetMap';});
+          mapTiles.addTo(map);
           const bounds=[];
           routeSegments.forEach(segment=>{
             if(!segment.length)return;
