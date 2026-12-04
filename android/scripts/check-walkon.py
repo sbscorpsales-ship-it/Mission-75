@@ -126,6 +126,27 @@ checks = {
     "rotated Supabase tokens are saved before retry": activity.count("SessionVault.save(context, activeSession)") >= 3,
 }
 
+
+checks.update({
+    "invalid or unfinished GPS routes cannot be silently treated as cloud-synced": (
+        'require(walk.points.size >= 2)' in activity
+        and 'require(walk.finishedAt != null)' in activity
+    ),
+    "a route is only marked synced after local encrypted state is written and read back": (
+        "fun markSynced(context: Context, id: String): Boolean" in store
+        and "return false" in store
+        and "readSessions(context, COMPLETED_KEY)?.any { it.id == id && it.synced } == true" in store
+        and "check(WalkOnStore.markSynced(context, walk.id))" in activity
+    ),
+    "nullable profile fields can be explicitly cleared on the server": (
+        'body.put("display_name", profile.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)' in activity
+        and 'body.put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)' in activity
+        and 'body.put("height_cm", profile.heightCm ?: JSONObject.NULL)' in activity
+        and 'body.put("current_weight_kg", profile.currentWeightKg ?: JSONObject.NULL)' in activity
+        and 'body.put("starting_weight_kg", profile.startingWeightKg ?: JSONObject.NULL)' in activity
+    ),
+})
+
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
     print(("PASS" if passed else "FAIL") + ": " + name)
