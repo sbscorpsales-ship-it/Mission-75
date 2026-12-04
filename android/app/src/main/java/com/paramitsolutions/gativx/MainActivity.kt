@@ -998,7 +998,7 @@ private fun FeatureHubTile(
             Text(name, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
             Text(
                 status.uppercase(),
-                color = if (active) brandOrange else Color(0xFFFFC66D),
+                color = if (active) Color(GativxAndroidPalette.BRAND_ORANGE_ARGB) else Color(0xFFFFC66D),
                 fontSize = 8.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth()
