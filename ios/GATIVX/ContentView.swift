@@ -1010,6 +1010,70 @@ struct ContentView: View {
         (appearanceMode == "system" && colorScheme == .dark)
     }
 
+    private var memberMissionBanner: some View {
+        let mission = guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines)
+        return VStack(alignment: .leading, spacing: 9) {
+            Label("MY MISSION", systemImage: "scope")
+                .font(.caption.weight(.heavy))
+                .tracking(1)
+                .foregroundStyle(.white.opacity(0.94))
+            Text(mission.isEmpty ? "Set your personal mission in Guru" : mission)
+                .font(.system(size: 27, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("gativx-member-mission-title")
+            if profileTargetWeightKilograms > 0 {
+                Text("Your target · " + String(format: "%.1f kg", profileTargetWeightKilograms))
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(.black.opacity(0.22), in: Capsule())
+                    .accessibilityIdentifier("gativx-member-mission-target")
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(
+                colors: [Color(red: 0.78, green: 0.16, blue: 0.04), Color(red: 1.0, green: 0.48, blue: 0.02), Color(red: 0.98, green: 0.68, blue: 0.05)],
+                startPoint: .leading,
+                endPoint: .trailing
+            ),
+            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+        )
+        .overlay(alignment: .bottomTrailing) {
+            Image(systemName: "figure.hiking")
+                .font(.system(size: 54, weight: .black))
+                .foregroundStyle(.white.opacity(0.16))
+                .padding(12)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("gativx-member-mission-banner")
+    }
+
+    private var brandSignature: some View {
+        VStack(spacing: 5) {
+            Text("GATIVX™")
+                .font(.system(size: 22, weight: .black, design: .rounded))
+                .italic()
+                .tracking(-0.7)
+            Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")
+                .font(.system(size: 8, weight: .heavy, design: .rounded))
+                .tracking(0.25)
+                .minimumScaleFactor(0.65)
+                .lineLimit(1)
+            Text("Param IT Solutions™, Belgaum")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+        }
+        .foregroundStyle(.white.opacity(0.88))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 16)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("gativx-brand-signature")
+    }
+
     private var homeDashboard: some View {
         GeometryReader { geometry in
             homeDashboardContent(width: geometry.size.width, height: geometry.size.height)
@@ -1027,6 +1091,7 @@ struct ContentView: View {
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: spacing) {
                 dashboardHeader(width: width, titleWidth: titleWidth, heroHeight: heroHeight)
+                memberMissionBanner
                 dailyStepCounterCard(width: width)
                 wellnessMeters
                 todayMissionCard
@@ -1035,6 +1100,7 @@ struct ContentView: View {
                 guruEntryCard
                 myJourneyCard
                 guidedWellnessCard
+                brandSignature
             }
             .padding(.horizontal, horizontalInset)
             .padding(.top, 10)
