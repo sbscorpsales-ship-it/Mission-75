@@ -110,10 +110,10 @@ class GativxMemberProfileRulesTest {
     }
 
     @Test
-    fun androidBrandAccentMatchesApprovedNeonLimeAndHasReadableInk() {
-        assertEquals(0xFFADF71FL, GativxAndroidPalette.BRAND_LIME_ARGB)
+    fun androidBrandAccentMatchesApprovedGativxOrangeAndHasReadableInk() {
+        assertEquals(0xFFFF7A1AL, GativxAndroidPalette.BRAND_LIME_ARGB)
         assertTrue(
-            "Dark text on the approved neon-lime accent must be readable",
+            "Dark text on the approved GATIVX orange accent must be readable",
             GativxAndroidPalette.contrastRatio(
                 0xFF0B1115L,
                 GativxAndroidPalette.BRAND_LIME_ARGB
