@@ -252,4 +252,34 @@ final class GATIVXGoalJourneyTests: XCTestCase {
         }
     }
 
+
+    func testGuruPurposeAnchorKeepsMemberFieldsInNaturalSeparateStatements() {
+        let anchor = GATIVXGuruCoach.purposeAnchor(
+            goal: "To Achieve Fitness",
+            purpose: "Fitter the Better",
+            emotion: "More Confident"
+        )
+
+        XCTAssertTrue(anchor.contains("Your goal: To Achieve Fitness."))
+        XCTAssertTrue(anchor.contains("Your reason: Fitter the Better."))
+        XCTAssertTrue(anchor.contains("Your desired feeling: More Confident."))
+        XCTAssertFalse(anchor.contains("working toward To Achieve Fitness"))
+        XCTAssertFalse(anchor.contains("Keep More Confident in view"))
+    }
+
+    func testGuruNextActionAvoidsBrokenGoalPurposeConcatenation() {
+        let action = GATIVXGuruCoach.suggestedNextAction(
+            goal: "To Achieve Fitness",
+            purpose: "Fitter the Better",
+            emotion: "More Confident",
+            dailySteps: nil,
+            dailyStepGoal: 10_000
+        )
+
+        XCTAssertTrue(action.contains("Your goal is To Achieve Fitness."))
+        XCTAssertTrue(action.contains("Your reason is Fitter the Better."))
+        XCTAssertTrue(action.contains("Keep More Confident in mind."))
+        XCTAssertFalse(action.contains("It supports To Achieve Fitness"))
+    }
+
 }
