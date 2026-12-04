@@ -60,6 +60,26 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists)
     }
 
+    func testSlideOutModuleMenuNavigatesToActivity() {
+        let app = XCUIApplication()
+        launchFreshGuestApp(app)
+
+        let guestEntry = app.buttons["gativx-continue-guest"]
+        XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
+        guestEntry.tap()
+
+        let menuButton = app.buttons["gativx-header-menu"]
+        XCTAssertTrue(menuButton.waitForExistence(timeout: 5))
+        menuButton.tap()
+
+        let activityItem = app.buttons["gativx-menu-activity"]
+        XCTAssertTrue(activityItem.waitForExistence(timeout: 5),
+                      "The hidden module drawer must expose Activity as a separate destination.")
+        activityItem.tap()
+        XCTAssertTrue(app.scrollViews["gativx-activity-screen"].waitForExistence(timeout: 10),
+                      "Choosing Activity from the drawer must close the drawer and show the Activity screen.")
+    }
+
     func testDashboardSectionsMetricsAndPrimaryNavigation() {
         let app = XCUIApplication()
         launchFreshGuestApp(app)
