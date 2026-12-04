@@ -664,6 +664,7 @@ private fun GativxAndroidScreen() {
                     "Community" -> Text("Move together. Share progress. Support one another.", color = secondaryText, fontSize = 12.sp)
                     "Guru" -> Text("Your personal purpose-led guide and next action.", color = secondaryText, fontSize = 12.sp)
                     "Discover" -> Text("YouTube channels, learning and music shortcuts.", color = secondaryText, fontSize = 12.sp)
+                    "Progress" -> Text("Measured trends, milestones and meaningful improvements.", color = secondaryText, fontSize = 12.sp)
                     else -> Text("MOVE. GROW. EXCEL.", color = secondaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
                 if (selectedFeature == "Home") Text("YOUR DAILY MOVEMENT", color = primaryText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -704,6 +705,9 @@ private fun GativxAndroidScreen() {
                             Button(onClick = { selectedFeature = "Discover" }, modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface)
                             ) { Text("Discover · YouTube & Music") }
+                            Button(onClick = { selectedFeature = "Progress" }, modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface)
+                            ) { Text("Progress & Insights") }
                         }
                     }
                 }
@@ -719,6 +723,16 @@ private fun GativxAndroidScreen() {
                 }
                 if (selectedFeature == "Community") GativxCommunityScreen()
                 if (selectedFeature == "Discover") GativxDiscoverScreen(onBack = { selectedFeature = "Guru" })
+                if (selectedFeature == "Progress") {
+                    GativxProgressScreen(
+                        measuredSteps = steps,
+                        activeEnergyKcal = activeEnergy,
+                        currentWeightKg = profileCurrentWeightKg,
+                        targetWeightKg = profileTargetWeightKg,
+                        onOpenMission = { selectedFeature = "Mission" },
+                        onOpenActivity = { selectedFeature = "Activity" }
+                    )
+                }
 
                 if (selectedFeature == "Activity") {
                 Card(colors = CardDefaults.cardColors(containerColor = cardBackground)) {
