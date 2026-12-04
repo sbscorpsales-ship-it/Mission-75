@@ -160,7 +160,9 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
             return
         }
 
-        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        // Route geometry must use satellite GPS only. Network location may be
+        // useful for a rough device location, but it can distort a walking route.
+        val providers = listOf(LocationManager.GPS_PROVIDER)
             .filter { provider -> runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false) }
         if (providers.isEmpty()) {
             if (isNewSession) WalkOnStore.clearActive(this)
@@ -238,7 +240,9 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         lastAcceptedLocation = Location(location)
         segmentBreak = false
 
-        if (points.size - lastPersistedPointCount >= 5) persistDraft()
+        // Persist the very first accepted fix immediately so the live route
+        // and map can recover after process death; batch later fixes for efficiency.
+        if (points.size == 1 || points.size - lastPersistedPointCount >= 5) persistDraft()
         val now = System.currentTimeMillis()
         if (now - lastUiUpdateMillis >= 10_000L) {
             WalkOnStore.setStatus(this, "WalkOn recording · %.2f km · %d GPS points".format(distanceMeters / 1000.0, points.size))
