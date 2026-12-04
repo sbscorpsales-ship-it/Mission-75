@@ -610,6 +610,12 @@ private fun GativxAndroidScreen() {
                             modifier = Modifier.fillMaxWidth(),
                             colors = gativxOutlinedTextFieldColors()
                         )
+                        Text(
+                            if (profileTargetWeightKg.isNotBlank()) "MEASURABLE TARGET · ${profileTargetWeightKg} kg" else "Measurable targets are optional and remain separate from your mission.",
+                            color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                         val featureRows = listOf(
                             listOf("Home", "Mission", "Activity"),
                             listOf("Wellness", "Strength", "GURU"),
@@ -874,6 +880,11 @@ private fun GativxAndroidScreen() {
                             Text("Date of birth and profile measurements are shared through your GATIVX account. Health readings remain sourced from Health Connect.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
                         }
                     }
+                }
+
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("Param IT Solutions™, Belgaum", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
 
                 Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
