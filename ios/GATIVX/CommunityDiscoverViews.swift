@@ -226,3 +226,87 @@ struct GATIVXDiscoverView: View {
         .buttonStyle(.plain)
     }
 }
+
+struct GATIVXProgressView: View {
+    let steps: Int?
+    let stepGoal: Int
+    let activeCalories: Int?
+    let distanceKm: Double?
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 15) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("GATIVX PROGRESS", systemImage: "chart.line.uptrend.xyaxis")
+                        .font(.caption.weight(.black))
+                        .tracking(0.8)
+                        .foregroundStyle(gativxMediaOrange)
+                    Text("See what is changing.")
+                        .font(.largeTitle.weight(.bold))
+                    Text("Only saved measurements are shown. Trends appear when enough dated records exist.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.background, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("TODAY'S MEASURED ACTIVITY")
+                        .font(.caption.weight(.heavy))
+                        .foregroundStyle(gativxMediaOrange)
+                    metricRow("Steps", value: steps?.formatted() ?? "—", symbol: "figure.walk")
+                    metricRow("Step goal", value: max(stepGoal, 1).formatted(), symbol: "target")
+                    metricRow("Active energy", value: activeCalories.map { "\($0) kcal" } ?? "—", symbol: "flame")
+                    metricRow("Distance", value: distanceKm.map { String(format: "%.2f km", $0) } ?? "—", symbol: "point.topleft.down.curvedto.point.bottomright.up")
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.background, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("TREND HISTORY")
+                        .font(.caption.weight(.heavy))
+                        .foregroundStyle(gativxMediaOrange)
+                    Text("Your progress charts will appear as dated measurements and completed activities accumulate. GATIVX will not invent missing readings or extrapolate a trend from one value.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.background, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+
+                VStack(spacing: 5) {
+                    Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")
+                        .font(.system(size: 8, weight: .heavy, design: .rounded))
+                        .minimumScaleFactor(0.65)
+                        .lineLimit(1)
+                    Text("Param IT Solutions™, Belgaum")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                }
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
+            }
+            .padding(16)
+        }
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .navigationTitle("Progress")
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("gativx-progress-screen")
+    }
+
+    private func metricRow(_ title: String, value: String, symbol: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(gativxMediaOrange)
+                .frame(width: 28)
+            Text(title).font(.subheadline.weight(.semibold))
+            Spacer()
+            Text(value).font(.subheadline.weight(.bold).monospacedDigit())
+        }
+        .padding(.vertical, 5)
+    }
+}
