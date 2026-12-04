@@ -1056,7 +1056,7 @@ struct ContentView: View {
             Text("Param IT Solutions™, Belgaum")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
         }
-        .foregroundStyle(.white.opacity(0.88))
+        .foregroundStyle(dashboardIsNight ? Color.white.opacity(0.88) : Color.primary)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)
         .accessibilityElement(children: .combine)
