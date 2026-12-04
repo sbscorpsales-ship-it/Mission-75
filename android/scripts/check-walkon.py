@@ -7,6 +7,11 @@ store = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnSto
 activity = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/MainActivity.kt").read_text()
 
 checks = {
+    "member profile photo picker uses the GetContent string MIME contract": (
+        "rememberLauncherForActivityResult(ActivityResultContracts.GetContent())" in activity
+        and 'profilePhotoPicker.launch("image/*")' in activity
+        and 'profilePhotoPicker.launch(arrayOf("image/*"))' not in activity
+    ),
     "Android Health Connect preserves existing non-Health-Connect step values": (
         "remoteHasSteps = remote != null && !remote.isNull(\"steps\")" in activity
         and "remoteStepsSource != \"health_connect\"" in activity
