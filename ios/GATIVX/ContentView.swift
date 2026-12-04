@@ -1014,33 +1014,76 @@ struct ContentView: View {
 
     private var memberMissionBanner: some View {
         let mission = guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines)
-        return VStack(alignment: .leading, spacing: 9) {
-            Label("MY MISSION", systemImage: "scope")
-                .font(.caption.weight(.heavy))
-                .tracking(1)
-                .foregroundStyle(.white.opacity(0.94))
-            Text(mission.isEmpty ? "Set your personal mission in Guru" : mission)
-                .font(.system(size: 27, weight: .black, design: .rounded))
+        let target = profileTargetWeightKilograms > 0
+            ? String(format: "%.0f KG", profileTargetWeightKilograms)
+            : "YOUR MISSION"
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 7) {
+                Image(systemName: "figure.run")
+                    .font(.system(size: 23, weight: .black))
+                    .foregroundStyle(.white)
+                Text("GATIVX™")
+                    .font(.system(size: 23, weight: .black, design: .rounded))
+                    .italic()
+                    .foregroundStyle(.white)
+                Spacer(minLength: 0)
+                Text("MOVE · TRACK · GROW · ACHIEVE")
+                    .font(.system(size: 7, weight: .heavy))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+            }
+            Text("A Product of Param IT Solutions™, Belgaum")
+                .font(.system(size: 9, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.92))
+            HStack(alignment: .center, spacing: 8) {
+                Image(systemName: "scope")
+                    .font(.system(size: 24, weight: .black))
+                    .foregroundStyle(Color.yellow)
+                Text("MY MISSION")
+                    .font(.system(size: 14, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+            }
+            Text(target)
+                .font(.system(size: 38, weight: .black, design: .rounded))
+                .italic()
+                .foregroundStyle(Color.black)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 2)
+                .background(Color.yellow, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .accessibilityIdentifier("gativx-member-mission-title")
+            Text(mission.isEmpty ? "My Journey to a Fitter, Stronger & Healthier Me" : mission)
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .italic()
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("gativx-member-mission-title")
+            HStack(spacing: 8) {
+                Label("Be Active", systemImage: "figure.run")
+                Label("Stay Healthy", systemImage: "heart.fill")
+            }
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(.white)
         }
-        .padding(18)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             LinearGradient(
-                colors: [Color(red: 0.78, green: 0.16, blue: 0.04), Color(red: 1.0, green: 0.48, blue: 0.02), Color(red: 0.98, green: 0.68, blue: 0.05)],
-                startPoint: .leading,
-                endPoint: .trailing
+                colors: [Color(red: 0.98, green: 0.19, blue: 0.015), Color(red: 1.0, green: 0.43, blue: 0.015), Color(red: 0.98, green: 0.66, blue: 0.02)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
             ),
             in: RoundedRectangle(cornerRadius: 22, style: .continuous)
         )
-        .overlay(alignment: .bottomTrailing) {
+        .overlay(alignment: .trailing) {
             Image(systemName: "figure.hiking")
-                .font(.system(size: 54, weight: .black))
-                .foregroundStyle(.white.opacity(0.16))
-                .padding(12)
+                .font(.system(size: 88, weight: .black))
+                .foregroundStyle(.white.opacity(0.20))
+                .padding(.trailing, 12)
                 .accessibilityHidden(true)
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color.black.opacity(0.72)).frame(height: 5)
+                .clipShape(Capsule()).padding(.horizontal, 20).padding(.bottom, 5)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("gativx-member-mission-banner")
