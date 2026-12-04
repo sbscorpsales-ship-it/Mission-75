@@ -636,7 +636,7 @@ private fun GativxAndroidScreen() {
                                 modifier = Modifier.size(68.dp).clip(CircleShape)
                                     .background(Color(0xFF263B43))
                                     .border(2.dp, Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), CircleShape)
-                                    .clickable { profilePhotoPicker.launch("image/*") },
+                                    .clickable { profilePhotoPicker.launch(arrayOf("image/*")) },
                                 contentAlignment = Alignment.Center
                             ) {
                                 val photo = profilePhotoBitmap
