@@ -28,7 +28,7 @@
 | 06 | Community | Member feed, groups, challenges, achievements, reactions and leaderboards | Dedicated Android/iOS/Web entry and invite; live feed requires backend |
 | 07 | Mission | Personal purpose, measurable goals, roadmap, milestones and daily action | Existing purpose/target separation retained |
 | 08 | Profile & Settings | Member identity, DOB, gender, height/weight, connected health services, account, privacy and appearance | Existing profile foundation retained; Android appearance toggle added |
-| 09 | Progress & Insights | Trends, activity summaries, weight trend, milestones and exports | Existing reporting/analytics work to be connected consistently across platforms |
+| 09 | Progress & Insights | Trends, activity summaries, weight trend, milestones and exports | Measured-only Progress screen added to Android/iOS/Web; richer historical charts and export integration remain pending |
 | 10 | Discover & Media | YouTube channel discovery, language filters, learning topics, music and guided audio shortcuts | Dedicated Android/iOS/Web discovery entry added; curated channel list still requires approved URLs |
 
 ## Navigation contract
@@ -78,4 +78,4 @@ The current Discover screen uses language-aware topic searches and external YouT
 
 ## Current change scope
 
-This implementation adds dedicated navigation and entry points, orange Day/Night styling and media shortcuts. It does **not** claim that live Community services, conversational AI, a curated channel catalogue, all progress reports, or physical-device parity are complete. Those remain explicit engineering acceptance items rather than hidden placeholders.
+This implementation adds dedicated navigation and entry points, orange Day/Night styling, measured-only Progress screens and media shortcuts. It does **not** claim that live Community services, conversational AI, a curated channel catalogue, all progress reports, or physical-device parity are complete. Those remain explicit engineering acceptance items rather than hidden placeholders.
