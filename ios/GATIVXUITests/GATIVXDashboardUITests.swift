@@ -315,6 +315,16 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["DAY 1 OF 30"].exists)
         app.buttons["gativx-guru-close"].tap()
 
+        // The Home mission banner must reflect the member's own Guru wording,
+        // not a hard-coded 75 kg target or a system-generated weight objective.
+        homeTab.tap()
+        let missionBanner = app.descendants(matching: .any)["gativx-member-mission-banner"].firstMatch
+        XCTAssertTrue(missionBanner.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["gativx-member-mission-title"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["gativx-member-mission-title"].label, "Walk consistently")
+        XCTAssertTrue(app.staticTexts["gativx-brand-signature"].exists,
+                      "Home must show the single-line GATIVX acronym and Param IT Solutions, Belgaum brand signature.")
+
         // A tab bar button can remain queryable behind a sheet while its
         // dismissal animation is still running. Never tap through the modal:
         // wait until Guru has actually left the accessibility hierarchy first.
