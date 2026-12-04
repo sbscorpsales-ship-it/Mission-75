@@ -556,7 +556,7 @@ final class GATIVXDashboardUITests: XCTestCase {
                           "Profile field did not enter the accessibility hierarchy: \\(identifier). Current hierarchy: \\(app.debugDescription)")
         }
 
-        let aboutFooter = app.staticTexts["A Param IT Solutions™ Belgaum Product — Smart IT Solutions"]
+        let aboutFooter = app.staticTexts["Fitness guidance, not medical diagnosis or treatment."]
         // SwiftUI Form is not consistently exposed as a Table or ScrollView in
         // XCUI across simulator runtimes. Swipe within the identified Profile
         // container instead of asserting a particular accessibility container type.
@@ -569,7 +569,7 @@ final class GATIVXDashboardUITests: XCTestCase {
             start.press(forDuration: 0.05, thenDragTo: end)
         }
         XCTAssertTrue(aboutFooter.waitForExistence(timeout: 5),
-                      "The Profile About section must remain reachable at the end of the form.")
+                      "The Profile About section's safety guidance must remain reachable at the end of the form.")
 
     }
 
