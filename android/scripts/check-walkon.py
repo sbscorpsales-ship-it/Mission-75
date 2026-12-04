@@ -105,7 +105,7 @@ checks = {
     "Android member profile captures DOB, derives age and saves DOB to the shared profile": (
         "profileDateOfBirth" in activity
         and "ageFromDateOfBirth(profileDateOfBirth)" in activity
-        and '.put("date_of_birth", it)' in activity
+        and 'body.put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)' in activity
     ),
     "Android shared profile writes use the authenticated user ID and RLS-safe merge upsert": (
         '.put("id", session.userId)' in activity
