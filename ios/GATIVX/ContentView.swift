@@ -3428,7 +3428,9 @@ private struct GATIVXLaunchSplashView: View {
                     .padding(.top, 34)
                     .accessibilityHidden(true)
             }
+            .accessibilityElement(children: .contain)
         }
+        .accessibilityElement(children: .contain)
         .preferredColorScheme(.dark)
         .onAppear {
             withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) {
