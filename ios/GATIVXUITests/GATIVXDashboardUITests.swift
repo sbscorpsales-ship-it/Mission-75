@@ -37,8 +37,10 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "Returning members must see existing-account sign-in first; registration must never be the default.")
         XCTAssertTrue(app.images["gativx-welcome-logo"].exists,
                       "First launch must display the original GATIVX logo.")
-        XCTAssertTrue(app.staticTexts["A PARAM IT SOLUTIONS PRODUCT · BELGAUM"].exists,
-                      "First launch must carry the exact Param IT Solutions product and Belgaum branding.")
+        XCTAssertTrue(app.staticTexts["gativx-welcome-acronym"].exists,
+                      "Welcome must show the complete GATIVX acronym in one compact line.")
+        XCTAssertTrue(app.staticTexts["gativx-welcome-brand"].exists,
+                      "Welcome must show Param IT Solutions, Belgaum directly below the acronym.")
         XCTAssertTrue(app.textFields["gativx-email-field"].exists)
         XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists)
         let authModeToggle = app.buttons["gativx-auth-mode-toggle"]
