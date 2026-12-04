@@ -137,9 +137,8 @@ final class GATIVXDashboardUITests: XCTestCase {
         // On current iOS simulator runtimes, the status bar can be rendered by
         // SpringBoard without appearing in the app's XCTest accessibility tree.
         // Measure the app's real full-screen window above, then use the dashboard
-        // container and tab bar as app-owned geometry anchors instead of requiring
-        // an accessibility StatusBar element that may not exist.
-        let tabBar = app.tabBars.firstMatch
+        // container and a visible custom-navigation item as app-owned geometry anchors.
+        let tabBar = app.buttons["gativx-tab-home"]
         XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
         let dashboardTopInset = dashboard.frame.minY - appWindow.frame.minY
         XCTAssertGreaterThanOrEqual(dashboardTopInset, -1,
@@ -407,8 +406,8 @@ final class GATIVXDashboardUITests: XCTestCase {
             "Guru's content must leave the hierarchy before the underlying tabs are queried."
         )
         XCTAssertTrue(
-            app.tabBars.firstMatch.waitForExistence(timeout: 10),
-            "The dashboard tab bar must be restored after Guru is dismissed."
+            app.buttons["gativx-tab-home"].waitForExistence(timeout: 10),
+            "The custom dashboard navigation must be restored after Guru is dismissed."
         )
 
         let activityTab = tabButton(app, label: "Activity")
