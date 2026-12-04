@@ -170,6 +170,17 @@ enum GATIVXGuruGuidance {
         )
     ]
 
+    /// Keep condition-specific rehabilitation resources out of unrelated members' feeds.
+    /// General wellness resources remain available to everyone; ankle-specific guidance
+    /// appears only when the member has actually described an ankle concern.
+    static func resources(for currentConcern: String) -> [GATIVXGuidedResource] {
+        let concern = currentConcern.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let hasAnkleConcern = ["ankle", "sprained ankle", "ankle sprain"].contains { concern.contains($0) }
+        let generalResources = Array(resources.prefix(4))
+        guard hasAnkleConcern else { return generalResources }
+        return generalResources + Array(resources.suffix(3))
+    }
+
     static func dailyPlan(
         goal: String,
         currentConcern: String = "",
