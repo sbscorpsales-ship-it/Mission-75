@@ -1022,15 +1022,6 @@ struct ContentView: View {
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("gativx-member-mission-title")
-            if profileTargetWeightKilograms > 0 {
-                Text("Your target · " + String(format: "%.1f kg", profileTargetWeightKilograms))
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(.black.opacity(0.22), in: Capsule())
-                    .accessibilityIdentifier("gativx-member-mission-target")
-            }
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1055,10 +1046,6 @@ struct ContentView: View {
 
     private var brandSignature: some View {
         VStack(spacing: 5) {
-            Text("GATIVX™")
-                .font(.system(size: 22, weight: .black, design: .rounded))
-                .italic()
-                .tracking(-0.7)
             Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")
                 .font(.system(size: 8, weight: .heavy, design: .rounded))
                 .tracking(0.25)
