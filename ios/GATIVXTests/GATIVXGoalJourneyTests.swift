@@ -104,6 +104,7 @@ final class GATIVXGoalJourneyTests: XCTestCase {
         XCTAssertTrue(action.contains("Walk daily"))
         XCTAssertTrue(action.contains("Be active with my family"))
         XCTAssertTrue(action.contains("Confident and energetic"))
+        XCTAssertTrue(action.contains("moves you toward feeling Confident and energetic"))
         XCTAssertTrue(action.contains("10-minute walk"))
     }
 
