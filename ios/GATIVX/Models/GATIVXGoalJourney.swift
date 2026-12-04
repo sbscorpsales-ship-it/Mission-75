@@ -65,7 +65,7 @@ enum GATIVXGuruCoach {
 
         // Carry the member's own goal, reason and desired emotion into the
         // practical action instead of merely checking that the fields exist.
-        let motivation = "Your goal is \(cleanGoal). Your reason is \(cleanPurpose). Keep \(cleanEmotion) in mind."
+        let motivation = "Your goal is \(cleanGoal). Your reason is \(cleanPurpose). Keep \(cleanEmotion) in mind. This action moves you toward feeling \(cleanEmotion)."
 
         guard let dailySteps else {
             return "Take a comfortable 5-minute walk. \(motivation) Then check your measured step reading."
