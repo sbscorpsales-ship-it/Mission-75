@@ -755,8 +755,8 @@ private fun GativxAndroidScreen() {
                         val routePreviewPoints = activeWalk?.points?.takeIf { it.isNotEmpty() }
                             ?: latestWalk?.points?.takeIf { it.isNotEmpty() }
                         if (routePreviewPoints != null) {
-                            WalkOnRoutePreview(routePreviewPoints)
-                            Text("GPS route trace preview · not a street map", color = secondaryText, fontSize = 10.sp)
+                            WalkOnRouteMap(routePreviewPoints)
+                            Text("LIVE ROUTE MAP · OpenStreetMap tiles · GPS coordinates", color = secondaryText, fontSize = 10.sp)
                         }
                         latestWalk?.let { walk ->
                             Text(
