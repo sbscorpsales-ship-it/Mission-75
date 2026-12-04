@@ -63,7 +63,7 @@ await page.locator('#home .quick [data-go="walk"]').click();
 assert(await page.locator("#walk").evaluate(el=>el.classList.contains("active")),"Today's Walk action did not open the GPS recorder");
 assert(await page.locator("#home .guruCard").count()===1,"GURU mode home card missing");
 assert(await page.locator("#vActiveEnergy").textContent().then(x=>x.trim())==="—","Active calories must not be fabricated before HealthKit data");
-assert((await page.locator('[data-panel="coach"]').textContent()).includes("GURU"),"GURU navigation label missing");
+assert((await page.locator('[data-panel="coach"]').textContent()).toLowerCase().includes("guru"),"Guru navigation label missing");
 assert(await page.locator(".bottom button").count()===6,"Expected six primary navigation destinations");
 assert((await Promise.all(["Home","Activity","Community","Guru","Mission","Profile"].map(async label=>await page.locator(".bottom button").filter({hasText:label}).count()===1))).every(Boolean),"The six primary destinations must each be individually visible");
 await page.locator('[data-panel="community"]').click();
