@@ -2772,7 +2772,7 @@ struct ContentView: View {
         .background(cardBackground, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\\(title) progress")
-        .accessibilityValue(value.map { "\\($0) of \\(goal) \\(unit)" } ?? "No current estimate")
+        .accessibilityValue(value.map { measuredValue in "\(measuredValue) of \(goal) \(unit)" } ?? "No current estimate")
         .accessibilityIdentifier(title == "Active Calories" ? "gativx-ring-active-calories" : "gativx-ring-heart-points")
     }
 
