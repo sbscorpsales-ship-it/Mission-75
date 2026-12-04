@@ -3555,6 +3555,7 @@ private struct GATIVXModuleDrawer: View {
                 .background(navy)
                 .overlay(alignment: .trailing) { Rectangle().fill(orange).frame(width: 2) }
                 .shadow(color: .black.opacity(0.3), radius: 22, x: 8)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("gativx-module-drawer")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
