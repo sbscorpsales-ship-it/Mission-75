@@ -3206,25 +3206,25 @@ struct ContentView: View {
         if canEnterDashboard {
         TabView(selection: $selectedTab) {
             NavigationStack { homeDashboard.navigationTitle("").toolbar(.hidden, for: .navigationBar) }
-                .tabItem { Label("Home", systemImage: "house.fill").accessibilityLabel("Home").accessibilityIdentifier("gativx-tab-home") }.tag(0)
+                .tabItem { Label("Home", systemImage: "house.fill") }.tag(0)
             NavigationStack { activityScreen.navigationTitle("").toolbar(.hidden, for: .navigationBar) }
-                .tabItem { Label("Activity", systemImage: "figure.walk").accessibilityLabel("Activity").accessibilityIdentifier("gativx-tab-activity") }.tag(1)
+                .tabItem { Label("Activity", systemImage: "figure.walk") }.tag(1)
             NavigationStack { GATIVXCommunityView() }
-                .tabItem { Label("Community", systemImage: "person.3.fill").accessibilityLabel("Community").accessibilityIdentifier("gativx-tab-community") }.tag(2)
+                .tabItem { Label("Community", systemImage: "person.3.fill") }.tag(2)
             NavigationStack {
                 missionsScreen
                     .navigationTitle("")
                     .toolbar(.hidden, for: .navigationBar)
             }
-                .tabItem { Label("Mission", systemImage: "target").accessibilityLabel("Mission").accessibilityIdentifier("gativx-tab-mission") }.tag(3)
+                .tabItem { Label("Mission", systemImage: "target") }.tag(3)
             NavigationStack {
                 guruScreen(isSheet: false)
                     .navigationTitle("Guru")
                     .toolbar(.hidden, for: .navigationBar)
             }
-                .tabItem { Label("Guru", systemImage: "leaf.fill").accessibilityLabel("Guru").accessibilityIdentifier("gativx-tab-guru") }.tag(4)
+                .tabItem { Label("Guru", systemImage: "leaf.fill") }.tag(4)
             NavigationStack { profileScreen.navigationTitle("Profile") }
-                .tabItem { Label("Profile", systemImage: "person.crop.circle").accessibilityLabel("Profile").accessibilityIdentifier("gativx-tab-profile") }.tag(5)
+                .tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(5)
         }
         .toolbar(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom, spacing: 0) { primaryTabBar }
