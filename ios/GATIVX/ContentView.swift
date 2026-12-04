@@ -1063,6 +1063,30 @@ struct ContentView: View {
         .accessibilityIdentifier("gativx-brand-signature")
     }
 
+    private var discoverEntryCard: some View {
+        NavigationLink {
+            GATIVXDiscoverView()
+        } label: {
+            HStack(spacing: 13) {
+                Image(systemName: "play.rectangle.fill")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(neon)
+                    .frame(width: 38, height: 38)
+                    .background(neon.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Discover & Listen").font(.headline)
+                    Text("YouTube channels · Music · Guided audio").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+            }
+            .padding(15)
+            .background(cardBackground, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("gativx-discover-entry")
+    }
+
     private var homeDashboard: some View {
         GeometryReader { geometry in
             homeDashboardContent(width: geometry.size.width, height: geometry.size.height)
@@ -1089,6 +1113,7 @@ struct ContentView: View {
                 guruEntryCard
                 myJourneyCard
                 guidedWellnessCard
+                discoverEntryCard
                 brandSignature
             }
             .padding(.horizontal, horizontalInset)
@@ -1149,7 +1174,7 @@ struct ContentView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Daily summary")
                     .accessibilityIdentifier("gativx-header-notifications")
-                    Button { selectedTab = 4 } label: {
+                    Button { selectedTab = 5 } label: {
                         Group {
                             if let data = profilePhotoData, let image = UIImage(data: data) {
                                 Image(uiImage: image).resizable().scaledToFill()
@@ -1419,7 +1444,7 @@ struct ContentView: View {
     }
 
     private var guidedWellnessCard: some View {
-        Button { selectedTab = 3 } label: {
+        Button { selectedTab = 4 } label: {
             HStack(spacing: 13) {
                 Image(systemName: "figure.mind.and.body").font(.system(size: 25, weight: .semibold)).foregroundStyle(neon).frame(width: 38)
                 VStack(alignment: .leading, spacing: 4) {
@@ -2055,7 +2080,7 @@ struct ContentView: View {
                         .font(.caption2).foregroundStyle(.secondary)
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-                Button("Open GATIVX Guru") { selectedTab = 3 }.buttonStyle(.bordered)
+                Button("Open GATIVX Guru") { selectedTab = 4 }.buttonStyle(.bordered)
                 brandSignature
             }.padding(16)
         }
@@ -3112,26 +3137,28 @@ struct ContentView: View {
                 .tabItem { Label("Home", systemImage: "house.fill").accessibilityLabel("Home").accessibilityIdentifier("gativx-tab-home") }.tag(0)
             NavigationStack { activityScreen.navigationTitle("").toolbar(.hidden, for: .navigationBar) }
                 .tabItem { Label("Activity", systemImage: "figure.walk").accessibilityLabel("Activity").accessibilityIdentifier("gativx-tab-activity") }.tag(1)
+            NavigationStack { GATIVXCommunityView() }
+                .tabItem { Label("Community", systemImage: "person.3.fill").accessibilityLabel("Community").accessibilityIdentifier("gativx-tab-community") }.tag(2)
             NavigationStack {
                 missionsScreen
                     .navigationTitle("")
                     .toolbar(.hidden, for: .navigationBar)
             }
-                .tabItem { Label("Missions", systemImage: "target").accessibilityLabel("Missions").accessibilityIdentifier("gativx-tab-missions") }.tag(2)
+                .tabItem { Label("Missions", systemImage: "target").accessibilityLabel("Missions").accessibilityIdentifier("gativx-tab-missions") }.tag(3)
             NavigationStack {
                 guruScreen(isSheet: false)
                     .navigationTitle("Guru")
                     .toolbar(.hidden, for: .navigationBar)
             }
-                .tabItem { Label("Guru", systemImage: "leaf.fill").accessibilityLabel("Guru").accessibilityIdentifier("gativx-tab-guru") }.tag(3)
+                .tabItem { Label("Guru", systemImage: "leaf.fill").accessibilityLabel("Guru").accessibilityIdentifier("gativx-tab-guru") }.tag(4)
             NavigationStack { profileScreen.navigationTitle("Profile") }
-                .tabItem { Label("Profile", systemImage: "person.crop.circle").accessibilityLabel("Profile").accessibilityIdentifier("gativx-tab-profile") }.tag(4)
+                .tabItem { Label("Profile", systemImage: "person.crop.circle").accessibilityLabel("Profile").accessibilityIdentifier("gativx-tab-profile") }.tag(5)
         }
         .toolbarBackground(pageBackground, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .toolbarColorScheme(dashboardIsNight ? .dark : .light, for: .tabBar)
         .onChange(of: selectedTab) { _, newTab in
-            if newTab != 4 { previousTabBeforeProfile = newTab }
+            if newTab != 5 { previousTabBeforeProfile = newTab }
         }
         .onChange(of: cloud.authenticatedUserID) { _, _ in
             loadMemberProfilePhoto()
@@ -3450,9 +3477,10 @@ private struct GATIVXModuleDrawer: View {
     private let items = [
         GATIVXModuleItem(id: 0, title: "Home", symbol: "house.fill"),
         GATIVXModuleItem(id: 1, title: "Activity", symbol: "figure.walk"),
-        GATIVXModuleItem(id: 2, title: "Missions", symbol: "target"),
-        GATIVXModuleItem(id: 3, title: "Guru", symbol: "leaf.fill"),
-        GATIVXModuleItem(id: 4, title: "Profile", symbol: "person.crop.circle")
+        GATIVXModuleItem(id: 2, title: "Community", symbol: "person.3.fill"),
+        GATIVXModuleItem(id: 3, title: "Missions", symbol: "target"),
+        GATIVXModuleItem(id: 4, title: "Guru", symbol: "leaf.fill"),
+        GATIVXModuleItem(id: 5, title: "Profile", symbol: "person.crop.circle")
     ]
 
     private let orange = Color(red: 0.953, green: 0.420, blue: 0.086)
