@@ -593,8 +593,21 @@ private fun GativxAndroidScreen() {
                 Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text("Param IT Solutions™, Belgaum", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
 
-                if (selectedFeature == "Mission") {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Home", "Activity", "Mission", "Profile").forEach { feature ->
+                        Button(
+                            onClick = { selectedFeature = feature },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (selectedFeature == feature) Color(GativxAndroidPalette.BRAND_ORANGE_ARGB) else Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB),
+                                contentColor = if (selectedFeature == feature) Color(0xFF0B1115) else Color(GativxAndroidPalette.PRIMARY_TEXT_ARGB)
+                            )
+                        ) { Text(feature, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+                when (selectedFeature) {
+                    "Mission" -> Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("MY MISSION", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                             Text("YOUR PURPOSE. YOUR PACE.", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -612,29 +625,13 @@ private fun GativxAndroidScreen() {
                             Text(if (profileTargetWeightKg.isNotBlank()) "MEASURABLE TARGET · ${profileTargetWeightKg} kg" else "Measurable targets are optional and remain separate from your mission.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                         }
                     }
-                } else {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Home", "Activity", "Mission", "Profile").forEach { feature ->
-                            Button(
-                                onClick = { selectedFeature = feature },
-                                modifier = Modifier.weight(1f),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 10.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (selectedFeature == feature) Color(GativxAndroidPalette.BRAND_ORANGE_ARGB) else Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB),
-                                    contentColor = if (selectedFeature == feature) Color(0xFF0B1115) else Color(GativxAndroidPalette.PRIMARY_TEXT_ARGB)
-                                )
-                            ) { Text(feature, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-                        }
-                    }
-                    if (selectedFeature == "Home") {
-                        Text("MOVE. GROW. EXCEL.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    } else if (selectedFeature == "Profile") {
-                        Text("Your profile and account details are below.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
-                    }
+                    "Profile" -> Text("Your shared profile and account details are below.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
+                    "Activity" -> Text("Your GPS walks and route history.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
+                    else -> Text("MOVE. GROW. EXCEL.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Text("YOUR DAILY MOVEMENT", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                if (selectedFeature == "Home") Text("YOUR DAILY MOVEMENT", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
 
-                if (selectedFeature == "Home" || selectedFeature == "Activity") {
+                if (selectedFeature == "Home") {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("TODAY'S MEASURED ACTIVITY", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -660,7 +657,7 @@ private fun GativxAndroidScreen() {
                 }
 
 
-                if (selectedFeature == "Home" || selectedFeature == "Activity") {
+                if (selectedFeature == "Activity") {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("WalkOn · GPS ROUTE TRACKING", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
