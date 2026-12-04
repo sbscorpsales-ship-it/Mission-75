@@ -2704,7 +2704,8 @@ struct ContentView: View {
     }
 
     private func progressMeterCard(title: String, value: Int?, goal: Int, unit: String, symbol: String, tint: Color, explanation: String) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
+        let accessibleValue = value.map { number in "\(number) of \(goal) \(unit)" } ?? "No current estimate"
+        return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 7) {
                 Image(systemName: symbol).foregroundStyle(tint)
                 Text(title)
