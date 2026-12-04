@@ -125,6 +125,12 @@ checks = {
         and "Your active route draft is preserved" in store
         and "mapNotNull" not in store.split("private fun readSessions", 1)[1].split("private fun writeEncrypted", 1)[0]
     ),
+    "route history limit never silently deletes the oldest saved walks": (
+        "if (history.size >= 100)" in store
+        and "Existing history was preserved and this active walk remains available" in store
+        and "val encodedHistory = encodeSessions(history)" in store
+        and "encodeSessions(history.take(100))" not in store
+    ),
     "Android shared profile reads are filtered to the authenticated Supabase user": (
         "/rest/v1/profiles?select=" in activity
         and "&id=eq.${session.userId}" in activity
