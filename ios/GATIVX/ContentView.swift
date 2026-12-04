@@ -19,7 +19,7 @@ struct ContentView: View {
     @StateObject private var routeRecorder = GPSRouteRecorder()
     @State private var routeMapCameraPosition: MapCameraPosition = .automatic
     @State private var showLiveRouteMap = false
-    @State private var launchSplashVisible = !ProcessInfo.processInfo.arguments.contains("-ui-testing")
+    @State private var launchSplashVisible = !ProcessInfo.processInfo.arguments.contains("-ui-testing") || ProcessInfo.processInfo.environment["GATIVX_UI_TEST_SHOW_SPLASH"] == "1"
     @AppStorage("gativx.onboarding.completed") private var hasCompletedOnboarding = false
     private let activityStore = ActivitySessionStore()
     private let importedDailyStepsArchiveStore = ImportedDailyStepsArchiveStore()
@@ -3329,7 +3329,8 @@ struct ContentView: View {
         }
         .task {
             guard launchSplashVisible else { return }
-            try? await Task.sleep(nanoseconds: 1_350_000_000)
+            let splashDelay: UInt64 = ProcessInfo.processInfo.environment["GATIVX_UI_TEST_SHOW_SPLASH"] == "1" ? 5_000_000_000 : 1_350_000_000
+            try? await Task.sleep(nanoseconds: splashDelay)
             withAnimation(.easeOut(duration: 0.35)) { launchSplashVisible = false }
         }
         // Make the conditional welcome/dashboard root occupy the complete iPhone
