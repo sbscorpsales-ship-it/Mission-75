@@ -622,6 +622,24 @@ private fun GativxAndroidScreen() {
                         ) { Text(feature, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                     }
                 }
+                if (selectedFeature == "Home") {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = brandOrange),
+                        shape = RoundedCornerShape(22.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("MOVE WITH PURPOSE", color = Color(0xFF24150B), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                            Text(
+                                if (profileName.isNotBlank()) "Welcome back, $profileName" else "Your next chapter starts here.",
+                                color = Color(0xFF24150B),
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                            Text("One meaningful goal. One achievable action. One day at a time.", color = Color(0xFF3A2416), fontSize = 12.sp)
+                        }
+                    }
+                }
+
                 when (selectedFeature) {
                     "Mission" -> Card(colors = CardDefaults.cardColors(containerColor = cardBackground)) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
