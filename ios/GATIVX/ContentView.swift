@@ -3156,6 +3156,48 @@ struct ContentView: View {
         #endif
     }
 
+    private var primaryTabBar: some View {
+        HStack(spacing: 3) {
+            primaryTabItem("Home", symbol: "house.fill", tab: 0)
+            primaryTabItem("Activity", symbol: "figure.walk", tab: 1)
+            primaryTabItem("Community", symbol: "person.3.fill", tab: 2)
+            primaryTabItem("Guru", symbol: "sparkles", tab: 4)
+            primaryTabItem("Mission", symbol: "target", tab: 3)
+            primaryTabItem("Profile", symbol: "person.crop.circle", tab: 5)
+        }
+        .padding(.horizontal, 5)
+        .padding(.top, 7)
+        .padding(.bottom, 5)
+        .background(cardBackground.shadow(color: .black.opacity(dashboardIsNight ? 0.24 : 0.08), radius: 12, y: -3))
+        .accessibilityIdentifier("gativx-primary-navigation")
+    }
+
+    private func primaryTabItem(_ title: String, symbol: String, tab: Int) -> some View {
+        Button {
+            selectedTab = tab
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: symbol)
+                    .font(.system(size: 16, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 8.5, weight: selectedTab == tab ? .bold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+            }
+            .foregroundStyle(selectedTab == tab ? neon : secondaryText)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .background(
+                selectedTab == tab ? neon.opacity(0.13) : .clear,
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("gativx-tab-\(title.lowercased())")
+        .accessibilityLabel(title)
+    }
+
     var body: some View {
         // Keep the root container stable while switching between welcome and dashboard.
         // Registration/sign-in is the first-run entry point.
@@ -3174,7 +3216,7 @@ struct ContentView: View {
                     .navigationTitle("")
                     .toolbar(.hidden, for: .navigationBar)
             }
-                .tabItem { Label("Missions", systemImage: "target").accessibilityLabel("Missions").accessibilityIdentifier("gativx-tab-missions") }.tag(3)
+                .tabItem { Label("Mission", systemImage: "target").accessibilityLabel("Mission").accessibilityIdentifier("gativx-tab-mission") }.tag(3)
             NavigationStack {
                 guruScreen(isSheet: false)
                     .navigationTitle("Guru")
@@ -3184,9 +3226,8 @@ struct ContentView: View {
             NavigationStack { profileScreen.navigationTitle("Profile") }
                 .tabItem { Label("Profile", systemImage: "person.crop.circle").accessibilityLabel("Profile").accessibilityIdentifier("gativx-tab-profile") }.tag(5)
         }
-        .toolbarBackground(pageBackground, for: .tabBar)
-        .toolbarBackground(.visible, for: .tabBar)
-        .toolbarColorScheme(dashboardIsNight ? .dark : .light, for: .tabBar)
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) { primaryTabBar }
         .onChange(of: selectedTab) { _, newTab in
             if newTab != 5 { previousTabBeforeProfile = newTab }
         }
