@@ -202,7 +202,9 @@ private fun GativxAndroidScreen() {
                 for (walk in pending) {
                     activeSession = SupabaseApi.syncWalkSessionRoute(context, activeSession, walk)
                     SessionVault.save(context, activeSession)
-                    WalkOnStore.markSynced(context, walk.id)
+                    check(WalkOnStore.markSynced(context, walk.id)) {
+                        "Route reached the cloud, but local sync status could not be verified. Your saved route is retained for a safe retry."
+                    }
                 }
                 session = activeSession
                 walkStatus = "WalkOn route backup complete. Your GPS history is in your GATIVX account."
@@ -1057,12 +1059,15 @@ internal object SupabaseApi {
             .put("id", session.userId)
             .put("gender", GativxMemberProfileRules.databaseGender(profile.gender ?: "Prefer not to say"))
             .put("updated_at", Instant.now().toString())
-        profile.displayName?.trim()?.takeIf { it.isNotEmpty() }?.let { body.put("display_name", it) }
-        profile.dateOfBirth?.takeIf { it.isNotBlank() }?.let { body.put("date_of_birth", it) }
-        profile.heightCm?.let { body.put("height_cm", it) }
-        profile.currentWeightKg?.let { body.put("current_weight_kg", it) }
+        // Nullable profile fields are sent explicitly as JSON null when cleared;
+        // otherwise an old value silently reappears on the next profile reload.
+        body.put("display_name", profile.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
+        body.put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
+        body.put("height_cm", profile.heightCm ?: JSONObject.NULL)
+        body.put("current_weight_kg", profile.currentWeightKg ?: JSONObject.NULL)
+        // target_weight_kg is NOT NULL in the live schema; preserve its existing value when blank.
         profile.targetWeightKg?.let { body.put("target_weight_kg", it) }
-        profile.startingWeightKg?.let { body.put("starting_weight_kg", it) }
+        body.put("starting_weight_kg", profile.startingWeightKg ?: JSONObject.NULL)
 
         var activeSession = session
         var response = request("POST", "/rest/v1/profiles?on_conflict=id", activeSession.accessToken, body.toString(), true)
@@ -1079,7 +1084,8 @@ internal object SupabaseApi {
 
     suspend fun syncWalkSessionRoute(context: Context, session: GativxSession, walk: WalkOnSession): GativxSession = withContext(Dispatchers.IO) {
         require(walk.ownerUserId == session.userId) { "This WalkOn route belongs to a different account." }
-        if (walk.points.isEmpty() || walk.finishedAt == null) return@withContext session
+        require(walk.points.size >= 2) { "This WalkOn route has fewer than two reliable GPS points. It was not uploaded or marked as backed up." }
+        require(walk.finishedAt != null) { "This WalkOn route is not finished yet. Finish and save it before cloud backup." }
         val cloudPoints = if (walk.points.size > 20_000) {
             (0 until 20_000).map { index -> walk.points[index * (walk.points.size - 1) / 19_999] }
         } else walk.points
