@@ -979,6 +979,7 @@ private fun GativxAndroidScreen() {
         }
     }
 }
+}
 
 private fun startWalkOnService(context: Context) {
     val intent = Intent(context, WalkOnLocationService::class.java).setAction(WalkOnLocationService.ACTION_START)
