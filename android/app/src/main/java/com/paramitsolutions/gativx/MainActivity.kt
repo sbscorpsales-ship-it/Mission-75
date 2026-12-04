@@ -15,6 +15,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -607,11 +609,11 @@ private fun GativxAndroidScreen() {
                 Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL", color = secondaryText, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text("Param IT Solutions™, Belgaum", color = primaryText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("Home", "Activity", "Community", "Guru", "Mission", "Profile").forEach { feature ->
                         Button(
                             onClick = { selectedFeature = feature },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.widthIn(min = 82.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 10.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (selectedFeature == feature) brandOrange else cardBackground,
@@ -963,7 +965,7 @@ private fun WalkOnRoutePreview(points: List<WalkOnPoint>) {
         for (index in 1 until points.size) {
             if (points[index].breakBefore) continue
             drawLine(
-                color = brandOrange,
+                color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB),
                 start = position(points[index - 1]),
                 end = position(points[index]),
                 strokeWidth = 4.dp.toPx(),
@@ -993,7 +995,7 @@ private fun FeatureHubTile(
             Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 5.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Text(name, color = primaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+            Text(name, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
             Text(
                 status.uppercase(),
                 color = if (active) brandOrange else Color(0xFFFFC66D),
@@ -1008,7 +1010,7 @@ private fun FeatureHubTile(
 @Composable
 private fun TextButtonCompat(text: String, enabled: Boolean, onClick: () -> Unit) {
     TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-        Text(text, color = brandOrange, fontSize = 12.sp)
+        Text(text, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
     }
 }
 
@@ -1020,7 +1022,7 @@ private fun gativxOutlinedTextFieldColors(dayMode: Boolean = false) = OutlinedTe
     focusedContainerColor = if (dayMode) Color(0xFFF3F5F7) else Color(GativxAndroidPalette.INPUT_BACKGROUND_ARGB),
     unfocusedContainerColor = if (dayMode) Color(0xFFF3F5F7) else Color(GativxAndroidPalette.INPUT_BACKGROUND_ARGB),
     disabledContainerColor = if (dayMode) Color(0xFFF3F5F7) else Color(GativxAndroidPalette.INPUT_BACKGROUND_ARGB),
-    cursorColor = brandOrange,
+    cursorColor = Color(0xFFFF7A1A),
     focusedBorderColor = Color(0xFFFF7A1A),
     unfocusedBorderColor = if (dayMode) Color(0xFF6B7A83) else Color(GativxAndroidPalette.INPUT_BORDER_ARGB),
     disabledBorderColor = Color(0xFF60717F),
