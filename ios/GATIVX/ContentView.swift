@@ -2851,6 +2851,7 @@ struct ContentView: View {
                         .scaledToFit()
                         .frame(width: 72, height: 72)
                         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .accessibilityLabel("GATIVX original logo")
                         .accessibilityIdentifier("gativx-onboarding-logo")
                     VStack(alignment: .leading, spacing: 4) {
                         Text("GATIVX")
@@ -2865,6 +2866,7 @@ struct ContentView: View {
                         Text("Param IT Solutions™, Belgaum")
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.9))
+                            .accessibilityIdentifier("gativx-onboarding-brand")
                     }
                 }
                 Spacer(minLength: 16)
