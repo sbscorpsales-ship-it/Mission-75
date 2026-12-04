@@ -44,6 +44,8 @@ jobs:
           gradle-version: "8.11.1"
       - name: Verify WalkOn GPS, privacy and cloud-sync safeguards
         run: python android/scripts/check-walkon.py
+      - name: Verify premium navigation, themes and destination screens
+        run: python android/scripts/check-premium-ui.py
       - name: Run Android member-profile unit tests
         run: gradle -p android :app:testDebugUnitTest
       - name: Build debug APK
