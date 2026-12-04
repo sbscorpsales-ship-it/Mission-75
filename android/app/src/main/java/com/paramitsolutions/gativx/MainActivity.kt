@@ -593,80 +593,48 @@ private fun GativxAndroidScreen() {
                 Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text("Param IT Solutions™, Belgaum", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
 
-                Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("MY MISSION", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text("YOUR PURPOSE. YOUR PACE.", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                if (selectedFeature == "Mission") {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("MY MISSION", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text("YOUR PURPOSE. YOUR PACE.", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("Your mission is personal. Write it in your own words; fitness measurements and targets stay separate.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 13.sp)
+                            OutlinedTextField(
+                                value = memberMission,
+                                onValueChange = { value -> memberMission = value; missionPreferences.edit().putString("mission_$missionScope", value).apply() },
+                                label = { Text("What is your mission?") },
+                                placeholder = { Text("e.g. Build confidence, improve fitness, learn a skill…") },
+                                singleLine = false,
+                                minLines = 3,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = gativxOutlinedTextFieldColors()
+                            )
+                            Text(if (profileTargetWeightKg.isNotBlank()) "MEASURABLE TARGET · ${profileTargetWeightKg} kg" else "Measurable targets are optional and remain separate from your mission.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                         }
-                        Text("Your mission is personal. Write it in your own words; fitness measurements and targets stay separate.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
-                        OutlinedTextField(
-                            value = memberMission,
-                            onValueChange = { value -> memberMission = value; missionPreferences.edit().putString("mission_$missionScope", value).apply() },
-                            label = { Text("What is your mission?") },
-                            placeholder = { Text("e.g. Build confidence, improve fitness, learn a skill…") },
-                            singleLine = false,
-                            minLines = 2,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = gativxOutlinedTextFieldColors()
-                        )
-                        Text(
-                            if (profileTargetWeightKg.isNotBlank()) "MEASURABLE TARGET · ${profileTargetWeightKg} kg" else "Measurable targets are optional and remain separate from your mission.",
-                            color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        val featureRows = listOf(
-                            listOf("Home", "Mission", "Activity"),
-                            listOf("Wellness", "Strength", "GURU"),
-                            listOf("Community", "Motion 3D", "Rewards"),
-                            listOf("Referrals", "Profile", "Settings")
-                        )
-                        featureRows.forEach { row ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                row.forEach { feature ->
-                                    FeatureHubTile(
-                                        name = feature,
-                                        status = when (feature) {
-                                            "Home", "Activity", "Profile" -> "Available"
-                                            "Mission" -> "Testing"
-                                            else -> "In progress"
-                                        },
-                                        selected = selectedFeature == feature,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = {
-                                            selectedFeature = feature
-                                            status = when (feature) {
-                                                "Home" -> "Home dashboard: your GATIVX starting point."
-                                                "Activity" -> "Activity tracking: WalkOn GPS is available for testing. Health data depends on device permissions."
-                                                "Mission" -> "Your personal mission is saved on this device for this account. Measurable targets remain in your profile."
-                                                "Profile" -> "Profile and account access are available in the cloud backup section below."
-                                                "Wellness" -> "Wellness journal, food, water and sleep tracking — coming soon."
-                                                "Strength" -> "Strength workouts and guided exercise library — expanding soon."
-                                                "GURU" -> "Guru coaching is being expanded. Your mission and purpose remain member-defined."
-                                                "Community" -> "Friends, groups and community challenges — coming soon."
-                                                "Motion 3D" -> "3D route replay and elevation insights — under development."
-                                                "Rewards" -> "Achievements, learning rewards and milestones — coming soon."
-                                                "Referrals" -> "Invite and referral rewards — coming soon."
-                                                else -> "Settings and preferences — expanding soon."
-                                            }
-                                        }
-                                    )
-                                }
-                            }
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Home", "Activity", "Mission", "Profile").forEach { feature ->
+                            Button(
+                                onClick = { selectedFeature = feature },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (selectedFeature == feature) Color(GativxAndroidPalette.BRAND_ORANGE_ARGB) else Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB),
+                                    contentColor = if (selectedFeature == feature) Color(0xFF0B1115) else Color(GativxAndroidPalette.PRIMARY_TEXT_ARGB)
+                                )
+                            ) { Text(feature, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                         }
-                        Text(
-                            when (selectedFeature) {
-                                "Home", "Activity", "Profile" -> "SELECTED: $selectedFeature · AVAILABLE FOR TESTING"
-                                "Mission" -> "SELECTED: MISSION · TESTING IN PROGRESS"
-                                else -> "SELECTED: $selectedFeature · COMING SOON"
-                            },
-                            color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontSize = 10.sp, fontWeight = FontWeight.Bold
-                        )
+                    }
+                    if (selectedFeature == "Home") {
+                        Text("MOVE. GROW. EXCEL.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    } else if (selectedFeature == "Profile") {
+                        Text("Your profile and account details are below.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                     }
                 }
                 Text("YOUR DAILY MOVEMENT", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
 
+                if (selectedFeature == "Home" || selectedFeature == "Activity") {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("TODAY'S MEASURED ACTIVITY", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -689,7 +657,10 @@ private fun GativxAndroidScreen() {
                         )
                     }
                 }
+                }
 
+
+                if (selectedFeature == "Home" || selectedFeature == "Activity") {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("WalkOn · GPS ROUTE TRACKING", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -765,6 +736,8 @@ private fun GativxAndroidScreen() {
                         Text(walkStatus, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
                     }
                 }
+                }
+
 
                 Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -835,7 +808,7 @@ private fun GativxAndroidScreen() {
                     }
                 }
 
-                if (session != null) {
+                if (session != null && selectedFeature == "Profile") {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("SHARED MEMBER PROFILE", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
