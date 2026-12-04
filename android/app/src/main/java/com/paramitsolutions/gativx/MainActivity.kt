@@ -806,8 +806,8 @@ private fun GativxAndroidScreen() {
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(GativxAndroidPalette.BRAND_LIME_ARGB), contentColor = Color(0xFF111820))
                             ) { Text("Start WalkOn", fontWeight = FontWeight.Bold) }
                         }
-                        val routePreviewPoints = activeWalk?.points?.takeIf { it.size > 1 }
-                            ?: latestWalk?.points?.takeIf { it.size > 1 }
+                        val routePreviewPoints = activeWalk?.points?.takeIf { it.isNotEmpty() }
+                            ?: latestWalk?.points?.takeIf { it.isNotEmpty() }
                         if (routePreviewPoints != null) {
                             WalkOnRoutePreview(routePreviewPoints)
                             Text("GPS route trace preview · not a street map", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
@@ -1009,7 +1009,7 @@ private fun WalkOnRoutePreview(points: List<WalkOnPoint>) {
             .height(132.dp)
             .background(Color(0xFF0D171D), RoundedCornerShape(12.dp))
     ) {
-        if (points.size < 2) return@Canvas
+        if (points.isEmpty()) return@Canvas
         val minLatitude = points.minOf { it.latitude }
         val maxLatitude = points.maxOf { it.latitude }
         val minLongitude = points.minOf { it.longitude }
@@ -1023,6 +1023,15 @@ private fun WalkOnRoutePreview(points: List<WalkOnPoint>) {
             inset + ((point.longitude - minLongitude) / longitudeRange).toFloat() * drawWidth,
             inset + ((maxLatitude - point.latitude) / latitudeRange).toFloat() * drawHeight
         )
+        if (points.size == 1) {
+            // Show the first reliable fix immediately; do not hide the map
+            // until a second point arrives.
+            drawCircle(
+                color = Color(GativxAndroidPalette.BRAND_LIME_ARGB),
+                radius = 6.dp.toPx(),
+                center = position(points.first())
+            )
+        }
         for (index in 1 until points.size) {
             if (points[index].breakBefore) continue
             drawLine(
