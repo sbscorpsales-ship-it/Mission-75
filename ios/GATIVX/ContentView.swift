@@ -963,7 +963,7 @@ struct ContentView: View {
         }
     }
 
-    private let neon = Color(red: 0.68, green: 0.98, blue: 0.12)
+    private let neon = Color(red: 0.953, green: 0.420, blue: 0.086)
     private var pageBackground: Color { Color(uiColor: .systemGroupedBackground) }
     private var cardBackground: Color { Color(uiColor: .secondarySystemGroupedBackground) }
 
@@ -3265,11 +3265,11 @@ struct ContentView: View {
 
 private struct GATIVXLaunchSplashView: View {
     @State private var arrowOffset: CGFloat = -5
-    private let lime = Color(red: 0.68, green: 0.98, blue: 0.12)
+    private let lime = Color(red: 0.953, green: 0.420, blue: 0.086)
     private let navy = Color(red: 0.04, green: 0.10, blue: 0.23)
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.02, green: 0.04, blue: 0.04), Color(red: 0.06, green: 0.12, blue: 0.08), navy], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+            LinearGradient(colors: [Color(red: 0.02, green: 0.04, blue: 0.09), Color(red: 0.04, green: 0.10, blue: 0.23), navy], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
             Circle().stroke(lime.opacity(0.18), lineWidth: 1).frame(width: 340, height: 340).offset(x: 170, y: -220)
             Circle().stroke(Color.white.opacity(0.08), lineWidth: 1).frame(width: 470, height: 470).offset(x: -190, y: 260)
             VStack(spacing: 0) {
@@ -3277,12 +3277,12 @@ private struct GATIVXLaunchSplashView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
                     .shadow(color: .black.opacity(0.28), radius: 28, y: 16)
                 Text("GATIVX").font(.system(size: 43, weight: .black, design: .rounded)).italic().tracking(-1.8).foregroundStyle(.white).padding(.top, 18)
-                Text("MOVE WITH PURPOSE").font(.system(size: 12, weight: .heavy, design: .rounded)).tracking(2.5).foregroundStyle(lime).padding(.top, 10)
+                Text("MOVE WITH PURPOSE").font(.system(size: 12, weight: .heavy, design: .rounded)).tracking(2.5).foregroundStyle(lime).padding(.top, 10).accessibilityIdentifier("gativx-splash-tagline")
                 Text("IMPROVE EVERY DAY").font(.system(size: 11, weight: .bold, design: .rounded)).tracking(2.1).foregroundStyle(.white.opacity(0.86)).padding(.top, 6)
                 Image(systemName: "arrow.up.right").font(.system(size: 21, weight: .bold)).foregroundStyle(lime).offset(x: arrowOffset).padding(.top, 34)
                     .accessibilityHidden(true)
             }
-            VStack { Spacer(); Text("A PARAM IT SOLUTIONS PRODUCT  ·  BELGAUM").font(.system(size: 9, weight: .bold, design: .rounded)).tracking(1.1).foregroundStyle(.white.opacity(0.78)).padding(.bottom, 30) }
+            VStack(spacing: 7) {\n                Spacer()\n                Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")\n                    .font(.system(size: 8, weight: .heavy, design: .rounded))\n                    .tracking(0.25)\n                    .lineLimit(1)\n                    .minimumScaleFactor(0.65)\n                    .foregroundStyle(.white.opacity(0.94))\n                    .accessibilityIdentifier("gativx-splash-acronym")\n                Text("Param IT Solutions™, Belgaum")\n                    .font(.system(size: 9, weight: .bold, design: .rounded))\n                    .tracking(0.7)\n                    .foregroundStyle(.white.opacity(0.82))\n                    .padding(.bottom, 30)\n                    .accessibilityIdentifier("gativx-splash-brand")\n            }
         }
         .preferredColorScheme(.dark)
         .onAppear { withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { arrowOffset = 7 } }
