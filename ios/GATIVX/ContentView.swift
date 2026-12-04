@@ -3233,7 +3233,7 @@ struct ContentView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
             }
-            .foregroundStyle(selectedTab == tab ? neon : secondaryText)
+            .foregroundStyle(selectedTab == tab ? neon : (dashboardIsNight ? Color.white.opacity(0.68) : Color.black.opacity(0.55)))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
             .background(
