@@ -20,6 +20,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         // A UserDefaults launch-argument override would also block the guest button
         // from changing the value to true during the test.
         app.launchEnvironment["GATIVX_UI_TEST_RESET_LOCAL_MODE"] = "1"
+        app.launchEnvironment["GATIVX_UI_TEST_SKIP_ONBOARDING"] = "1"
         app.launch()
     }
 
@@ -40,6 +41,21 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "The launch splash must show the complete GATIVX acronym in one line.")
         XCTAssertTrue(app.staticTexts["gativx-splash-brand"].exists,
                       "The launch splash must show Param IT Solutions, Belgaum beneath the acronym.")
+    }
+
+    func testFirstLaunchOnboardingLeadsToExistingLoginFlow() {
+        let app = XCUIApplication()
+        app.launchEnvironment["GATIVX_UI_TEST_RESET_ONBOARDING"] = "1"
+        app.launch()
+        let heading = app.staticTexts["gativx-onboarding-heading"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.images["gativx-onboarding-logo"].exists)
+        XCTAssertTrue(app.staticTexts["gativx-onboarding-acronym"].exists)
+        XCTAssertTrue(app.staticTexts["gativx-onboarding-brand"].exists)
+        app.buttons["gativx-onboarding-get-started"].tap()
+        XCTAssertTrue(app.staticTexts["WELCOME BACK TO GATIVX"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["gativx-email-field"].exists)
+        XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists)
     }
 
     func testDashboardSectionsMetricsAndPrimaryNavigation() {
