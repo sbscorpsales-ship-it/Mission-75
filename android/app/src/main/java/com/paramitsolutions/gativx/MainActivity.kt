@@ -17,6 +17,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -601,27 +603,15 @@ private fun GativxAndroidScreen() {
         )
     ) {
         Surface(Modifier.fillMaxSize(), color = pageBackground) {
+            Column(Modifier.fillMaxSize()) {
             Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text("GATIVX™", color = brandOrange, fontSize = 34.sp, fontWeight = FontWeight.Black)
                 Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL", color = secondaryText, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text("Param IT Solutions™, Belgaum", color = primaryText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
 
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Home", "Activity", "Community", "Guru", "Mission", "Profile").forEach { feature ->
-                        Button(
-                            onClick = { selectedFeature = feature },
-                            modifier = Modifier.widthIn(min = 82.dp),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (selectedFeature == feature) brandOrange else cardBackground,
-                                contentColor = if (selectedFeature == feature) Color(0xFF0B1115) else primaryText
-                            )
-                        ) { Text(feature, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-                    }
-                }
                 if (selectedFeature == "Home") {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = brandOrange),
@@ -961,6 +951,28 @@ private fun GativxAndroidScreen() {
                         Text("Your session is encrypted with Android Keystore and can be revoked when you sign out.", color = secondaryText, fontSize = 11.sp)
                     }
                 }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().background(cardBackground).padding(horizontal = 3.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                listOf(
+                    "Home" to "⌂",
+                    "Activity" to "↗",
+                    "Community" to "♧",
+                    "Guru" to "✦",
+                    "Mission" to "◎",
+                    "Profile" to "♙"
+                ).forEach { (destination, symbol) ->
+                    Column(
+                        Modifier.weight(1f).clickable { selectedFeature = destination }.padding(vertical = 3.dp),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(symbol, color = if (selectedFeature == destination) brandOrange else secondaryText, fontSize = 18.sp)
+                        Text(destination, color = if (selectedFeature == destination) brandOrange else secondaryText, fontSize = 8.sp, fontWeight = if (selectedFeature == destination) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                    }
                 }
             }
         }
