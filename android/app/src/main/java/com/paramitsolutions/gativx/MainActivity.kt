@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -13,9 +16,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -36,6 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -45,14 +53,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.health.connect.client.HealthConnectClient
@@ -129,6 +141,24 @@ private fun GativxAndroidScreen() {
     var profileTargetWeightKg by remember { mutableStateOf("") }
     var profileStartingWeightKg by remember { mutableStateOf("") }
     var profileSyncStatus by remember { mutableStateOf("Sign in to load your shared member profile.") }
+    val profilePhotoPreferences = remember { context.getSharedPreferences("gativx_member_profile_photo", Context.MODE_PRIVATE) }
+    var profilePhotoUri by remember { mutableStateOf(profilePhotoPreferences.getString("photo_uri", null)) }
+    var profilePhotoBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { selectedUri ->
+        if (selectedUri != null) {
+            profilePhotoUri = selectedUri.toString()
+            profilePhotoPreferences.edit().putString("photo_uri", selectedUri.toString()).apply()
+        }
+    }
+    LaunchedEffect(profilePhotoUri) {
+        profilePhotoBitmap = withContext(Dispatchers.IO) {
+            profilePhotoUri?.let { savedUri ->
+                runCatching {
+                    context.contentResolver.openInputStream(Uri.parse(savedUri))?.use { BitmapFactory.decodeStream(it) }
+                }.getOrNull()
+            }
+        }
+    }
     var activeWalk by remember { mutableStateOf(WalkOnStore.active(context)?.takeIf { it.ownerUserId == session?.userId }) }
     var latestWalk by remember { mutableStateOf(session?.userId?.let { WalkOnStore.completedFor(context, it).firstOrNull() } ?: if (session == null) WalkOnStore.unassigned(context).firstOrNull() else null) }
     var walkStatus by remember { mutableStateOf(WalkOnStore.status(context)) }
@@ -591,9 +621,51 @@ private fun GativxAndroidScreen() {
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("GATIVX™", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontSize = 34.sp, fontWeight = FontWeight.Black)
-                Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text("Param IT Solutions™, Belgaum", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                if (selectedFeature == "Home") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF17252D))
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.size(68.dp).clip(CircleShape)
+                                    .background(Color(0xFF263B43))
+                                    .border(2.dp, Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), CircleShape)
+                                    .clickable { profilePhotoPicker.launch("image/*") },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val photo = profilePhotoBitmap
+                                if (photo != null) {
+                                    Image(
+                                        bitmap = photo.asImageBitmap(),
+                                        contentDescription = "Member profile photo",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                    )
+                                } else {
+                                    Text(
+                                        profileName.trim().firstOrNull()?.uppercase() ?: "＋",
+                                        color = Color.White,
+                                        fontSize = 26.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("GATIVX™", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontSize = 25.sp, fontWeight = FontWeight.Black)
+                                Text("YOUR GOAL. YOUR PURPOSE. YOUR GATI.", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                                Text("${profileName.trim().takeIf { it.isNotEmpty() } ?: "Welcome back"} 👋", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("Every step moves you closer to your purpose.", color = Color(0xFFD5E0E3), fontSize = 10.sp)
+                                Text("TAP PHOTO TO ADD OR CHANGE", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("Home", "Activity", "Mission", "Profile").forEach { feature ->
