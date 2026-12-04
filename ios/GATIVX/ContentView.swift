@@ -3370,7 +3370,22 @@ private struct GATIVXLaunchSplashView: View {
                 Image(systemName: "arrow.up.right").font(.system(size: 21, weight: .bold)).foregroundStyle(lime).offset(x: arrowOffset).padding(.top, 34)
                     .accessibilityHidden(true)
             }
-            VStack(spacing: 7) {\n                Spacer()\n                Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")\n                    .font(.system(size: 8, weight: .heavy, design: .rounded))\n                    .tracking(0.25)\n                    .lineLimit(1)\n                    .minimumScaleFactor(0.65)\n                    .foregroundStyle(.white.opacity(0.94))\n                    .accessibilityIdentifier("gativx-splash-acronym")\n                Text("Param IT Solutions™, Belgaum")\n                    .font(.system(size: 9, weight: .bold, design: .rounded))\n                    .tracking(0.7)\n                    .foregroundStyle(.white.opacity(0.82))\n                    .padding(.bottom, 30)\n                    .accessibilityIdentifier("gativx-splash-brand")\n            }
+            VStack(spacing: 7) {
+                Spacer()
+                Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")
+                    .font(.system(size: 8, weight: .heavy, design: .rounded))
+                    .tracking(0.25)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                    .foregroundStyle(.white.opacity(0.94))
+                    .accessibilityIdentifier("gativx-splash-acronym")
+                Text("Param IT Solutions™, Belgaum")
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .tracking(0.7)
+                    .foregroundStyle(.white.opacity(0.82))
+                    .padding(.bottom, 30)
+                    .accessibilityIdentifier("gativx-splash-brand")
+            }
         }
         .preferredColorScheme(.dark)
         .onAppear { withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { arrowOffset = 7 } }
