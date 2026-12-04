@@ -1126,7 +1126,7 @@ struct ContentView: View {
     private func homeDashboardContent(width: CGFloat, height: CGFloat) -> some View {
         let horizontalInset = min(max(width * 0.035, 12), 18)
         let contentWidth = max(width - horizontalInset * 2, 0)
-        let titleWidth = max(contentWidth - 34 - 34 - 32 - 36 - 24 - 40, 72)
+        let titleWidth = max(contentWidth - 34 - 34 - 32 - 36 - 24 - 48, 72)
         let heroHeight = min(max(width * 0.49, 178), 204)
         let spacing: CGFloat = height < 780 ? 12 : 15
 
@@ -1212,14 +1212,20 @@ struct ContentView: View {
                                 Image(systemName: "person.crop.circle.fill").resizable().scaledToFit().padding(3)
                             }
                         }
-                        .frame(width: 32, height: 32)
+                        .frame(width: 40, height: 40)
                         .foregroundStyle(.white)
                         .clipShape(Circle())
                         .padding(2)
-                        .overlay(Circle().stroke(neon, lineWidth: 1.8))
+                        .overlay(Circle().stroke(neon, lineWidth: 2))
+                        .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Open member profile")
+                    .contextMenu {
+                        PhotosPicker(selection: $selectedProfilePhoto, matching: .images, photoLibrary: .shared()) {
+                            Label(profilePhotoData == nil ? "Add profile photo" : "Change profile photo", systemImage: "camera")
+                        }
+                    }
+                    .accessibilityLabel(profilePhotoData == nil ? "Open member profile. No photo selected." : "Open member profile. Profile photo set.")
                     .accessibilityIdentifier("gativx-header-profile")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
