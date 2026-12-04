@@ -36,11 +36,12 @@ final class GATIVXDashboardUITests: XCTestCase {
         app.launchEnvironment["GATIVX_UI_TEST_SHOW_SPLASH"] = "1"
         app.launch()
 
-        let acronym = app.staticTexts["gativx-splash-acronym"]
+        let acronym = app.descendants(matching: .any)["gativx-splash-acronym"]
         XCTAssertTrue(acronym.waitForExistence(timeout: 5),
-                      "The launch splash must show the complete GATIVX acronym in one line.")
-        XCTAssertTrue(app.staticTexts["gativx-splash-brand"].exists,
-                      "The launch splash must show Param IT Solutions, Belgaum beneath the acronym.")
+                      "The launch splash must expose the complete GATIVX acronym in one line.")
+        let brand = app.descendants(matching: .any)["gativx-splash-brand"]
+        XCTAssertTrue(brand.waitForExistence(timeout: 5),
+                      "The launch splash must expose Param IT Solutions, Belgaum beneath the acronym.")
     }
 
     func testFirstLaunchOnboardingLeadsToExistingLoginFlow() {
@@ -556,9 +557,15 @@ final class GATIVXDashboardUITests: XCTestCase {
         }
 
         let aboutFooter = app.staticTexts["A Param IT Solutions™ Belgaum Product — Smart IT Solutions"]
-        // The active screen swipe advances the Form regardless of its XCUI container type.
+        // SwiftUI Form is a scrollable table on current iOS simulators. Swipe inside
+        // that table so the About section is actually brought into the viewport.
+        let profileTable = app.tables.firstMatch
+        XCTAssertTrue(profileTable.waitForExistence(timeout: 5),
+                      "Profile must expose its scrollable Form table.")
         for _ in 0..<12 where !aboutFooter.exists {
-            app.swipeUp()
+            let start = profileTable.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
+            let end = profileTable.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.28))
+            start.press(forDuration: 0.05, thenDragTo: end)
         }
         XCTAssertTrue(aboutFooter.waitForExistence(timeout: 5),
                       "The Profile About section must remain reachable at the end of the form.")
