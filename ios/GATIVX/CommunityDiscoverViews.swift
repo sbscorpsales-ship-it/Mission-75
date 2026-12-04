@@ -95,6 +95,7 @@ struct GATIVXCommunityView: View {
 }
 
 struct GATIVXDiscoverView: View {
+    @Environment(\.dismiss) private var dismiss
     @State private var language = "English"
     private let languages = ["English", "Hindi", "Kannada", "Marathi", "Telugu", "Tamil"]
     private let topics = [
@@ -109,6 +110,12 @@ struct GATIVXDiscoverView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
+                Button { dismiss() } label: {
+                    Label("Back to Home", systemImage: "chevron.left")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(gativxMediaOrange)
+                }
+                .accessibilityIdentifier("gativx-discover-back")
                 VStack(alignment: .leading, spacing: 8) {
                     Label("GATIVX DISCOVER", systemImage: "play.rectangle.fill")
                         .font(.caption.weight(.black))
@@ -228,6 +235,7 @@ struct GATIVXDiscoverView: View {
 }
 
 struct GATIVXProgressView: View {
+    @Environment(\.dismiss) private var dismiss
     let steps: Int?
     let stepGoal: Int
     let activeCalories: Int?
@@ -236,6 +244,12 @@ struct GATIVXProgressView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 15) {
+                Button { dismiss() } label: {
+                    Label("Back to Home", systemImage: "chevron.left")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(gativxMediaOrange)
+                }
+                .accessibilityIdentifier("gativx-progress-back")
                 VStack(alignment: .leading, spacing: 8) {
                     Label("GATIVX PROGRESS", systemImage: "chart.line.uptrend.xyaxis")
                         .font(.caption.weight(.black))
