@@ -119,8 +119,13 @@ internal object WalkOnStore {
                 setStatus(context, "Saved route history could not be read. Your active route draft is preserved; no history was replaced.")
                 return null
             }
+        if (history.size >= 100) {
+            setStatus(context, "Your 100 saved-route slots are full. Existing history was preserved and this active walk remains available; sync or export older routes before saving another.")
+            return null
+        }
         history.add(0, finished)
-        val encodedHistory = encodeSessions(history.take(100))
+        // Never silently truncate older member routes to make room for a new one.
+        val encodedHistory = encodeSessions(history)
         if (!writeEncrypted(context, COMPLETED_KEY, encodedHistory)) {
             setStatus(context, "WalkOn could not verify the completed route history write. Your active GPS draft is preserved; do not clear app data.")
             return null
