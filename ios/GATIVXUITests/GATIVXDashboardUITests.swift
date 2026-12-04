@@ -166,6 +166,8 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(notificationControl.frame.minX, appWindow.frame.minX - 1)
         XCTAssertLessThanOrEqual(notificationControl.frame.maxX, appWindow.frame.maxX + 1)
         XCTAssertGreaterThanOrEqual(profileControl.frame.minX, appWindow.frame.minX - 1)
+        XCTAssertGreaterThanOrEqual(profileControl.frame.width, 40,
+                                     "The member's real profile photo must have a clearly visible tap target.")
         XCTAssertLessThanOrEqual(profileControl.frame.maxX, appWindow.frame.maxX - 6,
                                  "The member profile control must retain a visible trailing inset.")
 
