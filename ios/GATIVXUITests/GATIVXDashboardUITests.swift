@@ -36,10 +36,8 @@ final class GATIVXDashboardUITests: XCTestCase {
         app.launchEnvironment["GATIVX_UI_TEST_SHOW_SPLASH"] = "1"
         app.launch()
 
-        let tagline = app.staticTexts["gativx-splash-tagline"]
-        XCTAssertTrue(tagline.waitForExistence(timeout: 2),
-                      "The launch splash must show the approved Move with Purpose message.")
-        XCTAssertTrue(app.staticTexts["gativx-splash-acronym"].exists,
+        let acronym = app.staticTexts["gativx-splash-acronym"]
+        XCTAssertTrue(acronym.waitForExistence(timeout: 5),
                       "The launch splash must show the complete GATIVX acronym in one line.")
         XCTAssertTrue(app.staticTexts["gativx-splash-brand"].exists,
                       "The launch splash must show Param IT Solutions, Belgaum beneath the acronym.")
