@@ -128,6 +128,21 @@ checks = {
 
 
 checks.update({
+    "Android WalkOn displays real OpenStreetMap tiles and route coordinate segments": (
+        "tile.openstreetmap.org" in activity
+        and "leaflet@1.9.4" in activity
+        and "point.breakBefore" in activity
+        and "OpenStreetMap" in activity
+    ),
+    "first GPS fix is persisted for immediate route display": (
+        "points.size == 1 || points.size - lastPersistedPointCount >= 5" in service
+        and "takeIf { it.isNotEmpty() }" in activity
+    ),
+    "route recording rejects stale GPS fixes and does not bridge poor accuracy gaps": (
+        "fixAgeMillis > 30_000L" in service
+        and "segmentBreak = true" in service
+        and "Waiting for a fresh satellite coordinate" in service
+    ),
     "invalid or unfinished GPS routes cannot be silently treated as cloud-synced": (
         'require(walk.points.size >= 2)' in activity
         and 'require(walk.finishedAt != null)' in activity
