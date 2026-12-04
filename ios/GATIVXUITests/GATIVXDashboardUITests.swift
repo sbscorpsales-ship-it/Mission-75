@@ -32,6 +32,8 @@ final class GATIVXDashboardUITests: XCTestCase {
 
     func testLaunchSplashShowsApprovedOrangeBrandLockup() {
         let app = XCUIApplication()
+        app.launchArguments.append("-ui-testing")
+        app.launchEnvironment["GATIVX_UI_TEST_SHOW_SPLASH"] = "1"
         app.launch()
 
         let tagline = app.staticTexts["gativx-splash-tagline"]
