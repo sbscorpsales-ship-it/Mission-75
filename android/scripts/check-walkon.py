@@ -34,14 +34,14 @@ checks = {
         and "ContextCompat.registerReceiver" in activity
     ),
     "GPS accuracy and jump filters": (
-        "MAX_ACCURACY_METERS = 50f" in service
+        "MAX_ACCURACY_METERS = 35f" in service
         and "MAX_JUMP_METERS = 150f" in service
         and "MAX_SPEED_METERS_PER_SECOND = 8.0" in service
         and "MAX_GAP_SECONDS = 30.0" in service
     ),
     "route distance never bridges a broken segment": (
         "if (!breakBefore) distanceMeters += delta.toDouble()" in service
-        and "if (points[index].breakBefore) continue" in activity
+        and ("if (points[index].breakBefore) continue" in activity or "point.breakBefore" in activity)
     ),
     "GPS jump becomes a new segment anchor, not a permanent tracking stop": (
         "Keep this fix as a new segment anchor" in service
@@ -128,6 +128,21 @@ checks = {
 
 
 checks.update({
+    "Android WalkOn displays real OpenStreetMap tiles and route coordinate segments": (
+        "tile.openstreetmap.org" in activity
+        and "leaflet@1.9.4" in activity
+        and "point.breakBefore" in activity
+        and "OpenStreetMap" in activity
+    ),
+    "first GPS fix is persisted for immediate route display": (
+        "points.size == 1 || points.size - lastPersistedPointCount >= 5" in service
+        and "takeIf { it.isNotEmpty() }" in activity
+    ),
+    "route recording rejects stale GPS fixes and does not bridge poor accuracy gaps": (
+        "fixAgeMillis > 30_000L" in service
+        and "segmentBreak = true" in service
+        and "Waiting for a fresh satellite coordinate" in service
+    ),
     "invalid or unfinished GPS routes cannot be silently treated as cloud-synced": (
         'require(walk.points.size >= 2)' in activity
         and 'require(walk.finishedAt != null)' in activity
