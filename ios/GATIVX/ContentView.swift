@@ -3527,7 +3527,7 @@ private struct GATIVXModuleDrawer: View {
                             )
                         }
                         .buttonStyle(.plain)
-                        .accessibilityIdentifier("gativx-menu-\\(item.title.lowercased())")
+                        .accessibilityIdentifier("gativx-menu-\(item.title.lowercased())")
                     }
 
                     Spacer(minLength: 12)
