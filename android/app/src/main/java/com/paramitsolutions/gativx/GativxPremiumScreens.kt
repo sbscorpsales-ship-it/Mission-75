@@ -2,6 +2,7 @@ package com.paramitsolutions.gativx
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -216,7 +217,7 @@ internal fun GativxDiscoverScreen(onBack: () -> Unit) {
         Text("YOUTUBE CHANNEL DISCOVERY", color = GativxOrange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         topics.forEach { topic ->
             Card(
-                onClick = { youtubeSearch("$topic $language") },
+                modifier = Modifier.fillMaxWidth().clickable { youtubeSearch("$topic $language") },
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(15.dp)
             ) {
