@@ -80,6 +80,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
@@ -152,20 +153,24 @@ private fun GativxAndroidScreen() {
     var profileStartingWeightKg by remember { mutableStateOf("") }
     var profileSyncStatus by remember { mutableStateOf("Sign in to load your shared member profile.") }
     val profilePhotoPreferences = remember { context.getSharedPreferences("gativx_member_profile_photo", Context.MODE_PRIVATE) }
-    var profilePhotoUri by remember { mutableStateOf(profilePhotoPreferences.getString("photo_uri", null)) }
+    var profilePhotoPath by remember { mutableStateOf(profilePhotoPreferences.getString("photo_path", null)) }
     var profilePhotoBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    val profilePhotoScope = rememberCoroutineScope()
     val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { selectedUri ->
         if (selectedUri != null) {
-            profilePhotoUri = selectedUri.toString()
-            profilePhotoPreferences.edit().putString("photo_uri", selectedUri.toString()).apply()
+            profilePhotoScope.launch {
+                val savedPath = withContext(Dispatchers.IO) { copyProfilePhotoIntoPrivateStorage(context, selectedUri) }
+                if (savedPath != null) {
+                    profilePhotoPath = savedPath
+                    profilePhotoPreferences.edit().putString("photo_path", savedPath).remove("photo_uri").apply()
+                }
+            }
         }
     }
-    LaunchedEffect(profilePhotoUri) {
+    LaunchedEffect(profilePhotoPath) {
         profilePhotoBitmap = withContext(Dispatchers.IO) {
-            profilePhotoUri?.let { savedUri ->
-                runCatching {
-                    context.contentResolver.openInputStream(Uri.parse(savedUri))?.use { BitmapFactory.decodeStream(it) }
-                }.getOrNull()
+            profilePhotoPath?.let { savedPath ->
+                runCatching { BitmapFactory.decodeFile(savedPath) }.getOrNull()
             }
         }
     }
@@ -1001,6 +1006,25 @@ private fun GativxAndroidScreen() {
             }
         }
     }
+}
+
+private fun copyProfilePhotoIntoPrivateStorage(context: Context, source: Uri): String? {
+    val destination = File(context.filesDir, "gativx-member-profile-photo")
+    val temporary = File(context.filesDir, "gativx-member-profile-photo.tmp")
+    return runCatching {
+        context.contentResolver.openInputStream(source)?.use { input ->
+            temporary.outputStream().use { output -> input.copyTo(output) }
+        } ?: return null
+        if (!temporary.isFile || temporary.length() !in 1..8_388_608L) {
+            temporary.delete()
+            return null
+        }
+        if (!temporary.renameTo(destination)) {
+            temporary.delete()
+            return null
+        }
+        destination.absolutePath
+    }.getOrNull()
 }
 
 private fun startWalkOnService(context: Context) {
