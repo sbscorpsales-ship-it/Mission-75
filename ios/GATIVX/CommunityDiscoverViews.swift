@@ -59,6 +59,18 @@ struct GATIVXCommunityView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 5) {
+                    Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")
+                        .font(.system(size: 8, weight: .heavy, design: .rounded))
+                        .tracking(0.25)
+                        .minimumScaleFactor(0.65)
+                        .lineLimit(1)
+                    Text("Param IT Solutions™, Belgaum")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                }
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
             }
             .padding(16)
         }
@@ -170,6 +182,18 @@ struct GATIVXDiscoverView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 5) {
+                    Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")
+                        .font(.system(size: 8, weight: .heavy, design: .rounded))
+                        .tracking(0.25)
+                        .minimumScaleFactor(0.65)
+                        .lineLimit(1)
+                    Text("Param IT Solutions™, Belgaum")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                }
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
             }
             .padding(16)
         }
