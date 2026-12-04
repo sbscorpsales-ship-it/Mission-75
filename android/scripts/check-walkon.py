@@ -51,6 +51,12 @@ checks = {
     "first accepted GPS fix is persisted immediately before batching later fixes": (
         "if (points.size == 1 || points.size - lastPersistedPointCount >= 5) persistDraft()" in service
     ),
+    "WalkOn route preview shows one accepted fix instead of hiding until two points": (
+        "activeWalk?.points?.takeIf { it.isNotEmpty() }" in activity
+        and "if (points.isEmpty()) return@Canvas" in activity
+        and "if (points.size == 1)" in activity
+        and "Show the first reliable fix immediately" in activity
+    ),
     "route distance never bridges a broken segment": (
         "if (!breakBefore) distanceMeters += delta.toDouble()" in service
         and "if (points[index].breakBefore) continue" in activity
