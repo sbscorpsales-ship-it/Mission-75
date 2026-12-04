@@ -57,6 +57,11 @@ checks = {
         and "if (points.size == 1)" in activity
         and "Show the first reliable fix immediately" in activity
     ),
+    "retained active WalkOn drafts expose a resume action": (
+        'Text("Resume GPS tracking")' in activity
+        and "onClick = { startWalkOn() }" in activity
+        and 'Text("Finish & save WalkOn")' in activity
+    ),
     "route distance never bridges a broken segment": (
         "if (!breakBefore) distanceMeters += delta.toDouble()" in service
         and "if (points[index].breakBefore) continue" in activity
