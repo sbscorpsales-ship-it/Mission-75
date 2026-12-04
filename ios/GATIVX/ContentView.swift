@@ -2286,7 +2286,7 @@ struct ContentView: View {
                         .font(.headline).foregroundStyle(neon)
                     Text("Guru selects a starting point for your goal. These open directly to the instructor or lesson—no YouTube search required.")
                         .font(.caption).foregroundStyle(.secondary)
-                    ForEach(GATIVXGuruGuidance.resources) { resource in
+                    ForEach(GATIVXGuruGuidance.resources(for: guruProfile.currentConcern)) { resource in
                         Link(destination: URL(string: resource.url)!) {
                             VStack(alignment: .leading, spacing: 3) {
                                 Label(resource.title, systemImage: "play.rectangle.fill")
