@@ -109,8 +109,8 @@ internal object GativxAndroidPalette {
     const val CARD_BACKGROUND_ARGB: Long = 0xFF17232AL
     const val INPUT_BACKGROUND_ARGB: Long = 0xFF101820L
     const val PRIMARY_TEXT_ARGB: Long = 0xFFF5F7FAL
-    const val SECONDARY_TEXT_ARGB: Long = 0xFFD1D9E0L
-    const val INPUT_BORDER_ARGB: Long = 0xFF9AA8B5L
+    const val SECONDARY_TEXT_ARGB: Long = 0xFFE1E7ECL
+    const val INPUT_BORDER_ARGB: Long = 0xFFB8C4CFL
     const val BRAND_LIME_ARGB: Long = 0xFFFF7A1AL
     const val BRAND_ORANGE_ARGB: Long = BRAND_LIME_ARGB
 
