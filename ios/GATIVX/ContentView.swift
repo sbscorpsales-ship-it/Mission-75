@@ -3344,6 +3344,9 @@ struct ContentView: View {
             if ProcessInfo.processInfo.environment["GATIVX_UI_TEST_RESET_LOCAL_MODE"] == "1" {
                 localModeEntered = false
             }
+            if ProcessInfo.processInfo.environment["GATIVX_UI_TEST_RESET_ONBOARDING"] == "1" {
+                hasCompletedOnboarding = false
+            }
         }
     }
 }
