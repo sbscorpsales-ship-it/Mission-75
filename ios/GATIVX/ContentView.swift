@@ -2164,9 +2164,8 @@ struct ContentView: View {
                     .accessibilityIdentifier("gativx-guru-fitness-level")
                     Text("Guru uses these preferences to tailor suggestions. You can change them any time.")
                         .font(.caption2).foregroundStyle(.secondary)
-                    Text("ONE SMALL NEXT ACTION").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    TextField("What is one action you can do today?", text: $guruProfile.nextAction, axis: .vertical)
-                        .lineLimit(2...3).textFieldStyle(.roundedBorder)
+                    Text("Guru will suggest one manageable next action below. You can accept it or write your own version there.")
+                        .font(.caption2).foregroundStyle(.secondary)
                     Text("Your answers are saved separately for each GATIVX account on this iPhone.")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
@@ -2228,14 +2227,15 @@ struct ContentView: View {
                     Text(guruPurposeAnchor).font(.body.weight(.medium))
                     Text("ONE PRACTICAL NEXT ACTION").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
                     Text(guruSuggestedNextAction).font(.subheadline.weight(.semibold))
-                    Button("Save this as my next action") {
+                    Button("Use Guru's suggestion") {
                         guruProfile.nextAction = guruSuggestedNextAction
                     }
                     .buttonStyle(.bordered)
-                    if !guruProfile.nextAction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text("Your chosen action: " + guruProfile.nextAction)
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
+                    Text("MY NEXT ACTION").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
+                    TextField("Write the one action you choose to take", text: $guruProfile.nextAction, axis: .vertical)
+                        .lineLimit(2...3)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("gativx-guru-next-action")
                     Button {
                         // Let the sheet finish dismissing before switching the underlying tab.
                         // Changing both presentation and TabView selection in the same update
