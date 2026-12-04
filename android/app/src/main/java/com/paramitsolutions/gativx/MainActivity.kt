@@ -793,7 +793,14 @@ private fun GativxAndroidScreen() {
                                 Text("Finish active device route")
                             }
                         } else if (activeWalk != null) {
-                            Text("RECORDING · %.2f km · %d GPS points".format(activeWalk!!.distanceMeters / 1000.0, activeWalk!!.points.size), color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("ACTIVE WALK · %.2f km · %d GPS points · %d measured steps".format(activeWalk!!.distanceMeters / 1000.0, activeWalk!!.points.size, activeWalk!!.sessionSteps), color = Color.White, fontWeight = FontWeight.Bold)
+                            OutlinedButton(
+                                onClick = { startWalkOn() },
+                                enabled = !busy && !walkSyncBusy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Resume GPS tracking")
+                            }
                             Button(onClick = { stopWalkOn() }, enabled = !busy && !walkSyncBusy, modifier = Modifier.fillMaxWidth()) {
                                 Text("Finish & save WalkOn")
                             }
