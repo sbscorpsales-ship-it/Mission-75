@@ -81,6 +81,18 @@ struct ActivitySessionStore {
             .appendingPathComponent(fileName, isDirectory: false)
     }
 
+    /// Verifies the persisted identity boundary in order: a matching UUID with a
+    /// different owner is not the same saved activity.
+    static func hasMatchingPersistedIdentity(
+        _ expected: [ActivitySessionRecord],
+        _ actual: [ActivitySessionRecord]
+    ) -> Bool {
+        expected.count == actual.count &&
+        zip(expected, actual).allSatisfy { saved, readBack in
+            saved.id == readBack.id && saved.ownerID == readBack.ownerID
+        }
+    }
+
     private func write(_ records: [ActivitySessionRecord], to url: URL) throws {
         try fileManager.createDirectory(
             at: url.deletingLastPathComponent(),
@@ -100,8 +112,7 @@ struct ActivitySessionStore {
         }
 
         let savedRecords = try JSONDecoder().decode([ActivitySessionRecord].self, from: savedData)
-        guard savedRecords.count == records.count,
-              savedRecords.map(\.id) == records.map(\.id) else {
+        guard Self.hasMatchingPersistedIdentity(records, savedRecords) else {
             throw NSError(
                 domain: "GATIVXActivityStorage",
                 code: 11,
