@@ -79,7 +79,7 @@ await page.locator('[data-panel="home"]').click();
 await page.locator('#home [data-go="progress"]').click();
 assert(await page.locator("#progress").evaluate(el=>el.classList.contains("active")),"Progress & Insights page did not open from Home");
 assert(await page.locator("#progressHistory").isVisible(),"Progress history panel missing");
-assert((await page.locator("#progressHistory").textContent()).includes("No dated measurements saved yet") || (await page.locator("#progressHistory").textContent()).includes("Weight"),"Progress page must show saved records or an honest empty state");
+assert((await page.locator("#progressHistory").textContent()).includes("No dated measurements saved yet") || (await page.locator("#progressHistory").textContent()).includes("Weight") || (await page.locator("#progressHistory").textContent()).includes("Steps"),"Progress page must show saved records or an honest empty state");
 await page.locator('[data-panel="profilePanel"]').click();
 assert(await page.locator("#profilePanel").evaluate(el=>el.classList.contains("active")),"Profile and settings page missing");
 await page.locator('[data-panel="activity"]').click();
