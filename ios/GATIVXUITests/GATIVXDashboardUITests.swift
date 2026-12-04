@@ -557,14 +557,15 @@ final class GATIVXDashboardUITests: XCTestCase {
         }
 
         let aboutFooter = app.staticTexts["A Param IT Solutions™ Belgaum Product — Smart IT Solutions"]
-        // SwiftUI Form is a scrollable table on current iOS simulators. Swipe inside
-        // that table so the About section is actually brought into the viewport.
-        let profileTable = app.tables.firstMatch
-        XCTAssertTrue(profileTable.waitForExistence(timeout: 5),
-                      "Profile must expose its scrollable Form table.")
-        for _ in 0..<12 where !aboutFooter.exists {
-            let start = profileTable.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
-            let end = profileTable.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.28))
+        // SwiftUI Form is not consistently exposed as a Table or ScrollView in
+        // XCUI across simulator runtimes. Swipe within the identified Profile
+        // container instead of asserting a particular accessibility container type.
+        let profileContainer = app.descendants(matching: .any)["gativx-profile-screen"].firstMatch
+        XCTAssertTrue(profileContainer.waitForExistence(timeout: 5),
+                      "The identified Profile Form must remain available for scrolling.")
+        for _ in 0..<16 where !aboutFooter.exists {
+            let start = profileContainer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.82))
+            let end = profileContainer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.24))
             start.press(forDuration: 0.05, thenDragTo: end)
         }
         XCTAssertTrue(aboutFooter.waitForExistence(timeout: 5),
