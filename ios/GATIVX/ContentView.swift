@@ -1087,6 +1087,35 @@ struct ContentView: View {
         .accessibilityIdentifier("gativx-discover-entry")
     }
 
+    private var progressEntryCard: some View {
+        NavigationLink {
+            GATIVXProgressView(
+                steps: displayedDailySteps,
+                stepGoal: dailyStepGoal,
+                activeCalories: displayedActiveCaloriesKcal,
+                distanceKm: displayedDailyDistanceKm
+            )
+        } label: {
+            HStack(spacing: 13) {
+                Image(systemName: "chart.line.uptrend.xyaxis")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(neon)
+                    .frame(width: 38, height: 38)
+                    .background(neon.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Progress & Insights").font(.headline)
+                    Text("Measured activity · trends · milestones").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+            }
+            .padding(15)
+            .background(cardBackground, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("gativx-progress-entry")
+    }
+
     private var homeDashboard: some View {
         GeometryReader { geometry in
             homeDashboardContent(width: geometry.size.width, height: geometry.size.height)
@@ -1114,6 +1143,7 @@ struct ContentView: View {
                 myJourneyCard
                 guidedWellnessCard
                 discoverEntryCard
+                progressEntryCard
                 brandSignature
             }
             .padding(.horizontal, horizontalInset)
