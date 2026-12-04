@@ -831,6 +831,7 @@ struct ContentView: View {
     @AppStorage("gativx.heartPointsGoal") private var heartPointsGoal = 30
     @AppStorage("gativx.dailyStepGoal") private var dailyStepGoal = 10_000
     @State private var selectedTab = 0
+    @State private var isModuleMenuPresented = false
     @State private var previousTabBeforeProfile = 0
     @State private var selectedProfilePhoto: PhotosPickerItem?
     @State private var profilePhotoData: Data?
@@ -1072,7 +1073,7 @@ struct ContentView: View {
     private func homeDashboardContent(width: CGFloat, height: CGFloat) -> some View {
         let horizontalInset = min(max(width * 0.035, 12), 18)
         let contentWidth = max(width - horizontalInset * 2, 0)
-        let titleWidth = max(contentWidth - 34 - 34 - 32 - 36 - 24, 88)
+        let titleWidth = max(contentWidth - 34 - 34 - 32 - 36 - 24 - 40, 72)
         let heroHeight = min(max(width * 0.49, 178), 204)
         let spacing: CGFloat = height < 780 ? 12 : 15
 
@@ -1108,6 +1109,18 @@ struct ContentView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             VStack(alignment: .leading, spacing: 17) {
                 HStack(alignment: .center, spacing: 8) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.22)) { isModuleMenuPresented = true }
+                    } label: {
+                        Image(systemName: "line.3.horizontal")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 30, height: 34)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open GATIVX menu")
+                    .accessibilityIdentifier("gativx-header-menu")
                     ZStack {
                         RoundedRectangle(cornerRadius: 10).fill(neon).frame(width: 34, height: 34)
                         Image(systemName: "figure.run").font(.system(size: 19, weight: .black)).foregroundStyle(.black)
@@ -3320,6 +3333,11 @@ struct ContentView: View {
             welcomeScreen
         }
         }
+        if isModuleMenuPresented {
+            GATIVXModuleDrawer(selectedTab: $selectedTab, isPresented: $isModuleMenuPresented)
+                .transition(.move(edge: .leading))
+                .zIndex(20)
+        }
         if launchSplashVisible {
             GATIVXLaunchSplashView()
                 .transition(.opacity)
@@ -3413,5 +3431,136 @@ private struct GATIVXLaunchSplashView: View {
                 arrowOffset = 7
             }
         }
+    }
+}
+
+
+private struct GATIVXModuleItem: Identifiable {
+    let id: Int
+    let title: String
+    let symbol: String
+}
+
+private struct GATIVXModuleDrawer: View {
+    @Binding var selectedTab: Int
+    @Binding var isPresented: Bool
+
+    private let items = [
+        GATIVXModuleItem(id: 0, title: "Home", symbol: "house.fill"),
+        GATIVXModuleItem(id: 1, title: "Activity", symbol: "figure.walk"),
+        GATIVXModuleItem(id: 2, title: "Missions", symbol: "target"),
+        GATIVXModuleItem(id: 3, title: "Guru", symbol: "leaf.fill"),
+        GATIVXModuleItem(id: 4, title: "Profile", symbol: "person.crop.circle")
+    ]
+
+    private let orange = Color(red: 0.953, green: 0.420, blue: 0.086)
+    private let navy = Color(red: 0.04, green: 0.10, blue: 0.23)
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Color.black.opacity(0.48)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { close() }
+
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(spacing: 12) {
+                        Image("GATIVXLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 48, height: 48)
+                            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("GATIVX").font(.title3.weight(.black))
+                            Text("Move with Purpose")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white.opacity(0.72))
+                        }
+                        Spacer(minLength: 4)
+                        Button(action: close) {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 32, height: 32)
+                                .background(.white.opacity(0.12), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Close GATIVX menu")
+                        .accessibilityIdentifier("gativx-menu-close")
+                    }
+
+                    Rectangle().fill(.white.opacity(0.16)).frame(height: 1)
+
+                    Text("YOUR MODULES")
+                        .font(.caption.weight(.heavy))
+                        .tracking(1.2)
+                        .foregroundStyle(.white.opacity(0.62))
+
+                    ForEach(items) { item in
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                selectedTab = item.id
+                                isPresented = false
+                            }
+                        } label: {
+                            HStack(spacing: 14) {
+                                Image(systemName: item.symbol)
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .frame(width: 24)
+                                Text(item.title).font(.body.weight(.semibold))
+                                Spacer()
+                                if selectedTab == item.id {
+                                    Circle().fill(orange).frame(width: 7, height: 7)
+                                }
+                            }
+                            .foregroundStyle(selectedTab == item.id ? .white : .white.opacity(0.78))
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 13)
+                            .background(
+                                selectedTab == item.id ? orange.opacity(0.24) : .white.opacity(0.055),
+                                in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .stroke(selectedTab == item.id ? orange.opacity(0.7) : .white.opacity(0.08), lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("gativx-menu-\\(item.title.lowercased())")
+                    }
+
+                    Spacer(minLength: 12)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")
+                            .font(.system(size: 8, weight: .heavy, design: .rounded))
+                            .minimumScaleFactor(0.7)
+                            .lineLimit(1)
+                            .foregroundStyle(.white.opacity(0.9))
+                        Text("Param IT Solutions™, Belgaum")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.68))
+                    }
+                    .padding(.top, 14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.16)).frame(height: 1) }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 30)
+                .padding(.bottom, 26)
+                .frame(width: min(geometry.size.width * 0.82, 320))
+                .frame(maxHeight: .infinity, alignment: .topLeading)
+                .background(navy)
+                .overlay(alignment: .trailing) { Rectangle().fill(orange).frame(width: 2) }
+                .shadow(color: .black.opacity(0.3), radius: 22, x: 8)
+                .accessibilityIdentifier("gativx-module-drawer")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .ignoresSafeArea()
+    }
+
+    private func close() {
+        withAnimation(.easeInOut(duration: 0.22)) { isPresented = false }
     }
 }
