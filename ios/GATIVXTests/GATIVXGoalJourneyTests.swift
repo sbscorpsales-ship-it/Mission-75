@@ -138,6 +138,16 @@ final class GATIVXGoalJourneyTests: XCTestCase {
         XCTAssertTrue(GATIVXGuruGuidance.resources.contains { $0.url == "https://www.youtube.com/watch?v=v7AYKMP6rOE" })
     }
 
+    func testGuruShowsAnkleResourcesOnlyWhenMemberReportsAnkleConcern() {
+        let lowerBackResources = GATIVXGuruGuidance.resources(for: "Lower back discomfort")
+        XCTAssertEqual(lowerBackResources.count, 4)
+        XCTAssertFalse(lowerBackResources.contains { $0.id.contains("ankle") })
+
+        let ankleResources = GATIVXGuruGuidance.resources(for: "My ankle hurts")
+        XCTAssertTrue(ankleResources.contains { $0.id == "gativx-ankle-pain-assessment" })
+        XCTAssertTrue(ankleResources.contains { $0.id == "gativx-ankle-red-flag-care" })
+    }
+
     func testGuruRoutesConfirmedAnkleSprainToSpecificRehabilitationVideo() {
         let plan = GATIVXGuruGuidance.dailyPlan(
             goal: "Recover and return to walking",
