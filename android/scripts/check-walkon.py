@@ -67,6 +67,12 @@ checks = {
         "points.isNotEmpty() -> \"WalkOn could not verify the completed route history write" in service
         and "Your active GPS draft has been retained" in service
     ),
+    "finishing without GPS points preserves the encrypted active walk and measured steps": (
+        "if (finished.points.isEmpty())" in store
+        and "Your active walk draft and measured steps are retained" in store
+        and store.index("if (finished.points.isEmpty())") < store.index("clearActive(context)", store.index("fun finishActive"))
+        and "Your active walk draft and measured steps are retained" in service
+    ),
     "GPS recording starts only after the initial encrypted draft is verified": (
         "val initialDraftSaved = WalkOnStore.saveActive(" in service
         and "if (!initialDraftSaved)" in service
