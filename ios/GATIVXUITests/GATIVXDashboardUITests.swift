@@ -25,9 +25,8 @@ final class GATIVXDashboardUITests: XCTestCase {
     }
 
     private func tabButton(_ app: XCUIApplication, label: String) -> XCUIElement {
-        // Scope tab lookups to the tab bar. Searching every app button forces
-        // XCTest to snapshot large off-screen dashboard and sheet hierarchies.
-        app.tabBars.buttons["gativx-tab-\(label.lowercased())"]
+        // The app uses a custom six-item navigation bar so every destination stays visible.
+        app.buttons["gativx-tab-\(label.lowercased())"]
     }
 
     func testLaunchSplashShowsApprovedOrangeBrandLockup() {
@@ -475,7 +474,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(activityScreen.waitForExistence(timeout: 10),
                       "Guru's Start a walk action must open the Activity screen.")
 
-        let missionsTab = tabButton(app, label: "Missions")
+        let missionsTab = tabButton(app, label: "Mission")
         XCTAssertTrue(missionsTab.waitForExistence(timeout: 5))
         missionsTab.tap()
         // Assert the destination module rather than UITabButton.isSelected; on iOS 26 that property can stall a full accessibility snapshot.
@@ -573,7 +572,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
         guestEntry.tap()
 
-        let missionsTab = tabButton(app, label: "Missions")
+        let missionsTab = tabButton(app, label: "Mission")
         XCTAssertTrue(missionsTab.waitForExistence(timeout: 5))
         missionsTab.tap()
         XCTAssertTrue(app.scrollViews["gativx-missions-screen"].waitForExistence(timeout: 10))
