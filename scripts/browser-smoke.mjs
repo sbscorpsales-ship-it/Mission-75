@@ -59,7 +59,7 @@ assert(await page.locator(".summaryTile").count()===4,"Expected four summary met
 assert(await page.locator('.tileSteps a[href="shortcuts://run-shortcut?name=try%202"]').filter({hasText:"Sync Apple Health now"}).count()===1,"Step tile must launch the configured Apple Health Shortcut directly");
 assert(await page.locator('.tileSteps a[href="./apple-health-shortcut.html"]').filter({hasText:"Shortcut setup guide"}).count()===1,"Step tile must retain access to the Shortcut setup guide");
 await page.locator('[data-panel="home"]').click();
-await page.locator('.quick [data-go="walk"]').click();
+await page.locator('#home .quick [data-go="walk"]').click();
 assert(await page.locator("#walk").evaluate(el=>el.classList.contains("active")),"Today's Walk action did not open the GPS recorder");
 assert(await page.locator("#home .guruCard").count()===1,"GURU mode home card missing");
 assert(await page.locator("#vActiveEnergy").textContent().then(x=>x.trim())==="—","Active calories must not be fabricated before HealthKit data");
