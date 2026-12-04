@@ -762,6 +762,20 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(homeTab.waitForExistence(timeout: 5))
         homeTab.tap()
         let homeScroll = app.scrollViews["gativx-home-dashboard"]
+        let progressEntry = app.descendants(matching: .any)["gativx-progress-entry"]
+        XCTAssertTrue(homeScroll.waitForExistence(timeout: 5))
+        for _ in 0..<8 where !progressEntry.isHittable {
+            scrollTowardBottom(homeScroll)
+        }
+        XCTAssertTrue(progressEntry.isHittable, "Progress & Insights must be reachable from Home.")
+        progressEntry.tap()
+        XCTAssertTrue(app.staticTexts["GATIVX PROGRESS"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["TREND HISTORY"].exists,
+                      "Progress must explain that trends require dated measurements.")
+        let progressBack = app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(progressBack.waitForExistence(timeout: 5))
+        progressBack.tap()
+
         let discoverEntry = app.buttons["gativx-discover-entry"]
         XCTAssertTrue(homeScroll.waitForExistence(timeout: 5))
         for _ in 0..<6 where !discoverEntry.isHittable {
