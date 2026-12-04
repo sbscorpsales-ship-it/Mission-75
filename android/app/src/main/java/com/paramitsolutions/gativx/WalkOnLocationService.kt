@@ -204,6 +204,7 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
     override fun onLocationChanged(location: Location) {
         if (!recording) return
         if (!location.hasAccuracy() || !location.accuracy.isFinite() || location.accuracy > MAX_ACCURACY_METERS) {
+            segmentBreak = true
             val now = System.currentTimeMillis()
             if (now - lastWeakFixStatusMillis >= 10_000L) {
                 val accuracy = if (location.hasAccuracy() && location.accuracy.isFinite()) "%.0f".format(location.accuracy) + " m" else "unknown"
@@ -213,8 +214,25 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
             }
             return
         }
-        if (!location.latitude.isFinite() || !location.longitude.isFinite()) return
-        if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return
+        if (!location.latitude.isFinite() || !location.longitude.isFinite()) {
+            segmentBreak = true
+            return
+        }
+        if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) {
+            segmentBreak = true
+            return
+        }
+        val fixAgeMillis = System.currentTimeMillis() - location.time
+        if (location.time <= 0L || fixAgeMillis > 30_000L || fixAgeMillis < -5_000L) {
+            segmentBreak = true
+            val now = System.currentTimeMillis()
+            if (now - lastWeakFixStatusMillis >= 10_000L) {
+                WalkOnStore.setStatus(this, "Ignoring a stale GPS fix. Waiting for a fresh satellite coordinate.")
+                lastWeakFixStatusMillis = now
+                broadcastUpdate()
+            }
+            return
+        }
         if (points.size >= MAX_LOCAL_POINTS) {
             WalkOnStore.setStatus(this, "WalkOn reached the 20,000-point route limit. Finish this walk to save it safely.")
             updateNotification("Route point limit reached · finish this walk")
