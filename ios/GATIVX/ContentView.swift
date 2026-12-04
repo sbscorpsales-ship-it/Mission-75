@@ -20,6 +20,7 @@ struct ContentView: View {
     @State private var routeMapCameraPosition: MapCameraPosition = .automatic
     @State private var showLiveRouteMap = false
     @State private var launchSplashVisible = !ProcessInfo.processInfo.arguments.contains("-ui-testing")
+    @AppStorage("gativx.onboarding.completed") private var hasCompletedOnboarding = false
     private let activityStore = ActivitySessionStore()
     private let importedDailyStepsArchiveStore = ImportedDailyStepsArchiveStore()
     private var memberProfilePhotoStore: MemberProfilePhotoStore {
@@ -2820,6 +2821,87 @@ struct ContentView: View {
         .accessibilityIdentifier("gativx-wellness-rings")
     }
 
+    private var onboardingScreen: some View {
+        ZStack {
+            GATIVXMountainBackdrop(isNight: false).ignoresSafeArea()
+            LinearGradient(
+                colors: [Color.black.opacity(0.18), Color(red: 0.58, green: 0.08, blue: 0.02).opacity(0.72)],
+                startPoint: .top,
+                endPoint: .bottom
+            ).ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 12) {
+                    Image("GATIVXLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 72, height: 72)
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .accessibilityIdentifier("gativx-onboarding-logo")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("GATIVX")
+                            .font(.system(size: 30, weight: .black, design: .rounded))
+                            .italic()
+                        Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")
+                            .font(.system(size: 7, weight: .heavy, design: .rounded))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .foregroundStyle(Color(red: 1.0, green: 0.76, blue: 0.12))
+                            .accessibilityIdentifier("gativx-onboarding-acronym")
+                        Text("Param IT Solutions™, Belgaum")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
+                }
+                Spacer(minLength: 16)
+                Text("Move with Purpose")
+                    .font(.system(size: 36, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .accessibilityIdentifier("gativx-onboarding-heading")
+                Text("Set a mission that matters to you. Take action at your own pace. Track your progress, improve your habits and build vitality.")
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 20)
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("Your mission. Your pace.", systemImage: "scope")
+                    Label("Track the progress that matters.", systemImage: "chart.line.uptrend.xyaxis")
+                    Label("Build habits that last.", systemImage: "flame")
+                }
+                .font(.headline)
+                .foregroundStyle(.white)
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 20))
+                Spacer(minLength: 18)
+                Button {
+                    hasCompletedOnboarding = true
+                } label: {
+                    HStack {
+                        Spacer()
+                        Text("Get Started").font(.headline.weight(.bold))
+                        Image(systemName: "arrow.right").font(.headline.weight(.bold))
+                        Spacer()
+                    }
+                    .padding(17)
+                    .foregroundStyle(.black)
+                    .background(Color(red: 1.0, green: 0.72, blue: 0.08), in: Capsule())
+                }
+                .accessibilityIdentifier("gativx-onboarding-get-started")
+                Button("Already a member? Sign in") {
+                    hasCompletedOnboarding = true
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("gativx-onboarding-sign-in")
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 30)
+            .padding(.bottom, 28)
+        }
+        .preferredColorScheme(.dark)
+    }
+
     private var welcomeScreen: some View {
         ZStack {
             GATIVXMountainBackdrop(isNight: appearanceMode == "night").ignoresSafeArea()
@@ -3231,6 +3313,9 @@ struct ContentView: View {
                 livePedometer.stopUpdates()
             }
         }
+        } else if !hasCompletedOnboarding &&
+                    ProcessInfo.processInfo.environment["GATIVX_UI_TEST_SKIP_ONBOARDING"] != "1" {
+            onboardingScreen
         } else {
             welcomeScreen
         }
