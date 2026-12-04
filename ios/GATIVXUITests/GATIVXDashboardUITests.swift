@@ -790,4 +790,18 @@ final class GATIVXDashboardUITests: XCTestCase {
         discoverBack.tap()
     }
 
+    func testAllSixPrimaryDestinationsRemainVisibleWithoutMoreMenu() {
+        let app = XCUIApplication()
+        launchFreshGuestApp(app)
+        let guestEntry = app.buttons["gativx-continue-guest"]
+        XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
+        guestEntry.tap()
+
+        for label in ["Home", "Activity", "Community", "Guru", "Mission", "Profile"] {
+            let destination = tabButton(app, label: label)
+            XCTAssertTrue(destination.waitForExistence(timeout: 5), "\(label) must have a dedicated navigation item.")
+            XCTAssertTrue(destination.isHittable, "\(label) must remain directly visible; it must not be hidden in a More menu.")
+        }
+    }
+
 }
