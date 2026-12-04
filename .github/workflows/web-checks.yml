@@ -2,7 +2,7 @@ name: GATIVX web release checks
 
 on:
   push:
-    branches: ["main", "gativx/dashboard-connected-data-v2", "fix/gativx/**", "fix/gativx-*"]
+    branches: ["main", "gativx/dashboard-connected-data-v2", "fix/gativx/**", "fix/gativx-*", "feat/gativx-*"]
     paths:
       - "index.html"
       - "app-v2.html"
@@ -11,7 +11,7 @@ on:
       - "scripts/browser-smoke.mjs"
       - ".github/workflows/web-checks.yml"
   pull_request:
-    branches: [main, "feat/consolidated-gativx-runjeet"]
+    branches: [main, "feat/consolidated-gativx-runjeet", "fix/gativx-*"]
     paths:
       - "index.html"
       - "app-v2.html"
