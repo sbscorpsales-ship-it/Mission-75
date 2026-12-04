@@ -12,6 +12,13 @@ checks = {
         and 'profilePhotoPicker.launch("image/*")' in activity
         and 'profilePhotoPicker.launch(arrayOf("image/*"))' not in activity
     ),
+    "member profile photo is copied into app-private storage and survives temporary picker grants": (
+        "copyProfilePhotoIntoPrivateStorage(context, selectedUri)" in activity
+        and 'putString("photo_path", savedPath)' in activity
+        and "BitmapFactory.decodeFile(savedPath)" in activity
+        and "temporary.renameTo(destination)" in activity
+        and "temporary.length() !in 1..8_388_608L" in activity
+    ),
     "Android Health Connect preserves existing non-Health-Connect step values": (
         "remoteHasSteps = remote != null && !remote.isNull(\"steps\")" in activity
         and "remoteStepsSource != \"health_connect\"" in activity
