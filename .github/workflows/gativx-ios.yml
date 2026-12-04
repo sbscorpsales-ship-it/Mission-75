@@ -117,6 +117,9 @@ jobs:
           assert "gativx-auth-submit" in view and "gativx-auth-mode-toggle" in view, "Registration and sign-in controls must remain available"
           assert 'accessibilityIdentifier("gativx-welcome-heading")' in view and 'proxy.scrollTo("gativx-welcome-top", anchor: .top)' in view and "testFailedSignInReturnsWelcomeScreenToTop" in ui_tests, "Failed sign-in must restore a visible welcome heading and have UI coverage"
           assert 'Image("GATIVXLogo")' in view and 'accessibilityIdentifier("gativx-welcome-logo")' in view, "First launch must display the original GATIVX logo"
+          assert "private var onboardingScreen: some View" in view and "gativx-onboarding-get-started" in view and "testFirstLaunchOnboardingLeadsToExistingLoginFlow" in ui_tests, "First-run onboarding must lead into the existing sign-in flow with UI coverage"
+          assert "private let neon = Color(red: 0.953, green: 0.420, blue: 0.086)" in view and "private let lime = Color(red: 0.953, green: 0.420, blue: 0.086)" in view, "The approved orange accent must be consistent across dashboard and launch splash"
+          assert "gativx-splash-acronym" in view and "gativx-splash-brand" in view and "testLaunchSplashShowsApprovedOrangeBrandLockup" in ui_tests, "Launch splash must retain its complete GATIVX and Param IT brand lockup with UI coverage"
           logo_asset = Path("ios/GATIVX/Assets.xcassets/GATIVXLogo.imageset/Contents.json")
           assert logo_asset.is_file() and Path("ios/GATIVX/Assets.xcassets/GATIVXLogo.imageset/gativx-logo.jpg").is_file(), "Original GATIVX logo asset must be included in the iOS app"
           logo_manifest = json.loads(logo_asset.read_text())
