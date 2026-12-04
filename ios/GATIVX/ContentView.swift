@@ -2826,9 +2826,9 @@ struct ContentView: View {
                             Text("GATIVX").font(.system(size: 30, weight: .black, design: .rounded))
                                 .accessibilityIdentifier("gativx-welcome-heading")
                                 .id("gativx-welcome-top")
-                            Text("MOVE WITH PURPOSE").font(.caption.weight(.heavy)).tracking(1.4).foregroundStyle(neon)
-                            Text("IMPROVE EVERY DAY").font(.caption2.weight(.bold)).tracking(1.2)
-                            Text("A PARAM IT SOLUTIONS PRODUCT · BELGAUM")
+                            Text("GOAL  ·  ACTION  ·  TRACK").font(.caption.weight(.heavy)).tracking(1.4).foregroundStyle(neon)
+                            Text("IMPROVE  ·  VITALITY  ·  eXCEL").font(.caption2.weight(.bold)).tracking(1.2)
+                            Text("A Product of Param IT Solutions™ | Belgaum")
                                 .font(.system(size: 8, weight: .bold))
                                 .tracking(0.8)
                                 .foregroundStyle(.white.opacity(0.82))
@@ -3247,11 +3247,11 @@ struct ContentView: View {
 
 private struct GATIVXLaunchSplashView: View {
     @State private var arrowOffset: CGFloat = -5
-    private let lime = Color(red: 0.68, green: 0.98, blue: 0.12)
+    private let lime = Color(red: 1.0, green: 0.82, blue: 0.05)
     private let navy = Color(red: 0.04, green: 0.10, blue: 0.23)
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.02, green: 0.04, blue: 0.04), Color(red: 0.06, green: 0.12, blue: 0.08), navy], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+            LinearGradient(colors: [Color(red: 0.96, green: 0.16, blue: 0.015), Color(red: 1.0, green: 0.36, blue: 0.02), navy], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
             Circle().stroke(lime.opacity(0.18), lineWidth: 1).frame(width: 340, height: 340).offset(x: 170, y: -220)
             Circle().stroke(Color.white.opacity(0.08), lineWidth: 1).frame(width: 470, height: 470).offset(x: -190, y: 260)
             VStack(spacing: 0) {
@@ -3264,7 +3264,7 @@ private struct GATIVXLaunchSplashView: View {
                 Image(systemName: "arrow.up.right").font(.system(size: 21, weight: .bold)).foregroundStyle(lime).offset(x: arrowOffset).padding(.top, 34)
                     .accessibilityHidden(true)
             }
-            VStack { Spacer(); Text("A PARAM IT SOLUTIONS PRODUCT  ·  BELGAUM").font(.system(size: 9, weight: .bold, design: .rounded)).tracking(1.1).foregroundStyle(.white.opacity(0.78)).padding(.bottom, 30) }
+            VStack { Spacer(); Text("A Product of Param IT Solutions™ | Belgaum").font(.system(size: 9, weight: .bold, design: .rounded)).tracking(1.1).foregroundStyle(.white.opacity(0.78)).padding(.bottom, 30) }
         }
         .preferredColorScheme(.dark)
         .onAppear { withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { arrowOffset = 7 } }
