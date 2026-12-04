@@ -121,6 +121,7 @@ private fun GativxAndroidScreen() {
     var confirmPassword by remember { mutableStateOf("") }
     var isRegistering by remember { mutableStateOf(false) }
     var selectedFeature by remember { mutableStateOf("Home") }
+    var discoverReturnFeature by remember { mutableStateOf("Home") }
     val appearancePreferences = remember(context) { context.getSharedPreferences("gativx_appearance", Context.MODE_PRIVATE) }
     var isDayMode by remember { mutableStateOf(appearancePreferences.getBoolean("day_mode", false)) }
     var session by remember { mutableStateOf(SessionVault.load(context)) }
@@ -692,7 +693,7 @@ private fun GativxAndroidScreen() {
                                 Button(onClick = { selectedFeature = "Guru" }, modifier = Modifier.weight(1f)) { Text("Guru") }
                                 Button(onClick = { selectedFeature = "Community" }, modifier = Modifier.weight(1f)) { Text("Community") }
                             }
-                            Button(onClick = { selectedFeature = "Discover" }, modifier = Modifier.fillMaxWidth(),
+                            Button(onClick = { discoverReturnFeature = "Home"; selectedFeature = "Discover" }, modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface)
                             ) { Text("Discover · YouTube & Music") }
                             Button(onClick = { selectedFeature = "Progress" }, modifier = Modifier.fillMaxWidth(),
@@ -707,12 +708,12 @@ private fun GativxAndroidScreen() {
                         memberMission = memberMission,
                         measuredSteps = steps,
                         activeEnergyKcal = activeEnergy,
-                        onOpenDiscover = { selectedFeature = "Discover" },
+                        onOpenDiscover = { discoverReturnFeature = "Guru"; selectedFeature = "Discover" },
                         onStartWalk = { selectedFeature = "Activity"; startWalkOn() }
                     )
                 }
                 if (selectedFeature == "Community") GativxCommunityScreen()
-                if (selectedFeature == "Discover") GativxDiscoverScreen(onBack = { selectedFeature = "Guru" })
+                if (selectedFeature == "Discover") GativxDiscoverScreen(onBack = { selectedFeature = discoverReturnFeature })
                 if (selectedFeature == "Progress") {
                     GativxProgressScreen(
                         measuredSteps = steps,
