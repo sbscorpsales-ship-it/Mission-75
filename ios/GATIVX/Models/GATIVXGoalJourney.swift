@@ -65,7 +65,7 @@ enum GATIVXGuruCoach {
 
         // Carry the member's own goal, reason and desired emotion into the
         // practical action instead of merely checking that the fields exist.
-        let motivation = "It supports \(cleanGoal), honours \(cleanPurpose), and moves you toward feeling \(cleanEmotion)."
+        let motivation = "Your goal is \(cleanGoal). Your reason is \(cleanPurpose). Keep \(cleanEmotion) in mind."
 
         guard let dailySteps else {
             return "Take a comfortable 5-minute walk. \(motivation) Then check your measured step reading."
@@ -92,7 +92,7 @@ enum GATIVXGuruCoach {
         guard !cleanGoal.isEmpty, !cleanPurpose.isEmpty, !cleanEmotion.isEmpty else {
             return "Complete your goal, purpose and emotion reflections. Guru will use your own words to reconnect you with your reason."
         }
-        return "You are working toward \(cleanGoal) because \(cleanPurpose). Keep \(cleanEmotion) in view; today's small action is one vote for that future."
+        return "Your goal: \(cleanGoal). Your reason: \(cleanPurpose). Your desired feeling: \(cleanEmotion). Today's small action is one step toward that future."
     }
 }
 
