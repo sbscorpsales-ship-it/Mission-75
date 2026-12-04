@@ -122,6 +122,13 @@ checks = {
         "WalkOnStore.markSynced(context, walk.id)" in activity
         and "WalkOnStore.pendingFor" in activity
     ),
+    "route sync must stop and retain retryable state when local acknowledgement fails": (
+        "check(WalkOnStore.markSynced(context, walk.id))" in activity
+        and "Route reached the cloud, but local sync status could not be verified" in activity
+        and activity.index("SupabaseApi.syncWalkSessionRoute(context, activeSession, walk)")
+            < activity.index("check(WalkOnStore.markSynced(context, walk.id))")
+        and 'walkStatus = "WalkOn route backup complete.' in activity
+    ),
     "corrupt or undecryptable route data is never deleted": (
         ".edit().remove(key).apply()" not in store
         and "getExistingKey()" in store
