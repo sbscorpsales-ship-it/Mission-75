@@ -34,7 +34,7 @@ checks = {
         and "ContextCompat.registerReceiver" in activity
     ),
     "GPS accuracy and jump filters": (
-        ("MAX_ACCURACY_METERS = 35f" in service or "MAX_ACCURACY_METERS = 50f" in service)
+        "MAX_ACCURACY_METERS = 35f" in service
         and "MAX_JUMP_METERS = 150f" in service
         and "MAX_SPEED_METERS_PER_SECOND = 8.0" in service
         and "MAX_GAP_SECONDS = 30.0" in service
