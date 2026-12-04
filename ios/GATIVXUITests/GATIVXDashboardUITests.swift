@@ -772,11 +772,11 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["GATIVX PROGRESS"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["TREND HISTORY"].exists,
                       "Progress must explain that trends require dated measurements.")
-        let progressBack = app.navigationBars.buttons.firstMatch
+        let progressBack = app.buttons["gativx-progress-back"]
         XCTAssertTrue(progressBack.waitForExistence(timeout: 5))
         progressBack.tap()
 
-        let discoverEntry = app.buttons["gativx-discover-entry"]
+        let discoverEntry = app.descendants(matching: .any)["gativx-discover-entry"]
         XCTAssertTrue(homeScroll.waitForExistence(timeout: 5))
         for _ in 0..<6 where !discoverEntry.isHittable {
             scrollTowardBottom(homeScroll)
@@ -787,6 +787,9 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["GATIVX DISCOVER"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["YOUTUBE CHANNEL DISCOVERY"].exists)
         XCTAssertTrue(app.staticTexts["MUSIC & AUDIO"].exists)
+        let discoverBack = app.buttons["gativx-discover-back"]
+        XCTAssertTrue(discoverBack.waitForExistence(timeout: 5))
+        discoverBack.tap()
     }
 
 }
