@@ -131,6 +131,15 @@ private fun GativxAndroidScreen() {
     val missionPreferences = remember { context.getSharedPreferences("gativx_member_missions", Context.MODE_PRIVATE) }
     val missionScope = session?.userId ?: "guest"
     var memberMission by remember(missionScope) { mutableStateOf(missionPreferences.getString("mission_$missionScope", "").orEmpty()) }
+    val guruPreferences = remember { context.getSharedPreferences("gativx_guru_plans", Context.MODE_PRIVATE) }
+    var guruWhy by remember(missionScope) { mutableStateOf(guruPreferences.getString("why_$missionScope", "").orEmpty()) }
+    var guruWhat by remember(missionScope) { mutableStateOf(guruPreferences.getString("what_$missionScope", "").orEmpty()) }
+    var guruWhen by remember(missionScope) { mutableStateOf(guruPreferences.getString("when_$missionScope", "").orEmpty()) }
+    var guruWhere by remember(missionScope) { mutableStateOf(guruPreferences.getString("where_$missionScope", "").orEmpty()) }
+    var guruHow by remember(missionScope) { mutableStateOf(guruPreferences.getString("how_$missionScope", "").orEmpty()) }
+    var guruNextAction by remember(missionScope) { mutableStateOf(guruPreferences.getString("next_$missionScope", "").orEmpty()) }
+    var guruUrgent by remember(missionScope) { mutableStateOf(guruPreferences.getBoolean("urgent_$missionScope", true)) }
+    var guruImportant by remember(missionScope) { mutableStateOf(guruPreferences.getBoolean("important_$missionScope", true)) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Connect Health Connect to read today's measured activity.") }
     var profileName by remember { mutableStateOf("") }
@@ -668,7 +677,7 @@ private fun GativxAndroidScreen() {
                 }
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Home", "Activity", "Mission", "Profile").forEach { feature ->
+                    listOf("Home", "Activity", "Mission", "Guru", "Profile").forEach { feature ->
                         Button(
                             onClick = { selectedFeature = feature },
                             modifier = Modifier.weight(1f),
@@ -681,6 +690,32 @@ private fun GativxAndroidScreen() {
                     }
                 }
                 when (selectedFeature) {
+                    "Guru" -> Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("GATI GURU", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Black, fontSize = 19.sp)
+                            Text("Connect your goal to its purpose, then turn it into one practical next action.", color = Color.White, fontSize = 12.sp)
+                            OutlinedTextField(value = guruWhy, onValueChange = { guruWhy = it; guruPreferences.edit().putString("why_$missionScope", it).apply() }, label = { Text("WHY does this matter to you?") }, minLines = 2, modifier = Modifier.fillMaxWidth(), colors = gativxOutlinedTextFieldColors())
+                            OutlinedTextField(value = guruWhat, onValueChange = { guruWhat = it; guruPreferences.edit().putString("what_$missionScope", it).apply() }, label = { Text("WHAT outcome do you want?") }, minLines = 2, modifier = Modifier.fillMaxWidth(), colors = gativxOutlinedTextFieldColors())
+                            OutlinedTextField(value = guruWhen, onValueChange = { guruWhen = it; guruPreferences.edit().putString("when_$missionScope", it).apply() }, label = { Text("WHEN will you take action?") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = gativxOutlinedTextFieldColors())
+                            OutlinedTextField(value = guruWhere, onValueChange = { guruWhere = it; guruPreferences.edit().putString("where_$missionScope", it).apply() }, label = { Text("WHERE will it happen?") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = gativxOutlinedTextFieldColors())
+                            OutlinedTextField(value = guruHow, onValueChange = { guruHow = it; guruPreferences.edit().putString("how_$missionScope", it).apply() }, label = { Text("HOW will you begin?") }, minLines = 2, modifier = Modifier.fillMaxWidth(), colors = gativxOutlinedTextFieldColors())
+                            Divider(color = Color(0xFF34434B))
+                            Text("PRIORITISE YOUR ACTION", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { guruUrgent = !guruUrgent; guruPreferences.edit().putBoolean("urgent_$missionScope", guruUrgent).apply() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (guruUrgent) Color(GativxAndroidPalette.BRAND_ORANGE_ARGB) else Color(0xFF34434B))) { Text(if (guruUrgent) "URGENT" else "NOT URGENT", fontSize = 10.sp) }
+                                Button(onClick = { guruImportant = !guruImportant; guruPreferences.edit().putBoolean("important_$missionScope", guruImportant).apply() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (guruImportant) Color(GativxAndroidPalette.BRAND_LIME_ARGB) else Color(0xFF34434B), contentColor = if (guruImportant) Color(0xFF101820) else Color.White)) { Text(if (guruImportant) "IMPORTANT" else "NOT IMPORTANT", fontSize = 10.sp) }
+                            }
+                            val priorityAdvice = when {
+                                guruUrgent && guruImportant -> "DO FIRST · Give this your next focused block."
+                                guruImportant && !guruUrgent -> "SCHEDULE · Protect time for this before it becomes urgent."
+                                guruUrgent && !guruImportant -> "SIMPLIFY · Handle briefly or seek help; protect your priorities."
+                                else -> "LATER · Defer or remove if it does not support your purpose."
+                            }
+                            Text(priorityAdvice, color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            OutlinedTextField(value = guruNextAction, onValueChange = { guruNextAction = it; guruPreferences.edit().putString("next_$missionScope", it).apply() }, label = { Text("ONE SMALL NEXT ACTION") }, minLines = 2, modifier = Modifier.fillMaxWidth(), colors = gativxOutlinedTextFieldColors())
+                            Text("Your Guru planning notes are saved on this device for this signed-in profile. This is a guided planner, not an AI conversation yet.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
+                        }
+                    }
                     "Mission" -> Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("MY MISSION", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
