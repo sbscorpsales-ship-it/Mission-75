@@ -65,7 +65,7 @@ assert(await page.locator("#home .guruCard").count()===1,"GURU mode home card mi
 assert(await page.locator("#vActiveEnergy").textContent().then(x=>x.trim())==="—","Active calories must not be fabricated before HealthKit data");
 assert((await page.locator('[data-panel="coach"]').textContent()).includes("GURU"),"GURU navigation label missing");
 assert(await page.locator(".bottom button").count()===6,"Expected six primary navigation destinations");
-assert(["Home","Activity","Community","Guru","Mission","Profile"].every(label=>page.locator(".bottom button").filter({hasText:label}).count()===1),"The six primary destinations must each be individually visible");
+assert((await Promise.all(["Home","Activity","Community","Guru","Mission","Profile"].map(async label=>await page.locator(".bottom button").filter({hasText:label}).count()===1))).every(Boolean),"The six primary destinations must each be individually visible");
 await page.locator('[data-panel="community"]').click();
 assert(await page.locator("#community").evaluate(el=>el.classList.contains("active")),"Community tab did not open its own page");
 assert(await page.locator("#communityInvite").isVisible(),"Community invite/share action missing");
