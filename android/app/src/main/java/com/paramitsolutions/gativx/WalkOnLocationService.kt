@@ -32,7 +32,7 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         const val ACTION_UPDATED = "com.paramitsolutions.gativx.walkon.UPDATED"
         private const val CHANNEL_ID = "gativx_walkon_location"
         private const val NOTIFICATION_ID = 7401
-        private const val MAX_ACCURACY_METERS = 50f
+        private const val MAX_ACCURACY_METERS = 35f
         private const val MAX_GAP_SECONDS = 30.0
         private const val MAX_JUMP_METERS = 150f
         private const val MAX_SPEED_METERS_PER_SECOND = 8.0
@@ -50,6 +50,7 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
     private var recording = false
     private var lastPersistedPointCount = 0
     private var lastUiUpdateMillis = 0L
+    private var lastWeakFixStatusMillis = 0L
     private lateinit var sensorManager: SensorManager
     private var stepCounter: Sensor? = null
     private var sessionSteps = 0L
@@ -160,7 +161,9 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
             return
         }
 
-        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        // Use satellite GPS for route geometry. Mixing network-provider fixes with GPS
+        // fixes can create zig-zags and false coordinate jumps on the route map.
+        val providers = listOf(LocationManager.GPS_PROVIDER)
             .filter { provider -> runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false) }
         if (providers.isEmpty()) {
             if (isNewSession) WalkOnStore.clearActive(this)
@@ -177,10 +180,10 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
 
         try {
             providers.forEach { provider ->
-                locationManager.requestLocationUpdates(provider, 1_000L, 3f, this, Looper.getMainLooper())
+                locationManager.requestLocationUpdates(provider, 1_000L, 2f, this, Looper.getMainLooper())
             }
             recording = true
-            WalkOnStore.setStatus(this, if (stepCounter != null && Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) "WalkOn is recording GPS and measured session steps. You can lock your screen." else "WalkOn GPS is recording. Measured session steps are unavailable: this device needs a step counter and Activity Recognition permission.")
+            WalkOnStore.setStatus(this, if (stepCounter != null && Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) "GPS tracking started · waiting for a reliable satellite fix. Measured steps are active." else "GPS tracking started · waiting for a reliable satellite fix. Measured steps need a hardware step counter and Activity Recognition permission.")
             updateNotification("GPS route recording · screen may be locked")
             broadcastUpdate()
         } catch (error: SecurityException) {
@@ -200,7 +203,16 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
 
     override fun onLocationChanged(location: Location) {
         if (!recording) return
-        if (!location.hasAccuracy() || !location.accuracy.isFinite() || location.accuracy > MAX_ACCURACY_METERS) return
+        if (!location.hasAccuracy() || !location.accuracy.isFinite() || location.accuracy > MAX_ACCURACY_METERS) {
+            val now = System.currentTimeMillis()
+            if (now - lastWeakFixStatusMillis >= 10_000L) {
+                val accuracy = if (location.hasAccuracy() && location.accuracy.isFinite()) "%.0f".format(location.accuracy) + " m" else "unknown"
+                WalkOnStore.setStatus(this, "Waiting for a reliable satellite GPS fix · current accuracy $accuracy. Move outdoors with a clear view of the sky.")
+                lastWeakFixStatusMillis = now
+                broadcastUpdate()
+            }
+            return
+        }
         if (!location.latitude.isFinite() || !location.longitude.isFinite()) return
         if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return
         if (points.size >= MAX_LOCAL_POINTS) {
@@ -240,6 +252,10 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
 
         if (points.size - lastPersistedPointCount >= 5) persistDraft()
         val now = System.currentTimeMillis()
+        if (points.size == 1) {
+            WalkOnStore.setStatus(this, "GPS fix acquired · recording precise route coordinates. Accuracy %.0f m.".format(location.accuracy))
+            broadcastUpdate()
+        }
         if (now - lastUiUpdateMillis >= 10_000L) {
             WalkOnStore.setStatus(this, "WalkOn recording · %.2f km · %d GPS points".format(distanceMeters / 1000.0, points.size))
             updateNotification("Recording · %.2f km".format(distanceMeters / 1000.0))
@@ -347,7 +363,7 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
     }
 
     override fun onProviderDisabled(provider: String) {
-        WalkOnStore.setStatus(this, "GPS provider disabled. Enable Location Services to continue route recording.")
+        WalkOnStore.setStatus(this, "Satellite GPS is disabled. Enable precise Location Services and GPS to record a real route map.")
         broadcastUpdate()
     }
 
