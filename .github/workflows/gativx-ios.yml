@@ -127,7 +127,7 @@ jobs:
               filename = image.get("filename")
               if filename:
                   assert (logo_asset.parent / filename).is_file(), f"GATIVX logo asset manifest references missing file: {filename}"
-          assert 'Text("A PARAM IT SOLUTIONS PRODUCT · BELGAUM")' in view and 'app.staticTexts["A PARAM IT SOLUTIONS PRODUCT · BELGAUM"]' in ui_tests, "First launch must show and test the exact Param IT Solutions product lockup"
+          assert 'accessibilityIdentifier("gativx-welcome-acronym")' in view and 'accessibilityIdentifier("gativx-welcome-brand")' in view and 'gativx-welcome-acronym' in ui_tests and 'gativx-welcome-brand' in ui_tests, "Welcome must show and test the single-line GATIVX acronym with Param IT Solutions, Belgaum directly beneath it"
           assert "GATIVX_UI_TEST_INVALID_CREDENTIALS" in view and "simulateInvalidCredentialsForUITest" in cloud, "Failed sign-in UI test must use a deterministic local auth response"
           assert "authenticatedUserEmail" in cloud and "gativx-dashboard-member-identity" in view and "gativx-member-login-id" in view, "Authenticated login ID must be visible in the dashboard and Profile"
           assert 'accessibilityIdentifier("gativx-home-dashboard")' in view, "Dashboard needs a stable test identifier"
@@ -198,7 +198,7 @@ jobs:
           assert "youtube.com/results?search_query=" not in view and "open.spotify.com/search/workout" not in view and "youtube.com/results?search_query=" not in guru_model, "Guru must not send members to generic search pages instead of curated resources"
           assert "gativx-guru-entry" in view and "YOUR GOAL JOURNEY" in view and "ONE PRACTICAL NEXT ACTION" in view, "Dashboard must expose the implemented Guru journey"
           assert all(token in view for token in ("private func pauseActivitySession()", "private func resumeActivitySession()", "gativx-session-pause", "gativx-session-resume", "gativx-session-finish", "gativx-session-timer")), "Activity must provide Pause, Resume, Finish and a live timer"
-          assert all(token in view for token in ("gativx-profile-name", "gativx-profile-age", "gativx-profile-height", "gativx-profile-weight", "gativx-profile-target-weight", "A Param IT Solutions™ Belgaum Product — Smart IT Solutions")), "Profile fields and Param IT Solutions footer are incomplete"
+          assert all(token in view for token in ("gativx-profile-name", "gativx-profile-age", "gativx-profile-height", "gativx-profile-weight", "gativx-profile-target-weight", "gativx-brand-signature", "GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL", "Param IT Solutions™, Belgaum")), "Profile fields and compact Param IT Solutions brand signature are incomplete"
           assert "Community feed is not active yet" not in view and "Notifications aren't active yet" not in view, "Visible placeholder screens must not ship"
           assert "gativx-journey-duration" in ui_tests and "gativx-guru-screen" in ui_tests and all(token in ui_tests for token in ("Beginner yoga", "Dr Paul Lam", "TODAY'S PERSONAL PLAN", "gativx-guru-diet-preference", "gativx-guru-fitness-level")), "UI tests must cover Guru's personalized plan and direct instructor links"
           assert "gativx-daily-summary" in view and "Today's movement summary" in view and "gativx-daily-summary" in ui_tests, "Dashboard summary control must show live movement metrics instead of a placeholder"
