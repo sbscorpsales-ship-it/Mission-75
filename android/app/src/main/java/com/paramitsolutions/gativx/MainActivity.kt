@@ -5,6 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
 import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -13,6 +15,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -43,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
@@ -61,6 +67,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -125,6 +133,32 @@ private fun GativxAndroidScreen() {
     val appearancePreferences = remember(context) { context.getSharedPreferences("gativx_appearance", Context.MODE_PRIVATE) }
     var isDayMode by remember { mutableStateOf(appearancePreferences.getBoolean("day_mode", false)) }
     var session by remember { mutableStateOf(SessionVault.load(context)) }
+    val profilePhotoPreferences = remember(context) { context.getSharedPreferences("gativx_member_photos", Context.MODE_PRIVATE) }
+    val profilePhotoScope = session?.userId ?: "guest"
+    var profilePhotoUri by remember(profilePhotoScope) {
+        mutableStateOf(profilePhotoPreferences.getString("photo_$profilePhotoScope", null))
+    }
+    val profilePhotoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            profilePhotoPreferences.edit().putString("photo_$profilePhotoScope", uri.toString()).apply()
+            profilePhotoUri = uri.toString()
+        }
+    }
+    val profilePhotoBitmap = remember(profilePhotoUri) {
+        profilePhotoUri?.let { raw ->
+            runCatching {
+                context.contentResolver.openInputStream(Uri.parse(raw))?.use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
+    }
     val missionPreferences = remember { context.getSharedPreferences("gativx_member_missions", Context.MODE_PRIVATE) }
     val missionScope = session?.userId ?: "guest"
     var memberMission by remember(missionScope) { mutableStateOf(missionPreferences.getString("mission_$missionScope", "").orEmpty()) }
@@ -609,24 +643,74 @@ private fun GativxAndroidScreen() {
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("GATIVX™", color = brandOrange, fontSize = 34.sp, fontWeight = FontWeight.Black)
-                Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL", color = secondaryText, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text("Param IT Solutions™, Belgaum", color = primaryText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("GATIVX™", color = brandOrange, fontSize = 29.sp, fontWeight = FontWeight.Black)
+                        Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL", color = secondaryText, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("Param IT Solutions™, Belgaum", color = primaryText, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text("🔔", modifier = Modifier.clickable { status = "Your GATIVX daily summary is shown below." }.padding(5.dp), fontSize = 21.sp)
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.size(44.dp).clip(CircleShape)
+                            .border(2.dp, brandOrange, CircleShape)
+                            .clickable { profilePhotoPicker.launch(arrayOf("image/*")) },
+                        contentAlignment = androidx.compose.ui.Alignment.Center
+                    ) {
+                        if (profilePhotoBitmap != null) {
+                            Image(
+                                bitmap = profilePhotoBitmap.asImageBitmap(),
+                                contentDescription = "Your profile photo. Tap to change.",
+                                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Text(
+                                profileName.trim().split(" ").filter { it.isNotBlank() }.take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifBlank { "＋" },
+                                color = primaryText,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
 
                 if (selectedFeature == "Home") {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = brandOrange),
-                        shape = RoundedCornerShape(22.dp)
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFF4B08)),
+                        shape = RoundedCornerShape(20.dp)
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("MOVE WITH PURPOSE", color = Color(0xFF24150B), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        Column(
+                            Modifier.fillMaxWidth().background(
+                                androidx.compose.ui.graphics.Brush.linearGradient(
+                                    listOf(Color(0xFFFF3D08), Color(0xFFFF7900), Color(0xFFFFB000))
+                                )
+                            ).padding(17.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text("◎", color = Color(0xFFFFFF00), fontSize = 28.sp, fontWeight = FontWeight.Black)
+                                Text("MY MISSION", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                                Spacer(Modifier.weight(1f))
+                                Text("🏃", fontSize = 38.sp)
+                            }
                             Text(
-                                if (profileName.isNotBlank()) "Welcome back, $profileName" else "Your next chapter starts here.",
-                                color = Color(0xFF24150B),
-                                fontSize = 22.sp,
+                                if (profileTargetWeightKg.isNotBlank()) "${profileTargetWeightKg} KG" else "MOVE WITH PURPOSE",
+                                color = Color(0xFF101820),
+                                fontSize = 34.sp,
                                 fontWeight = FontWeight.Black
                             )
-                            Text("One meaningful goal. One achievable action. One day at a time.", color = Color(0xFF3A2416), fontSize = 12.sp)
+                            Text(
+                                if (memberMission.isNotBlank()) memberMission else "My Journey to a Fitter, Stronger & Healthier Me",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text("BE ACTIVE  ·  STAY HEALTHY  ·  BUILD HABITS  ·  TRACK PROGRESS  ·  ACHIEVE YOUR GOAL",
+                                color = Color(0xFF20130A), fontSize = 8.sp, fontWeight = FontWeight.Black)
                         }
                     }
                 }
@@ -879,6 +963,25 @@ private fun GativxAndroidScreen() {
                     Card(colors = CardDefaults.cardColors(containerColor = cardBackground)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("SHARED MEMBER PROFILE", color = brandOrange, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                androidx.compose.foundation.layout.Box(
+                                    Modifier.size(68.dp).clip(CircleShape).border(2.dp, brandOrange, CircleShape)
+                                        .clickable { profilePhotoPicker.launch(arrayOf("image/*")) },
+                                    contentAlignment = androidx.compose.ui.Alignment.Center
+                                ) {
+                                    if (profilePhotoBitmap != null) {
+                                        Image(profilePhotoBitmap.asImageBitmap(), contentDescription = "Member profile photo",
+                                            modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                                    } else {
+                                        Text("＋", color = primaryText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(if (profilePhotoUri == null) "Add your profile photo" else "Profile photo selected", color = primaryText, fontWeight = FontWeight.SemiBold)
+                                    Text("Your photo is stored on this device for this member account.", color = secondaryText, fontSize = 10.sp)
+                                    TextButton(onClick = { profilePhotoPicker.launch(arrayOf("image/*")) }) { Text("Choose / change photo") }
+                                }
+                            }
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(isDayMode),
                                 value = profileName, onValueChange = { profileName = it }, label = { Text("Full name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
