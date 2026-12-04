@@ -247,3 +247,61 @@ internal fun GativxDiscoverScreen(onBack: () -> Unit) {
         )
     }
 }
+
+@Composable
+internal fun GativxProgressScreen(
+    measuredSteps: Long?,
+    activeEnergyKcal: Double?,
+    currentWeightKg: String,
+    targetWeightKg: String,
+    onOpenMission: () -> Unit,
+    onOpenActivity: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("PROGRESS & INSIGHTS", color = GativxOrange, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                Text("See what is changing.", color = MaterialTheme.colorScheme.onSurface, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("Only saved measurements are shown. Trends appear when enough dated records exist.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("TODAY'S MEASURED ACTIVITY", color = GativxOrange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Steps", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                        Text(measuredSteps?.toString() ?: "—", color = MaterialTheme.colorScheme.onSurface, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Active energy", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                        Text(activeEnergyKcal?.let { "${it.toInt()} kcal" } ?: "—", color = MaterialTheme.colorScheme.onSurface, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Text("Source: connected Health Connect readings. Missing values remain unavailable.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("WEIGHT GOAL", color = GativxOrange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("Current", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                        Text(currentWeightKg.takeIf { it.isNotBlank() }?.let { "$it kg" } ?: "Not set", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                    }
+                    Column {
+                        Text("Target", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                        Text(targetWeightKg.takeIf { it.isNotBlank() }?.let { "$it kg" } ?: "Not set", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Text("No percentage or trend is inferred from a single reading.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+            }
+        }
+        Button(onClick = onOpenMission, modifier = Modifier.fillMaxWidth()) { Text("Review my Mission") }
+        Button(
+            onClick = onOpenActivity,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface)
+        ) { Text("View Activity history") }
+    }
+}
