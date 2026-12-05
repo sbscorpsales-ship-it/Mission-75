@@ -283,6 +283,12 @@ struct ContentView: View {
         return activityHistory.filter { $0.ownerID == nil }
     }
 
+    /// The idle Activity screen shows the latest saved record instead of leaving
+    /// the previous session's live step count beside a misleading "Not started" state.
+    private var mostRecentSavedActivity: ActivitySessionRecord? {
+        visibleActivityHistory.max { $0.finishedAt < $1.finishedAt }
+    }
+
     private func loadActivityHistory() {
         do {
             activityHistory = try activityStore.load()
@@ -1761,43 +1767,52 @@ struct ContentView: View {
                         ) {
                             activityReportMetric(
                                 title: "Session steps",
-                                value: sessionSteps?.formatted() ?? (
-                                    sessionStarted == nil
-                                        ? (routeRecorder.recoveredStartedAt == nil ? "Not started" : "Resume to restore")
-                                        : "Waiting"
-                                ),
-                                detail: sessionStarted == nil
-                                    ? (routeRecorder.recoveredStartedAt == nil
-                                        ? "Start a walk to collect measured steps"
-                                        : "Resume the recovered session for live readings")
-                                    : "iPhone Core Motion · measured",
+                                value: sessionStarted != nil
+                                    ? (sessionSteps?.formatted() ?? "Waiting")
+                                    : (routeRecorder.recoveredStartedAt != nil
+                                        ? "Resume to restore"
+                                        : (mostRecentSavedActivity?.steps?.formatted() ?? "Not started")),
+                                detail: sessionStarted != nil
+                                    ? "iPhone Core Motion · measured"
+                                    : (routeRecorder.recoveredStartedAt != nil
+                                        ? "Resume the recovered session for live readings"
+                                        : (mostRecentSavedActivity == nil
+                                            ? "Start a walk to collect measured steps"
+                                            : "Last saved activity · measured steps")),
                                 identifier: "gativx-session-report-steps"
                             )
                             activityReportMetric(
                                 title: "iPhone distance",
-                                value: sessionMotionDistanceMeters.map { reportDistanceValue($0) } ?? (
-                                    sessionStarted == nil
-                                        ? (routeRecorder.recoveredStartedAt == nil ? "Not started" : "Not recorded")
-                                        : "Waiting"
-                                ),
-                                detail: "Core Motion pedometer distance · separate from GPS",
+                                value: sessionStarted != nil
+                                    ? (sessionMotionDistanceMeters.map { reportDistanceValue($0) } ?? "Waiting")
+                                    : (mostRecentSavedActivity?.motionDistanceMeters.map { reportDistanceValue($0) } ?? "Not started"),
+                                detail: sessionStarted != nil
+                                    ? "Core Motion pedometer distance · separate from GPS"
+                                    : (mostRecentSavedActivity == nil
+                                        ? "Core Motion pedometer distance · separate from GPS"
+                                        : "Last saved activity · Core Motion distance"),
                                 identifier: "gativx-session-report-motion-distance"
                             )
                             activityReportMetric(
                                 title: "GPS route distance",
-                                value: routeRecorder.points.isEmpty
-                                    ? (sessionStarted == nil && routeRecorder.recoveredStartedAt == nil ? "Not started" : "Waiting")
-                                    : reportDistanceValue(routeRecorder.routeDistanceMeters),
-                                detail: "\(routeRecorder.points.count) GPS fixes · route measurement only",
+                                value: sessionStarted != nil || routeRecorder.recoveredStartedAt != nil
+                                    ? (routeRecorder.points.isEmpty ? "Waiting" : reportDistanceValue(routeRecorder.routeDistanceMeters))
+                                    : (mostRecentSavedActivity.map { reportDistanceValue($0.gpsDistanceMeters) } ?? "Not started"),
+                                detail: sessionStarted != nil || routeRecorder.recoveredStartedAt != nil
+                                    ? "\(routeRecorder.points.count) GPS fixes · route measurement only"
+                                    : (mostRecentSavedActivity.map { "Last saved activity · \($0.routePoints?.count ?? 0) GPS fixes" } ?? "GPS route measurement only"),
                                 identifier: "gativx-session-report-gps-distance"
                             )
                             if sessionStarted == nil {
                                 activityReportMetric(
                                     title: "Moving time",
-                                    value: routeRecorder.recoveredStartedAt == nil ? "Not started" : "Unavailable",
-                                    detail: routeRecorder.recoveredStartedAt == nil
-                                        ? "Timer begins when you start a session"
-                                        : "Recovered session · earlier pause time is unknown",
+                                    value: routeRecorder.recoveredStartedAt != nil
+                                        ? "Unavailable"
+                                        : (mostRecentSavedActivity?.durationText ?? "Not started"),
+                                    detail: routeRecorder.recoveredStartedAt != nil
+                                        ? "Recovered session · earlier pause time is unknown"
+                                        : (mostRecentSavedActivity.map { "Last saved activity · \($0.durationReportLabel.lowercased())" }
+                                            ?? "Timer begins when you start a session"),
                                     identifier: "gativx-session-report-moving-time"
                                 )
                             } else {
@@ -1814,8 +1829,17 @@ struct ContentView: View {
                             }
                             activityReportMetric(
                                 title: "Estimated active calories",
-                                value: currentSessionCaloriesValue,
-                                detail: currentSessionCaloriesDetail,
+                                value: sessionStarted != nil
+                                    ? currentSessionCaloriesValue
+                                    : (routeRecorder.recoveredStartedAt != nil
+                                        ? "Unavailable"
+                                        : (mostRecentSavedActivity?.estimatedActiveCaloriesKcal.map { "\($0) kcal" } ?? "Not started")),
+                                detail: sessionStarted != nil
+                                    ? currentSessionCaloriesDetail
+                                    : (routeRecorder.recoveredStartedAt != nil
+                                        ? "Resume the recovered activity to restore live measurements"
+                                        : (mostRecentSavedActivity?.estimatedActiveCaloriesStatus
+                                            ?? "Start a walk; a valid saved body weight is required.")),
                                 identifier: "gativx-session-report-calories"
                             )
                         }
