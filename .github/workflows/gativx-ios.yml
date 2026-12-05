@@ -99,7 +99,7 @@ jobs:
           assert 'accessibilityIdentifier("gativx-mobile-field")' in view and '"data": ["mobile_number": mobileNumber]' in cloud, "Mobile number must be collected at signup and attached to the Auth account metadata"
           assert "await cloud.signIn(email: cleanEmail, password: password)" in view, "Optional account sign-in action is not connected"
           assert 'Section("Account")' in view and 'Button("Sign out", role: .destructive)' in view, "Account management must remain available in Profile"
-          assert "Your GATIVX account is required" in view and "An account is optional." not in view, "Production dashboard must require an account"
+          assert "Explore as Guest / Tester" in view and "without email, phone number or password" in view and "An account is optional." not in view, "Account sign-in must remain available while guest tester access is explicit and isolated"
           root_start = view.index("    private var canEnterDashboard: Bool {")
           root_end = view.index("    var body: some View {", root_start)
           auth_gate = view[root_start:root_end]

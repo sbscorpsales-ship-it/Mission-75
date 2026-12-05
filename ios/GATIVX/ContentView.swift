@@ -2722,6 +2722,7 @@ struct ContentView: View {
                 }
                 Text(profilePhotoStatus).font(.caption).foregroundStyle(.secondary)
             }
+            if !isGuestDemoMode {
             Section("Cloud profile sync") {
                 Text(cloud.profileSyncStatus)
                     .font(.caption)
@@ -2735,6 +2736,7 @@ struct ContentView: View {
                 Text("Date of birth, name, gender, height and weight goals sync to your shared GATIVX account. Age is calculated from date of birth. Member photo remains on this iPhone only.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+            }
             }
             Section("Appearance") {
                 Picker("Theme", selection: $appearanceMode) {
@@ -3050,7 +3052,7 @@ struct ContentView: View {
                     Text("Move with purpose. Build a stronger you.").font(.system(size: 32, weight: .bold, design: .rounded))
                     Text("Track movement, understand your progress and build healthier habits with a community that keeps you moving.")
                         .font(.subheadline).foregroundStyle(.secondary)
-                    Text("Your GATIVX account is required to access the member dashboard and sync your progress. Sign in with your existing account; you do not need to create a new one.")
+                    Text("Sign in or create an account to sync your progress, or explore as a guest tester without email, phone number or password. Guest information stays separate on this iPhone.")
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("gativx-account-required-note")
