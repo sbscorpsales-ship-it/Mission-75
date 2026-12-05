@@ -3514,6 +3514,7 @@ private struct GATIVXLaunchSplashView: View {
                         .tint(.white)
                         .scaleEffect(1.15)
                     Text("Loading GATIVX…")
+                        .accessibilityIdentifier("gativx-splash-loading-status")
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.94))
                 }
