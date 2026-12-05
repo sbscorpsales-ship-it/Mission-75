@@ -58,6 +58,14 @@ struct ContentView: View {
     @AppStorage("gativx.profile.targetWeightKilograms") private var profileTargetWeightKilograms = 0.0
     @AppStorage("gativx.profile.startingWeightKilograms") private var profileStartingWeightKilograms = 0.0
     @AppStorage("gativx.profile.storageScope") private var profileStorageScope = "legacy"
+    @AppStorage("gativx.profile.setupCompleted") private var profileSetupCompleted = false
+    @AppStorage("gativx.profile.foodPreference") private var profileFoodPreference = "Vegetarian"
+    @AppStorage("gativx.profile.fitnessGoal") private var profileFitnessGoal = "Improve overall fitness"
+    @State private var profileNameDraft = ""
+    @State private var profileDOB = Date()
+    @State private var profileHeightDraft = ""
+    @State private var profileWeightDraft = ""
+    @State private var profileTargetDraft = ""
     @State private var pedometer = CMPedometer()
     private var motionDataAccountScope: String {
         if let accountID = cloud.authenticatedUserID?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -3073,7 +3081,20 @@ struct ContentView: View {
                                 .accessibilityIdentifier("gativx-welcome-brand")
                         }
                     }.padding(.top, 42)
-                    Spacer(minLength: 20)
+                    HStack(spacing: 14) {
+                        Image(systemName: "figure.walk.motion")
+                            .font(.system(size: 54, weight: .bold))
+                            .foregroundStyle(Color(red: 1.0, green: 0.48, blue: 0.02))
+                            .frame(width: 86, height: 86)
+                            .background(Color(red: 0.04, green: 0.10, blue: 0.22), in: RoundedRectangle(cornerRadius: 22))
+                            .accessibilityLabel("GATIVX walking figure")
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("MOVE WITH PURPOSE").font(.caption.weight(.heavy)).tracking(1.1)
+                                .foregroundStyle(Color(red: 1.0, green: 0.48, blue: 0.02))
+                            Text("Your journey starts here").font(.headline.bold())
+                        }
+                    }
+                    Spacer(minLength: 12)
                     Text("Move with purpose. Build a stronger you.").font(.system(size: 32, weight: .bold, design: .rounded))
                     Text("Track movement, understand your progress and build healthier habits with a community that keeps you moving.")
                         .font(.subheadline).foregroundStyle(.secondary)
@@ -3228,6 +3249,92 @@ struct ContentView: View {
         return "+" + digits
     }
 
+    private var memberProfileSetupScreen: some View {
+        ZStack {
+            GATIVXMountainBackdrop(isNight: appearanceMode == "night").ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "figure.walk")
+                            .font(.system(size: 38, weight: .bold))
+                            .foregroundStyle(Color(red: 1.0, green: 0.48, blue: 0.02))
+                            .frame(width: 64, height: 64)
+                            .background(Color(red: 0.05, green: 0.12, blue: 0.25), in: RoundedRectangle(cornerRadius: 18))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("YOUR GATIVX PROFILE").font(.caption.weight(.heavy)).tracking(1.2)
+                                .foregroundStyle(Color(red: 1.0, green: 0.48, blue: 0.02))
+                            Text("Let’s personalise your journey").font(.title2.bold())
+                            Text("Your details stay with your member profile and can be updated later.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Group {
+                        profileSetupField("Full name", text: $profileNameDraft, hint: "Enter your name")
+                        DatePicker("Date of birth", selection: $profileDOB, in: ...Date(), displayedComponents: .date)
+                            .datePickerStyle(.compact).padding(13).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
+                        Picker("Gender", selection: $profileGender) {
+                            Text("Prefer not to say").tag("Prefer not to say")
+                            Text("Female").tag("Female")
+                            Text("Male").tag("Male")
+                            Text("Non-binary").tag("Non-binary")
+                        }.padding(10).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
+                        profileSetupField("Height (cm)", text: $profileHeightDraft, hint: "e.g. 176", numeric: true)
+                        profileSetupField("Current weight (kg)", text: $profileWeightDraft, hint: "e.g. 84", numeric: true)
+                        profileSetupField("Target weight (kg) — optional", text: $profileTargetDraft, hint: "e.g. 75", numeric: true)
+                        Picker("Fitness goal", selection: $profileFitnessGoal) {
+                            ForEach(["Improve overall fitness", "Weight management", "Build strength", "Improve endurance", "Stay active and healthy"], id: \.self) { Text($0).tag($0) }
+                        }.padding(10).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
+                        Picker("Food preference", selection: $profileFoodPreference) {
+                            ForEach(["Vegetarian", "Vegan", "Eggetarian", "Non-vegetarian", "Other"], id: \.self) { Text($0).tag($0) }
+                        }.padding(10).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
+                    }
+                    Button {
+                        let cleanName = profileNameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !cleanName.isEmpty,
+                              let height = Double(profileHeightDraft), (80...250).contains(height),
+                              let weight = Double(profileWeightDraft), (25...350).contains(weight) else { return }
+                        profileName = cleanName
+                        profileDateOfBirth = ISO8601DateFormatter().string(from: profileDOB)
+                        profileAge = Calendar.current.dateComponents([.year], from: profileDOB, to: Date()).year ?? 0
+                        profileHeightCentimetres = height
+                        profileWeightKilograms = weight
+                        profileStartingWeightKilograms = weight
+                        if let target = Double(profileTargetDraft), (25...350).contains(target) {
+                            profileTargetWeightKilograms = target
+                        }
+                        profileSetupCompleted = true
+                    } label: {
+                        HStack { Spacer(); Text("Save profile & continue").fontWeight(.bold); Spacer() }
+                            .padding(16).foregroundStyle(.white)
+                            .background(Color(red: 1.0, green: 0.38, blue: 0.02), in: Capsule())
+                    }
+                    .disabled(profileNameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                              (Double(profileHeightDraft).map { !(80...250).contains($0) } ?? true) ||
+                              (Double(profileWeightDraft).map { !(25...350).contains($0) } ?? true))
+                    .accessibilityIdentifier("gativx-profile-setup-save")
+                    Text("You can edit these details any time in Profile. Your target is a personal goal, not a medical recommendation.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }.padding(22)
+            }.scrollDismissesKeyboard(.interactively)
+        }.preferredColorScheme(dashboardColorScheme)
+            .onAppear {
+                if profileNameDraft.isEmpty { profileNameDraft = profileName }
+                if profileHeightDraft.isEmpty && profileHeightCentimetres > 0 { profileHeightDraft = String(format: "%.0f", profileHeightCentimetres) }
+                if profileWeightDraft.isEmpty && profileWeightKilograms > 0 { profileWeightDraft = String(format: "%.1f", profileWeightKilograms) }
+                if profileTargetDraft.isEmpty && profileTargetWeightKilograms > 0 { profileTargetDraft = String(format: "%.1f", profileTargetWeightKilograms) }
+            }
+    }
+
+    private func profileSetupField(_ title: String, text: Binding<String>, hint: String, numeric: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            TextField(hint, text: text)
+                .keyboardType(numeric ? .decimalPad : .default)
+                .textInputAutocapitalization(numeric ? .never : .words)
+                .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
+        }
+    }
+
     private var canEnterDashboard: Bool {
         #if DEBUG
         return cloud.isSignedIn || isGuestDemoMode || localModeEntered
@@ -3241,7 +3348,9 @@ struct ContentView: View {
         // Registration/sign-in is the first-run entry point.
         ZStack {
         Group {
-        if canEnterDashboard {
+        if canEnterDashboard && !profileSetupCompleted {
+            memberProfileSetupScreen
+        } else if canEnterDashboard {
         TabView(selection: $selectedTab) {
             NavigationStack { homeDashboard.navigationTitle("").toolbar(.hidden, for: .navigationBar) }
                 .tabItem { Label("Home", systemImage: "house.fill").accessibilityLabel("Home").accessibilityIdentifier("gativx-tab-home") }.tag(0)
