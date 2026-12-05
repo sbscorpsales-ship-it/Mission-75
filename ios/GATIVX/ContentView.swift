@@ -26,7 +26,8 @@ struct ContentView: View {
         "gativx.profile.name", "gativx.profile.age", "gativx.profile.dateOfBirth",
         "gativx.profile.gender", "gativx.profile.heightCentimetres",
         "gativx.profile.weightKilograms", "gativx.profile.targetWeightKilograms",
-        "gativx.profile.startingWeightKilograms"
+        "gativx.profile.startingWeightKilograms", "gativx.profile.setupCompleted",
+        "gativx.profile.foodPreference", "gativx.profile.fitnessGoal"
     ]
     @State private var launchSplashVisible = !ProcessInfo.processInfo.arguments.contains("-ui-testing") || ProcessInfo.processInfo.environment["GATIVX_UI_TEST_SHOW_SPLASH"] == "1"
     @AppStorage("gativx.onboarding.completed") private var hasCompletedOnboarding = false
@@ -335,6 +336,14 @@ struct ContentView: View {
         demoSessionID = UUID().uuidString
         isGuestDemoMode = true
         localModeEntered = false
+        profileSetupCompleted = false
+        profileFoodPreference = "Vegetarian"
+        profileFitnessGoal = "Improve overall fitness"
+        profileNameDraft = ""
+        profileHeightDraft = ""
+        profileWeightDraft = ""
+        profileTargetDraft = ""
+        profileDOB = Date()
         profileHeightInput = ""
         profileWeightInput = ""
         profileTargetWeightInput = ""
