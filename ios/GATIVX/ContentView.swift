@@ -3344,6 +3344,13 @@ struct ContentView: View {
         }
     }
 
+    private var needsMemberProfileSetup: Bool {
+        guard !profileSetupCompleted else { return false }
+        let hasName = !profileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let hasMeasurements = profileHeightCentimetres > 0 && profileWeightKilograms > 0
+        return !hasName || !hasMeasurements
+    }
+
     private var canEnterDashboard: Bool {
         #if DEBUG
         return cloud.isSignedIn || isGuestDemoMode || localModeEntered
@@ -3357,7 +3364,7 @@ struct ContentView: View {
         // Registration/sign-in is the first-run entry point.
         ZStack {
         Group {
-        if canEnterDashboard && !profileSetupCompleted && !localModeEntered {
+        if canEnterDashboard && needsMemberProfileSetup && !localModeEntered {
             memberProfileSetupScreen
         } else if canEnterDashboard {
         TabView(selection: $selectedTab) {
