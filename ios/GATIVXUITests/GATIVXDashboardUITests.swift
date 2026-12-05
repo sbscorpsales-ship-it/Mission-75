@@ -67,8 +67,22 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "A guest tester entry must be available without creating another account.")
         guestEntry.tap()
 
+        let profileHeading = app.staticTexts["YOUR GATIVX PROFILE"]
+        XCTAssertTrue(profileHeading.waitForExistence(timeout: 10),
+                      "A new guest must complete the same starting profile as a new member.")
+        let name = app.textFields["gativx-profile-setup-name"]
+        let height = app.textFields["gativx-profile-setup-height"]
+        let weight = app.textFields["gativx-profile-setup-weight"]
+        XCTAssertTrue(name.exists)
+        name.tap()
+        name.typeText("GATIVX Test Member")
+        height.tap()
+        height.typeText("170")
+        weight.tap()
+        weight.typeText("70")
+        app.buttons["gativx-profile-setup-save"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["gativx-home-dashboard"].waitForExistence(timeout: 10),
-                      "Guest tester must enter the actual dashboard.")
+                      "Guest tester must reach the dashboard only after saving the starting profile.")
         app.tabBars.buttons["gativx-tab-profile"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["gativx-guest-tester-active"].waitForExistence(timeout: 5),
                       "Profile must clearly identify the isolated guest tester session.")
