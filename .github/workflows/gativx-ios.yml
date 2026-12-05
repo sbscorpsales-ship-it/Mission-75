@@ -116,7 +116,7 @@ jobs:
           assert guest_guard_start >= welcome_start and guest_guard_end > guest_entry, "Debug-only legacy test route must remain available for deterministic UI tests"
           assert 'accessibilityIdentifier("gativx-guest-tester-entry")' in view and "beginGuestDemo()" in view and "testGuestTesterCanEnterWithoutEmailOrPhoneAndSeesFreshProfileFields" in ui_tests, "Release guest tester entry must work without email or mobile and expose fresh profile fields"
           assert "demoProfileBackupKey" in view and "restoreProfileAfterInterruptedDemoIfNeeded" in view and "GATIVX-Demo-" in view, "Guest tester must preserve the member profile and isolate demo activity data"
-          assert 'isGuestDemoMode ? "demo-' in view and "guard !isGuestDemoMode, cloud.isSignedIn" in view, "Guest tester data must use isolated scopes and must never sync as an authenticated member"
+          assert 'if isGuestDemoMode { return "demo-' in view and "guard !isGuestDemoMode, cloud.isSignedIn" in view, "Guest tester data must use isolated scopes and must never sync as an authenticated member"
           assert "gativx-auth-submit" in view and "gativx-auth-mode-toggle" in view, "Registration and sign-in controls must remain available"
           assert 'accessibilityIdentifier("gativx-welcome-heading")' in view and 'proxy.scrollTo("gativx-welcome-top", anchor: .top)' in view and "testFailedSignInReturnsWelcomeScreenToTop" in ui_tests, "Failed sign-in must restore a visible welcome heading and have UI coverage"
           assert 'Image("GATIVXLogo")' in view and 'accessibilityIdentifier("gativx-welcome-logo")' in view, "First launch must display the original GATIVX logo"
