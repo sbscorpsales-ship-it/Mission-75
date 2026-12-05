@@ -845,10 +845,12 @@ private fun GativxAndroidScreen() {
                                 onClick = {
                                     val userId = session?.userId
                                     if (userId != null) {
-                                        WalkOnStore.assignUnowned(context, userId)
-                                        WalkOnStore.setStatus(context, "Device-only routes assigned to this account by your request.")
-                                        walkStatus = WalkOnStore.status(context)
-                                        syncWalkOnRoutes()
+                                        if (WalkOnStore.assignUnowned(context, userId)) {
+                                            walkStatus = WalkOnStore.status(context)
+                                            syncWalkOnRoutes()
+                                        } else {
+                                            walkStatus = WalkOnStore.status(context)
+                                        }
                                     }
                                 },
                                 enabled = !busy && !walkSyncBusy && activeWalk == null && !foreignActiveWalk,
