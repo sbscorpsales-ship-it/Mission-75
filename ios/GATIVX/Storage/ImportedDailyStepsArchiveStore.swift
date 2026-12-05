@@ -1,8 +1,8 @@
 import Foundation
 
-/// A separate, local-only archive for daily totals imported from RunJeet.
+/// A separate, local-only archive for daily totals imported from legacy backup.
 /// These historical totals are never added to Apple Health's all-source total.
-struct RunJeetDailyStepsArchiveStore {
+struct ImportedDailyStepsArchiveStore {
     struct MergeResult: Equatable {
         let addedDays: Int
         let preservedExistingDays: Int
@@ -16,7 +16,8 @@ struct RunJeetDailyStepsArchiveStore {
 
     private let fileManager: FileManager
     private let directoryOverride: URL?
-    private let fileName = "runjeet-daily-steps-archive.json"
+    private let fileName = "imported-daily-steps-archive.json"
+    private let previousArchiveFileName = "runjeet-daily-steps-archive.json"
 
     init(fileManager: FileManager = .default, directoryOverride: URL? = nil) {
         self.fileManager = fileManager
@@ -25,27 +26,49 @@ struct RunJeetDailyStepsArchiveStore {
 
     func load() throws -> [String: Int] {
         let url = try fileURL()
-        guard fileManager.fileExists(atPath: url.path) else { return [:] }
+        if fileManager.fileExists(atPath: url.path) {
+            return try loadPayload(at: url).stepsByDay
+        }
+
+        // One-time, verified migration of the previous archive filename. The
+        // original file is removed only after the new file has been read back.
+        let previousURL = try previousArchiveFileURL()
+        guard fileManager.fileExists(atPath: previousURL.path) else { return [:] }
+        let previousPayload = try loadPayload(at: previousURL)
+        try write(previousPayload.stepsByDay, to: url)
+        let verified = try loadPayload(at: url)
+        guard verified == previousPayload else {
+            throw NSError(
+                domain: "GATIVXImportedDailyStepsArchive",
+                code: 6,
+                userInfo: [NSLocalizedDescriptionKey: "The previous archive could not be verified after migration. The original file was preserved."]
+            )
+        }
+        try fileManager.removeItem(at: previousURL)
+        return verified.stepsByDay
+    }
+
+    private func loadPayload(at url: URL) throws -> Payload {
         let data = try Data(contentsOf: url)
         let payload = try JSONDecoder().decode(Payload.self, from: data)
         guard payload.schemaVersion == 1,
               payload.stepsByDay.allSatisfy({ Self.isValidDay($0.key) && (0...1_000_000).contains($0.value) }) else {
             throw NSError(
-                domain: "GATIVXRunJeetArchive",
+                domain: "GATIVXImportedDailyStepsArchive",
                 code: 1,
                 userInfo: [NSLocalizedDescriptionKey: "The imported daily-step archive is invalid. The original file was preserved."]
             )
         }
-        return payload.stepsByDay
+        return payload
     }
 
     /// Existing dates win on conflict. Re-importing the same backup is idempotent.
     func merge(_ incoming: [String: Int]) throws -> MergeResult {
         guard incoming.allSatisfy({ Self.isValidDay($0.key) && (0...1_000_000).contains($0.value) }) else {
             throw NSError(
-                domain: "GATIVXRunJeetArchive",
+                domain: "GATIVXImportedDailyStepsArchive",
                 code: 2,
-                userInfo: [NSLocalizedDescriptionKey: "The RunJeet daily-step archive contains invalid values."]
+                userInfo: [NSLocalizedDescriptionKey: "The legacy backup daily-step archive contains invalid values."]
             )
         }
 
@@ -59,7 +82,7 @@ struct RunJeetDailyStepsArchiveStore {
         let verified = try load()
         guard verified == merged else {
             throw NSError(
-                domain: "GATIVXRunJeetArchive",
+                domain: "GATIVXImportedDailyStepsArchive",
                 code: 3,
                 userInfo: [NSLocalizedDescriptionKey: "The imported daily-step archive did not pass read-back verification."]
             )
@@ -74,22 +97,30 @@ struct RunJeetDailyStepsArchiveStore {
     }
 
     private func fileURL() throws -> URL {
+        try archiveURL(named: fileName)
+    }
+
+    private func previousArchiveFileURL() throws -> URL {
+        try archiveURL(named: previousArchiveFileName)
+    }
+
+    private func archiveURL(named name: String) throws -> URL {
         if let directoryOverride {
-            return directoryOverride.appendingPathComponent(fileName, isDirectory: false)
+            return directoryOverride.appendingPathComponent(name, isDirectory: false)
         }
         guard let supportDirectory = fileManager.urls(
             for: .applicationSupportDirectory,
             in: .userDomainMask
         ).first else {
             throw NSError(
-                domain: "GATIVXRunJeetArchive",
+                domain: "GATIVXImportedDailyStepsArchive",
                 code: 4,
                 userInfo: [NSLocalizedDescriptionKey: "The iPhone Application Support directory is unavailable."]
             )
         }
         return supportDirectory
             .appendingPathComponent("GATIVX", isDirectory: true)
-            .appendingPathComponent(fileName, isDirectory: false)
+            .appendingPathComponent(name, isDirectory: false)
     }
 
     private func write(_ stepsByDay: [String: Int], to url: URL) throws {
@@ -104,7 +135,7 @@ struct RunJeetDailyStepsArchiveStore {
         let decoded = try JSONDecoder().decode(Payload.self, from: saved)
         guard saved == data, decoded == payload else {
             throw NSError(
-                domain: "GATIVXRunJeetArchive",
+                domain: "GATIVXImportedDailyStepsArchive",
                 code: 5,
                 userInfo: [NSLocalizedDescriptionKey: "The imported daily-step archive could not be verified after saving."]
             )

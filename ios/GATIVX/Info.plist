@@ -3,11 +3,10 @@
 <plist version="1.0">
 <dict>
     <key>UILaunchScreen</key>
-    <dict/>
-    <key>NSHealthUpdateUsageDescription</key>
-    <string>GATIVX saves a walking, running or hiking workout to Apple Health when you choose to finish an activity.</string>
-    <key>NSHealthShareUsageDescription</key>
-    <string>GATIVX reads your daily steps, active energy, walking and running distance, exercise minutes, heart rate and workouts from Apple Health to show your fitness progress.</string>
+    <dict>
+        <key>UIImageName</key>
+        <string>GATIVXLogo</string>
+    </dict>
     <key>NSMotionUsageDescription</key>
     <string>GATIVX uses motion activity to display live step and walking-distance estimates while you use the app.</string>
     <key>NSLocationWhenInUseUsageDescription</key>

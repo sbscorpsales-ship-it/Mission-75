@@ -5,6 +5,12 @@ import UniformTypeIdentifiers
 import PhotosUI
 import UIKit
 
+private enum GATIVXProfileMeasurementField: Hashable {
+    case height
+    case weight
+    case targetWeight
+}
+
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
@@ -13,43 +19,129 @@ struct ContentView: View {
     @StateObject private var routeRecorder = GPSRouteRecorder()
     @State private var routeMapCameraPosition: MapCameraPosition = .automatic
     @State private var showLiveRouteMap = false
-    private let activityStore = ActivitySessionStore()
-    private let runJeetDailyStepsArchiveStore = RunJeetDailyStepsArchiveStore()
-    private let memberProfilePhotoStore = MemberProfilePhotoStore()
+    @State private var isGuestDemoMode = false
+    @State private var demoSessionID = UUID().uuidString
+    private let demoProfileBackupKey = "gativx.demo.profile-backup.v1"
+    private let demoProfileKeys = [
+        "gativx.profile.name", "gativx.profile.age", "gativx.profile.dateOfBirth",
+        "gativx.profile.gender", "gativx.profile.heightCentimetres",
+        "gativx.profile.weightKilograms", "gativx.profile.targetWeightKilograms",
+        "gativx.profile.startingWeightKilograms"
+    ]
+    @State private var launchSplashVisible = !ProcessInfo.processInfo.arguments.contains("-ui-testing") || ProcessInfo.processInfo.environment["GATIVX_UI_TEST_SHOW_SPLASH"] == "1"
+    @AppStorage("gativx.onboarding.completed") private var hasCompletedOnboarding = false
+    private var activityStore: ActivitySessionStore {
+        guard isGuestDemoMode else { return ActivitySessionStore() }
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GATIVX-Demo-\(demoSessionID)", isDirectory: true)
+        return ActivitySessionStore(directoryOverride: directory)
+    }
+    private let importedDailyStepsArchiveStore = ImportedDailyStepsArchiveStore()
+    private var memberProfilePhotoStore: MemberProfilePhotoStore {
+        MemberProfilePhotoStore(scope: isGuestDemoMode ? "demo-\(demoSessionID)" : (cloud.authenticatedUserID ?? "guest"))
+    }
+    private let memberProfileLocalStore = GATIVXMemberProfileLocalStore()
+    private let guruProfileStore = GATIVXGuruProfileStore()
     @State private var email = ""
+    @State private var mobileNumber = ""
     @State private var password = ""
-    @State private var isCreatingAccount = true
+    @FocusState private var authFieldFocused: Bool
+    @State private var isCreatingAccount = false
     @AppStorage("gativx.motion.dailyTrackingEnabled") private var motionMonitoringEnabled = false
+    @AppStorage("gativx.motion.dailyTrackingAccountID") private var motionTrackingAccountID = ""
+    @AppStorage("gativx.profile.name") private var profileName = ""
+    @AppStorage("gativx.profile.age") private var profileAge = 0
+    @AppStorage("gativx.profile.dateOfBirth") private var profileDateOfBirth = ""
+    @AppStorage("gativx.profile.gender") private var profileGender = "Prefer not to say"
+    @AppStorage("gativx.profile.heightCentimetres") private var profileHeightCentimetres = 0.0
+    @AppStorage("gativx.profile.weightKilograms") private var profileWeightKilograms = 0.0
+    @AppStorage("gativx.profile.targetWeightKilograms") private var profileTargetWeightKilograms = 0.0
+    @AppStorage("gativx.profile.startingWeightKilograms") private var profileStartingWeightKilograms = 0.0
+    @AppStorage("gativx.profile.storageScope") private var profileStorageScope = "legacy"
     @State private var pedometer = CMPedometer()
+    private var motionDataAccountScope: String {
+        if let accountID = cloud.authenticatedUserID?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !accountID.isEmpty {
+            return accountID
+        }
+        if isGuestDemoMode { return "demo-\(demoSessionID)" }
+        return cloud.isSignedIn ? "unverified-account" : "guest"
+    }
+    private var motionActiveMinuteStore: MotionActiveMinuteStore {
+        MotionActiveMinuteStore(accountScope: motionDataAccountScope)
+    }
     @State private var livePedometer = CMPedometer()
     @State private var selectedActivity = "Walking"
     @State private var sessionSteps: Int?
     @State private var sessionMotionDistanceMeters: Double?
     @State private var activityHistory: [ActivitySessionRecord] = []
     @State private var historyStatus = ""
-    @State private var isImportingRunJeetBackup = false
-    @State private var pendingRunJeetImport: RunJeetBackupImport?
-    @State private var pendingRunJeetImportName = ""
-    @State private var showingRunJeetImportPreview = false
-    @State private var runJeetImportAlert: String?
-    @State private var runJeetDailyStepsArchive: [String: Int] = [:]
-    @State private var runJeetArchiveStatus = "No RunJeet daily totals imported."
+    @State private var isImportingActivityBackup = false
+    @State private var pendingBackupImport: LegacyActivityBackupImport?
+    @State private var pendingBackupImportName = ""
+    @State private var showingBackupImportPreview = false
+    @State private var backupImportAlert: String?
+    @State private var importedDailyStepsArchive: [String: Int] = [:]
+    @State private var importedArchiveStatus = "No legacy activity daily totals imported."
     @State private var sessionStarted: Date?
+    @State private var sessionSegmentStarted: Date?
+    @State private var accumulatedSessionSteps = 0
+    @State private var accumulatedSessionDistanceMeters = 0.0
+    @State private var isSessionPaused = false
+    @State private var pauseStartedAt: Date?
+    @State private var totalPausedDuration: TimeInterval = 0
     @State private var isFinishingSession = false
     @State private var activeSessionID: UUID?
     @State private var sessionStatus = "Start a session to count steps."
     @State private var liveMotionSteps: Int?
+    // Core Motion can be requested from the settings toggle, initial view appearance,
+    // and scene activation. Keep the pedometer subscription idempotent so lifecycle
+    // callbacks cannot repeatedly stop and restart the same sensor stream.
+    @State private var liveMotionMonitorRunning = false
     @State private var liveMotionDistanceMeters: Double?
+    @State private var liveMotionFloorsAscended: Int?
+    @State private var liveMotionCurrentPaceSecondsPerMeter: Double?
+    @State private var liveMotionCadenceStepsPerSecond: Double?
+    @State private var liveMotionActiveMinutes: Int?
+    @State private var waterIntakeMillilitres: Int?
+    @State private var waterIntakeStatus = "No water logged yet."
+    @State private var waterGoalMillilitres = 2_000
+    private var dailyWaterIntakeStore: DailyWaterIntakeStore {
+        let accountScope = isGuestDemoMode
+            ? "demo-\(demoSessionID)"
+            : (cloud.isSignedIn ? (cloud.authenticatedUserID ?? "unverified-account") : "local-guest")
+        return DailyWaterIntakeStore(accountScope: accountScope)
+    }
+    @State private var stretchCompleted = false
+    @State private var sleepRoutineCompleted = false
+    @State private var sessionFloorsAscended: Int?
+    @State private var sessionCurrentPaceSecondsPerMeter: Double?
+    @State private var sessionCadenceStepsPerSecond: Double?
     @State private var motionStatus = "Checking iPhone pedometer…"
     @State private var lastMotionCloudSyncAt: Date?
     @State private var lastMotionCloudSteps: Int = -1
 
     /// Foreground live sensor feed. This is shown separately from HealthKit's
     /// deduplicated all-source daily total; never add the two together.
+    private func stopLiveMotionMonitor() {
+        liveMotionMonitorRunning = false
+        livePedometer.stopUpdates()
+    }
+
     private func startLiveMotionMonitor() {
+        guard !liveMotionMonitorRunning else { return }
         guard motionMonitoringEnabled else {
-            livePedometer.stopUpdates()
+            stopLiveMotionMonitor()
             motionStatus = "Daily iPhone step tracking is off. Enable Motion & Fitness in Profile to show live steps."
+            return
+        }
+        guard motionTrackingMatchesCurrentContext else {
+            motionMonitoringEnabled = false
+            motionTrackingAccountID = ""
+            stopLiveMotionMonitor()
+            liveMotionSteps = nil
+            liveMotionDistanceMeters = nil
+            motionStatus = "Daily iPhone step tracking was paused because the GATIVX account changed. Enable it again for this account."
             return
         }
         guard CMPedometer.isStepCountingAvailable() else {
@@ -65,11 +157,17 @@ struct ContentView: View {
             motionStatus = "Requesting iPhone pedometer readings…"
         }
         let start = Calendar.current.startOfDay(for: Date())
-        livePedometer.stopUpdates()
+        liveMotionActiveMinutes = motionActiveMinuteStore.count(for: Date())
+        liveMotionMonitorRunning = true
         livePedometer.startUpdates(from: start) { data, error in
             DispatchQueue.main.async {
+                guard self.motionMonitoringEnabled, self.motionTrackingMatchesCurrentContext else {
+                    self.stopLiveMotionMonitor()
+                    return
+                }
                 if let error {
                     self.motionStatus = "iPhone pedometer error: " + error.localizedDescription
+                    self.stopLiveMotionMonitor()
                     return
                 }
                 guard let data else {
@@ -78,14 +176,27 @@ struct ContentView: View {
                 }
                 let steps = data.numberOfSteps.intValue
                 let distance = data.distance?.doubleValue
+                let now = Date()
                 self.liveMotionSteps = steps
                 self.liveMotionDistanceMeters = distance
-                self.motionStatus = "iPhone pedometer · updated " + Date().formatted(date: .omitted, time: .shortened)
-                let now = Date()
+                self.motionActiveMinuteStore.saveDailySteps(steps, at: now)
+                self.liveMotionFloorsAscended = data.floorsAscended?.intValue
+                self.liveMotionCurrentPaceSecondsPerMeter = data.currentPace?.doubleValue
+                self.liveMotionCadenceStepsPerSecond = data.currentCadence?.doubleValue
+                self.liveMotionActiveMinutes = self.motionActiveMinuteStore.record(
+                    cadenceStepsPerSecond: data.currentCadence?.doubleValue,
+                    at: now
+                )
+                self.motionStatus = "iPhone pedometer · updated " + now.formatted(date: .omitted, time: .shortened)
                 let enoughTime = self.lastMotionCloudSyncAt.map { now.timeIntervalSince($0) >= 60 } ?? true
                 let meaningfulChange = self.lastMotionCloudSteps < 0 || steps - self.lastMotionCloudSteps >= 100
-                if self.cloud.isSignedIn && (enoughTime || meaningfulChange) {
+                if self.cloud.isSignedIn,
+                   let ownerID = self.cloud.authenticatedUserID,
+                   self.motionTrackingAccountID == ownerID,
+                   (enoughTime || meaningfulChange) {
                     Task {
+                        guard self.cloud.authenticatedUserID == ownerID,
+                              self.motionTrackingMatchesCurrentContext else { return }
                         let synced = await self.cloud.syncMotionDailySteps(date: now, steps: steps, distanceMeters: distance)
                         if synced {
                             self.lastMotionCloudSyncAt = now
@@ -104,15 +215,60 @@ struct ContentView: View {
     }
     private func updateMotionMonitoringPreference(_ enabled: Bool) {
         if enabled {
+            if cloud.isSignedIn {
+                guard let accountID = cloud.authenticatedUserID else {
+                    motionMonitoringEnabled = false
+                    motionTrackingAccountID = ""
+                    motionStatus = "Motion tracking was not enabled because the signed-in account could not be verified."
+                    return
+                }
+                motionTrackingAccountID = accountID
+            } else {
+                motionTrackingAccountID = ""
+            }
             motionMonitoringEnabled = true
             startLiveMotionMonitor()
         } else {
             motionMonitoringEnabled = false
-            livePedometer.stopUpdates()
+            motionTrackingAccountID = ""
+            stopLiveMotionMonitor()
             liveMotionSteps = nil
             liveMotionDistanceMeters = nil
             motionStatus = "Daily iPhone step tracking is off. Your saved activities are unchanged."
         }
+    }
+
+    private var motionTrackingMatchesCurrentContext: Bool {
+        GATIVXAccountBinding.matches(
+            storedAccountID: motionTrackingAccountID.isEmpty ? nil : motionTrackingAccountID,
+            currentAccountID: cloud.authenticatedUserID,
+            isSignedIn: cloud.isSignedIn || cloud.authenticatedUserID != nil
+        )
+    }
+
+    /// Never leave a previous member's live sensor snapshot visible after an
+    /// authentication transition. Persisted history is read from the new scope.
+    private func resetLiveMotionSnapshotForAccountChange() {
+        stopLiveMotionMonitor()
+        liveMotionSteps = nil
+        liveMotionDistanceMeters = nil
+        liveMotionFloorsAscended = nil
+        liveMotionCurrentPaceSecondsPerMeter = nil
+        liveMotionCadenceStepsPerSecond = nil
+        liveMotionActiveMinutes = nil
+        lastMotionCloudSyncAt = nil
+        lastMotionCloudSteps = -1
+        motionStatus = "Daily iPhone step tracking is off. Enable Motion & Fitness for this account to show live steps."
+    }
+
+    private var canAccessCurrentRouteDraft: Bool {
+        guard routeRecorder.activitySessionID != nil else { return true }
+        if isGuestDemoMode { return routeRecorder.activityOwnerID == demoSessionID }
+        return ActivitySessionOwnership.canAccessDraft(
+            ownerID: routeRecorder.activityOwnerID,
+            isSignedIn: cloud.isSignedIn,
+            authenticatedUserID: cloud.authenticatedUserID
+        )
     }
 
     private var visibleActivityHistory: [ActivitySessionRecord] {
@@ -121,6 +277,9 @@ struct ContentView: View {
             return activityHistory.filter { $0.ownerID == ownerID }
         }
         // Guest/local-only activities are visible only while no cloud account is active.
+        if isGuestDemoMode {
+            return activityHistory.filter { $0.ownerID == demoSessionID }
+        }
         return activityHistory.filter { $0.ownerID == nil }
     }
 
@@ -136,11 +295,66 @@ struct ContentView: View {
         }
     }
 
+    /// Restore member profile fields if the app was closed during a guest demo.
+    private func restoreProfileAfterInterruptedDemoIfNeeded() {
+        let defaults = UserDefaults.standard
+        guard let encoded = defaults.string(forKey: demoProfileBackupKey),
+              let data = encoded.data(using: .utf8),
+              let values = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+        for key in demoProfileKeys {
+            if let value = values[key] { defaults.set(value, forKey: key) }
+            else { defaults.removeObject(forKey: key) }
+        }
+        defaults.removeObject(forKey: demoProfileBackupKey)
+    }
+
+    private func beginGuestDemo() {
+        guard !cloud.isSignedIn else { return }
+        let defaults = UserDefaults.standard
+        let existing = defaults.dictionaryRepresentation().filter { demoProfileKeys.contains($0.key) }
+        if let data = try? JSONSerialization.data(withJSONObject: existing, options: [.fragmentsAllowed]),
+           let encoded = String(data: data, encoding: .utf8) {
+            defaults.set(encoded, forKey: demoProfileBackupKey)
+        }
+        for key in demoProfileKeys { defaults.removeObject(forKey: key) }
+
+        demoSessionID = UUID().uuidString
+        isGuestDemoMode = true
+        localModeEntered = false
+        profileHeightInput = ""
+        profileWeightInput = ""
+        profileTargetWeightInput = ""
+        selectedTab = 0
+        activityHistory = []
+        loadGuruProfile(for: demoSessionID)
+        loadMemberProfilePhoto()
+        loadActivityHistory()
+    }
+
+    private func endGuestDemo() {
+        guard isGuestDemoMode else { return }
+        stopLiveMotionMonitor()
+        if routeRecorder.activityOwnerID == demoSessionID { routeRecorder.clearDraft() }
+        isGuestDemoMode = false
+        restoreProfileAfterInterruptedDemoIfNeeded()
+        localModeEntered = false
+        selectedTab = 0
+        profileHeightInput = formattedProfileMeasurement(profileHeightCentimetres)
+        profileWeightInput = formattedProfileMeasurement(profileWeightKilograms)
+        profileTargetWeightInput = formattedProfileMeasurement(profileTargetWeightKilograms)
+        loadGuruProfile(for: cloud.authenticatedUserID)
+        loadMemberProfilePhoto()
+        loadActivityHistory()
+    }
+
     private func loadMemberProfilePhoto() {
+        profilePhotoData = nil
         do {
             profilePhotoData = try memberProfilePhotoStore.load()
             if profilePhotoData != nil {
-                profilePhotoStatus = "Member photo saved on this iPhone only."
+                profilePhotoStatus = "Member photo saved for this account on this iPhone only."
+            } else {
+                profilePhotoStatus = "No profile photo saved for this account on this iPhone."
             }
         } catch {
             // Keep an unreadable original file in place for recovery.
@@ -195,10 +409,10 @@ struct ContentView: View {
         }
     }
 
-    private func handleRunJeetBackupSelection(_ result: Result<[URL], Error>) {
+    private func handleActivityBackupSelection(_ result: Result<[URL], Error>) {
         switch result {
         case .failure(let error):
-            runJeetImportAlert = "Could not open the selected backup: " + error.localizedDescription
+            backupImportAlert = "Could not open the selected backup: " + error.localizedDescription
         case .success(let urls):
             guard let url = urls.first else { return }
             let hasSecurityScope = url.startAccessingSecurityScopedResource()
@@ -207,23 +421,23 @@ struct ContentView: View {
             }
             do {
                 let data = try Data(contentsOf: url)
-                let backup = try RunJeetBackupImporter().decode(data)
-                pendingRunJeetImport = backup
-                pendingRunJeetImportName = url.lastPathComponent
-                showingRunJeetImportPreview = true
+                let backup = try LegacyActivityBackupImporter().decode(data)
+                pendingBackupImport = backup
+                pendingBackupImportName = url.lastPathComponent
+                showingBackupImportPreview = true
             } catch {
-                runJeetImportAlert = "The selected file was not imported: " + error.localizedDescription
+                backupImportAlert = "The selected file was not imported: " + error.localizedDescription
             }
         }
     }
 
-    private func commitRunJeetImport(assignToCurrentAccount: Bool) {
-        guard let pendingRunJeetImport else { return }
+    private func commitActivityBackupImport(assignToCurrentAccount: Bool) {
+        guard let pendingBackupImport else { return }
 
         let ownerID: String?
         if assignToCurrentAccount {
             guard cloud.isSignedIn, let authenticatedUserID = cloud.authenticatedUserID else {
-                runJeetImportAlert = "Sign in to the intended GATIVX account before choosing account sync. No data was changed."
+                backupImportAlert = "Sign in to the intended GATIVX account before choosing account sync. No data was changed."
                 return
             }
             ownerID = authenticatedUserID
@@ -231,16 +445,16 @@ struct ContentView: View {
             ownerID = nil
         }
 
-        let importer = RunJeetBackupImporter()
-        let importedRecords = importer.assigningOwnerID(ownerID, to: pendingRunJeetImport.activities)
+        let importer = LegacyActivityBackupImporter()
+        let importedRecords = importer.assigningOwnerID(ownerID, to: pendingBackupImport.activities)
         do {
-            let archiveResult: RunJeetDailyStepsArchiveStore.MergeResult?
-            if pendingRunJeetImport.dailyStepsByDay.isEmpty {
+            let archiveResult: ImportedDailyStepsArchiveStore.MergeResult?
+            if pendingBackupImport.dailyStepsByDay.isEmpty {
                 archiveResult = nil
             } else {
-                archiveResult = try runJeetDailyStepsArchiveStore.merge(pendingRunJeetImport.dailyStepsByDay)
-                runJeetDailyStepsArchive = try runJeetDailyStepsArchiveStore.load()
-                runJeetArchiveStatus = "\(runJeetDailyStepsArchive.count) historical day(s) archived locally; separate from Apple Health."
+                archiveResult = try importedDailyStepsArchiveStore.merge(pendingBackupImport.dailyStepsByDay)
+                importedDailyStepsArchive = try importedDailyStepsArchiveStore.load()
+                importedArchiveStatus = "\(importedDailyStepsArchive.count) historical day(s) archived locally; separate from Apple Health."
             }
 
             let existing = try activityStore.load()
@@ -253,7 +467,7 @@ struct ContentView: View {
             let verifiedIDs = Set(verified.map(\.id))
             guard newIDs.isSubset(of: verifiedIDs) else {
                 throw NSError(
-                    domain: "GATIVXRunJeetImport",
+                    domain: "GATIVXLegacyBackupImport",
                     code: 1,
                     userInfo: [NSLocalizedDescriptionKey: "The imported activity history did not pass read-back verification."]
                 )
@@ -278,40 +492,46 @@ struct ContentView: View {
             } else {
                 dailySummary = " No historical daily totals were present in this backup."
             }
-            runJeetImportAlert = "Import verified: \(newIDs.count) new activity session(s) saved to \(destination); \(duplicateCount) duplicate session(s) were left unchanged." + dailySummary + visibilityNote
+            backupImportAlert = "Import verified: \(newIDs.count) new activity session(s) saved to \(destination); \(duplicateCount) duplicate session(s) were left unchanged." + dailySummary + visibilityNote
         } catch {
-            runJeetImportAlert = "Import could not be fully verified: " + error.localizedDescription + ". Any daily totals already archived remain safe; re-import the same backup to retry without duplicating sessions. Keep the original backup."
+            backupImportAlert = "Import could not be fully verified: " + error.localizedDescription + ". Any daily totals already archived remain safe; re-import the same backup to retry without duplicating sessions. Keep the original backup."
         }
-        self.pendingRunJeetImport = nil
+        self.pendingBackupImport = nil
     }
 
-    private func loadRunJeetDailyStepsArchive() {
+    private func loadLegacyActivityDailyStepsArchive() {
         // Imported history can contain many dates. Never decode and validate the
         // archive synchronously while SwiftUI is presenting the Profile tab.
-        let store = runJeetDailyStepsArchiveStore
+        let store = importedDailyStepsArchiveStore
         DispatchQueue.global(qos: .utility).async {
             let result = Result { try store.load() }
             DispatchQueue.main.async {
                 switch result {
                 case .success(let archive):
-                    runJeetDailyStepsArchive = archive
-                    runJeetArchiveStatus = archive.isEmpty
-                        ? "No RunJeet daily totals imported."
+                    importedDailyStepsArchive = archive
+                    importedArchiveStatus = archive.isEmpty
+                        ? "No legacy activity daily totals imported."
                         : "\(archive.count) historical day(s) archived locally; separate from Apple Health."
                 case .failure:
                     // An unreadable archive is never treated as an empty archive;
                     // the store leaves the original file untouched.
-                    runJeetArchiveStatus = "Imported daily-step archive could not be read. Original data was preserved."
+                    importedArchiveStatus = "Imported daily-step archive could not be read. Original data was preserved."
                 }
             }
         }
     }
 
     private func syncCurrentMotionSnapshotToCloud() {
-        guard cloud.isSignedIn, let steps = liveMotionSteps else { return }
+        guard cloud.isSignedIn,
+              let ownerID = cloud.authenticatedUserID,
+              motionTrackingMatchesCurrentContext,
+              motionTrackingAccountID == ownerID,
+              let steps = liveMotionSteps else { return }
         let snapshotDate = Date()
         let distance = liveMotionDistanceMeters
         Task {
+            guard cloud.authenticatedUserID == ownerID,
+                  motionTrackingMatchesCurrentContext else { return }
             let synced = await cloud.syncMotionDailySteps(
                 date: snapshotDate,
                 steps: steps,
@@ -360,44 +580,169 @@ struct ContentView: View {
               !routeRecorder.hasUnreadableDraft else { return }
         let start = Date()
         sessionStarted = start
+        sessionSegmentStarted = start
+        accumulatedSessionSteps = 0
+        accumulatedSessionDistanceMeters = 0
+        isSessionPaused = false
+        pauseStartedAt = nil
+        totalPausedDuration = 0
         activeSessionID = UUID()
         sessionSteps = nil
         sessionMotionDistanceMeters = nil
+        sessionFloorsAscended = nil
+        sessionCurrentPaceSecondsPerMeter = nil
+        sessionCadenceStepsPerSecond = nil
         // GPS recording is independent of the motion sensor. A device without
         // CMPedometer must still be able to record and save a complete route.
-        routeRecorder.start(activity: selectedActivity, ownerID: cloud.authenticatedUserID)
+        routeRecorder.start(activity: selectedActivity, ownerID: isGuestDemoMode ? demoSessionID : cloud.authenticatedUserID)
         activeSessionID = routeRecorder.activitySessionID
+        // GPS distance is recorded independently; Core Motion supplies steps.
+        // Never add GPS-derived estimates to the pedometer's measured step count.
+        let gpsStartStatus = "0 GPS fixes · 0.00 km · waiting for first accurate GPS fix"
         guard CMPedometer.isStepCountingAvailable() else {
-            sessionStatus = "Recording GPS route for " + selectedActivity.lowercased() + " · step counter unavailable."
+            sessionStatus = "Recording GPS route for " + selectedActivity.lowercased() + " · step counter unavailable · " + gpsStartStatus
             return
         }
         // Keep the count unknown until Core Motion returns a measured value.
         // Starting a session must never manufacture a zero-step activity record.
-        sessionStatus = "Waiting for iPhone step readings and recording GPS for " + selectedActivity.lowercased() + "…"
+        sessionStatus = "Starting iPhone pedometer for " + selectedActivity.lowercased() + " · " + gpsStartStatus
         pedometer.startUpdates(from: start) { data, error in
             DispatchQueue.main.async {
-                if let error { self.sessionStatus = "GPS is recording; motion step count unavailable: " + error.localizedDescription; return }
-                self.sessionSteps = data?.numberOfSteps.intValue
-                self.sessionMotionDistanceMeters = data?.distance?.doubleValue
+                if let error { self.sessionStatus = "GPS is recording · \(self.routeRecorder.points.count) GPS fixes · " + String(format: "%.2f km", self.routeRecorder.routeDistanceMeters / 1000) + " · motion step count unavailable: " + error.localizedDescription; return }
+                if let segmentSteps = data?.numberOfSteps.intValue {
+                    self.sessionSteps = self.accumulatedSessionSteps + segmentSteps
+                }
+                if let segmentDistance = data?.distance?.doubleValue {
+                    self.sessionMotionDistanceMeters = self.accumulatedSessionDistanceMeters + segmentDistance
+                }
+                self.sessionFloorsAscended = data?.floorsAscended?.intValue
+                self.sessionCurrentPaceSecondsPerMeter = data?.currentPace?.doubleValue
+                self.sessionCadenceStepsPerSecond = data?.currentCadence?.doubleValue
+                let gpsSummary = "\(self.routeRecorder.points.count) GPS fixes · " + String(format: "%.2f km", self.routeRecorder.routeDistanceMeters / 1000)
+                self.sessionStatus = "iPhone pedometer active · measured Core Motion steps kept separate · " + gpsSummary
+                _ = self.motionActiveMinuteStore.record(cadenceStepsPerSecond: data?.currentCadence?.doubleValue, at: Date())
+                self.liveMotionActiveMinutes = self.motionActiveMinuteStore.count(for: Date())
             }
         }
     }
+    private var activeSessionElapsedSeconds: TimeInterval {
+        guard let sessionStarted else { return 0 }
+        let end = isSessionPaused ? (pauseStartedAt ?? Date()) : Date()
+        return max(0, end.timeIntervalSince(sessionStarted) - totalPausedDuration)
+    }
+
+    private func formattedSessionElapsed(at date: Date) -> String {
+        guard let sessionStarted else { return "00:00:00" }
+        let end = isSessionPaused ? (pauseStartedAt ?? date) : date
+        let seconds = Int(max(0, end.timeIntervalSince(sessionStarted) - totalPausedDuration))
+        return String(format: "%02d:%02d:%02d", seconds / 3_600, (seconds / 60) % 60, seconds % 60)
+    }
+
+    private func pauseActivitySession() {
+        guard let segmentStart = sessionSegmentStarted,
+              sessionStarted != nil,
+              !isSessionPaused,
+              !isFinishingSession else { return }
+        isFinishingSession = true
+        let pausedAt = Date()
+        pedometer.stopUpdates()
+        routeRecorder.stop()
+
+        let completePause: (CMPedometerData?) -> Void = { data in
+            DispatchQueue.main.async {
+                if let measuredSteps = data?.numberOfSteps.intValue {
+                    self.accumulatedSessionSteps += measuredSteps
+                    self.sessionSteps = self.accumulatedSessionSteps
+                } else if let lastReading = self.sessionSteps {
+                    self.accumulatedSessionSteps = lastReading
+                }
+                if let measuredDistance = data?.distance?.doubleValue {
+                    self.accumulatedSessionDistanceMeters += measuredDistance
+                    self.sessionMotionDistanceMeters = self.accumulatedSessionDistanceMeters
+                } else if let lastDistance = self.sessionMotionDistanceMeters {
+                    self.accumulatedSessionDistanceMeters = lastDistance
+                }
+                self.sessionSegmentStarted = nil
+                self.isSessionPaused = true
+                self.pauseStartedAt = pausedAt
+                self.isFinishingSession = false
+                self.sessionStatus = "Activity paused. Your steps and GPS route are retained on this iPhone."
+            }
+        }
+
+        if CMPedometer.isStepCountingAvailable(), pausedAt > segmentStart {
+            pedometer.queryPedometerData(from: segmentStart, to: pausedAt) { data, _ in
+                completePause(data)
+            }
+        } else {
+            completePause(nil)
+        }
+    }
+
+    private func resumeActivitySession() {
+        guard sessionStarted != nil, isSessionPaused, !isFinishingSession else { return }
+        let resumedAt = Date()
+        if let pauseStartedAt {
+            totalPausedDuration += max(0, resumedAt.timeIntervalSince(pauseStartedAt))
+        }
+        pauseStartedAt = nil
+        isSessionPaused = false
+        sessionSegmentStarted = resumedAt
+        routeRecorder.resumeRecovered()
+        guard CMPedometer.isStepCountingAvailable() else {
+            sessionStatus = "GPS recording resumed. The iPhone pedometer is unavailable; existing measured steps are preserved."
+            return
+        }
+        pedometer.startUpdates(from: resumedAt) { data, error in
+            DispatchQueue.main.async {
+                if let error {
+                    self.sessionStatus = "GPS resumed; this segment's step reading is unavailable: " + error.localizedDescription
+                    return
+                }
+                if let segmentSteps = data?.numberOfSteps.intValue {
+                    self.sessionSteps = self.accumulatedSessionSteps + segmentSteps
+                }
+                if let segmentDistance = data?.distance?.doubleValue {
+                    self.sessionMotionDistanceMeters = self.accumulatedSessionDistanceMeters + segmentDistance
+                }
+                self.sessionFloorsAscended = data?.floorsAscended?.intValue
+                self.sessionCurrentPaceSecondsPerMeter = data?.currentPace?.doubleValue
+                self.sessionCadenceStepsPerSecond = data?.currentCadence?.doubleValue
+                _ = self.motionActiveMinuteStore.record(cadenceStepsPerSecond: data?.currentCadence?.doubleValue, at: Date())
+                self.liveMotionActiveMinutes = self.motionActiveMinuteStore.count(for: Date())
+            }
+        }
+        sessionStatus = "Activity resumed. GPS and iPhone pedometer are recording."
+    }
+
     private func finishActivitySession() {
         guard !isFinishingSession, let start = sessionStarted else { return }
+        let isRecoveredSession = routeRecorder.recoveredStartedAt != nil
+        let recoveredFinishAt = isRecoveredSession ? routeRecorder.recoveredFinishAt : nil
+        guard !isRecoveredSession || recoveredFinishAt != nil else {
+            // A recovered session with no GPS timestamp has no trustworthy end
+            // time. Resume recording instead of inventing a duration at relaunch.
+            routeRecorder.resumeRecovered()
+            sessionStatus = "Recovered activity has no recorded GPS finish time yet. " + routeRecorder.status + " Keep the session open and finish after a location fix is recorded."
+            return
+        }
         isFinishingSession = true
         let recordID = routeRecorder.activitySessionID ?? activeSessionID ?? UUID()
         activeSessionID = recordID
         sessionStatus = "Finishing activity and saving your route…"
-        let finishedAt = Date()
         let activity = selectedActivity
         pedometer.stopUpdates()
         routeRecorder.stop()
         let routePoints = routeRecorder.points
+        let finishedAt = isRecoveredSession
+            ? (routeRecorder.recoveredFinishAt ?? recoveredFinishAt ?? start)
+            : Date()
         // Keep route persistence independent of the optional pedometer result.
         let saveRecord: (Int?, Double?) -> Void = { queriedSteps, queriedDistance in
             DispatchQueue.main.async {
                 guard self.isFinishingSession, self.sessionStarted == start else { return }
-                let finalSteps = queriedSteps ?? self.sessionSteps
+                let finalSteps = queriedSteps.map { self.accumulatedSessionSteps + $0 }
+                    ?? (isRecoveredSession && self.accumulatedSessionSteps == 0 ? nil : self.sessionSteps)
                 guard finalSteps != nil || !routePoints.isEmpty else {
                     // Do not discard an activity just because both sensors failed
                     // to return data. Keep the active session identity and durable
@@ -410,7 +755,14 @@ struct ContentView: View {
                     self.isFinishingSession = false
                     return
                 }
-                let finalDistance = queriedDistance ?? self.sessionMotionDistanceMeters
+                let finalDistance = queriedDistance.map { self.accumulatedSessionDistanceMeters + $0 }
+                    ?? (self.accumulatedSessionDistanceMeters > 0 ? self.accumulatedSessionDistanceMeters : self.sessionMotionDistanceMeters)
+                let reportMovingDuration: Int? = isRecoveredSession
+                    ? nil
+                    : Int(max(0, self.activeSessionElapsedSeconds).rounded())
+                let reportBodyWeight: Double? = (!isRecoveredSession && (25...350).contains(self.profileWeightKilograms))
+                    ? self.profileWeightKilograms
+                    : nil
                 let record = ActivitySessionRecord(
                     id: recordID,
                     activity: activity,
@@ -419,6 +771,8 @@ struct ContentView: View {
                     steps: finalSteps,
                     routePoints: routePoints,
                     motionDistanceMeters: finalDistance,
+                    activeDurationSeconds: reportMovingDuration,
+                    bodyWeightKgAtSession: reportBodyWeight,
                     ownerID: self.routeRecorder.activityOwnerID
                 )
                 var history: [ActivitySessionRecord]
@@ -437,7 +791,7 @@ struct ContentView: View {
                     // Atomic file replacement plus a read-back check protects the route draft.
                     try self.activityStore.save(history)
                     let persistedHistory = try self.activityStore.load()
-                    guard persistedHistory.contains(where: { $0.id == recordID }) else {
+                    guard self.activityStore.containsVerifiedRecord(record, in: persistedHistory) else {
                         throw NSError(domain: "GATIVXActivityStorage", code: 1, userInfo: [NSLocalizedDescriptionKey: "The saved activity could not be read back and verified. Your GPS draft remains preserved."])
                     }
                     self.activityHistory = persistedHistory
@@ -447,23 +801,32 @@ struct ContentView: View {
                     let routeSummary = routePoints.isEmpty ? "GPS route unavailable (0 points)" : "GPS route saved · " + String(format: "%.2f km", record.gpsDistanceMeters / 1000)
                     self.sessionStatus = activity + " saved · " + stepSummary + " · " + routeSummary
                     self.sessionStarted = nil
+                    self.sessionSegmentStarted = nil
                     self.activeSessionID = nil
+                    self.accumulatedSessionSteps = 0
+                    self.accumulatedSessionDistanceMeters = 0
+                    self.isSessionPaused = false
+                    self.pauseStartedAt = nil
+                    self.totalPausedDuration = 0
                     self.isFinishingSession = false
                     self.syncSavedActivitySessions()
-                    self.health.saveActivityWorkout(
-                        id: record.id,
-                        activity: record.activity,
-                        startedAt: record.startedAt,
-                        finishedAt: record.finishedAt,
-                        steps: record.steps,
-                        distanceMeters: record.gpsDistanceMeters > 0 ? record.gpsDistanceMeters : record.motionDistanceMeters
-                    ) { result in
-                        switch result {
-                        case .success:
-                            self.sessionStatus = activity + " saved on this iPhone and exported to Apple Health · " + stepSummary + " · " + routeSummary
-                            self.health.refreshOnForeground()
-                        case .failure(let error):
-                            self.sessionStatus = activity + " saved on this iPhone; Apple Health export needs attention: " + error.localizedDescription
+                    if self.health.isAvailable {
+                        self.health.saveActivityWorkout(
+                            id: record.id,
+                            ownerID: record.ownerID,
+                            activity: record.activity,
+                            startedAt: record.startedAt,
+                            finishedAt: record.finishedAt,
+                            steps: record.steps,
+                            distanceMeters: record.gpsDistanceMeters > 0 ? record.gpsDistanceMeters : record.motionDistanceMeters
+                        ) { result in
+                            switch result {
+                            case .success:
+                                self.sessionStatus = activity + " saved on this iPhone and exported to Apple Health · " + stepSummary + " · " + routeSummary
+                                self.health.refreshOnForeground()
+                            case .failure(let error):
+                                self.sessionStatus = activity + " saved on this iPhone; optional Apple Health export needs attention: " + error.localizedDescription
+                            }
                         }
                     }
                     // The HealthKit method durably enqueues and reads back its outbox
@@ -478,10 +841,12 @@ struct ContentView: View {
                 }
             }
         }
-        // Query the complete interval after stopping live updates so the final
-        // motion samples are included even if the last callback was delayed.
-        if CMPedometer.isStepCountingAvailable() {
-            pedometer.queryPedometerData(from: start, to: finishedAt) { data, _ in
+        // Query only the currently active sensor segment. Paused segments have
+        // already been queried and accumulated, so their steps are never counted twice.
+        if let segmentStart = sessionSegmentStarted,
+           CMPedometer.isStepCountingAvailable(),
+           finishedAt > segmentStart {
+            pedometer.queryPedometerData(from: segmentStart, to: finishedAt) { data, _ in
                 saveRecord(data?.numberOfSteps.intValue, data?.distance?.doubleValue)
             }
         } else {
@@ -489,20 +854,61 @@ struct ContentView: View {
         }
     }
 
-    /// Prefer HealthKit's all-source aggregate as the only displayed daily total.
-    /// CoreMotion remains a separate iPhone-only live preview and is never
-    /// presented as a substitute for the member's complete daily total.
-    private var displayedDailySteps: Int? { health.todaySteps ?? liveMotionSteps }
+    /// Core Motion is the primary source in the free-sideload build.
+    private var displayedDailySteps: Int? { liveMotionSteps ?? health.todaySteps }
+
+    private var displayedDailyDistanceKm: Double? {
+        if let liveMotionDistanceMeters { return liveMotionDistanceMeters / 1_000 }
+        return health.todayWalkingRunningDistanceKm
+    }
+
+    private var displayedActiveCaloriesKcal: Int? {
+        MotionFitnessMetrics.estimatedActiveCalories(
+            distanceMeters: liveMotionDistanceMeters,
+            bodyWeightKg: profileWeightKilograms
+        ) ?? health.todayActiveEnergyKcal
+    }
+
+    private var displayedExerciseMinutes: Int? { liveMotionActiveMinutes ?? health.todayExerciseMinutes }
 
     private var displayedStepSource: String {
-        if health.todaySteps != nil { return "Apple Health · combined available sources" }
-        if let liveMotionSteps { return "iPhone pedometer · since midnight · " + liveMotionSteps.formatted() + " steps" }
+        if liveMotionSteps != nil { return "iPhone Core Motion · today's cumulative steps" }
+        if health.todaySteps != nil { return "Optional Apple Health source" }
         return motionStatus
     }
 
+    private var recommendedNormalBMIMaintenanceWeightKg: Double? {
+        guard (100...250).contains(profileHeightCentimetres) else { return nil }
+        let heightMetres = profileHeightCentimetres / 100
+        return 22 * heightMetres * heightMetres
+    }
+
+    private var effectiveWeightGoalKg: Double? {
+        if profileTargetWeightKilograms > 0 { return profileTargetWeightKilograms }
+        guard let bmiTarget = recommendedNormalBMIMaintenanceWeightKg else { return nil }
+        if let bmi = MotionFitnessMetrics.bmi(heightCentimetres: profileHeightCentimetres, weightKilograms: profileWeightKilograms),
+           (18.5...24.9).contains(bmi) {
+            return profileWeightKilograms
+        }
+        return bmiTarget
+    }
+
+    private var weightGoalProgress: Double? {
+        guard profileStartingWeightKilograms > 0,
+              profileWeightKilograms > 0,
+              let target = effectiveWeightGoalKg else { return nil }
+        let start = profileStartingWeightKilograms
+        if abs(start - target) < 0.1 {
+            return abs(profileWeightKilograms - target) <= 1 ? 1 : 0
+        }
+        let raw = start > target
+            ? (start - profileWeightKilograms) / (start - target)
+            : (profileWeightKilograms - start) / (target - start)
+        return min(max(raw, 0), 1)
+    }
+
     private var stepProgress: Double {
-        guard let steps = displayedDailySteps else { return 0 }
-        return min(Double(steps) / Double(max(dailyStepGoal, 1)), 1)
+        GATIVXRingProgress.fraction(value: displayedDailySteps, goal: dailyStepGoal)
     }
 
     @AppStorage("gativx.appearance") private var appearanceMode = "system"
@@ -511,48 +917,114 @@ struct ContentView: View {
     @AppStorage("gativx.heartPointsGoal") private var heartPointsGoal = 30
     @AppStorage("gativx.dailyStepGoal") private var dailyStepGoal = 10_000
     @State private var selectedTab = 0
+    @State private var isModuleMenuPresented = false
+    @State private var previousTabBeforeProfile = 0
     @State private var selectedProfilePhoto: PhotosPickerItem?
     @State private var profilePhotoData: Data?
     @State private var profilePhotoStatus = "No member photo selected."
+    @State private var profileLocalSaveStatus = "Profile measurements save automatically on this iPhone."
+    @FocusState private var focusedProfileMeasurement: GATIVXProfileMeasurementField?
+    @State private var profileHeightInput = ""
+    @State private var profileWeightInput = ""
+    @State private var profileTargetWeightInput = ""
     @State private var isGuruPresented = false
-    @FocusState private var isGuruFieldFocused: Bool
+    @State private var pendingGuruDismissalTab: Int?
+    // Guru is rendered twice at once (the dedicated tab remains mounted under the sheet).
+    // Separate focus bindings prevent the hidden tab editor from stealing sheet focus.
+    @FocusState private var isGuruSheetFieldFocused: Bool
+    @FocusState private var isGuruTabFieldFocused: Bool
     @State private var isNotificationsPresented = false
-    @AppStorage("gativx.guru.goal") private var guruGoal = ""
-    @AppStorage("gativx.guru.purpose") private var guruPurpose = ""
-    @AppStorage("gativx.guru.emotion") private var guruEmotion = ""
-    @AppStorage("gativx.guru.nextAction") private var guruNextAction = ""
-    @AppStorage("gativx.journey.durationDays") private var guruJourneyDurationDays = 90
-    @AppStorage("gativx.journey.activeDurationDays") private var guruActiveJourneyDurationDays = 0
-    @AppStorage("gativx.journey.startedAt") private var guruJourneyStartedAt = 0.0
-    @AppStorage("gativx.journey.goal") private var guruJourneyGoal = ""
+    @State private var guruProfile = GATIVXGuruProfile()
+    @State private var canImportLegacyGuruProfile = false
+    @State private var guruProfileStatus = ""
+
+    private func loadGuruProfile(for accountID: String?) {
+        guard !cloud.isSignedIn || accountID != nil else {
+            guruProfile = GATIVXGuruProfile()
+            canImportLegacyGuruProfile = false
+            guruProfileStatus = "GATIVX could not verify this account's identity. Guru data remains hidden until the account can be verified."
+            return
+        }
+        do {
+            let profile = try guruProfileStore.load(for: isGuestDemoMode ? Optional(demoSessionID) : accountID)
+            guruProfile = profile
+            canImportLegacyGuruProfile = accountID != nil && profile.isEmpty && guruProfileStore.legacyProfile() != nil
+            guruProfileStatus = ""
+        } catch {
+            canImportLegacyGuruProfile = false
+            guruProfileStatus = "Guru answers could not be loaded safely. The original on-device data was preserved."
+        }
+    }
+
+    private func saveGuruProfile(_ profile: GATIVXGuruProfile) {
+        guard !cloud.isSignedIn || cloud.authenticatedUserID != nil else {
+            guruProfileStatus = "Guru data was not saved because the signed-in account identity could not be verified."
+            return
+        }
+        do {
+            try guruProfileStore.save(profile, for: isGuestDemoMode ? Optional(demoSessionID) : cloud.authenticatedUserID)
+            if !profile.isEmpty { canImportLegacyGuruProfile = false }
+            guruProfileStatus = ""
+        } catch {
+            guruProfileStatus = "Guru answers could not be saved safely: " + error.localizedDescription
+        }
+    }
+
+    private func importLegacyGuruProfile() {
+        guard cloud.isSignedIn, let accountID = cloud.authenticatedUserID else { return }
+        do {
+            guard let imported = try guruProfileStore.importLegacyProfile(for: accountID) else {
+                canImportLegacyGuruProfile = false
+                guruProfileStatus = "No unassigned previous Guru answers are available to import."
+                return
+            }
+            guruProfile = imported
+            canImportLegacyGuruProfile = false
+            guruProfileStatus = "Previous Guru answers were imported into this account on this iPhone."
+        } catch {
+            guruProfileStatus = "Previous Guru answers could not be imported safely: " + error.localizedDescription
+        }
+    }
 
     private var activeGuruJourney: GATIVXGoalJourney? {
-        guard guruJourneyStartedAt > 0 else { return nil }
+        guard guruProfile.journeyStartedAt > 0 else { return nil }
         return GATIVXGoalJourney(
-            durationDays: guruActiveJourneyDurationDays > 0 ? guruActiveJourneyDurationDays : guruJourneyDurationDays,
-            startedAt: Date(timeIntervalSince1970: guruJourneyStartedAt),
+            durationDays: guruProfile.activeJourneyDurationDays > 0 ? guruProfile.activeJourneyDurationDays : guruProfile.journeyDurationDays,
+            startedAt: Date(timeIntervalSince1970: guruProfile.journeyStartedAt),
             now: Date()
         )
     }
 
     private var guruSuggestedNextAction: String {
         GATIVXGuruCoach.suggestedNextAction(
-            goal: guruGoal,
-            purpose: guruPurpose,
-            emotion: guruEmotion,
+            goal: guruProfile.goal,
+            purpose: guruProfile.purpose,
+            emotion: guruProfile.emotion,
             dailySteps: displayedDailySteps,
             dailyStepGoal: dailyStepGoal
         )
     }
 
+    private var guruDailyPlan: GATIVXGuruDailyPlan {
+        GATIVXGuruGuidance.dailyPlan(
+            goal: guruProfile.goal,
+            currentConcern: guruProfile.currentConcern,
+            dietPreference: guruProfile.dietPreference,
+            fitnessLevel: guruProfile.fitnessLevel,
+            weightKilograms: profileWeightKilograms > 0 ? profileWeightKilograms : nil,
+            targetWeightKilograms: profileTargetWeightKilograms > 0 ? profileTargetWeightKilograms : nil
+        )
+    }
+
     private var guruPurposeAnchor: String {
-        GATIVXGuruCoach.purposeAnchor(goal: guruGoal, purpose: guruPurpose, emotion: guruEmotion)
+        GATIVXGuruCoach.purposeAnchor(goal: guruProfile.goal, purpose: guruProfile.purpose, emotion: guruProfile.emotion)
     }
 
     /// Clear SwiftUI focus and synchronously ask UIKit to resign the active editor.
     /// Repeat on the next main-loop turn to cover SwiftUI keyboard-toolbar timing.
     private func dismissGuruKeyboard() {
-        isGuruFieldFocused = false
+        isGuruSheetFieldFocused = false
+        isGuruTabFieldFocused = false
         UIApplication.shared.sendAction(
             #selector(UIResponder.resignFirstResponder),
             to: nil,
@@ -560,7 +1032,8 @@ struct ContentView: View {
             for: nil
         )
         DispatchQueue.main.async {
-            self.isGuruFieldFocused = false
+            self.isGuruSheetFieldFocused = false
+            self.isGuruTabFieldFocused = false
             UIApplication.shared.sendAction(
                 #selector(UIResponder.resignFirstResponder),
                 to: nil,
@@ -578,7 +1051,8 @@ struct ContentView: View {
         }
     }
 
-    private let neon = Color(red: 0.68, green: 0.98, blue: 0.12)
+    private let neon = Color(red: 0.953, green: 0.420, blue: 0.086)
+    private let brandOrange = Color(red: 1.0, green: 0.48, blue: 0.02)
     private var pageBackground: Color { Color(uiColor: .systemGroupedBackground) }
     private var cardBackground: Color { Color(uiColor: .secondarySystemGroupedBackground) }
 
@@ -610,18 +1084,70 @@ struct ContentView: View {
             VStack(spacing: 5) {
                 Image(systemName: "figure.walk").font(.title2).foregroundStyle(neon)
                 Text(displayedDailySteps?.formatted() ?? "—").font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit().minimumScaleFactor(0.7).lineLimit(1)
-                Text("OF \(max(dailyStepGoal, 1).formatted()) STEPS").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
-                Text(displayedDailySteps.map { "\(Int(min(Double($0) / Double(max(dailyStepGoal, 1)), 1) * 100))% complete" } ?? "Waiting for data").font(.caption).foregroundStyle(.secondary)
+                Text("OF \(max(dailyStepGoal, 1).formatted()) STEPS").font(.caption2.weight(.bold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
+                Text(displayedDailySteps.map { String(format: "%.1f%% complete", GATIVXRingProgress.fraction(value: $0, goal: dailyStepGoal) * 100) } ?? (motionMonitoringEnabled ? "Waiting for iPhone pedometer" : "Enable Motion & Fitness in Profile")).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Today's steps")
         .accessibilityValue(displayedDailySteps.map { "\($0) of \(max(dailyStepGoal, 1))" } ?? "No reading")
+        .accessibilityIdentifier("gativx-ring-steps")
     }
 
     private var dashboardIsNight: Bool {
         appearanceMode == "night" ||
         (appearanceMode == "system" && colorScheme == .dark)
+    }
+
+    private var memberMissionBanner: some View {
+        let mission = guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines)
+        return VStack(alignment: .leading, spacing: 9) {
+            Label("MY MISSION", systemImage: "scope")
+                .font(.caption.weight(.heavy))
+                .tracking(1)
+                .foregroundStyle(.white.opacity(0.94))
+            Text(mission.isEmpty ? "Set your personal mission in Guru" : mission)
+                .font(.system(size: 27, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("gativx-member-mission-title")
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(
+                colors: [Color(red: 0.78, green: 0.16, blue: 0.04), brandOrange, Color(red: 0.98, green: 0.68, blue: 0.05)],
+                startPoint: .leading,
+                endPoint: .trailing
+            ),
+            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+        )
+        .overlay(alignment: .bottomTrailing) {
+            Image(systemName: "figure.hiking")
+                .font(.system(size: 54, weight: .black))
+                .foregroundStyle(.white.opacity(0.16))
+                .padding(12)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("gativx-member-mission-banner")
+    }
+
+    private var brandSignature: some View {
+        VStack(spacing: 5) {
+            Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")
+                .font(.system(size: 8, weight: .heavy, design: .rounded))
+                .tracking(0.25)
+                .minimumScaleFactor(0.65)
+                .lineLimit(1)
+            Text("Param IT Solutions™, Belgaum")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+        }
+        .foregroundStyle(dashboardIsNight ? Color.white.opacity(0.88) : Color.primary)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 16)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("gativx-brand-signature")
     }
 
     private var homeDashboard: some View {
@@ -634,13 +1160,14 @@ struct ContentView: View {
     private func homeDashboardContent(width: CGFloat, height: CGFloat) -> some View {
         let horizontalInset = min(max(width * 0.035, 12), 18)
         let contentWidth = max(width - horizontalInset * 2, 0)
-        let titleWidth = max(contentWidth - 34 - 34 - 32 - 36 - 24, 88)
+        let titleWidth = max(contentWidth - 34 - 34 - 32 - 36 - 24 - 40, 72)
         let heroHeight = min(max(width * 0.49, 178), 204)
         let spacing: CGFloat = height < 780 ? 12 : 15
 
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: spacing) {
                 dashboardHeader(width: width, titleWidth: titleWidth, heroHeight: heroHeight)
+                memberMissionBanner
                 dailyStepCounterCard(width: width)
                 wellnessMeters
                 todayMissionCard
@@ -648,11 +1175,12 @@ struct ContentView: View {
                 activityTrackerCard
                 guruEntryCard
                 myJourneyCard
-                communityGatiCard
+                guidedWellnessCard
+                brandSignature
             }
             .padding(.horizontal, horizontalInset)
             .padding(.top, 10)
-            .padding(.bottom, 28)
+            .padding(.bottom, 80)
             .frame(width: width, alignment: .leading)
         }
         
@@ -668,6 +1196,18 @@ struct ContentView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             VStack(alignment: .leading, spacing: 17) {
                 HStack(alignment: .center, spacing: 8) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.22)) { isModuleMenuPresented = true }
+                    } label: {
+                        Image(systemName: "line.3.horizontal")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 30, height: 34)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open GATIVX menu")
+                    .accessibilityIdentifier("gativx-header-menu")
                     ZStack {
                         RoundedRectangle(cornerRadius: 10).fill(neon).frame(width: 34, height: 34)
                         Image(systemName: "figure.run").font(.system(size: 19, weight: .black)).foregroundStyle(.black)
@@ -694,7 +1234,7 @@ struct ContentView: View {
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Notifications")
+                    .accessibilityLabel("Daily summary")
                     .accessibilityIdentifier("gativx-header-notifications")
                     Button { selectedTab = 4 } label: {
                         Group {
@@ -749,7 +1289,7 @@ struct ContentView: View {
                 $0 >= dailyStepGoal
                     ? "Goal achieved. Brilliant work!"
                     : "\((max(dailyStepGoal - $0, 0)).formatted()) steps to go"
-            } ?? "Connect Apple Health or enable iPhone step tracking.")
+            } ?? "Enable iPhone Motion & Fitness step tracking in Profile.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -780,6 +1320,9 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(cardBackground, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 23).stroke(neon.opacity(0.5), lineWidth: 1))
+            // Keep the card as a container so the combined Steps-ring accessibility
+            // element remains independently discoverable by VoiceOver and XCTest.
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("gativx-daily-step-counter")
     }
 
@@ -820,26 +1363,42 @@ struct ContentView: View {
             LazyVGrid(columns: columns, spacing: 10) {
                 wellnessSnapshotCard(
                     "Distance",
-                    value: health.todayWalkingRunningDistanceKm.map { String(format: "%.2f", $0) } ?? "—",
+                    value: displayedDailyDistanceKm.map { String(format: "%.2f", $0) } ?? "—",
                     unit: "km", symbol: "figure.walk", tint: .green
                 )
                 wellnessSnapshotCard(
                     "Active time",
-                    value: health.todayExerciseMinutes.map(String.init) ?? "—",
+                    value: displayedExerciseMinutes.map(String.init) ?? "—",
                     unit: "min", symbol: "stopwatch.fill", tint: .orange
                 )
                 wellnessSnapshotCard(
                     "Calories",
-                    value: health.todayActiveEnergyKcal.map(String.init) ?? "—",
+                    value: displayedActiveCaloriesKcal.map(String.init) ?? (profileWeightKilograms > 0 ? "—" : "Add weight"),
                     unit: "kcal", symbol: "flame.fill", tint: .pink
                 )
                 wellnessSnapshotCard(
-                    "Avg. heart rate",
-                    value: health.todayAverageHeartRateBPM.map(String.init) ?? "—",
-                    unit: "bpm", symbol: "heart.fill", tint: .red
+                    "Floors ascended",
+                    value: liveMotionFloorsAscended.map(String.init) ?? "—",
+                    unit: "floors", symbol: "stairs", tint: .red
                 )
             }
-            Text("Measured values from Apple Health. Unavailable readings are not estimated.")
+            if let bmi = MotionFitnessMetrics.bmi(heightCentimetres: profileHeightCentimetres, weightKilograms: profileWeightKilograms) {
+                HStack {
+                    Text("BMI · " + String(format: "%.1f", bmi))
+                        .font(.caption.weight(.semibold))
+                    Spacer()
+                    if let target = effectiveWeightGoalKg {
+                        Text("Target · " + String(format: "%.1f kg", target))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if let progress = weightGoalProgress {
+                    ProgressView(value: progress).tint(neon)
+                    Text("\(Int(progress * 100))% toward your weight goal")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            Text("Steps, distance, floors and cadence use iPhone Core Motion. Calories are estimated from measured distance and your saved weight.")
                 .font(.caption2).foregroundStyle(.secondary)
         }
     }
@@ -884,15 +1443,19 @@ struct ContentView: View {
     }
 
     private var guruEntryCard: some View {
-        Button { isGuruPresented = true } label: {
+        Button {
+            isGuruTabFieldFocused = false
+            isGuruSheetFieldFocused = false
+            isGuruPresented = true
+        } label: {
             HStack(alignment: .top, spacing: 13) {
                 Image(systemName: "sparkles").font(.system(size: 27, weight: .bold)).foregroundStyle(neon).frame(width: 38)
                 VStack(alignment: .leading, spacing: 5) {
                     Text("GATI GURU").font(.caption.weight(.heavy)).tracking(1).foregroundStyle(.secondary)
                     Text("Reconnect with your why.").font(.headline)
-                    Text(guruPurpose.isEmpty
+                    Text(guruProfile.purpose.isEmpty
                          ? "Your purpose, your emotion and one small next action."
-                         : guruPurpose)
+                         : guruProfile.purpose)
                         .font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
                 }
                 Spacer()
@@ -942,14 +1505,14 @@ struct ContentView: View {
         .background(cardBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
-    private var communityGatiCard: some View {
+    private var guidedWellnessCard: some View {
         Button { selectedTab = 3 } label: {
             HStack(spacing: 13) {
-                Image(systemName: "person.3.fill").font(.system(size: 25, weight: .semibold)).foregroundStyle(neon).frame(width: 38)
+                Image(systemName: "figure.mind.and.body").font(.system(size: 25, weight: .semibold)).foregroundStyle(neon).frame(width: 38)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("COMMUNITY GATI").font(.caption.weight(.heavy)).tracking(0.9).foregroundStyle(.secondary)
+                    Text("GUIDED WELLNESS").font(.caption.weight(.heavy)).tracking(0.9).foregroundStyle(.secondary)
                     Text("Move forward, together.").font(.headline)
-                    Text("Community feed is not active yet. Your personal activity remains private.")
+                    Text("Explore yoga, gym workouts, Zumba and Tai Chi walking with GATIVX Guru.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -964,22 +1527,38 @@ struct ContentView: View {
 
     private func wellnessSnapshotCard(_ title: String, value: String, unit: String, symbol: String, tint: Color) -> some View {
         HStack(spacing: 11) {
-            Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(tint)
-                .frame(width: 38, height: 38).background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            Image(systemName: symbol).font(.system(size: 19, weight: .semibold)).foregroundStyle(tint)
+                .frame(width: 32, height: 38).background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(value).font(.system(size: 19, weight: .bold, design: .rounded)).monospacedDigit()
-                    Text(unit).font(.caption2).foregroundStyle(.secondary)
+                    Text(value)
+                        .font(.system(size: 19, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.62)
+                        .layoutPriority(1)
+                    Text(unit)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
             }
+            .frame(minWidth: 0, alignment: .leading)
             Spacer(minLength: 0)
         }
-        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
         .background(cardBackground, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title), \(value) \(unit)")
-        .accessibilityIdentifier("gativx-metric-\(title == "Distance" ? "distance" : title == "Active time" ? "active-time" : title == "Calories" ? "calories" : "average-heart-rate")")
+        .accessibilityIdentifier("gativx-metric-\(title == "Distance" ? "distance" : title == "Active time" ? "active-time" : title == "Calories" ? "calories" : "floors-ascended")")
     }
 
     private func compactMetric(_ title: String, value: String, unit: String, icon: String, tint: Color) -> some View {
@@ -1071,9 +1650,97 @@ struct ContentView: View {
                     Text("Allow Location access and move outdoors for a clear GPS fix.").font(.caption2)
                 }.padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            Label("\(routeRecorder.points.count) GPS fixes · " + String(format: "%.2f km", routeRecorder.routeDistanceMeters / 1000), systemImage: "location.fill")
+            Label("\(routeRecorder.points.count) GPS fixes · " + String(format: "%.2f km", routeRecorder.routeDistanceMeters / 1000) + (routeRecorder.isRecording && routeRecorder.points.isEmpty ? " · waiting for first accurate fix" : ""), systemImage: "location.fill")
                 .font(.caption.weight(.bold)).padding(9).background(.regularMaterial, in: Capsule()).padding(10)
         }.frame(height: 250).accessibilityLabel("Live GPS route map")
+    }
+
+    private var currentSessionDistanceForCalories: Double? {
+        if let distance = sessionMotionDistanceMeters,
+           distance.isFinite,
+           distance > 0 {
+            return distance
+        }
+        let gpsDistance = routeRecorder.routeDistanceMeters
+        return gpsDistance.isFinite && gpsDistance > 0 ? gpsDistance : nil
+    }
+
+    private var currentSessionDistanceSource: String? {
+        if let distance = sessionMotionDistanceMeters,
+           distance.isFinite,
+           distance > 0 {
+            return "iPhone pedometer distance"
+        }
+        return routeRecorder.routeDistanceMeters.isFinite && routeRecorder.routeDistanceMeters > 0
+            ? "GPS route distance"
+            : nil
+    }
+
+    private var currentSessionEstimatedActiveCalories: Int? {
+        guard selectedActivity == "Walking" else { return nil }
+        return MotionFitnessMetrics.estimatedActiveCalories(
+            distanceMeters: currentSessionDistanceForCalories,
+            bodyWeightKg: profileWeightKilograms
+        )
+    }
+
+    private var currentSessionCaloriesValue: String {
+        guard sessionStarted != nil || routeRecorder.recoveredStartedAt != nil else { return "Not started" }
+        guard selectedActivity == "Walking" else { return "Walking only" }
+        guard (25...350).contains(profileWeightKilograms) else { return "Add weight" }
+        return currentSessionEstimatedActiveCalories.map { "\($0) kcal" } ?? "Waiting"
+    }
+
+    private var currentSessionCaloriesDetail: String {
+        guard sessionStarted != nil || routeRecorder.recoveredStartedAt != nil else {
+            return "Start a walk; a valid saved body weight is required."
+        }
+        guard selectedActivity == "Walking" else {
+            return "GATIVX calorie estimate currently supports walking only."
+        }
+        guard (25...350).contains(profileWeightKilograms) else {
+            return "Add a valid body weight in Profile to calculate this estimate."
+        }
+        guard let source = currentSessionDistanceSource else {
+            return "Waiting for a measured distance. No calories are being invented."
+        }
+        return "Estimate from \(source); not a direct sensor reading."
+    }
+
+    private func reportDistanceValue(_ distanceMeters: Double?) -> String {
+        guard let distanceMeters, distanceMeters.isFinite, distanceMeters >= 0 else {
+            return "Not recorded"
+        }
+        return String(format: "%.2f km", distanceMeters / 1_000)
+    }
+
+    private func activityReportMetric(
+        title: String,
+        value: String,
+        detail: String,
+        identifier: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title.uppercased())
+                .font(.caption2.weight(.heavy))
+                .tracking(0.7)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.title3.weight(.bold).monospacedDigit())
+                .foregroundStyle(.primary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.78)
+            Text(detail)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, minHeight: 88, alignment: .leading)
+        .padding(12)
+        .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title): \(value). \(detail)")
+        .accessibilityIdentifier(identifier)
     }
 
     private var activityScreen: some View {
@@ -1082,86 +1749,203 @@ struct ContentView: View {
                 Text("Activity").font(.largeTitle.weight(.bold))
                 Text("Record your movement. Your route and activity are saved locally before any cloud or Apple Health export.")
                     .font(.subheadline).foregroundStyle(.secondary)
-                VStack(alignment: .leading, spacing: 13) {
-                    Text("ACTIVITY TRACKER").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    Picker("Activity", selection: $selectedActivity) {
-                        ForEach(["Walking", "Running", "Hiking", "Other"], id: \.self) { Text($0) }
-                    }.pickerStyle(.segmented)
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(sessionSteps?.formatted() ?? "—").font(.system(size: 36, weight: .bold, design: .rounded))
-                        Text("session steps").font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    Text("GPS distance · " + String(format: "%.2f", routeRecorder.routeDistanceMeters / 1000) + " km")
-                        .font(.subheadline.weight(.semibold))
-                    if showLiveRouteMap || routeRecorder.isRecording || !routeRecorder.points.isEmpty {
-                        liveRouteMap
-                    } else {
-                        Button {
-                            showLiveRouteMap = true
-                        } label: {
-                            Label("Show live GPS map", systemImage: "map")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
+                if canAccessCurrentRouteDraft {
+                    VStack(alignment: .leading, spacing: 13) {
+                        Text("ACTIVITY TRACKER").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                        Picker("Activity", selection: $selectedActivity) {
+                            ForEach(["Walking", "Running", "Hiking", "Other"], id: \.self) { Text($0) }
+                        }.pickerStyle(.segmented)
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                            spacing: 10
+                        ) {
+                            activityReportMetric(
+                                title: "Session steps",
+                                value: sessionSteps?.formatted() ?? (
+                                    sessionStarted == nil
+                                        ? (routeRecorder.recoveredStartedAt == nil ? "Not started" : "Resume to restore")
+                                        : "Waiting"
+                                ),
+                                detail: sessionStarted == nil
+                                    ? (routeRecorder.recoveredStartedAt == nil
+                                        ? "Start a walk to collect measured steps"
+                                        : "Resume the recovered session for live readings")
+                                    : "iPhone Core Motion · measured",
+                                identifier: "gativx-session-report-steps"
+                            )
+                            activityReportMetric(
+                                title: "iPhone distance",
+                                value: sessionMotionDistanceMeters.map { reportDistanceValue($0) } ?? (
+                                    sessionStarted == nil
+                                        ? (routeRecorder.recoveredStartedAt == nil ? "Not started" : "Not recorded")
+                                        : "Waiting"
+                                ),
+                                detail: "Core Motion pedometer distance · separate from GPS",
+                                identifier: "gativx-session-report-motion-distance"
+                            )
+                            activityReportMetric(
+                                title: "GPS route distance",
+                                value: routeRecorder.points.isEmpty
+                                    ? (sessionStarted == nil && routeRecorder.recoveredStartedAt == nil ? "Not started" : "Waiting")
+                                    : reportDistanceValue(routeRecorder.routeDistanceMeters),
+                                detail: "\(routeRecorder.points.count) GPS fixes · route measurement only",
+                                identifier: "gativx-session-report-gps-distance"
+                            )
+                            if sessionStarted == nil {
+                                activityReportMetric(
+                                    title: "Moving time",
+                                    value: routeRecorder.recoveredStartedAt == nil ? "Not started" : "Unavailable",
+                                    detail: routeRecorder.recoveredStartedAt == nil
+                                        ? "Timer begins when you start a session"
+                                        : "Recovered session · earlier pause time is unknown",
+                                    identifier: "gativx-session-report-moving-time"
+                                )
+                            } else {
+                                TimelineView(.periodic(from: .now, by: 1)) { context in
+                                    activityReportMetric(
+                                        title: "Moving time",
+                                        value: formattedSessionElapsed(at: context.date),
+                                        detail: isSessionPaused
+                                            ? "Paused · timer held"
+                                            : "Active time · recorded pauses excluded",
+                                        identifier: "gativx-session-report-moving-time"
+                                    )
+                                }
+                            }
+                            activityReportMetric(
+                                title: "Estimated active calories",
+                                value: currentSessionCaloriesValue,
+                                detail: currentSessionCaloriesDetail,
+                                identifier: "gativx-session-report-calories"
+                            )
                         }
-                        .buttonStyle(.bordered)
-                        .tint(neon)
-                        .accessibilityIdentifier("gativx-show-live-route-map")
-                    }
-                    Text(routeRecorder.hasUnreadableDraft ? routeRecorder.status : sessionStatus).font(.caption).foregroundStyle(.secondary)
-                    if routeRecorder.isRecording { Label("Live route recording", systemImage: "record.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green) }
-                    if routeRecorder.authorization == .authorizedWhenInUse {
-                        Button("Enable background GPS (Always location)") { routeRecorder.requestBackgroundLocationAccess() }.font(.caption)
-                    }
-                    if sessionStarted == nil {
-                        if routeRecorder.hasUnreadableDraft {
-                            Text("The original GPS draft is preserved. New walks are disabled until this draft can be recovered.")
-                                .font(.caption).foregroundStyle(.orange)
-                        } else if let recoveredStart = routeRecorder.recoveredStartedAt {
-                            Text("Recovered activity from \(recoveredStart.formatted(date: .abbreviated, time: .shortened)).")
-                                .font(.caption).foregroundStyle(.orange)
-                            Button("Resume recovered activity") {
-                                selectedActivity = routeRecorder.recoveredActivity ?? "Walking"
-                                sessionStarted = recoveredStart
-                                sessionSteps = nil
-                                routeRecorder.resumeRecovered()
-                                activeSessionID = routeRecorder.activitySessionID
-                                pedometer.startUpdates(from: recoveredStart) { data, error in
-                                    DispatchQueue.main.async {
-                                        if let error {
-                                            self.sessionStatus = "Recovered GPS route is retained. Pedometer issue: \(error.localizedDescription)"
-                                        } else {
-                                            self.sessionSteps = data?.numberOfSteps.intValue
+                        Text("Core Motion and GPS distances are reported separately. They are never added together.")
+                            .font(.caption2).foregroundStyle(.secondary)
+                        if showLiveRouteMap || routeRecorder.isRecording || !routeRecorder.points.isEmpty {
+                            liveRouteMap
+                        } else {
+                            Button {
+                                showLiveRouteMap = true
+                            } label: {
+                                Label("Show live GPS map", systemImage: "map")
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(neon)
+                            .accessibilityIdentifier("gativx-show-live-route-map")
+                        }
+                        Text(routeRecorder.hasUnreadableDraft ? routeRecorder.status : sessionStatus).font(.caption).foregroundStyle(.secondary)
+                        if routeRecorder.isRecording { Label("Live route recording", systemImage: "record.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green) }
+                        if routeRecorder.authorization == .authorizedWhenInUse {
+                            Button("Enable background GPS (Always location)") { routeRecorder.requestBackgroundLocationAccess() }.font(.caption)
+                        }
+                        if sessionStarted == nil {
+                            if routeRecorder.hasUnreadableDraft {
+                                Text("The original GPS draft is preserved. New walks are disabled until this draft can be recovered.")
+                                    .font(.caption).foregroundStyle(.orange)
+                            } else if let recoveredStart = routeRecorder.recoveredStartedAt {
+                                Text("Recovered activity from \(recoveredStart.formatted(date: .abbreviated, time: .shortened)).")
+                                    .font(.caption).foregroundStyle(.orange)
+                                Button("Resume recovered activity") {
+                                    selectedActivity = routeRecorder.recoveredActivity ?? "Walking"
+                                    sessionStarted = recoveredStart
+                                    sessionSegmentStarted = recoveredStart
+                                    accumulatedSessionSteps = 0
+                                    accumulatedSessionDistanceMeters = 0
+                                    isSessionPaused = false
+                                    pauseStartedAt = nil
+                                    totalPausedDuration = 0
+                                    sessionSteps = nil
+                                    routeRecorder.resumeRecovered()
+                                    activeSessionID = routeRecorder.activitySessionID
+                                    pedometer.startUpdates(from: recoveredStart) { data, error in
+                                        DispatchQueue.main.async {
+                                            if let error {
+                                                self.sessionStatus = "Recovered GPS route is retained. Pedometer issue: \(error.localizedDescription)"
+                                            } else {
+                                                if let steps = data?.numberOfSteps.intValue {
+                                                    self.sessionSteps = self.accumulatedSessionSteps + steps
+                                                }
+                                                if let distance = data?.distance?.doubleValue {
+                                                    self.sessionMotionDistanceMeters = self.accumulatedSessionDistanceMeters + distance
+                                                }
+                                                self.sessionFloorsAscended = data?.floorsAscended?.intValue
+                                                self.sessionCurrentPaceSecondsPerMeter = data?.currentPace?.doubleValue
+                                                self.sessionCadenceStepsPerSecond = data?.currentCadence?.doubleValue
+                                                _ = self.motionActiveMinuteStore.record(cadenceStepsPerSecond: data?.currentCadence?.doubleValue, at: Date())
+                                                self.liveMotionActiveMinutes = self.motionActiveMinuteStore.count(for: Date())
+                                            }
                                         }
                                     }
-                                }
-                                sessionStatus = routeRecorder.status
-                            }.buttonStyle(.bordered)
-                            Button("Save recovered route now") {
-                                selectedActivity = routeRecorder.recoveredActivity ?? "Walking"
-                                sessionStarted = recoveredStart
-                                activeSessionID = routeRecorder.activitySessionID
-                                sessionSteps = nil
-                                finishActivitySession()
-                            }.buttonStyle(.bordered)
+                                    sessionStatus = routeRecorder.status
+                                }.buttonStyle(.bordered)
+                                Button("Save recovered route now") {
+                                    selectedActivity = routeRecorder.recoveredActivity ?? "Walking"
+                                    sessionStarted = recoveredStart
+                                    activeSessionID = routeRecorder.activitySessionID
+                                    sessionSteps = nil
+                                    finishActivitySession()
+                                }.buttonStyle(.bordered)
+                            } else {
+                                Button { startActivitySession() } label: {
+                                    Label("Start \(selectedActivity == "Walking" ? "Walk" : selectedActivity)", systemImage: "figure.walk")
+                                        .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 14)
+                                }.buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
+                            }
                         } else {
-                            Button { startActivitySession() } label: {
-                                Label("Start \(selectedActivity == "Walking" ? "Walk" : selectedActivity)", systemImage: "figure.walk")
-                                    .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 14)
-                            }.buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
-                        }
-                    } else {
-                        Button(isFinishingSession ? "Saving activity…" : "Finish & save activity", role: .destructive) { finishActivitySession() }
+                            TimelineView(.periodic(from: .now, by: 1)) { context in
+                                Label(formattedSessionElapsed(at: context.date), systemImage: "timer")
+                                    .font(.title3.weight(.bold).monospacedDigit())
+                                    .accessibilityIdentifier("gativx-session-timer")
+                            }
+                            if isSessionPaused {
+                                Button {
+                                    resumeActivitySession()
+                                } label: {
+                                    Label("Resume", systemImage: "play.fill")
+                                        .frame(maxWidth: .infinity).padding(.vertical, 10)
+                                }
+                                .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
+                                .disabled(isFinishingSession)
+                                .accessibilityIdentifier("gativx-session-resume")
+                            } else {
+                                Button {
+                                    pauseActivitySession()
+                                } label: {
+                                    Label("Pause", systemImage: "pause.fill")
+                                        .frame(maxWidth: .infinity).padding(.vertical, 10)
+                                }
+                                .buttonStyle(.bordered)
+                                .disabled(isFinishingSession)
+                                .accessibilityIdentifier("gativx-session-pause")
+                            }
+                            Button(isFinishingSession ? "Saving activity…" : "Finish & save activity", role: .destructive) {
+                                finishActivitySession()
+                            }
                             .buttonStyle(.borderedProminent).disabled(isFinishingSession)
+                            .accessibilityIdentifier("gativx-session-finish")
+                        }
+                        Text("GPS route recording is separate from step counting. Keep location permission enabled for route tracking.")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }.padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("ACTIVITY PAUSED FOR ANOTHER ACCOUNT", systemImage: "lock.fill")
+                            .font(.caption.weight(.heavy)).foregroundStyle(.secondary)
+                        Text("This unfinished activity belongs to a different GATIVX account.")
+                            .font(.headline)
+                        Text("Sign in to the account that started it to resume or save it. The original route remains on this iPhone and is hidden from the current account.")
+                            .font(.subheadline).foregroundStyle(.secondary)
                     }
-                    Text("GPS route recording is separate from step counting. Keep location permission enabled for route tracking.")
-                        .font(.caption2).foregroundStyle(.secondary)
-                }.padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+                    .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+                }
                 HStack {
                     Text("RECENT ACTIVITIES").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     Spacer()
                     Button {
-                        isImportingRunJeetBackup = true
+                        isImportingActivityBackup = true
                     } label: {
                         Label("Import backup", systemImage: "square.and.arrow.down")
                             .font(.caption.weight(.semibold))
@@ -1171,53 +1955,99 @@ struct ContentView: View {
                     Text(historyStatus.isEmpty ? "No completed activities saved yet." : historyStatus).foregroundStyle(.secondary)
                 } else {
                     ForEach(visibleActivityHistory.prefix(20)) { item in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack { Text(item.activity).font(.headline); Spacer(); Text(item.startedAt.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary) }
-                            HStack(spacing: 12) {
-                                Label(item.steps.map { $0.formatted() } ?? "—", systemImage: "figure.walk")
-                                Label(String(format: "%.2f km", item.gpsDistanceMeters / 1000), systemImage: "location")
-                                Label(item.durationText, systemImage: "clock")
-                            }.font(.caption).foregroundStyle(.secondary)
-                        }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(cardBackground, in: RoundedRectangle(cornerRadius: 16))
+                        VStack(alignment: .leading, spacing: 11) {
+                            HStack {
+                                Text(item.activity).font(.headline)
+                                Spacer()
+                                Text(item.startedAt.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            LazyVGrid(
+                                columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)],
+                                spacing: 9
+                            ) {
+                                activityReportMetric(
+                                    title: "Steps",
+                                    value: item.steps.map { $0.formatted() } ?? "Not recorded",
+                                    detail: item.steps == nil ? "No measured step count saved" : "Core Motion · measured",
+                                    identifier: "gativx-history-\(item.id.uuidString)-steps"
+                                )
+                                activityReportMetric(
+                                    title: "iPhone distance",
+                                    value: reportDistanceValue(item.motionDistanceMeters),
+                                    detail: item.motionDistanceMeters == nil
+                                        ? "No pedometer distance saved"
+                                        : "Core Motion · separate from GPS",
+                                    identifier: "gativx-history-\(item.id.uuidString)-motion-distance"
+                                )
+                                activityReportMetric(
+                                    title: "GPS route distance",
+                                    value: (item.routePoints?.count ?? 0) > 1
+                                        ? reportDistanceValue(item.gpsDistanceMeters)
+                                        : "Not recorded",
+                                    detail: "\(item.routePoints?.count ?? 0) GPS fixes · route only",
+                                    identifier: "gativx-history-\(item.id.uuidString)-gps-distance"
+                                )
+                                activityReportMetric(
+                                    title: item.durationReportLabel,
+                                    value: item.durationText,
+                                    detail: item.activeDurationSeconds == nil
+                                        ? "Elapsed time · pause history is unavailable"
+                                        : "Moving time · recorded pauses excluded",
+                                    identifier: "gativx-history-\(item.id.uuidString)-duration"
+                                )
+                                activityReportMetric(
+                                    title: "Estimated active calories",
+                                    value: item.estimatedActiveCaloriesKcal.map { "\($0) kcal" } ?? "Unavailable",
+                                    detail: item.estimatedActiveCaloriesStatus,
+                                    identifier: "gativx-history-\(item.id.uuidString)-calories"
+                                )
+                            }
+                            Text("Distances use separate sensor sources; GATIVX does not combine GPS and pedometer distance.")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(cardBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
                 }
+                brandSignature
             }.padding(16)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 76) }
         .background(pageBackground.ignoresSafeArea())
         .accessibilityIdentifier("gativx-activity-screen")
         .fileImporter(
-            isPresented: $isImportingRunJeetBackup,
+            isPresented: $isImportingActivityBackup,
             allowedContentTypes: [.json],
             allowsMultipleSelection: false,
-            onCompletion: handleRunJeetBackupSelection
+            onCompletion: handleActivityBackupSelection
         )
         .confirmationDialog(
-            "Import \(pendingRunJeetImportName)?",
-            isPresented: $showingRunJeetImportPreview,
+            "Import \(pendingBackupImportName)?",
+            isPresented: $showingBackupImportPreview,
             titleVisibility: .visible
         ) {
             Button("Import to this iPhone") {
-                commitRunJeetImport(assignToCurrentAccount: false)
+                commitActivityBackupImport(assignToCurrentAccount: false)
             }
             if cloud.isSignedIn {
                 Button("Import & sync to this account") {
-                    commitRunJeetImport(assignToCurrentAccount: true)
+                    commitActivityBackupImport(assignToCurrentAccount: true)
                 }
             }
             Button("Cancel", role: .cancel) {
-                pendingRunJeetImport = nil
+                pendingBackupImport = nil
             }
         } message: {
-            Text("Found \(pendingRunJeetImport?.activities.count ?? 0) activity session(s) and \(pendingRunJeetImport?.dailyStepsByDay.count ?? 0) historical daily total(s). Daily totals are archived separately on this iPhone and are not merged into Apple Health. Existing session IDs and archived dates are preserved. Choose account sync only if this backup belongs to the account currently signed in.")
+            Text("Found \(pendingBackupImport?.activities.count ?? 0) activity session(s) and \(pendingBackupImport?.dailyStepsByDay.count ?? 0) historical daily total(s). Daily totals are archived separately on this iPhone and are not merged into Apple Health. Existing session IDs and archived dates are preserved. Choose account sync only if this backup belongs to the account currently signed in.")
         }
-        .alert("RunJeet backup", isPresented: Binding(
-            get: { runJeetImportAlert != nil },
-            set: { if !$0 { runJeetImportAlert = nil } }
+        .alert("legacy activity backup", isPresented: Binding(
+            get: { backupImportAlert != nil },
+            set: { if !$0 { backupImportAlert = nil } }
         )) {
-            Button("OK", role: .cancel) { runJeetImportAlert = nil }
+            Button("OK", role: .cancel) { backupImportAlert = nil }
         } message: {
-            Text(runJeetImportAlert ?? "")
+            Text(backupImportAlert ?? "")
         }
     }
 
@@ -1228,22 +2058,142 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("TODAY · CONSISTENCY").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     Text("A little progress, every day.").font(.title2.weight(.bold))
-                    Text("Walk at a comfortable pace, notice how you feel, and celebrate showing up.")
+                    Text("Your mission progress updates from the iPhone pedometer and completed GATIVX activities.")
                         .font(.subheadline).foregroundStyle(.secondary)
                     Button("Begin walking mission") { selectedTab = 1 }.buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
                 }.padding(18).frame(maxWidth: .infinity, alignment: .leading).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-                Text("Your goal progress").font(.headline)
-                ProgressView(value: stepProgress).tint(neon)
-                Text(displayedDailySteps.map { "\($0.formatted()) of \(max(dailyStepGoal, 1).formatted()) steps" } ?? "Waiting for a step reading").font(.caption).foregroundStyle(.secondary)
-                Button("Open GATIVX Guru") { isGuruPresented = true }.buttonStyle(.bordered)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("DAILY STEP MISSION").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                    ProgressView(value: stepProgress).tint(neon)
+                    Text(displayedDailySteps.map { "\($0.formatted()) of \(max(dailyStepGoal, 1).formatted()) steps" } ?? "Enable Motion & Fitness to begin step tracking.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text("Current streak · \(motionActiveMinuteStore.stepGoalStreak(goal: dailyStepGoal, endingAt: Date())) days")
+                        .font(.headline)
+                    Text("Last 7 days · \(motionActiveMinuteStore.weeklyStepTotal(endingAt: Date()).formatted()) steps")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ProgressView(value: min(Double(motionActiveMinuteStore.weeklyStepTotal(endingAt: Date())) / Double(max(dailyStepGoal * 7, 1)), 1))
+                        .tint(neon)
+                    Text("Weekly target · \((dailyStepGoal * 7).formatted()) steps")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("WELLNESS CHECKLIST").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Label("Water intake", systemImage: "drop.fill")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text("\((waterIntakeMillilitres ?? 0).formatted()) ml logged")
+                                .font(.headline.monospacedDigit())
+                        }
+                        ProgressView(
+                            value: min(
+                                Double(waterIntakeMillilitres ?? 0) / Double(max(waterGoalMillilitres, 1)),
+                                1
+                            )
+                        )
+                        .tint(.cyan)
+                        HStack {
+                            Button("−250 ml") { adjustWaterIntake(by: -250) }
+                                .buttonStyle(.bordered)
+                                .disabled((waterIntakeMillilitres ?? 0) < 250)
+                            Spacer()
+                            Button("+250 ml") { adjustWaterIntake(by: 250) }
+                                .buttonStyle(.borderedProminent)
+                                .tint(neon)
+                        }
+                        Stepper(
+                            "Daily target · \(waterGoalMillilitres.formatted()) ml",
+                            value: Binding(
+                                get: { waterGoalMillilitres },
+                                set: { newValue in
+                                    guard dailyWaterIntakeStore.saveDailyGoalMillilitres(newValue) else {
+                                        waterIntakeStatus = "Target was not saved. Existing target was kept."
+                                        return
+                                    }
+                                    waterGoalMillilitres = newValue
+                                }
+                            ),
+                            in: 500...5_000,
+                            step: 250
+                        )
+                        Text(
+                            waterIntakeMillilitres == nil
+                                ? "No water logged yet. Add each drink to track today's total."
+                                : "\(waterIntakeStatus) \(Int((Double(waterIntakeMillilitres ?? 0) / Double(max(waterGoalMillilitres, 1)) * 100).rounded()))% of your adjustable target."
+                        )
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        Text("Starting target only, not a medical prescription. Only drinks you log are counted.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityIdentifier("gativx-water-intake")
+                    Toggle("Stretch or mobility", isOn: Binding(
+                        get: { stretchCompleted },
+                        set: { stretchCompleted = $0; saveDailyWellness("stretch", completed: $0) }
+                    ))
+                    Toggle("Wind-down / sleep routine", isOn: Binding(
+                        get: { sleepRoutineCompleted },
+                        set: { sleepRoutineCompleted = $0; saveDailyWellness("sleep", completed: $0) }
+                    ))
+                    Text("Stretch and sleep are self-reported routine check-ins. Actual sleep duration is not measured in this free-sideload build.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+                Button("Open GATIVX Guru") { selectedTab = 3 }.buttonStyle(.bordered)
+                brandSignature
             }.padding(16)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 76) }
         .background(pageBackground.ignoresSafeArea())
+        .onAppear { loadDailyWellnessChecklist() }
+        .onChange(of: cloud.authenticatedUserID) { _, _ in loadDailyWellnessChecklist() }
         .accessibilityIdentifier("gativx-missions-screen")
     }
 
-    private var guruScreen: some View {
+    private var dailyWellnessDateKey: String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        return "\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"
+    }
+
+    private func loadDailyWellnessChecklist() {
+        let defaults = UserDefaults.standard
+        // The legacy boolean hydration flag is deliberately not converted into a water volume.
+        waterIntakeMillilitres = dailyWaterIntakeStore.intakeMillilitres(on: Date())
+        waterGoalMillilitres = dailyWaterIntakeStore.dailyGoalMillilitres()
+        waterIntakeStatus = waterIntakeMillilitres == nil ? "No water logged yet." : "Saved locally for today."
+        stretchCompleted = defaults.bool(forKey: "gativx.wellness.\(dailyWellnessDateKey).stretch")
+        sleepRoutineCompleted = defaults.bool(forKey: "gativx.wellness.\(dailyWellnessDateKey).sleep")
+    }
+
+    private func saveDailyWellness(_ item: String, completed: Bool) {
+        UserDefaults.standard.set(completed, forKey: "gativx.wellness.\(dailyWellnessDateKey).\(item)")
+    }
+
+    private func adjustWaterIntake(by amount: Int) {
+        guard !cloud.isSignedIn || cloud.authenticatedUserID != nil else {
+            waterIntakeStatus = "Waiting for GATIVX account verification. No water total was changed."
+            return
+        }
+        guard let updated = dailyWaterIntakeStore.adjust(by: amount, on: Date()) else {
+            waterIntakeStatus = "Water total was not changed. Check the entry and try again."
+            return
+        }
+        waterIntakeMillilitres = updated
+        waterIntakeStatus = "Saved locally for today."
+    }
+
+    private func planRow(_ title: String, text: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption.weight(.heavy)).foregroundStyle(.secondary)
+            Text(text).font(.subheadline)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 3)
+    }
+
+    private func guruScreen(isSheet: Bool) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -1258,25 +2208,69 @@ struct ContentView: View {
                 .padding(18).frame(maxWidth: .infinity, alignment: .leading)
                 .background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
 
+                if canImportLegacyGuruProfile {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Previous Guru answers were saved on this iPhone before an account owner was recorded. To protect privacy, GATIVX has not attached them to this account automatically.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button("Import previous answers to this account") {
+                            importLegacyGuruProfile()
+                        }
+                        .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
+                    }
+                        brandSignature
+            .padding(16).background(cardBackground, in: RoundedRectangle(cornerRadius: 18))
+                }
+                if !guruProfileStatus.isEmpty {
+                    Text(guruProfileStatus).font(.caption).foregroundStyle(.secondary)
+                }
+
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("YOUR GOAL").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    TextField("What do you want to achieve?", text: $guruGoal, axis: .vertical)
-                        .focused($isGuruFieldFocused)
+                    HStack {
+                        Text("YOUR GOAL").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Done") { dismissGuruKeyboard() }
+                            .font(.caption.weight(.semibold))
+                            .accessibilityIdentifier("gativx-guru-inline-done")
+                    }
+                    // A single-line editor is deliberate here: goals are short labels,
+                    // and it gives VoiceOver/XCTest a stable editable value on iPhone.
+                    TextField("What do you want to achieve?", text: $guruProfile.goal)
+                        .focused(isSheet ? $isGuruSheetFieldFocused : $isGuruTabFieldFocused)
                         .submitLabel(.done)
                         .onSubmit { dismissGuruKeyboard() }
                         .accessibilityIdentifier("gativx-guru-goal")
-                        .simultaneousGesture(TapGesture().onEnded { isGuruFieldFocused = true })
-                        .lineLimit(2...4).textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.roundedBorder)
                     Text("YOUR PURPOSE").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    TextField("Why does this matter to you?", text: $guruPurpose, axis: .vertical)
+                    TextField("Why does this matter to you?", text: $guruProfile.purpose, axis: .vertical)
                         .lineLimit(2...4).textFieldStyle(.roundedBorder)
                     Text("THE EMOTION BEHIND IT").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    TextField("How will achieving it make you feel?", text: $guruEmotion, axis: .vertical)
+                    TextField("How will achieving it make you feel?", text: $guruProfile.emotion, axis: .vertical)
                         .lineLimit(2...3).textFieldStyle(.roundedBorder)
-                    Text("ONE SMALL NEXT ACTION").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    TextField("What is one action you can do today?", text: $guruNextAction, axis: .vertical)
-                        .lineLimit(2...3).textFieldStyle(.roundedBorder)
-                    Text("Your answers are saved on this iPhone.")
+                    Text("CURRENT PAIN OR RECOVERY NEED (OPTIONAL)").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                    TextField("e.g. ankle pain after a sprain; knee stiffness; lower-back discomfort", text: $guruProfile.currentConcern, axis: .vertical)
+                        .lineLimit(2...4).textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("gativx-guru-current-concern")
+                    Text("Describe the problem in your own words. For rehab videos, state whether a clinician confirmed the injury and ruled out fracture. Guru checks warning signs; it does not diagnose injuries.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                    Picker("Food preference", selection: $guruProfile.dietPreference) {
+                        Text("Not set").tag("Not set")
+                        Text("Vegetarian").tag("Vegetarian")
+                        Text("Eggetarian").tag("Eggetarian")
+                        Text("Vegan").tag("Vegan")
+                        Text("Non-vegetarian").tag("Non-vegetarian")
+                    }
+                    .accessibilityIdentifier("gativx-guru-diet-preference")
+                    Picker("Current fitness level", selection: $guruProfile.fitnessLevel) {
+                        Text("Beginner").tag("Beginner")
+                        Text("Returning").tag("Returning")
+                        Text("Regular").tag("Regular")
+                    }
+                    .accessibilityIdentifier("gativx-guru-fitness-level")
+                    Text("Guru uses these preferences to tailor suggestions. You can change them any time.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                    Text("Guru will suggest one manageable next action below. You can accept it or write your own version there.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                    Text("Your answers are saved separately for each GATIVX account on this iPhone.")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
@@ -1286,7 +2280,7 @@ struct ContentView: View {
                         .font(.headline).foregroundStyle(neon)
                     Text("Choose a pace you can sustain. Your journey progress is stored on this iPhone.")
                         .font(.subheadline).foregroundStyle(.secondary)
-                    Picker("Journey duration", selection: $guruJourneyDurationDays) {
+                    Picker("Journey duration", selection: $guruProfile.journeyDurationDays) {
                         Text("30 days").tag(30)
                         Text("90 days").tag(90)
                         Text("180 days").tag(180)
@@ -1295,7 +2289,7 @@ struct ContentView: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("gativx-journey-duration")
                     if let journey = activeGuruJourney {
-                        Text(guruJourneyGoal.isEmpty ? guruGoal : guruJourneyGoal)
+                        Text(guruProfile.journeyGoal.isEmpty ? guruProfile.goal : guruProfile.journeyGoal)
                             .font(.headline)
                         HStack {
                             Text("DAY \(min(journey.elapsedDays + 1, journey.durationDays)) OF \(journey.durationDays)")
@@ -1310,22 +2304,22 @@ struct ContentView: View {
                             .font(.subheadline).foregroundStyle(.secondary)
                         if journey.isComplete {
                             Button("Start another cycle") {
-                                guruJourneyGoal = guruGoal.trimmingCharacters(in: .whitespacesAndNewlines)
-                                guruActiveJourneyDurationDays = guruJourneyDurationDays
-                                guruJourneyStartedAt = Date().timeIntervalSince1970
+                                guruProfile.journeyGoal = guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines)
+                                guruProfile.activeJourneyDurationDays = guruProfile.journeyDurationDays
+                                guruProfile.journeyStartedAt = Date().timeIntervalSince1970
                             }
                             .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
                         }
                     } else {
-                        Text("Start with your current goal: \(guruGoal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "add a goal above" : guruGoal)")
+                        Text("Start with your current goal: \(guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "add a goal above" : guruProfile.goal)")
                             .font(.subheadline).foregroundStyle(.secondary)
-                        Button("Start my \(guruJourneyDurationDays)-day journey") {
-                            guruJourneyGoal = guruGoal.trimmingCharacters(in: .whitespacesAndNewlines)
-                            guruActiveJourneyDurationDays = guruJourneyDurationDays
-                            guruJourneyStartedAt = Date().timeIntervalSince1970
+                        Button("Start my \(guruProfile.journeyDurationDays)-day journey") {
+                            guruProfile.journeyGoal = guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guruProfile.activeJourneyDurationDays = guruProfile.journeyDurationDays
+                            guruProfile.journeyStartedAt = Date().timeIntervalSince1970
                         }
                         .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
-                        .disabled(guruGoal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("gativx-start-journey")
                     }
                 }
@@ -1337,18 +2331,23 @@ struct ContentView: View {
                     Text(guruPurposeAnchor).font(.body.weight(.medium))
                     Text("ONE PRACTICAL NEXT ACTION").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
                     Text(guruSuggestedNextAction).font(.subheadline.weight(.semibold))
-                    Button("Save this as my next action") {
-                        guruNextAction = guruSuggestedNextAction
+                    Button("Use Guru's suggestion") {
+                        guruProfile.nextAction = guruSuggestedNextAction
                     }
                     .buttonStyle(.bordered)
-                    if !guruNextAction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text("Your chosen action: " + guruNextAction)
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
+                    Text("MY NEXT ACTION").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
+                    TextField("Write the one action you choose to take", text: $guruProfile.nextAction, axis: .vertical)
+                        .lineLimit(2...3)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("gativx-guru-next-action")
                     Button {
-                        dismissGuruKeyboard()
+                        // Let the sheet finish dismissing before switching the underlying tab.
+                        // Changing both presentation and TabView selection in the same update
+                        // can leave the iOS accessibility/UI event loop waiting on the transition.
+                        isGuruSheetFieldFocused = false
+                        isGuruTabFieldFocused = false
+                        pendingGuruDismissalTab = 1
                         isGuruPresented = false
-                        selectedTab = 1
                     } label: {
                         Label("Start a walk", systemImage: "figure.walk")
                             .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
@@ -1357,43 +2356,235 @@ struct ContentView: View {
                     .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("TODAY'S PERSONAL PLAN", systemImage: "target")
+                        .font(.headline).foregroundStyle(neon)
+                    Text("Built from your stated goal, food preference, fitness level and saved body measurements. Estimates are starting points, not medical prescriptions.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    planRow("NUTRITION", text: guruDailyPlan.nutrition)
+                    planRow("PROTEIN", text: guruDailyPlan.protein)
+                    planRow("HYDRATION", text: guruDailyPlan.hydration)
+                    planRow("MOVEMENT", text: guruDailyPlan.movement)
+                    planRow("RECOVERY", text: guruDailyPlan.recovery)
+                    if let safetyNote = guruDailyPlan.safetyNote {
+                        Text(safetyNote).font(.caption.weight(.semibold)).foregroundStyle(.orange)
+                            .accessibilityIdentifier("gativx-guru-safety-note")
+                    }
+                    Link(destination: URL(string: guruDailyPlan.recommendedResource.url)!) {
+                        Label("Guru recommends: " + guruDailyPlan.recommendedResource.title,
+                              systemImage: "play.rectangle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("gativx-guru-recommended-resource")
+                    Text(guruDailyPlan.recommendedResource.instructor + " · " + guruDailyPlan.recommendedResource.detail)
+                        .font(.caption2).foregroundStyle(.secondary)
+                    Text("Stop if you feel pain, dizziness or unwell. If you have a medical condition, injury, or prescribed diet/fluid limit, confirm the plan with your healthcare professional.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("GUIDED MOVEMENT · CURATED INSTRUCTORS", systemImage: "figure.mind.and.body")
+                        .font(.headline).foregroundStyle(neon)
+                    Text("Guru selects a starting point for your goal. These open directly to the instructor or lesson—no YouTube search required.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    ForEach(GATIVXGuruGuidance.resources(for: guruProfile.currentConcern)) { resource in
+                        Link(destination: URL(string: resource.url)!) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Label(resource.title, systemImage: "play.rectangle.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                Text(resource.instructor + " · " + resource.detail)
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .accessibilityIdentifier(resource.id)
+                    }
+                }
+                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
             }
             .padding(16)
         }
         .background(pageBackground.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { dismissGuruKeyboard() }
+                    .accessibilityIdentifier("gativx-guru-keyboard-done")
+            }
+        }
+        .accessibilityIdentifier("gativx-guru-screen")
     }
 
-    private var communityScreen: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Community Gati")
-                .font(.largeTitle.weight(.bold))
-                .accessibilityIdentifier("gativx-community-screen")
-            Text("Your journey can encourage someone else's first step.")
-                .font(.title3.weight(.semibold))
-            Label("NOT ACTIVE IN THIS BUILD", systemImage: "lock.fill")
-                .font(.caption.weight(.heavy)).foregroundStyle(.secondary)
-            Text("Community feed and shared missions are not available yet. Your personal activity remains private and is not shared with other members.")
-                .font(.subheadline).foregroundStyle(.secondary)
-                .accessibilityIdentifier("gativx-community-gated")
-            Spacer(minLength: 0)
+    private var currentMemberProfileSnapshot: GATIVXMemberProfileSnapshot {
+        GATIVXMemberProfileSnapshot(
+            name: profileName,
+            age: profileAge,
+            dateOfBirth: profileDateOfBirth.isEmpty ? nil : profileDateOfBirth,
+            gender: profileGender,
+            heightCm: profileHeightCentimetres,
+            currentWeightKg: profileWeightKilograms,
+            targetWeightKg: profileTargetWeightKilograms,
+            startingWeightKg: profileStartingWeightKilograms
+        )
+    }
+
+    private func applyMemberProfileSnapshot(_ snapshot: GATIVXMemberProfileSnapshot) {
+        profileName = snapshot.name
+        profileAge = snapshot.age
+        profileDateOfBirth = snapshot.dateOfBirth ?? ""
+        profileGender = snapshot.gender
+        profileHeightCentimetres = snapshot.heightCm
+        profileWeightKilograms = snapshot.currentWeightKg
+        profileTargetWeightKilograms = snapshot.targetWeightKg
+        profileStartingWeightKilograms = snapshot.startingWeightKg
+    }
+
+    private func saveMemberProfileLocally(_ snapshot: GATIVXMemberProfileSnapshot) {
+        let scope: String
+        if let accountID = cloud.authenticatedUserID, !accountID.isEmpty {
+            scope = accountID
+        } else if cloud.isSignedIn {
+            profileLocalSaveStatus = "Profile was not saved because the signed-in account could not be verified."
+            return
+        } else {
+            scope = "guest"
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(20)
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 76) }
-        .background(pageBackground.ignoresSafeArea())
+
+        profileLocalSaveStatus = memberProfileLocalStore.save(snapshot, scope: scope)
+            ? "Saved on this iPhone."
+            : "Profile could not be verified in local storage. Please try again."
+    }
+
+    private func formattedProfileMeasurement(_ value: Double) -> String {
+        value > 0 ? String(format: "%.1f", value) : ""
+    }
+
+    private func syncProfileMeasurementInputs() {
+        if focusedProfileMeasurement != .height {
+            profileHeightInput = formattedProfileMeasurement(profileHeightCentimetres)
+        }
+        if focusedProfileMeasurement != .weight {
+            profileWeightInput = formattedProfileMeasurement(profileWeightKilograms)
+        }
+        if focusedProfileMeasurement != .targetWeight {
+            profileTargetWeightInput = formattedProfileMeasurement(profileTargetWeightKilograms)
+        }
+    }
+
+    private func commitProfileMeasurement(_ field: GATIVXProfileMeasurementField) {
+        let raw: String
+        switch field {
+        case .height: raw = profileHeightInput
+        case .weight: raw = profileWeightInput
+        case .targetWeight: raw = profileTargetWeightInput
+        }
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let value: Double
+        if cleaned.isEmpty {
+            value = 0
+        } else if let parsed = Double(cleaned), parsed.isFinite, parsed > 0 {
+            value = parsed
+        } else {
+            syncProfileMeasurementInputs()
+            return
+        }
+        switch field {
+        case .height: profileHeightCentimetres = value
+        case .weight: profileWeightKilograms = value
+        case .targetWeight: profileTargetWeightKilograms = value
+        }
+    }
+
+    /// Keep the local profile cache isolated by Supabase account. The old
+    /// unscoped values are preserved under the guest scope on first migration.
+    private func bindMemberProfileStorage(to accountID: String?) {
+        let nextScope = accountID ?? "guest"
+        guard profileStorageScope != nextScope else { return }
+        let previousScope = profileStorageScope == "legacy" ? "guest" : profileStorageScope
+        _ = memberProfileLocalStore.save(currentMemberProfileSnapshot, scope: previousScope)
+        applyMemberProfileSnapshot(
+            memberProfileLocalStore.load(scope: nextScope) ?? .empty
+        )
+        profileStorageScope = nextScope
+    }
+
+    private func refreshMemberProfileFromCloud(for accountID: String) {
+        Task {
+            guard cloud.isSignedIn, cloud.authenticatedUserID == accountID else { return }
+            guard let remote = await cloud.fetchMemberProfile(),
+                  cloud.isSignedIn, cloud.authenticatedUserID == accountID else { return }
+            var snapshot = memberProfileLocalStore.load(scope: accountID) ?? currentMemberProfileSnapshot
+            if let name = remote.displayName { snapshot.name = name }
+            if let gender = GATIVXMemberProfile.displayGender(from: remote.gender) {
+                snapshot.gender = gender
+            }
+            if let height = remote.heightCm { snapshot.heightCm = height }
+            if let weight = remote.currentWeightKg { snapshot.currentWeightKg = weight }
+            if let target = remote.targetWeightKg { snapshot.targetWeightKg = target }
+            if let starting = remote.startingWeightKg { snapshot.startingWeightKg = starting }
+            if let dateOfBirth = remote.dateOfBirth,
+               let age = GATIVXMemberProfile.age(from: dateOfBirth) {
+                snapshot.dateOfBirth = dateOfBirth
+                snapshot.age = age
+            }
+            applyMemberProfileSnapshot(snapshot)
+            _ = memberProfileLocalStore.save(snapshot, scope: accountID)
+        }
+    }
+
+    private func saveMemberProfileToCloud() {
+        guard !isGuestDemoMode, cloud.isSignedIn, let accountID = cloud.authenticatedUserID else { return }
+        let snapshot = currentMemberProfileSnapshot
+        if let dateOfBirth = snapshot.dateOfBirth,
+           !dateOfBirth.isEmpty,
+           GATIVXMemberProfile.age(from: dateOfBirth) == nil {
+            profileLocalSaveStatus = "Enter a valid date of birth in YYYY-MM-DD format, not in the future."
+            return
+        }
+        saveMemberProfileLocally(snapshot)
+        Task {
+            let saved = await cloud.saveMemberProfile(
+                displayName: snapshot.name,
+                dateOfBirth: snapshot.dateOfBirth,
+                gender: snapshot.gender,
+                heightCm: snapshot.heightCm > 0 ? snapshot.heightCm : nil,
+                currentWeightKg: snapshot.currentWeightKg > 0 ? snapshot.currentWeightKg : nil,
+                targetWeightKg: snapshot.targetWeightKg > 0 ? snapshot.targetWeightKg : nil,
+                startingWeightKg: snapshot.startingWeightKg > 0 ? snapshot.startingWeightKg : nil
+            )
+            guard cloud.authenticatedUserID == accountID else { return }
+            if saved {
+                _ = memberProfileLocalStore.save(snapshot, scope: accountID)
+            }
+        }
     }
 
     private var profileScreen: some View {
         Form {
             Section("Member account") {
-                if cloud.isSignedIn {
+                if isGuestDemoMode {
+                    Label("Guest tester session", systemImage: "person.crop.circle.badge.questionmark")
+                        .accessibilityIdentifier("gativx-guest-tester-active")
+                    Text("You are exploring GATIVX as a brand-new member. No email, phone number or cloud account is used. Your demo profile and activity are kept separate from your real account.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Button("Exit guest tester and restore my profile", role: .destructive) {
+                        endGuestDemo()
+                    }
+                    .accessibilityIdentifier("gativx-guest-tester-exit")
+                } else if cloud.isSignedIn {
                     Label("Signed in to GATIVX", systemImage: "checkmark.icloud")
                     Text("LOGIN ID")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(.secondary)
                     Text(cloud.authenticatedUserEmail ?? "Signed-in member")
                         .font(.body.weight(.semibold))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("gativx-member-login-id")
                 } else {
@@ -1404,7 +2595,96 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            Section("Body measurements & weight goal") {
+                TextField("Height (cm) — add measurement", text: $profileHeightInput)
+                    .keyboardType(.decimalPad)
+                    .focused($focusedProfileMeasurement, equals: .height)
+                    .onChange(of: profileHeightInput) { _, text in
+                        if let value = Double(text), value.isFinite, value > 0 {
+                            profileHeightCentimetres = value
+                        }
+                    }
+                    .accessibilityIdentifier("gativx-profile-height")
+                TextField("Current weight (kg) — add measurement", text: $profileWeightInput)
+                    .keyboardType(.decimalPad)
+                    .focused($focusedProfileMeasurement, equals: .weight)
+                    .onChange(of: profileWeightInput) { _, text in
+                        if let value = Double(text), value.isFinite, value > 0 {
+                            profileWeightKilograms = value
+                        }
+                    }
+                    .accessibilityIdentifier("gativx-profile-weight")
+                    .onChange(of: profileWeightKilograms) { _, value in
+                        if profileStartingWeightKilograms <= 0, value > 0 {
+                            profileStartingWeightKilograms = value
+                        }
+                    }
+                TextField("Target weight (kg, optional — not set)", text: $profileTargetWeightInput)
+                    .keyboardType(.decimalPad)
+                    .focused($focusedProfileMeasurement, equals: .targetWeight)
+                    .onChange(of: profileTargetWeightInput) { _, text in
+                        if let value = Double(text), value.isFinite, value > 0 {
+                            profileTargetWeightKilograms = value
+                        }
+                    }
+                    .accessibilityIdentifier("gativx-profile-target-weight")
+                Text("Current measurements save automatically on this iPhone. Target weight is separate from current weight.")
+                    .font(.caption2).foregroundStyle(.secondary)
+                if let bmi = MotionFitnessMetrics.bmi(heightCentimetres: profileHeightCentimetres, weightKilograms: profileWeightKilograms) {
+                    Text("BMI · " + String(format: "%.1f", bmi)).font(.headline)
+                    if let target = effectiveWeightGoalKg {
+                        let direction = abs(profileWeightKilograms - target) < 0.5
+                            ? "Maintain"
+                            : (profileWeightKilograms > target ? "Weight-loss" : "Weight-gain")
+                        Text("\(direction) goal · target \(String(format: "%.1f", target)) kg")
+                            .font(.caption).foregroundStyle(.secondary)
+                        if let progress = weightGoalProgress {
+                            ProgressView(value: progress).tint(neon)
+                            Text("\(Int(progress * 100))% toward weight goal")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text("Calories are estimates from measured Core Motion distance and your saved weight. They are not direct sensor readings.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                } else {
+                    Text("Enter valid height and weight for BMI and movement-based calorie estimates.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
             Section("Member profile") {
+                TextField("Full name", text: $profileName)
+                    .textContentType(.name)
+                    .accessibilityIdentifier("gativx-profile-name")
+                TextField("Date of birth (YYYY-MM-DD)", text: $profileDateOfBirth)
+                    .keyboardType(.numbersAndPunctuation)
+                    .textInputAutocapitalization(.never)
+                    .accessibilityIdentifier("gativx-profile-date-of-birth")
+                    .onChange(of: profileDateOfBirth) { _, value in
+                        if let age = GATIVXMemberProfile.age(from: value) {
+                            profileAge = age
+                        }
+                    }
+                if !profileDateOfBirth.isEmpty, let age = GATIVXMemberProfile.age(from: profileDateOfBirth) {
+                    Text("Age: \(age) years")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("gativx-profile-age")
+                } else {
+                    Text("Enter a valid date of birth to calculate your age.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Picker("Gender", selection: $profileGender) {
+                    Text("Female").tag("Female")
+                    Text("Male").tag("Male")
+                    Text("Non-binary").tag("Non-binary")
+                    Text("Self-described").tag("Self-described")
+                    Text("Prefer not to say").tag("Prefer not to say")
+                }
+                .pickerStyle(.menu)
+                .accessibilityLabel("Gender")
+                .accessibilityValue(profileGender)
+                .accessibilityIdentifier("gativx-profile-gender")
                 HStack(spacing: 12) {
                     Group {
                         if let data = profilePhotoData, let image = UIImage(data: data) {
@@ -1443,6 +2723,22 @@ struct ContentView: View {
                 }
                 Text(profilePhotoStatus).font(.caption).foregroundStyle(.secondary)
             }
+            if !isGuestDemoMode {
+            Section("Cloud profile sync") {
+                Text(cloud.profileSyncStatus)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button {
+                    saveMemberProfileToCloud()
+                } label: {
+                    Label("Save & sync member profile", systemImage: "icloud.and.arrow.up")
+                }
+                .disabled(!cloud.isSignedIn)
+                Text("Date of birth, name, gender, height and weight goals sync to your shared GATIVX account. Age is calculated from date of birth. Member photo remains on this iPhone only.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            }
             Section("Appearance") {
                 Picker("Theme", selection: $appearanceMode) {
                     Text("Automatic").tag("system")
@@ -1454,8 +2750,7 @@ struct ContentView: View {
             Section("Motion & Fitness") {
                 Toggle("Daily iPhone step tracking", isOn: $motionMonitoringEnabled)
                     .onChange(of: motionMonitoringEnabled) { _, enabled in
-                        if enabled { startLiveMotionMonitor() }
-                        else { updateMotionMonitoringPreference(false) }
+                        updateMotionMonitoringPreference(enabled)
                     }
                 Text(motionStatus).font(.caption).foregroundStyle(.secondary)
                 Text("GATIVX requests Motion & Fitness access only when you enable daily step tracking or start a walk.")
@@ -1470,41 +2765,42 @@ struct ContentView: View {
                 Text("Contacts access is not required for step counting, GPS, Apple Health or account sync. GATIVX does not request it.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("Imported RunJeet daily totals") {
-                Text(runJeetArchiveStatus).font(.caption).foregroundStyle(.secondary)
-                ForEach(runJeetDailyStepsArchive.keys.sorted(by: >).prefix(10), id: \.self) { day in
-                    HStack {
-                        Text(day)
-                        Spacer()
-                        Text("\(runJeetDailyStepsArchive[day, default: 0].formatted()) steps")
-                            .monospacedDigit().foregroundStyle(.secondary)
-                    }
-                }
-            }
-            Section("Apple Health") {
-                Label(health.hasRequestedAccess ? "Connection requested" : "Not connected", systemImage: "heart.text.square")
+            if health.isAvailable {
+            Section("Optional Apple Health") {
+                Label(health.isActiveForCurrentAccount ? "Connected for this account" : "Not connected for this account", systemImage: "heart.text.square")
                 Text(health.statusMessage).font(.caption).foregroundStyle(.secondary)
                 if !health.isWorkoutOutboxReadable {
                     Text("Apple Health workout export queue unreadable. Pending export count is unknown; local activity history remains saved.")
                         .font(.caption).foregroundStyle(.red)
                 } else if health.pendingWorkoutExportCount > 0 {
-                    Text("\(health.pendingWorkoutExportCount) workout export(s) waiting for Apple Health retry.")
+                    Text("\(health.pendingWorkoutExportCount) workout export(s) waiting for this account's Apple Health retry.")
                         .font(.caption).foregroundStyle(.orange)
                     Button("Retry Apple Health exports") { health.retryPendingWorkoutExports() }
                 }
-                if !health.hasRequestedAccess {
-                    Button("Connect Apple Health") { health.requestReadAccessAndStart() }.disabled(!health.isAvailable || health.isRefreshing)
+                if !health.isActiveForCurrentAccount {
+                    Button("Connect Apple Health for this account") {
+                        health.requestReadAccessAndStart(
+                            for: cloud.isSignedIn ? cloud.authenticatedUserID : nil,
+                            isSignedIn: cloud.isSignedIn
+                        )
+                    }.disabled(!health.isAvailable || health.isRefreshing || (cloud.isSignedIn && cloud.authenticatedUserID == nil))
                 }
+            }
             }
             Section("Account") {
                 if !cloud.isSignedIn {
+                    if isCreatingAccount {
+                        TextField("Mobile number (+91 98765 43210)", text: $mobileNumber)
+                            .textContentType(.telephoneNumber).keyboardType(.phonePad)
+                            .accessibilityIdentifier("gativx-mobile-field")
+                    }
                     TextField("Email", text: $email).textInputAutocapitalization(.never).keyboardType(.emailAddress)
                     SecureField("Password", text: $password)
                     Button(isCreatingAccount ? "Create account & sync" : "Sign in and sync") {
                         Task {
                             let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
                             if isCreatingAccount {
-                                await cloud.signUp(email: cleanEmail, password: password)
+                                await cloud.signUp(email: cleanEmail, password: password, mobileNumber: normalizedMobileNumber ?? "")
                             } else {
                                 await cloud.signIn(email: cleanEmail, password: password)
                             }
@@ -1513,7 +2809,7 @@ struct ContentView: View {
                             }
                         }
                     }
-                    .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (isCreatingAccount ? password.count < 8 : password.isEmpty))
+                    .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (isCreatingAccount ? (password.count < 8 || normalizedMobileNumber == nil) : password.isEmpty))
                     Button(isCreatingAccount ? "Already registered? Sign in" : "New to GATIVX? Create account") {
                         isCreatingAccount.toggle()
                         password = ""
@@ -1523,7 +2819,7 @@ struct ContentView: View {
                     Label("Cloud account connected", systemImage: "checkmark.icloud")
                     Button("Sign out", role: .destructive) { cloud.signOut() }
                 }
-                Text("An account is optional. Your dashboard, step tracking and local activity history are available without signing in.")
+                Text("Your activities and profile stay saved on this iPhone. Sign in to back them up and sync them with your existing GATIVX account. If sync is pending, your local records remain available.")
                     .font(.caption).foregroundStyle(.secondary)
                 Text(cloud.status).font(.caption).foregroundStyle(.secondary)
                 if !cloud.isHealthOutboxReadable {
@@ -1533,12 +2829,44 @@ struct ContentView: View {
                 }
             }
             Section("About GATIVX") {
-                Text("From Goals to Xcellence")
+                Text("From Goals to Excellence")
                 Text("Fitness guidance, not medical diagnosis or treatment.").font(.caption).foregroundStyle(.secondary)
+                brandSignature
             }
         }
-        .onAppear { loadRunJeetDailyStepsArchive() }
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 76) }
+        .onAppear {
+            syncProfileMeasurementInputs()
+            if let accountID = cloud.authenticatedUserID {
+                refreshMemberProfileFromCloud(for: accountID)
+            }
+        }
+        .onChange(of: currentMemberProfileSnapshot) { _, snapshot in
+            // Save every edit to the current account's local cache immediately.
+            // Do not depend on the optional cloud-sync button for local durability.
+            saveMemberProfileLocally(snapshot)
+            syncProfileMeasurementInputs()
+        }
+        .onChange(of: focusedProfileMeasurement) { oldField, newField in
+            if let oldField, oldField != newField {
+                commitProfileMeasurement(oldField)
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    focusedProfileMeasurement = nil
+                    selectedTab = previousTabBeforeProfile
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
+                }
+                .accessibilityIdentifier("gativx-profile-back")
+            }
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { focusedProfileMeasurement = nil }
+                    .accessibilityIdentifier("gativx-profile-keyboard-done")
+            }
+        }
         .accessibilityIdentifier("gativx-profile-screen")
     }
 
@@ -1547,24 +2875,41 @@ struct ContentView: View {
             HStack(spacing: 7) {
                 Image(systemName: symbol).foregroundStyle(tint)
                 Text(title).font(.subheadline.weight(.bold))
-                Spacer()
+                Spacer(minLength: 0)
             }
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 ZStack {
-                    Circle().stroke(tint.opacity(0.16), lineWidth: 9)
-                    Circle().trim(from: 0, to: min(Double(value ?? 0) / Double(max(goal, 1)), 1))
-                        .stroke(tint, style: StrokeStyle(lineWidth: 9, lineCap: .round)).rotationEffect(.degrees(-90))
-                    Image(systemName: symbol).font(.title3.weight(.bold)).foregroundStyle(tint)
-                }.frame(width: 58, height: 58)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(value.map(String.init) ?? "—").font(.title2.weight(.bold).monospacedDigit())
-                        Text(unit).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Text("Goal: \(goal) \(unit)").font(.caption2).foregroundStyle(.secondary)
-                    Text(value == nil ? "Waiting for measured data" : "\(Int(min(Double(value ?? 0) / Double(max(goal, 1)), 1) * 100))% of goal")
-                        .font(.caption2.weight(.semibold)).foregroundStyle(tint)
+                    Circle().stroke(tint.opacity(0.16), lineWidth: 7)
+                    Circle().trim(from: 0, to: GATIVXRingProgress.fraction(value: value, goal: goal))
+                        .stroke(tint, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90))
+                    Image(systemName: symbol).font(.system(size: 18, weight: .bold)).foregroundStyle(tint)
                 }
+                .frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text(value.map(String.init) ?? "—")
+                            .font(.system(size: 23, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.62)
+                        Text(unit)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                    Text("Goal: \(goal) \(unit)")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(value == nil ? "No current estimate" : String(format: "%.1f%% of goal", GATIVXRingProgress.fraction(value: value, goal: goal) * 100))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(tint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             Text(explanation).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
@@ -1572,63 +2917,194 @@ struct ContentView: View {
         .background(cardBackground, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) progress")
-        .accessibilityValue(value.map { "\($0) of \(goal) \(unit)" } ?? "Waiting for measured data")
+        .accessibilityValue(value.map { "\($0) of \(goal) \(unit)" } ?? "No current estimate")
         .accessibilityIdentifier(title == "Active Calories" ? "gativx-ring-active-calories" : "gativx-ring-heart-points")
     }
 
     private var wellnessMeters: some View {
         HStack(alignment: .top, spacing: 10) {
-            progressMeterCard(title: "Active Calories", value: health.todayActiveEnergyKcal,
+            progressMeterCard(title: "Active Calories", value: displayedActiveCaloriesKcal,
                 goal: max(activeEnergyGoalKcal, 1), unit: "kcal", symbol: "flame.fill", tint: .orange,
-                explanation: "Measured active energy from Apple Health, not food calories.")
-            progressMeterCard(title: "Heart Points", value: health.todayExerciseMinutes,
+                explanation: "Estimate from Core Motion distance and your saved body weight; not a direct sensor measurement.")
+            progressMeterCard(title: "Heart Points", value: displayedExerciseMinutes,
                 goal: max(heartPointsGoal, 1), unit: "pts", symbol: "heart.fill", tint: .pink,
-                explanation: "GATIVX exercise points: 1 point per Apple Exercise minute. Not Google's intensity-weighted score.")
+                explanation: "Cadence-detected active minutes from Core Motion. One GATIVX point per qualifying minute.")
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("gativx-wellness-rings")
     }
 
+    private var onboardingScreen: some View {
+        ZStack {
+            GATIVXMountainBackdrop(isNight: false).ignoresSafeArea()
+            LinearGradient(
+                colors: [Color.black.opacity(0.18), Color(red: 0.58, green: 0.08, blue: 0.02).opacity(0.72)],
+                startPoint: .top,
+                endPoint: .bottom
+            ).ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 12) {
+                    Image("GATIVXLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 72, height: 72)
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .accessibilityLabel("GATIVX original logo")
+                        .accessibilityIdentifier("gativx-onboarding-logo")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("GATIVX")
+                            .font(.system(size: 30, weight: .black, design: .rounded))
+                            .italic()
+                        Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")
+                            .font(.system(size: 7, weight: .heavy, design: .rounded))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .foregroundStyle(Color(red: 1.0, green: 0.76, blue: 0.12))
+                            .accessibilityIdentifier("gativx-onboarding-acronym")
+                        Text("Param IT Solutions™, Belgaum")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.9))
+                            .accessibilityIdentifier("gativx-onboarding-brand")
+                    }
+                }
+                Spacer(minLength: 16)
+                Text("Move with Purpose")
+                    .font(.system(size: 36, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .accessibilityIdentifier("gativx-onboarding-heading")
+                Text("Set a mission that matters to you. Take action at your own pace. Track your progress, improve your habits and build vitality.")
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 20)
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("Your mission. Your pace.", systemImage: "scope")
+                    Label("Track the progress that matters.", systemImage: "chart.line.uptrend.xyaxis")
+                    Label("Build habits that last.", systemImage: "flame")
+                }
+                .font(.headline)
+                .foregroundStyle(.white)
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 20))
+                Spacer(minLength: 18)
+                Button {
+                    hasCompletedOnboarding = true
+                } label: {
+                    HStack {
+                        Spacer()
+                        Text("Get Started").font(.headline.weight(.bold))
+                        Image(systemName: "arrow.right").font(.headline.weight(.bold))
+                        Spacer()
+                    }
+                    .padding(17)
+                    .foregroundStyle(.black)
+                    .background(Color(red: 1.0, green: 0.72, blue: 0.08), in: Capsule())
+                }
+                .accessibilityIdentifier("gativx-onboarding-get-started")
+                Button("Already a member? Sign in") {
+                    hasCompletedOnboarding = true
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("gativx-onboarding-sign-in")
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 30)
+            .padding(.bottom, 28)
+        }
+        .preferredColorScheme(.dark)
+    }
+
     private var welcomeScreen: some View {
         ZStack {
             GATIVXMountainBackdrop(isNight: appearanceMode == "night").ignoresSafeArea()
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    HStack(spacing: 10) {
-                        Image(systemName: "figure.walk").font(.system(size: 32, weight: .black)).foregroundStyle(neon)
-                        VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .center, spacing: 12) {
+                        Image("GATIVXLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 88, height: 88)
+                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .shadow(color: Color(red: 1.0, green: 0.42, blue: 0.04).opacity(0.32), radius: 18, y: 8)
+                            .accessibilityLabel("GATIVX original logo")
+                            .accessibilityIdentifier("gativx-welcome-logo")
+                        VStack(alignment: .leading, spacing: 3) {
                             Text("GATIVX").font(.system(size: 30, weight: .black, design: .rounded))
-                            Text("FROM GOALS TO XCELLENCE").font(.caption2.weight(.heavy)).tracking(1.1)
+                                .accessibilityIdentifier("gativx-welcome-heading")
+                                .id("gativx-welcome-top")
+                            Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")
+                                .font(.system(size: 7.2, weight: .heavy, design: .rounded))
+                                .tracking(0.15)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.62)
+                                .foregroundStyle(Color(red: 1.0, green: 0.61, blue: 0.08))
+                                .accessibilityIdentifier("gativx-welcome-acronym")
+                            Text("Param IT Solutions™, Belgaum")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.88))
+                                .accessibilityIdentifier("gativx-welcome-brand")
                         }
                     }.padding(.top, 42)
                     Spacer(minLength: 20)
-                    Text("Your health journey starts here.").font(.system(size: 32, weight: .bold, design: .rounded))
+                    Text("Move with purpose. Build a stronger you.").font(.system(size: 32, weight: .bold, design: .rounded))
                     Text("Track movement, understand your progress and build healthier habits with a community that keeps you moving.")
                         .font(.subheadline).foregroundStyle(.secondary)
+                    Text("Sign in or create an account to sync your progress, or explore as a guest tester without email, phone number or password. Guest information stays separate on this iPhone.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("gativx-account-required-note")
                     VStack(alignment: .leading, spacing: 12) {
                         Text(isCreatingAccount ? "CREATE YOUR GATIVX ACCOUNT" : "WELCOME BACK TO GATIVX")
                             .font(.caption.weight(.heavy)).tracking(1)
+                        if isCreatingAccount {
+                            TextField("Mobile number (+91 98765 43210)", text: $mobileNumber)
+                                .textContentType(.telephoneNumber)
+                                .keyboardType(.phonePad)
+                                .accessibilityIdentifier("gativx-mobile-field")
+                                .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
+                        }
                         TextField("Email address", text: $email).textContentType(.emailAddress)
+                            .focused($authFieldFocused)
                             .accessibilityIdentifier("gativx-email-field")
                             .textInputAutocapitalization(.never).keyboardType(.emailAddress).autocorrectionDisabled()
                             .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
                         SecureField(isCreatingAccount ? "Create password (8+ characters)" : "Password", text: $password)
+                            .focused($authFieldFocused)
                             .textContentType(isCreatingAccount ? .newPassword : .password)
                             .textInputAutocapitalization(.never)
                             .accessibilityIdentifier("gativx-password-field")
                             .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
                         Button {
+                            authFieldFocused = false
+                            let creatingAccount = isCreatingAccount
                             Task {
                                 let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
-                                if isCreatingAccount {
-                                    await cloud.signUp(email: cleanEmail, password: password)
+                                if creatingAccount {
+                                    await cloud.signUp(email: cleanEmail, password: password, mobileNumber: normalizedMobileNumber ?? "")
                                 } else {
+#if DEBUG
+                                    if ProcessInfo.processInfo.arguments.contains("GATIVX_UI_TEST_INVALID_CREDENTIALS") {
+                                        cloud.simulateInvalidCredentialsForUITest()
+                                    } else {
+                                        await cloud.signIn(email: cleanEmail, password: password)
+                                    }
+#else
                                     await cloud.signIn(email: cleanEmail, password: password)
+#endif
                                 }
                                 if cloud.isSignedIn {
                                     localModeEntered = true
-                                } else if isCreatingAccount && cloud.status.localizedCaseInsensitiveContains("check your email") {
+                                } else if creatingAccount && cloud.status.localizedCaseInsensitiveContains("check your email") {
                                     isCreatingAccount = false
+                                } else if !creatingAccount {
+                                    authFieldFocused = false
+                                    withAnimation(.easeOut(duration: 0.25)) {
+                                        proxy.scrollTo("gativx-welcome-top", anchor: .top)
+                                    }
                                 }
                             }
                         } label: {
@@ -1637,12 +3113,12 @@ struct ContentView: View {
                                 Text(isCreatingAccount ? "Create account & continue" : "Sign in & sync").fontWeight(.bold)
                                 Spacer()
                             }
-                            .padding(15).foregroundStyle(.black).background(neon, in: Capsule())
+                            .padding(15).foregroundStyle(.black).background(Color(red: 1.0, green: 0.48, blue: 0.02), in: Capsule())
                         }
                         .accessibilityIdentifier("gativx-auth-submit")
                         .disabled(
                             email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                            (isCreatingAccount ? password.count < 8 : password.isEmpty)
+                            (isCreatingAccount ? (password.count < 8 || normalizedMobileNumber == nil) : password.isEmpty)
                         )
                         HStack {
                             Text(isCreatingAccount ? "Already have an account?" : "New to GATIVX?")
@@ -1651,6 +3127,10 @@ struct ContentView: View {
                             Button(isCreatingAccount ? "Sign in" : "Create account") {
                                 isCreatingAccount.toggle()
                                 password = ""
+                                authFieldFocused = false
+                                withAnimation(.easeOut(duration: 0.25)) {
+                                    proxy.scrollTo("gativx-welcome-top", anchor: .top)
+                                }
                             }
                             .font(.subheadline.weight(.semibold))
                             .accessibilityIdentifier("gativx-auth-mode-toggle")
@@ -1668,45 +3148,104 @@ struct ContentView: View {
                         }
                         Text(cloud.status).font(.caption).foregroundStyle(.secondary)
                     }.padding(17).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
+                    Button { beginGuestDemo() } label: {
+                        VStack(spacing: 5) {
+                            HStack { Spacer(); Text("Explore as Guest / Tester").fontWeight(.bold); Spacer() }
+                            Text("No email, phone number or password. Demo information stays separate on this device.")
+                                .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        }
+                        .padding(14)
+                        .background(cardBackground.opacity(0.88), in: RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(neon.opacity(0.55), lineWidth: 1))
+                    }
+                    .accessibilityIdentifier("gativx-guest-tester-entry")
+                    #if DEBUG
                     Button { localModeEntered = true } label: {
-                        HStack { Spacer(); Text("Continue without account").fontWeight(.semibold); Spacer() }
-                            .padding(14).background(cardBackground.opacity(0.88), in: Capsule())
+                        HStack { Spacer(); Text("Continue without account (debug)").fontWeight(.semibold); Spacer() }
+                            .padding(12).background(cardBackground.opacity(0.55), in: Capsule())
                     }.accessibilityIdentifier("gativx-continue-guest")
-                    Button { health.requestReadAccessAndStart() } label: {
-                        Label("Connect Apple Health", systemImage: "heart.text.square")
+                    #endif
+                    if health.isAvailable {
+                        Button {
+                            health.requestReadAccessAndStart(
+                                for: cloud.isSignedIn ? cloud.authenticatedUserID : nil,
+                                isSignedIn: cloud.isSignedIn
+                            )
+                        } label: {
+                            Label("Connect Apple Health", systemImage: "heart.text.square")
+                                .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(12)
+                        }.buttonStyle(.bordered).tint(Color(red: 1.0, green: 0.48, blue: 0.02))
+                            .accessibilityIdentifier("gativx-connect-apple-health")
+                        Text("If you connect before signing in, HealthKit stays local. Connect again after sign-in to link it to your GATIVX account.")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                    Button { updateMotionMonitoringPreference(true) } label: {
+                        Label("Enable Motion & Fitness", systemImage: "figure.walk")
                             .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(12)
-                    }.buttonStyle(.bordered).tint(neon)
-                    Text("You control your health permissions. Connect Apple Health now or later in Profile. Local-only use does not require an account.")
+                    }
+                    .buttonStyle(.bordered).tint(neon)
+                    .accessibilityIdentifier("gativx-enable-motion-tracking")
+                    Text("Apple Health and Motion & Fitness are separate permissions. Connect Apple Health for combined available sources and enable iPhone step tracking as a live fallback. You control both permissions; you can also change them later in Profile.")
                         .font(.caption2).foregroundStyle(.secondary)
                     Spacer(minLength: 24)
                 }.padding(.horizontal, 22)
             }
+            .scrollDismissesKeyboard(.interactively)
+            }
         }.preferredColorScheme(dashboardColorScheme)
     }
 
+    private var normalizedMobileNumber: String? {
+        let raw = mobileNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        let digits = raw.filter(\.isNumber)
+        guard (10...15).contains(digits.count) else { return nil }
+        if raw.hasPrefix("+") { return "+" + digits }
+        if digits.count == 10 { return "+91" + digits }
+        return "+" + digits
+    }
+
+    private var canEnterDashboard: Bool {
+        #if DEBUG
+        return cloud.isSignedIn || isGuestDemoMode || localModeEntered
+        #else
+        return cloud.isSignedIn || isGuestDemoMode
+        #endif
+    }
+
     var body: some View {
-        // Registration/sign-in is the first-run entry point. The dashboard is
-        // shown only after account authentication or an explicit local-only choice.
-        if cloud.isSignedIn || localModeEntered {
+        // Keep the root container stable while switching between welcome and dashboard.
+        // Registration/sign-in is the first-run entry point.
+        ZStack {
+        Group {
+        if canEnterDashboard {
         TabView(selection: $selectedTab) {
             NavigationStack { homeDashboard.navigationTitle("").toolbar(.hidden, for: .navigationBar) }
-                .tabItem { Label("Home", systemImage: "house.fill") }.tag(0)
+                .tabItem { Label("Home", systemImage: "house.fill").accessibilityLabel("Home").accessibilityIdentifier("gativx-tab-home") }.tag(0)
             NavigationStack { activityScreen.navigationTitle("").toolbar(.hidden, for: .navigationBar) }
-                .tabItem { Label("Activity", systemImage: "figure.walk") }.tag(1)
+                .tabItem { Label("Activity", systemImage: "figure.walk").accessibilityLabel("Activity").accessibilityIdentifier("gativx-tab-activity") }.tag(1)
             NavigationStack {
                 missionsScreen
                     .navigationTitle("")
                     .toolbar(.hidden, for: .navigationBar)
             }
-                .tabItem { Label("Missions", systemImage: "target") }.tag(2)
+                .tabItem { Label("Missions", systemImage: "target").accessibilityLabel("Missions").accessibilityIdentifier("gativx-tab-missions") }.tag(2)
             NavigationStack {
-                communityScreen
-                    .navigationTitle("Community")
+                guruScreen(isSheet: false)
+                    .navigationTitle("Guru")
                     .toolbar(.hidden, for: .navigationBar)
             }
-                .tabItem { Label("Community", systemImage: "person.3").accessibilityIdentifier("gativx-tab-community") }.tag(3)
+                .tabItem { Label("Guru", systemImage: "leaf.fill").accessibilityLabel("Guru").accessibilityIdentifier("gativx-tab-guru") }.tag(3)
             NavigationStack { profileScreen.navigationTitle("Profile") }
-                .tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(4)
+                .tabItem { Label("Profile", systemImage: "person.crop.circle").accessibilityLabel("Profile").accessibilityIdentifier("gativx-tab-profile") }.tag(4)
+        }
+        .toolbarBackground(pageBackground, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
+        .toolbarColorScheme(dashboardIsNight ? .dark : .light, for: .tabBar)
+        .onChange(of: selectedTab) { _, newTab in
+            if newTab != 4 { previousTabBeforeProfile = newTab }
+        }
+        .onChange(of: cloud.authenticatedUserID) { _, _ in
+            loadMemberProfilePhoto()
         }
         .sheet(isPresented: $isNotificationsPresented) {
             NavigationStack {
@@ -1714,18 +3253,32 @@ struct ContentView: View {
                     Image(systemName: "bell.badge")
                         .font(.system(size: 34, weight: .semibold))
                         .foregroundStyle(neon)
-                    Text("Notifications aren't active yet")
+                    Text("Today's movement summary")
                         .font(.title2.weight(.bold))
-                    Text("GATIVX notifications are not active in this build yet. Your walking records and health data are unaffected.")
+                        .accessibilityIdentifier("gativx-daily-summary")
+                    HStack(spacing: 18) {
+                        VStack {
+                            Text(displayedDailySteps?.formatted() ?? "—").font(.title3.bold())
+                            Text("Steps").font(.caption).foregroundStyle(.secondary)
+                        }
+                        VStack {
+                            Text(displayedDailyDistanceKm.map { String(format: "%.2f", $0) } ?? "—").font(.title3.bold())
+                            Text("km").font(.caption).foregroundStyle(.secondary)
+                        }
+                        VStack {
+                            Text(displayedActiveCaloriesKcal.map(String.init) ?? "—").font(.title3.bold())
+                            Text("Est. kcal").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text("Today's summary uses iPhone Core Motion. Estimated calories require a saved body weight.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                        .accessibilityIdentifier("gativx-notifications-gated")
                 }
                 .padding(28)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(pageBackground.ignoresSafeArea())
-                .navigationTitle("Notifications")
+                .navigationTitle("Daily summary")
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { isNotificationsPresented = false }
@@ -1733,22 +3286,26 @@ struct ContentView: View {
                 }
             }
         }
-        .sheet(isPresented: $isGuruPresented) {
+        .sheet(isPresented: $isGuruPresented, onDismiss: {
+            if let destinationTab = pendingGuruDismissalTab {
+                pendingGuruDismissalTab = nil
+                selectedTab = destinationTab
+            }
+        }) {
             NavigationStack {
-                guruScreen
+                guruScreen(isSheet: true)
                     .navigationTitle("GATIVX Guru")
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Close Guru") {
-                                dismissGuruKeyboard()
+                                // Dismissing the sheet also dismisses its keyboard.
+                                // Avoid scheduling a second responder-resign action during
+                                // the sheet's transition.
+                                isGuruSheetFieldFocused = false
+                                isGuruTabFieldFocused = false
                                 isGuruPresented = false
                             }
                             .accessibilityIdentifier("gativx-guru-close")
-                        }
-                        ToolbarItemGroup(placement: .keyboard) {
-                            Spacer()
-                            Button("Done") { dismissGuruKeyboard() }
-                                .accessibilityIdentifier("gativx-guru-keyboard-done")
                         }
                     }
             }
@@ -1757,19 +3314,43 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(dashboardColorScheme)
         .onAppear {
+            restoreProfileAfterInterruptedDemoIfNeeded()
+            _ = motionActiveMinuteStore.migrateLegacyDataToGuestIfNeeded()
+            bindMemberProfileStorage(to: cloud.authenticatedUserID)
+            if let accountID = cloud.authenticatedUserID {
+                refreshMemberProfileFromCloud(for: accountID)
+            }
+            loadGuruProfile(for: isGuestDemoMode ? Optional(demoSessionID) : cloud.authenticatedUserID)
             // Migrate existing journeys once, preserving the duration they were already using.
-            if guruJourneyStartedAt > 0 && guruActiveJourneyDurationDays <= 0 {
-                guruActiveJourneyDurationDays = guruJourneyDurationDays
+            if guruProfile.journeyStartedAt > 0 && guruProfile.activeJourneyDurationDays <= 0 {
+                guruProfile.activeJourneyDurationDays = guruProfile.journeyDurationDays
             }
             health.onDailyTotal = { day, total in
-                guard cloud.isSignedIn else { return }
-                Task { await cloud.syncSteps(date: day, steps: total) }
+                guard cloud.isSignedIn,
+                      let ownerID = cloud.authenticatedUserID,
+                      health.isActiveForCurrentAccount else { return }
+                Task {
+                    guard cloud.isSignedIn,
+                          cloud.authenticatedUserID == ownerID,
+                          health.isActiveForCurrentAccount else { return }
+                    await cloud.syncSteps(date: day, steps: total)
+                }
             }
             health.onActiveEnergy = { day, total in
-                guard cloud.isSignedIn else { return }
-                Task { await cloud.syncActiveEnergy(date: day, kilocalories: total) }
+                guard cloud.isSignedIn,
+                      let ownerID = cloud.authenticatedUserID,
+                      health.isActiveForCurrentAccount else { return }
+                Task {
+                    guard cloud.isSignedIn,
+                          cloud.authenticatedUserID == ownerID,
+                          health.isActiveForCurrentAccount else { return }
+                    await cloud.syncActiveEnergy(date: day, kilocalories: total)
+                }
             }
-            health.resumeIfPreviouslyConnected()
+            health.resumeIfPreviouslyConnected(
+                for: cloud.isSignedIn ? cloud.authenticatedUserID : nil,
+                isSignedIn: cloud.isSignedIn
+            )
             health.retryPendingWorkoutExports()
             health.refreshOnForeground()
             if motionMonitoringEnabled { startLiveMotionMonitor() }
@@ -1787,17 +3368,57 @@ struct ContentView: View {
                 sessionStatus = "Unfinished activity recovered from \(recoveredStart.formatted(date: .abbreviated, time: .shortened))."
             }
         }
+        .onChange(of: cloud.authenticatedUserID) { _, accountID in
+            resetLiveMotionSnapshotForAccountChange()
+            _ = motionActiveMinuteStore.migrateLegacyDataToGuestIfNeeded()
+            bindMemberProfileStorage(to: accountID)
+            if let accountID { refreshMemberProfileFromCloud(for: accountID) }
+            // A GPS draft belongs to the account that started it. Pause location
+            // collection before another account can enter the activity screen.
+            if routeRecorder.activitySessionID != nil && routeRecorder.activityOwnerID != accountID {
+                routeRecorder.pauseForAccountChange()
+                pedometer.stopUpdates()
+                sessionStarted = nil
+                activeSessionID = nil
+                sessionSteps = nil
+                sessionMotionDistanceMeters = nil
+                isFinishingSession = false
+                sessionStatus = "Unfinished activity paused because the account changed. Sign in to the original account to resume or save it."
+            } else if let recoveredStart = routeRecorder.recoveredStartedAt,
+                      routeRecorder.activityOwnerID == accountID {
+                sessionStatus = "Unfinished activity recovered from \(recoveredStart.formatted(date: .abbreviated, time: .shortened))."
+            }
+            health.resumeIfPreviouslyConnected(for: accountID, isSignedIn: accountID != nil)
+            if motionMonitoringEnabled && !motionTrackingMatchesCurrentContext {
+                updateMotionMonitoringPreference(false)
+            }
+            // Load a distinct local Guru profile whenever the signed-in member changes.
+            loadGuruProfile(for: accountID)
+        }
+        .onChange(of: guruProfile) { _, profile in
+            saveGuruProfile(profile)
+        }
         .onChange(of: cloud.isSignedIn) { _, signedIn in
+            resetLiveMotionSnapshotForAccountChange()
+            _ = motionActiveMinuteStore.migrateLegacyDataToGuestIfNeeded()
             localModeEntered = signedIn
+            health.resumeIfPreviouslyConnected(
+                for: signedIn ? cloud.authenticatedUserID : nil,
+                isSignedIn: signedIn
+            )
+            if motionMonitoringEnabled && !motionTrackingMatchesCurrentContext {
+                updateMotionMonitoringPreference(false)
+            }
             if signedIn {
-                health.onDailyTotal = { day, total in Task { await cloud.syncSteps(date: day, steps: total) } }
-                health.onActiveEnergy = { day, total in Task { await cloud.syncActiveEnergy(date: day, kilocalories: total) } }
                 Task {
                     await cloud.retryPendingHealthSyncs()
                     await cloud.retryPendingActivitySessions()
                 }
-                health.refreshRecentDays()
-                health.refreshTodayEnergy()
+                if health.isActiveForCurrentAccount {
+                    health.retryPendingWorkoutExports()
+                    health.refreshRecentDays()
+                    health.refreshTodayEnergy()
+                }
                 syncCurrentMotionSnapshotToCloud()
                 syncSavedActivitySessions()
             }
@@ -1816,11 +3437,222 @@ struct ContentView: View {
                     syncSavedActivitySessions()
                 }
             } else if sessionStarted == nil && !routeRecorder.isRecording {
-                livePedometer.stopUpdates()
+                stopLiveMotionMonitor()
             }
         }
+        } else if !hasCompletedOnboarding &&
+                    ProcessInfo.processInfo.environment["GATIVX_UI_TEST_SKIP_ONBOARDING"] != "1" {
+            onboardingScreen
         } else {
             welcomeScreen
         }
+        }
+        if isModuleMenuPresented {
+            GATIVXModuleDrawer(selectedTab: $selectedTab, isPresented: $isModuleMenuPresented)
+                .transition(.move(edge: .leading))
+                .zIndex(20)
+        }
+        if launchSplashVisible {
+            GATIVXLaunchSplashView()
+                .transition(.opacity)
+                .zIndex(10)
+                .accessibilityIdentifier("gativx-launch-splash")
+        }
+        }
+        .task {
+            guard launchSplashVisible else { return }
+            let splashDelay: UInt64 = ProcessInfo.processInfo.environment["GATIVX_UI_TEST_SHOW_SPLASH"] == "1" ? 120_000_000_000 : 1_350_000_000
+            try? await Task.sleep(nanoseconds: splashDelay)
+            withAnimation(.easeOut(duration: 0.35)) { launchSplashVisible = false }
+        }
+        // Make the conditional welcome/dashboard root occupy the complete iPhone
+        // window. Applying this outside the branch prevents SwiftUI from sizing
+        // the first-run screen to its content and leaving letterboxed black areas.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(pageBackground.ignoresSafeArea())
+        .onAppear {
+            // Reset persisted local-only entry once at the stable root for UI tests.
+            // Keeping this outside the conditional dashboard branch prevents the reset
+            // from immediately undoing the explicit entry action being tested.
+            if ProcessInfo.processInfo.environment["GATIVX_UI_TEST_RESET_LOCAL_MODE"] == "1" {
+                localModeEntered = false
+            }
+            if ProcessInfo.processInfo.environment["GATIVX_UI_TEST_RESET_ONBOARDING"] == "1" {
+                hasCompletedOnboarding = false
+            }
+        }
+    }
+}
+
+private struct GATIVXLaunchSplashView: View {
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                LinearGradient(
+                    colors: [
+                        Color(red: 1.0, green: 0.16, blue: 0.015),
+                        Color(red: 1.0, green: 0.34, blue: 0.005),
+                        Color(red: 0.68, green: 0.045, blue: 0.015)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .ignoresSafeArea()
+
+                VStack(spacing: 26) {
+                    Image("GATIVXLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(
+                            width: min(geometry.size.width * 0.78, 320),
+                            height: min(geometry.size.width * 0.78, 320)
+                        )
+                        .accessibilityLabel("Approved GATIVX logo")
+                        .accessibilityIdentifier("gativx-splash-approved-logo")
+
+                    ProgressView()
+                        .tint(.white)
+                        .scaleEffect(1.15)
+                    Text("Loading GATIVX…")
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.94))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .preferredColorScheme(.dark)
+    }
+}
+
+
+private struct GATIVXModuleItem: Identifiable {
+    let id: Int
+    let title: String
+    let symbol: String
+}
+
+private struct GATIVXModuleDrawer: View {
+    @Binding var selectedTab: Int
+    @Binding var isPresented: Bool
+
+    private let items = [
+        GATIVXModuleItem(id: 0, title: "Home", symbol: "house.fill"),
+        GATIVXModuleItem(id: 1, title: "Activity", symbol: "figure.walk"),
+        GATIVXModuleItem(id: 2, title: "Missions", symbol: "target"),
+        GATIVXModuleItem(id: 3, title: "Guru", symbol: "leaf.fill"),
+        GATIVXModuleItem(id: 4, title: "Profile", symbol: "person.crop.circle")
+    ]
+
+    private let orange = Color(red: 0.953, green: 0.420, blue: 0.086)
+    private let navy = Color(red: 0.04, green: 0.10, blue: 0.23)
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Color.black.opacity(0.48)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { close() }
+
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(spacing: 12) {
+                        Image("GATIVXLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 48, height: 48)
+                            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("GATIVX").font(.title3.weight(.black))
+                            Text("Move with Purpose")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white.opacity(0.72))
+                        }
+                        Spacer(minLength: 4)
+                        Button(action: close) {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 32, height: 32)
+                                .background(.white.opacity(0.12), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Close GATIVX menu")
+                        .accessibilityIdentifier("gativx-menu-close")
+                    }
+
+                    Rectangle().fill(.white.opacity(0.16)).frame(height: 1)
+
+                    Text("YOUR MODULES")
+                        .font(.caption.weight(.heavy))
+                        .tracking(1.2)
+                        .foregroundStyle(.white.opacity(0.62))
+
+                    ForEach(items) { item in
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                selectedTab = item.id
+                                isPresented = false
+                            }
+                        } label: {
+                            HStack(spacing: 14) {
+                                Image(systemName: item.symbol)
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .frame(width: 24)
+                                Text(item.title).font(.body.weight(.semibold))
+                                Spacer()
+                                if selectedTab == item.id {
+                                    Circle().fill(orange).frame(width: 7, height: 7)
+                                }
+                            }
+                            .foregroundStyle(selectedTab == item.id ? .white : .white.opacity(0.78))
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 13)
+                            .background(
+                                selectedTab == item.id ? orange.opacity(0.24) : .white.opacity(0.055),
+                                in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .stroke(selectedTab == item.id ? orange.opacity(0.7) : .white.opacity(0.08), lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("gativx-menu-\(item.title.lowercased())")
+                    }
+
+                    Spacer(minLength: 12)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")
+                            .font(.system(size: 8, weight: .heavy, design: .rounded))
+                            .minimumScaleFactor(0.7)
+                            .lineLimit(1)
+                            .foregroundStyle(.white.opacity(0.9))
+                        Text("Param IT Solutions™, Belgaum")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.68))
+                    }
+                    .padding(.top, 14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.16)).frame(height: 1) }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 30)
+                .padding(.bottom, 26)
+                .frame(width: min(geometry.size.width * 0.82, 320))
+                .frame(maxHeight: .infinity, alignment: .topLeading)
+                .background(navy)
+                .overlay(alignment: .trailing) { Rectangle().fill(orange).frame(width: 2) }
+                .shadow(color: .black.opacity(0.3), radius: 22, x: 8)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("gativx-module-drawer")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .ignoresSafeArea()
+    }
+
+    private func close() {
+        withAnimation(.easeInOut(duration: 0.22)) { isPresented = false }
     }
 }

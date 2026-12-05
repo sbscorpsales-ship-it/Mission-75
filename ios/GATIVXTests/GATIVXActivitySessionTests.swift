@@ -3,6 +3,31 @@ import CoreLocation
 @testable import GATIVX
 
 final class GATIVXActivitySessionTests: XCTestCase {
+    func testVerifiedActivityReadBackRequiresMatchingSessionAndOwner() {
+        let store = ActivitySessionStore()
+        let sessionID = UUID()
+        let startedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let memberA = ActivitySessionRecord(
+            id: sessionID, activity: "Walking", startedAt: startedAt,
+            finishedAt: startedAt.addingTimeInterval(60), steps: 120,
+            routePoints: nil, motionDistanceMeters: nil,
+            activeDurationSeconds: nil, bodyWeightKgAtSession: nil,
+            ownerID: "account-A"
+        )
+        let sameSessionOtherOwner = ActivitySessionRecord(
+            id: sessionID, activity: "Walking", startedAt: startedAt,
+            finishedAt: startedAt.addingTimeInterval(60), steps: 120,
+            routePoints: nil, motionDistanceMeters: nil,
+            activeDurationSeconds: nil, bodyWeightKgAtSession: nil,
+            ownerID: "account-B"
+        )
+
+        XCTAssertTrue(store.containsVerifiedRecord(memberA, in: [memberA]))
+        XCTAssertFalse(store.containsVerifiedRecord(memberA, in: [sameSessionOtherOwner]),
+                       "A matching session UUID under another account must not verify this member's save.")
+        XCTAssertFalse(store.containsVerifiedRecord(memberA, in: []))
+    }
+
     func testRouteDistanceDoesNotBridgeGPSSegmentBreaks() {
         let points = [
             routePoint(latitude: 15.8500, longitude: 74.5000, breakBefore: true),
@@ -16,6 +41,92 @@ final class GATIVXActivitySessionTests: XCTestCase {
         let secondLeg = location(points[2]).distance(from: location(points[3]))
 
         XCTAssertEqual(record.gpsDistanceMeters, firstLeg + secondLeg, accuracy: 0.01)
+    }
+
+    func testActivityReportKeepsPedometerAndGPSDistancesSeparateAndUsesMovingTime() {
+        let points = [
+            routePoint(latitude: 15.8500, longitude: 74.5000, breakBefore: true),
+            routePoint(latitude: 15.8510, longitude: 74.5000)
+        ]
+        let record = activityRecord(
+            routePoints: points,
+            motionDistanceMeters: 150,
+            activeDurationSeconds: 90,
+            bodyWeightKgAtSession: 80
+        )
+
+        XCTAssertEqual(record.motionDistanceMeters, 150)
+        XCTAssertGreaterThan(record.gpsDistanceMeters, 100)
+        XCTAssertEqual(record.calorieEstimateDistanceSource, "Core Motion distance")
+        XCTAssertEqual(record.estimatedActiveCaloriesKcal, 9)
+        XCTAssertEqual(record.durationReportLabel, "Moving time")
+        XCTAssertEqual(record.durationText, "1:30")
+        XCTAssertEqual(
+            record.estimatedActiveCaloriesStatus,
+            "Estimate from Core Motion distance; not a direct sensor reading."
+        )
+    }
+
+    func testWalkingCalorieEstimateUsesGPSOnlyWhenPedometerDistanceIsMissing() {
+        let points = [
+            routePoint(latitude: 15.8500, longitude: 74.5000, breakBefore: true),
+            routePoint(latitude: 15.8510, longitude: 74.5000)
+        ]
+        let record = activityRecord(
+            routePoints: points,
+            motionDistanceMeters: nil,
+            bodyWeightKgAtSession: 80
+        )
+
+        XCTAssertEqual(record.calorieEstimateDistanceSource, "GPS route distance")
+        XCTAssertEqual(
+            record.estimatedActiveCaloriesKcal,
+            MotionFitnessMetrics.estimatedActiveCalories(
+                distanceMeters: record.gpsDistanceMeters,
+                bodyWeightKg: 80
+            )
+        )
+    }
+
+    func testWalkingCalorieEstimateIsUnavailableWithoutSavedValidWeight() {
+        let record = activityRecord(motionDistanceMeters: 150, bodyWeightKgAtSession: nil)
+
+        XCTAssertNil(record.estimatedActiveCaloriesKcal)
+        XCTAssertEqual(record.estimatedActiveCaloriesStatus, "No valid weight was saved for this estimate.")
+    }
+
+    func testNonWalkingActivityDoesNotUseWalkingCalorieEstimate() {
+        let record = activityRecord(
+            activity: "Hiking",
+            motionDistanceMeters: 1_000,
+            bodyWeightKgAtSession: 80
+        )
+
+        XCTAssertNil(record.estimatedActiveCaloriesKcal)
+        XCTAssertEqual(
+            record.estimatedActiveCaloriesStatus,
+            "GATIVX calorie estimate currently supports walking only."
+        )
+    }
+
+    func testLegacyActivityRecordWithoutReportFieldsDecodesAsElapsedTime() throws {
+        let record = activityRecord(
+            activeDurationSeconds: 90,
+            bodyWeightKgAtSession: 80
+        )
+        var payload = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(record)) as? [String: Any]
+        )
+        payload.removeValue(forKey: "activeDurationSeconds")
+        payload.removeValue(forKey: "bodyWeightKgAtSession")
+        let legacyData = try JSONSerialization.data(withJSONObject: payload)
+        let decoded = try JSONDecoder().decode(ActivitySessionRecord.self, from: legacyData)
+
+        XCTAssertNil(decoded.activeDurationSeconds)
+        XCTAssertNil(decoded.bodyWeightKgAtSession)
+        XCTAssertEqual(decoded.durationReportLabel, "Elapsed time")
+        XCTAssertEqual(decoded.durationText, "1:00")
+        XCTAssertNil(decoded.estimatedActiveCaloriesKcal)
     }
 
     func testLegacyRoutePointWithoutSegmentMarkerStillDecodes() throws {
@@ -59,6 +170,54 @@ final class GATIVXActivitySessionTests: XCTestCase {
         XCTAssertNil(decoded.ownerID)
     }
 
+    func testRouteDraftAccessIsRestrictedToTheRecordingAccount() {
+        XCTAssertTrue(ActivitySessionOwnership.canAccessDraft(
+            ownerID: "account-A", isSignedIn: true, authenticatedUserID: "account-A"
+        ))
+        XCTAssertFalse(ActivitySessionOwnership.canAccessDraft(
+            ownerID: "account-A", isSignedIn: true, authenticatedUserID: "account-B"
+        ))
+        XCTAssertFalse(ActivitySessionOwnership.canAccessDraft(
+            ownerID: "account-A", isSignedIn: false, authenticatedUserID: nil
+        ))
+    }
+
+    func testGuestRouteDraftIsNotAutomaticallyAssignedToASignedInAccount() {
+        XCTAssertTrue(ActivitySessionOwnership.canAccessDraft(
+            ownerID: nil, isSignedIn: false, authenticatedUserID: nil
+        ))
+        XCTAssertFalse(ActivitySessionOwnership.canAccessDraft(
+            ownerID: nil, isSignedIn: true, authenticatedUserID: "account-A"
+        ))
+    }
+
+    func testLocalSensorConsentDoesNotFollowAUserAcrossAccounts() {
+        XCTAssertTrue(GATIVXAccountBinding.matches(
+            storedAccountID: "account-A", currentAccountID: "account-A", isSignedIn: true
+        ))
+        XCTAssertFalse(GATIVXAccountBinding.matches(
+            storedAccountID: "account-A", currentAccountID: "account-B", isSignedIn: true
+        ))
+        XCTAssertFalse(GATIVXAccountBinding.matches(
+            storedAccountID: "account-A", currentAccountID: nil, isSignedIn: false
+        ))
+        XCTAssertTrue(GATIVXAccountBinding.matches(
+            storedAccountID: nil, currentAccountID: nil, isSignedIn: false
+        ))
+        XCTAssertFalse(GATIVXAccountBinding.matches(
+            storedAccountID: nil, currentAccountID: "account-B", isSignedIn: true
+        ))
+    }
+
+    func testSignedInAccountWithoutVerifiedIdentityCannotAccessRouteDraft() {
+        XCTAssertFalse(ActivitySessionOwnership.canAccessDraft(
+            ownerID: "account-A", isSignedIn: true, authenticatedUserID: nil
+        ))
+        XCTAssertFalse(ActivitySessionOwnership.canAccessDraft(
+            ownerID: nil, isSignedIn: true, authenticatedUserID: nil
+        ))
+    }
+
     func testMetadataOnlyImportedSessionIsNotCloudSyncEligible() {
         let metadataOnly = activityRecord(steps: nil)
         let withMeasuredSteps = activityRecord(steps: 12)
@@ -84,6 +243,7 @@ final class GATIVXActivitySessionTests: XCTestCase {
         }
 
         let startedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let lastRecordedAt = startedAt.addingTimeInterval(45)
         let sessionID = UUID()
         let draft: [String: Any] = [
             "startedAt": startedAt.timeIntervalSinceReferenceDate,
@@ -93,7 +253,7 @@ final class GATIVXActivitySessionTests: XCTestCase {
             "points": [[
                 "latitude": 15.85,
                 "longitude": 74.50,
-                "timestamp": startedAt.timeIntervalSinceReferenceDate,
+                "timestamp": lastRecordedAt.timeIntervalSinceReferenceDate,
                 "horizontalAccuracy": 5.0,
                 "breakBefore": true
             ]]
@@ -109,6 +269,7 @@ final class GATIVXActivitySessionTests: XCTestCase {
         XCTAssertEqual(recorder.points.count, 1)
         XCTAssertEqual(recorder.activitySessionID, sessionID)
         XCTAssertEqual(recorder.activityOwnerID, "account-original")
+        XCTAssertEqual(recorder.recoveredFinishAt, lastRecordedAt)
 
         recorder.start(activity: "Running", ownerID: "account-new")
 
@@ -117,6 +278,34 @@ final class GATIVXActivitySessionTests: XCTestCase {
         XCTAssertEqual(recorder.points.count, 1)
         XCTAssertEqual(recorder.activitySessionID, sessionID)
         XCTAssertEqual(recorder.activityOwnerID, "account-original")
+    }
+
+    @MainActor
+    func testRecoveredGPSFinishTimeIsUnavailableWithoutRecordedPoints() throws {
+        let suiteName = "GATIVXGPSRecoveryWithoutPoints-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(suiteName, isDirectory: true)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let startedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let sessionID = UUID()
+        let draft: [String: Any] = [
+            "startedAt": startedAt.timeIntervalSinceReferenceDate,
+            "activity": "Walking",
+            "sessionID": sessionID.uuidString,
+            "ownerID": "account-original",
+            "points": []
+        ]
+        defaults.set(try JSONSerialization.data(withJSONObject: draft), forKey: "gativx.activeRouteDraft.v1")
+
+        let recorder = GPSRouteRecorder(userDefaults: defaults, directoryOverride: directory)
+
+        XCTAssertEqual(recorder.recoveredStartedAt, startedAt)
+        XCTAssertNil(recorder.recoveredFinishAt, "A recovered session without a recorded fix must not invent an end time.")
     }
 
     @MainActor
@@ -585,7 +774,7 @@ final class GATIVXActivitySessionTests: XCTestCase {
 
         XCTAssertEqual(try store.load(), photoData)
         XCTAssertTrue(FileManager.default.fileExists(
-            atPath: directory.appendingPathComponent("member-profile-photo.jpg").path
+            atPath: directory.appendingPathComponent("member-profile-photo-guest.jpg").path
         ))
     }
 
@@ -653,21 +842,74 @@ final class GATIVXActivitySessionTests: XCTestCase {
     }
 
     private func activityRecord(
+        activity: String = "Walking",
         steps: Int? = 120,
         routePoints: [GATIVXRoutePoint]? = nil,
         startedAt: Date = Date(timeIntervalSince1970: 1_800_000_000),
         finishedAt: Date = Date(timeIntervalSince1970: 1_800_000_060),
-        ownerID: String? = nil
+        ownerID: String? = nil,
+        motionDistanceMeters: Double? = nil,
+        activeDurationSeconds: Int? = nil,
+        bodyWeightKgAtSession: Double? = nil
     ) -> ActivitySessionRecord {
         ActivitySessionRecord(
             id: UUID(),
-            activity: "Walking",
+            activity: activity,
             startedAt: startedAt,
             finishedAt: finishedAt,
             steps: steps,
             routePoints: routePoints,
-            motionDistanceMeters: nil,
+            motionDistanceMeters: motionDistanceMeters,
+            activeDurationSeconds: activeDurationSeconds,
+            bodyWeightKgAtSession: bodyWeightKgAtSession,
             ownerID: ownerID
         )
     }
+
+    @MainActor
+    func testCloudSyncSessionGuardRejectsAccountOrGenerationChanges() {
+        let generation = UUID()
+        let changedGeneration = UUID()
+
+        XCTAssertTrue(SupabaseRESTClient.isCurrentSyncSession(
+            expectedOwnerID: "account-A",
+            currentOwnerID: "account-A",
+            expectedGeneration: generation,
+            currentGeneration: generation
+        ))
+        XCTAssertFalse(SupabaseRESTClient.isCurrentSyncSession(
+            expectedOwnerID: "account-A",
+            currentOwnerID: "account-B",
+            expectedGeneration: generation,
+            currentGeneration: generation
+        ), "A queued account-A record must not be retried with account-B credentials.")
+        XCTAssertFalse(SupabaseRESTClient.isCurrentSyncSession(
+            expectedOwnerID: "account-A",
+            currentOwnerID: "account-A",
+            expectedGeneration: generation,
+            currentGeneration: changedGeneration
+        ), "A session replaced during an await must invalidate the old retry.")
+        XCTAssertFalse(SupabaseRESTClient.isCurrentSyncSession(
+            expectedOwnerID: "account-A",
+            currentOwnerID: nil,
+            expectedGeneration: generation,
+            currentGeneration: generation
+        ), "Signing out must stop pending cloud retries.")
+    }
+
+    @MainActor
+    func testHealthKitAuthorizationCompletionIsRejectedAfterAccountChange() {
+        let requestGeneration = UUID()
+        let currentGeneration = UUID()
+
+        XCTAssertTrue(HealthKitManager.isCurrentAuthorizationRequest(
+            requestGeneration: requestGeneration,
+            currentGeneration: requestGeneration
+        ))
+        XCTAssertFalse(HealthKitManager.isCurrentAuthorizationRequest(
+            requestGeneration: requestGeneration,
+            currentGeneration: currentGeneration
+        ), "An authorization callback started for a previous account must not activate HealthKit.")
+    }
+
 }

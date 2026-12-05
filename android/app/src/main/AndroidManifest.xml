@@ -16,6 +16,8 @@
     <application
         android:allowBackup="false"
         android:label="GATIVX"
+        android:icon="@drawable/gativx_logo"
+        android:roundIcon="@drawable/gativx_logo"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity

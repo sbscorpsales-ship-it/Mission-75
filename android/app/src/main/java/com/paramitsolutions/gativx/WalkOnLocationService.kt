@@ -160,7 +160,9 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
             return
         }
 
-        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        // Route geometry must use satellite GPS only. Network location may be
+        // useful for a rough device location, but it can distort a walking route.
+        val providers = listOf(LocationManager.GPS_PROVIDER)
             .filter { provider -> runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false) }
         if (providers.isEmpty()) {
             if (isNewSession) WalkOnStore.clearActive(this)
@@ -238,7 +240,9 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         lastAcceptedLocation = Location(location)
         segmentBreak = false
 
-        if (points.size - lastPersistedPointCount >= 5) persistDraft()
+        // Persist the very first accepted fix immediately so the live route
+        // and map can recover after process death; batch later fixes for efficiency.
+        if (points.size == 1 || points.size - lastPersistedPointCount >= 5) persistDraft()
         val now = System.currentTimeMillis()
         if (now - lastUiUpdateMillis >= 10_000L) {
             WalkOnStore.setStatus(this, "WalkOn recording · %.2f km · %d GPS points".format(distanceMeters / 1000.0, points.size))
@@ -316,7 +320,7 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
             when {
                 finished != null -> "WalkOn saved · %.2f km · %d GPS points. Sync it to your GATIVX account when signed in.".format(distanceMeters / 1000.0, points.size)
                 points.isNotEmpty() -> "WalkOn could not verify the completed route history write. Your active GPS draft has been retained; reopen GATIVX and retry saving."
-                else -> "WalkOn finished. No reliable route points were available to save."
+                else -> "WalkOn finished without a reliable GPS fix. Your encrypted active walk draft and measured steps are retained; reopen WalkOn when location is available and retry saving."
             }
         )
         broadcastUpdate()

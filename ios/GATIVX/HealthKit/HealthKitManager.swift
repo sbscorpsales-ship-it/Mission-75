@@ -2,8 +2,8 @@ import Foundation
 import HealthKit
 import Combine
 
-/// Reads measured Apple Health aggregates and exports completed GATIVX workouts.
-/// HealthKit is the authority for the all-source daily total; Core Motion is never added to it.
+/// Optional Apple Health integration for separately entitled builds.
+/// The default free-sideload configuration disables this manager and uses Core Motion.
 @MainActor
 final class HealthKitManager: ObservableObject {
     @Published private(set) var todaySteps: Int?
@@ -11,9 +11,18 @@ final class HealthKitManager: ObservableObject {
     @Published private(set) var todayWalkingRunningDistanceKm: Double?
     @Published private(set) var todayExerciseMinutes: Int?
     @Published private(set) var todayAverageHeartRateBPM: Int?
+    // Free Apple-ID sideload builds cannot request the HealthKit entitlement.
+    // HealthKit remains compiled as an optional source, but is disabled unless a
+    // separately signed build explicitly defines GATIVX_ENABLE_HEALTHKIT.
+    #if GATIVX_ENABLE_HEALTHKIT
     @Published private(set) var isAvailable = HKHealthStore.isHealthDataAvailable()
+    #else
+    @Published private(set) var isAvailable = false
+    #endif
     @Published private(set) var isRefreshing = false
+    private var accountGeneration = UUID()
     @Published private(set) var hasRequestedAccess = UserDefaults.standard.bool(forKey: "gativx.healthkit.connectionRequested")
+    @Published private(set) var isActiveForCurrentAccount = false
     @Published private(set) var lastRefresh: Date?
     @Published private(set) var statusMessage = "Apple Health is not connected."
     var onDailyTotal: ((Date, Int) -> Void)?
@@ -21,6 +30,23 @@ final class HealthKitManager: ObservableObject {
 
     private let store = HKHealthStore()
     private let connectionRequestedKey = "gativx.healthkit.connectionRequested"
+    private let connectionAccountKey = "gativx.healthkit.connectionAccountID"
+
+    var connectedAccountID: String? {
+        UserDefaults.standard.string(forKey: connectionAccountKey)
+    }
+
+    func isConnected(to accountID: String?, isSignedIn: Bool) -> Bool {
+        hasRequestedAccess && GATIVXAccountBinding.matches(
+            storedAccountID: connectedAccountID,
+            currentAccountID: accountID,
+            isSignedIn: isSignedIn
+        )
+    }
+
+    static func isCurrentAuthorizationRequest(requestGeneration: UUID, currentGeneration: UUID) -> Bool {
+        requestGeneration == currentGeneration
+    }
     private let stepType = HKObjectType.quantityType(forIdentifier: .stepCount)!
     private let energyType = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned)!
     private let distanceType = HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning)!
@@ -39,7 +65,9 @@ final class HealthKitManager: ObservableObject {
         do {
             let items = try workoutOutbox.load()
             isWorkoutOutboxReadable = true
-            pendingWorkoutExportCount = items.count
+            pendingWorkoutExportCount = isActiveForCurrentAccount
+                ? items.filter { $0.ownerID == connectedAccountID }.count
+                : 0
             return items
         } catch {
             isWorkoutOutboxReadable = false
@@ -48,25 +76,32 @@ final class HealthKitManager: ObservableObject {
         }
     }
 
-    private func enqueueWorkout(_ item: PendingHealthWorkout) -> Bool {
+    /// Return the canonical persisted revision. A retry request may be merged into
+    /// an existing queue item, in which case its original revision ID must be used
+    /// for acknowledgement rather than the newly-created request's revision.
+    private func enqueueWorkout(_ item: PendingHealthWorkout) -> PendingHealthWorkout? {
         do {
             let items = try workoutOutbox.enqueue(item)
             isWorkoutOutboxReadable = true
-            pendingWorkoutExportCount = items.count
-            return true
+            pendingWorkoutExportCount = isActiveForCurrentAccount
+                ? items.filter { $0.ownerID == connectedAccountID }.count
+                : 0
+            return items.first { $0.id == item.id && $0.ownerID == item.ownerID }
         } catch {
             isWorkoutOutboxReadable = false
             statusMessage = "Apple Health export could not be queued safely: \(error.localizedDescription)"
-            return false
+            return nil
         }
     }
 
     @discardableResult
-    private func acknowledgeWorkout(_ id: UUID) -> Bool {
+    private func acknowledgeWorkout(_ item: PendingHealthWorkout) -> Bool {
         do {
-            let remaining = try workoutOutbox.acknowledge(id)
+            let remaining = try workoutOutbox.acknowledge(item)
             isWorkoutOutboxReadable = true
-            pendingWorkoutExportCount = remaining.count
+            pendingWorkoutExportCount = isActiveForCurrentAccount
+                ? remaining.filter { $0.ownerID == connectedAccountID }.count
+                : 0
             return true
         } catch {
             isWorkoutOutboxReadable = false
@@ -76,8 +111,10 @@ final class HealthKitManager: ObservableObject {
     }
 
     func retryPendingWorkoutExports() {
-        guard !isRetryingWorkoutOutbox, isAvailable else { return }
-        guard let items = loadPendingWorkouts(), !items.isEmpty else { return }
+        guard isActiveForCurrentAccount, !isRetryingWorkoutOutbox, isAvailable else { return }
+        guard let allItems = loadPendingWorkouts() else { return }
+        let items = allItems.filter { $0.ownerID == connectedAccountID }
+        guard !items.isEmpty else { return }
         isRetryingWorkoutOutbox = true
         retryNextWorkout(items, index: 0)
     }
@@ -88,7 +125,7 @@ final class HealthKitManager: ObservableObject {
             return
         }
         let item = items[index]
-        saveActivityWorkout(id: item.id, activity: item.activity, startedAt: item.startedAt,
+        saveActivityWorkout(id: item.id, ownerID: item.ownerID, activity: item.activity, startedAt: item.startedAt,
                             finishedAt: item.finishedAt, steps: item.steps,
                             distanceMeters: item.distanceMeters) { [weak self] result in
             Task { @MainActor in
@@ -106,17 +143,39 @@ final class HealthKitManager: ObservableObject {
         }
     }
 
-    func resumeIfPreviouslyConnected() {
-        guard UserDefaults.standard.bool(forKey: connectionRequestedKey) else { return }
-        guard isAvailable else { statusMessage = "Apple Health is unavailable on this iPhone."; return }
+    func resumeIfPreviouslyConnected(for accountID: String?, isSignedIn: Bool) {
+        guard isConnected(to: accountID, isSignedIn: isSignedIn) else {
+            pauseForAccountChange()
+            return
+        }
+        guard isAvailable else {
+            isActiveForCurrentAccount = false
+            statusMessage = "Apple Health is unavailable on this iPhone."
+            return
+        }
+        isActiveForCurrentAccount = true
+        _ = loadPendingWorkouts()
         startObserving()
         refreshRecentDays()
         refreshTodayEnergy()
         refreshTodayMetrics()
+        retryPendingWorkoutExports()
     }
 
-    func requestReadAccessAndStart() {
+    func requestReadAccessAndStart(for accountID: String?, isSignedIn: Bool) {
+        guard !isSignedIn || accountID != nil else {
+            statusMessage = "The signed-in GATIVX account could not be verified. Sign in again before connecting Apple Health."
+            return
+        }
         guard isAvailable else { statusMessage = "Apple Health is unavailable on this iPhone."; return }
+        let requestedAccountID = isSignedIn ? accountID : nil
+        if connectedAccountID != requestedAccountID {
+            pauseForAccountChange()
+        }
+        // A permission sheet can remain open while the member signs out or switches
+        // accounts. Only the account context that initiated this request may activate
+        // HealthKit when iOS returns its authorization callback.
+        let requestGeneration = accountGeneration
         // Ask for workout and measured-distance write access when the member connects,
         // rather than surprising them with a second permission sheet only after a walk.
         // HealthKit does not disclose whether read or write access was individually denied.
@@ -126,17 +185,29 @@ final class HealthKitManager: ObservableObject {
         store.requestAuthorization(toShare: shareTypes, read: readTypes) { [weak self] _, error in
             Task { @MainActor in
                 guard let self else { return }
+                guard Self.isCurrentAuthorizationRequest(
+                    requestGeneration: requestGeneration,
+                    currentGeneration: self.accountGeneration
+                ) else { return }
                 if let error {
                     self.statusMessage = "Health permission request failed: \(error.localizedDescription)"
                     return
                 }
                 UserDefaults.standard.set(true, forKey: self.connectionRequestedKey)
+                if isSignedIn, let accountID {
+                    UserDefaults.standard.set(accountID, forKey: self.connectionAccountKey)
+                } else {
+                    UserDefaults.standard.removeObject(forKey: self.connectionAccountKey)
+                }
                 self.hasRequestedAccess = true
-                self.statusMessage = "Apple Health permissions requested for measured health data and GATIVX workout export. Checking today's steps…"
+                self.isActiveForCurrentAccount = true
+                _ = self.loadPendingWorkouts()
+                self.statusMessage = "Apple Health is connected for this GATIVX account. Checking measured health data…"
                 self.startObserving()
                 self.refreshRecentDays()
                 self.refreshTodayEnergy()
                 self.refreshTodayMetrics()
+                self.retryPendingWorkoutExports()
             }
         }
     }
@@ -144,10 +215,11 @@ final class HealthKitManager: ObservableObject {
     /// Import measured daily aggregates for the requested local-calendar window.
     /// Empty days are skipped rather than uploaded as fabricated zero values.
     func refreshRecentDays(days: Int = 30, onComplete: (() -> Void)? = nil) {
-        guard UserDefaults.standard.bool(forKey: connectionRequestedKey), isAvailable else {
+        guard isActiveForCurrentAccount, isAvailable else {
             onComplete?()
             return
         }
+        let generation = accountGeneration
         if let onComplete { pendingCompletions.append(onComplete) }
         guard !isRefreshing else { refreshAgain = true; return }
 
@@ -175,14 +247,20 @@ final class HealthKitManager: ObservableObject {
         query.initialResultsHandler = { [weak self] _, collection, error in
             Task { @MainActor in
                 guard let self else { onComplete?(); return }
+                guard self.isActiveForCurrentAccount, self.accountGeneration == generation else { return }
                 defer {
-                    self.isRefreshing = false
-                    let completions = self.pendingCompletions
-                    self.pendingCompletions.removeAll()
-                    completions.forEach { $0() }
-                    if self.refreshAgain {
-                        self.refreshAgain = false
-                        self.refreshRecentDays(days: safeDays)
+                    // Account changes invalidate and complete the previous query
+                    // queue. Only the still-current generation may finish this
+                    // refresh or start a queued follow-up.
+                    if self.accountGeneration == generation {
+                        self.isRefreshing = false
+                        let completions = self.pendingCompletions
+                        self.pendingCompletions.removeAll()
+                        completions.forEach { $0() }
+                        if self.refreshAgain {
+                            self.refreshAgain = false
+                            self.refreshRecentDays(days: safeDays)
+                        }
                     }
                 }
                 if let error {
@@ -222,15 +300,20 @@ final class HealthKitManager: ObservableObject {
     }
 
     func refreshTodayEnergy(onComplete: (() -> Void)? = nil) {
-        guard UserDefaults.standard.bool(forKey: connectionRequestedKey), isAvailable else {
+        guard isActiveForCurrentAccount, isAvailable else {
             onComplete?()
             return
         }
+        let generation = accountGeneration
         let start = Calendar.current.startOfDay(for: Date())
         let predicate = HKQuery.predicateForSamples(withStart: start, end: Date(), options: .strictStartDate)
         let query = HKStatisticsQuery(quantityType: energyType, quantitySamplePredicate: predicate, options: .cumulativeSum) { [weak self] _, statistics, error in
             Task { @MainActor in
                 guard let self else { onComplete?(); return }
+                guard self.isActiveForCurrentAccount, self.accountGeneration == generation else {
+                    onComplete?()
+                    return
+                }
                 if let error {
                     self.statusMessage = "Apple Health active-energy read failed: \(error.localizedDescription)"
                     onComplete?()
@@ -250,10 +333,11 @@ final class HealthKitManager: ObservableObject {
     /// Read measured daily distance, exercise minutes and average heart rate.
     /// Missing HealthKit samples remain nil; the dashboard must not invent values.
     func refreshTodayMetrics(onComplete: (() -> Void)? = nil) {
-        guard UserDefaults.standard.bool(forKey: connectionRequestedKey), isAvailable else {
+        guard isActiveForCurrentAccount, isAvailable else {
             onComplete?()
             return
         }
+        let generation = accountGeneration
         // Clear prior readings before querying. A failed or denied read must not
         // leave yesterday's successful value looking like a current measurement.
         todayWalkingRunningDistanceKm = nil
@@ -266,8 +350,12 @@ final class HealthKitManager: ObservableObject {
         group.enter()
         let distanceQuery = HKStatisticsQuery(quantityType: distanceType, quantitySamplePredicate: predicate, options: .cumulativeSum) { [weak self] _, statistics, error in
             Task { @MainActor in
+                guard let self, self.isActiveForCurrentAccount, self.accountGeneration == generation else {
+                    group.leave()
+                    return
+                }
                 if error == nil {
-                    self?.todayWalkingRunningDistanceKm = statistics?.sumQuantity().map { $0.doubleValue(for: .meter()) / 1000 }
+                    self.todayWalkingRunningDistanceKm = statistics?.sumQuantity().map { $0.doubleValue(for: .meter()) / 1000 }
                 }
                 group.leave()
             }
@@ -277,8 +365,12 @@ final class HealthKitManager: ObservableObject {
         group.enter()
         let exerciseQuery = HKStatisticsQuery(quantityType: exerciseType, quantitySamplePredicate: predicate, options: .cumulativeSum) { [weak self] _, statistics, error in
             Task { @MainActor in
+                guard let self, self.isActiveForCurrentAccount, self.accountGeneration == generation else {
+                    group.leave()
+                    return
+                }
                 if error == nil {
-                    self?.todayExerciseMinutes = statistics?.sumQuantity().map { Int($0.doubleValue(for: .minute()).rounded()) }
+                    self.todayExerciseMinutes = statistics?.sumQuantity().map { Int($0.doubleValue(for: .minute()).rounded()) }
                 }
                 group.leave()
             }
@@ -288,8 +380,12 @@ final class HealthKitManager: ObservableObject {
         group.enter()
         let heartRateQuery = HKStatisticsQuery(quantityType: heartRateType, quantitySamplePredicate: predicate, options: .discreteAverage) { [weak self] _, statistics, error in
             Task { @MainActor in
+                guard let self, self.isActiveForCurrentAccount, self.accountGeneration == generation else {
+                    group.leave()
+                    return
+                }
                 if error == nil {
-                    self?.todayAverageHeartRateBPM = statistics?.averageQuantity().map {
+                    self.todayAverageHeartRateBPM = statistics?.averageQuantity().map {
                         Int($0.doubleValue(for: HKUnit.count().unitDivided(by: .minute())).rounded())
                     }
                 }
@@ -333,6 +429,7 @@ final class HealthKitManager: ObservableObject {
     }
 
     func refreshOnForeground() {
+        guard isActiveForCurrentAccount else { return }
         refreshRecentDays()
         refreshTodayEnergy()
         refreshTodayMetrics()
@@ -342,6 +439,7 @@ final class HealthKitManager: ObservableObject {
     /// so HealthKit permission or signing failures never discard the member's activity.
     func saveActivityWorkout(
         id: UUID,
+        ownerID: String?,
         activity: String,
         startedAt: Date,
         finishedAt: Date,
@@ -349,11 +447,18 @@ final class HealthKitManager: ObservableObject {
         distanceMeters: Double?,
         completion: @escaping (Result<Void, Error>) -> Void
     ) {
-        let pending = PendingHealthWorkout(id: id, activity: activity, startedAt: startedAt,
-                                           finishedAt: finishedAt, steps: steps, distanceMeters: distanceMeters)
-        guard enqueueWorkout(pending) else {
+        let requested = PendingHealthWorkout(id: id, ownerID: ownerID, activity: activity, startedAt: startedAt,
+                                               finishedAt: finishedAt, steps: steps, distanceMeters: distanceMeters)
+        guard let pending = enqueueWorkout(requested) else {
             completion(.failure(NSError(domain: "GATIVXHealthKit", code: 3,
                 userInfo: [NSLocalizedDescriptionKey: "The Apple Health export could not be safely queued. The local activity remains saved."])))
+            return
+        }
+        guard isActiveForCurrentAccount, ownerID == connectedAccountID else {
+            let message = "Connect Apple Health for the GATIVX account that recorded this activity. The export remains queued."
+            statusMessage = message
+            completion(.failure(NSError(domain: "GATIVXHealthKit", code: 9,
+                userInfo: [NSLocalizedDescriptionKey: message])))
             return
         }
         guard isAvailable else {
@@ -365,18 +470,18 @@ final class HealthKitManager: ObservableObject {
         let shareTypes: Set<HKSampleType> = [workoutType, distanceType]
         // Request workout read access as well as write access so the stable
         // sync identifier can be checked before attempting an export retry.
-        let readTypes: Set<HKObjectType> = [self.stepType, self.energyType, workoutType]
+        let readTypes: Set<HKObjectType> = [stepType, energyType, distanceType, exerciseType, heartRateType, workoutType]
         store.requestAuthorization(toShare: shareTypes, read: readTypes) { [weak self] _, error in
             guard let self else { return }
             if let error { DispatchQueue.main.async { completion(.failure(error)) }; return }
-            let syncID = "gativx.activity.\(id.uuidString)"
+            let syncID = ownerID.map { "gativx.activity.\($0).\(id.uuidString)" } ?? "gativx.activity.\(id.uuidString)"
             let syncPredicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: [syncID])
             let existing = HKSampleQuery(sampleType: workoutType, predicate: syncPredicate, limit: 1, sortDescriptors: nil) { [weak self] _, samples, queryError in
                 guard let self else { return }
                 if let queryError { DispatchQueue.main.async { completion(.failure(queryError)) }; return }
                 if samples?.isEmpty == false {
                     DispatchQueue.main.async {
-                        if self.acknowledgeWorkout(id) {
+                        if self.acknowledgeWorkout(pending) {
                             completion(.success(()))
                         } else {
                             completion(.failure(NSError(
@@ -464,7 +569,7 @@ final class HealthKitManager: ObservableObject {
                                         if let finishError {
                                             completion(.failure(finishError))
                                         } else if workout != nil {
-                                            if self.acknowledgeWorkout(id) {
+                                            if self.acknowledgeWorkout(pending) {
                                                 completion(.success(()))
                                             } else {
                                                 completion(.failure(NSError(
@@ -516,11 +621,44 @@ final class HealthKitManager: ObservableObject {
         }
     }
 
-    func disconnect() {
-        UserDefaults.standard.removeObject(forKey: connectionRequestedKey)
-        hasRequestedAccess = false
+    private func invalidateActiveQueries() {
+        accountGeneration = UUID()
+        isRefreshing = false
+        refreshAgain = false
+        let completions = pendingCompletions
+        pendingCompletions.removeAll()
+        completions.forEach { $0() }
+    }
+
+    func pauseForAccountChange() {
+        isActiveForCurrentAccount = false
         observers.forEach { store.stop($0) }
         observers.removeAll()
+        invalidateActiveQueries()
+        for type in [stepType, energyType, distanceType, exerciseType, heartRateType] {
+            store.disableBackgroundDelivery(for: type) { _, _ in }
+        }
+        todaySteps = nil
+        todayActiveEnergyKcal = nil
+        todayWalkingRunningDistanceKm = nil
+        todayExerciseMinutes = nil
+        todayAverageHeartRateBPM = nil
+        lastRefresh = nil
+        pendingWorkoutExportCount = 0
+        statusMessage = hasRequestedAccess
+            ? "Apple Health is connected to a different GATIVX account. Connect it for this account to resume syncing."
+            : "Apple Health is not connected."
+    }
+
+    func disconnect() {
+        UserDefaults.standard.removeObject(forKey: connectionRequestedKey)
+        UserDefaults.standard.removeObject(forKey: connectionAccountKey)
+        hasRequestedAccess = false
+        isActiveForCurrentAccount = false
+        pendingWorkoutExportCount = 0
+        observers.forEach { store.stop($0) }
+        observers.removeAll()
+        invalidateActiveQueries()
         // Stop background delivery for every quantity registered by startObserving().
         // Disabling only steps and energy leaves three HealthKit delivery registrations
         // active after the member disconnects GATIVX.

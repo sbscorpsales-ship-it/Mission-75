@@ -7,6 +7,18 @@ store = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnSto
 activity = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/MainActivity.kt").read_text()
 
 checks = {
+    "member profile photo picker uses the GetContent string MIME contract": (
+        "rememberLauncherForActivityResult(ActivityResultContracts.GetContent())" in activity
+        and 'profilePhotoPicker.launch("image/*")' in activity
+        and 'profilePhotoPicker.launch(arrayOf("image/*"))' not in activity
+    ),
+    "member profile photo is copied into app-private storage and survives temporary picker grants": (
+        "copyProfilePhotoIntoPrivateStorage(context, selectedUri)" in activity
+        and 'putString("photo_path", savedPath)' in activity
+        and "BitmapFactory.decodeFile(savedPath)" in activity
+        and "temporary.renameTo(destination)" in activity
+        and "temporary.length() !in 1..8_388_608L" in activity
+    ),
     "Android Health Connect preserves existing non-Health-Connect step values": (
         "remoteHasSteps = remote != null && !remote.isNull(\"steps\")" in activity
         and "remoteStepsSource != \"health_connect\"" in activity
@@ -39,6 +51,24 @@ checks = {
         and "MAX_SPEED_METERS_PER_SECOND = 8.0" in service
         and "MAX_GAP_SECONDS = 30.0" in service
     ),
+    "route geometry uses satellite GPS only, not network-provider fixes": (
+        "val providers = listOf(LocationManager.GPS_PROVIDER)" in service
+        and "LocationManager.NETWORK_PROVIDER" not in service
+    ),
+    "first accepted GPS fix is persisted immediately before batching later fixes": (
+        "if (points.size == 1 || points.size - lastPersistedPointCount >= 5) persistDraft()" in service
+    ),
+    "WalkOn route preview shows one accepted fix instead of hiding until two points": (
+        "activeWalk?.points?.takeIf { it.isNotEmpty() }" in activity
+        and "if (points.isEmpty()) return@Canvas" in activity
+        and "if (points.size == 1)" in activity
+        and "Show the first reliable fix immediately" in activity
+    ),
+    "retained active WalkOn drafts expose a resume action": (
+        'Text("Resume GPS tracking")' in activity
+        and "onClick = { startWalkOn() }" in activity
+        and 'Text("Finish & save WalkOn")' in activity
+    ),
     "route distance never bridges a broken segment": (
         "if (!breakBefore) distanceMeters += delta.toDouble()" in service
         and "if (points[index].breakBefore) continue" in activity
@@ -61,6 +91,12 @@ checks = {
     "route-save verification failure is not mislabeled as an empty GPS recording": (
         "points.isNotEmpty() -> \"WalkOn could not verify the completed route history write" in service
         and "Your active GPS draft has been retained" in service
+    ),
+    "finishing without GPS points preserves the encrypted active walk and measured steps": (
+        "if (finished.points.isEmpty())" in store
+        and "Your active walk draft and measured steps are retained" in store
+        and store.index("if (finished.points.isEmpty())") < store.index("clearActive(context)", store.index("fun finishActive"))
+        and "Your encrypted active walk draft and measured steps are retained" in service
     ),
     "GPS recording starts only after the initial encrypted draft is verified": (
         "val initialDraftSaved = WalkOnStore.saveActive(" in service
@@ -86,6 +122,13 @@ checks = {
         "WalkOnStore.markSynced(context, walk.id)" in activity
         and "WalkOnStore.pendingFor" in activity
     ),
+    "route sync must stop and retain retryable state when local acknowledgement fails": (
+        "check(WalkOnStore.markSynced(context, walk.id))" in activity
+        and "Route reached the cloud, but local sync status could not be verified" in activity
+        and activity.index("SupabaseApi.syncWalkSessionRoute(context, activeSession, walk)")
+            < activity.index("check(WalkOnStore.markSynced(context, walk.id))")
+        and 'walkStatus = "WalkOn route backup complete.' in activity
+    ),
     "corrupt or undecryptable route data is never deleted": (
         ".edit().remove(key).apply()" not in store
         and "getExistingKey()" in store
@@ -96,8 +139,70 @@ checks = {
         and "Your active route draft is preserved" in store
         and "mapNotNull" not in store.split("private fun readSessions", 1)[1].split("private fun writeEncrypted", 1)[0]
     ),
+    "route history limit never silently deletes the oldest saved walks": (
+        "if (history.size >= 100)" in store
+        and "Existing history was preserved and this active walk remains available" in store
+        and "val encodedHistory = encodeSessions(history)" in store
+        and "encodeSessions(history.take(100))" not in store
+    ),
+    "Android shared profile reads are filtered to the authenticated Supabase user": (
+        "/rest/v1/profiles?select=" in activity
+        and "&id=eq.${session.userId}" in activity
+        and all(field in activity for field in ("display_name", "date_of_birth", "gender", "height_cm", "current_weight_kg", "target_weight_kg", "starting_weight_kg"))
+        and "request(\"GET\", path, activeSession.accessToken, \"\")" in activity
+    ),
+    "Android member profile captures DOB, derives age and saves DOB to the shared profile": (
+        "profileDateOfBirth" in activity
+        and "ageFromDateOfBirth(profileDateOfBirth)" in activity
+        and 'body.put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)' in activity
+    ),
+    "Android shared profile writes use the authenticated user ID and RLS-safe merge upsert": (
+        '.put("id", session.userId)' in activity
+        and '"/rest/v1/profiles?on_conflict=id"' in activity
+        and "resolution=merge-duplicates,return=minimal" in activity
+    ),
+    "Android profile sync refreshes expired sessions and persists rotated tokens": (
+        "suspend fun fetchMemberProfile" in activity
+        and "suspend fun saveMemberProfile" in activity
+        and "activeSession = refresh(activeSession)" in activity
+        and "SessionVault.save(context, activeSession)" in activity
+    ),
+    "Android member profile state is reset when the authenticated account signs out": (
+        "LaunchedEffect(session?.userId)" in activity
+        and 'profileName = ""' in activity
+        and 'profileSyncStatus = "Sign in to load your shared member profile."' in activity
+    ),
     "rotated Supabase tokens are saved before retry": activity.count("SessionVault.save(context, activeSession)") >= 3,
 }
+
+
+checks.update({
+    "invalid or unfinished GPS routes cannot be silently treated as cloud-synced": (
+        'require(walk.points.size >= 2)' in activity
+        and 'require(walk.finishedAt != null)' in activity
+    ),
+    "a route is only marked synced after local encrypted state is written and read back": (
+        "fun markSynced(context: Context, id: String): Boolean" in store
+        and "return false" in store
+        and "readSessions(context, COMPLETED_KEY)?.any { it.id == id && it.synced } == true" in store
+        and "check(WalkOnStore.markSynced(context, walk.id))" in activity
+    ),
+    "offline route ownership assignment requires encrypted write and read-back verification before cloud sync": (
+        "fun assignUnowned(context: Context, userId: String): Boolean" in store
+        and "if (!writeEncrypted(context, COMPLETED_KEY, encodeSessions(history)))" in store
+        and "val verified = readSessions(context, COMPLETED_KEY)" in store
+        and "if (verified != history)" in store
+        and "if (WalkOnStore.assignUnowned(context, userId))" in activity
+        and "Device-only routes assigned to this account by your request." not in activity
+    ),
+    "nullable profile fields can be explicitly cleared on the server": (
+        'body.put("display_name", profile.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)' in activity
+        and 'body.put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)' in activity
+        and 'body.put("height_cm", profile.heightCm ?: JSONObject.NULL)' in activity
+        and 'body.put("current_weight_kg", profile.currentWeightKg ?: JSONObject.NULL)' in activity
+        and 'body.put("starting_weight_kg", profile.startingWeightKg ?: JSONObject.NULL)' in activity
+    ),
+})
 
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():

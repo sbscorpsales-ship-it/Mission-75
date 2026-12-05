@@ -61,15 +61,25 @@ internal object WalkOnStore {
     fun completedFor(context: Context, userId: String): List<WalkOnSession> =
         completed(context).filter { it.ownerUserId == userId }
 
-    fun assignUnowned(context: Context, userId: String) {
+    fun assignUnowned(context: Context, userId: String): Boolean {
         val existing = readSessions(context, COMPLETED_KEY) ?: run {
             setStatus(context, "Saved route history could not be read. The encrypted original is preserved; no routes were replaced.")
-            return
+            return false
         }
         val history = existing.map {
             if (it.ownerUserId == null && !it.synced) it.copy(ownerUserId = userId) else it
         }
-        writeEncrypted(context, COMPLETED_KEY, encodeSessions(history))
+        if (!writeEncrypted(context, COMPLETED_KEY, encodeSessions(history))) {
+            setStatus(context, "Offline routes could not be assigned and verified. They remain device-only; no cloud upload was started.")
+            return false
+        }
+        val verified = readSessions(context, COMPLETED_KEY)
+        if (verified != history) {
+            setStatus(context, "Offline route ownership could not be verified after saving. Routes remain local and were not uploaded.")
+            return false
+        }
+        setStatus(context, "Offline routes were assigned to this account and verified on this device.")
+        return true
     }
 
     fun status(context: Context): String =
@@ -108,32 +118,53 @@ internal object WalkOnStore {
             points = points.toList(),
             synced = false
         )
-        if (finished.points.isNotEmpty()) {
-            val history = readSessions(context, COMPLETED_KEY)?.filterNot { it.id == finished.id }
-                ?.toMutableList() ?: run {
-                    setStatus(context, "Saved route history could not be read. Your active route draft is preserved; no history was replaced.")
-                    return null
-                }
-            history.add(0, finished)
-            val encodedHistory = encodeSessions(history.take(100))
-            if (!writeEncrypted(context, COMPLETED_KEY, encodedHistory)) {
-                setStatus(context, "WalkOn could not verify the completed route history write. Your active GPS draft is preserved; do not clear app data.")
+        // A temporary GPS outage must never delete a session that may already
+        // contain measured steps. Keep the encrypted active draft recoverable.
+        if (finished.points.isEmpty()) {
+            setStatus(context, "No reliable GPS points were recorded. Your active walk draft and measured steps are retained; reopen WalkOn when location is available and retry.")
+            return null
+        }
+        val history = readSessions(context, COMPLETED_KEY)?.filterNot { it.id == finished.id }
+            ?.toMutableList() ?: run {
+                setStatus(context, "Saved route history could not be read. Your active route draft is preserved; no history was replaced.")
                 return null
             }
-            setStatus(context, "WalkOn route saved and verified on this device. Cloud backup is pending.")
-        } else {
-            setStatus(context, "No reliable GPS points were recorded. No route was saved.")
+        if (history.size >= 100) {
+            setStatus(context, "Your 100 saved-route slots are full. Existing history was preserved and this active walk remains available; sync or export older routes before saving another.")
+            return null
         }
+        history.add(0, finished)
+        // Never silently truncate older member routes to make room for a new one.
+        val encodedHistory = encodeSessions(history)
+        if (!writeEncrypted(context, COMPLETED_KEY, encodedHistory)) {
+            setStatus(context, "WalkOn could not verify the completed route history write. Your active GPS draft is preserved; do not clear app data.")
+            return null
+        }
+        setStatus(context, "WalkOn route saved and verified on this device. Cloud backup is pending.")
         clearActive(context)
-        return finished.takeIf { it.points.isNotEmpty() }
+        return finished
     }
 
-    fun markSynced(context: Context, id: String) {
+    fun markSynced(context: Context, id: String): Boolean {
         val history = readSessions(context, COMPLETED_KEY) ?: run {
             setStatus(context, "Saved route history could not be read. The encrypted original is preserved; sync status was not changed.")
-            return
+            return false
         }
-        writeEncrypted(context, COMPLETED_KEY, encodeSessions(history.map { if (it.id == id) it.copy(synced = true) else it }))
+        if (history.none { it.id == id }) {
+            setStatus(context, "The uploaded WalkOn route is missing from local history. Its sync state was not changed.")
+            return false
+        }
+        val updated = history.map { if (it.id == id) it.copy(synced = true) else it }
+        if (!writeEncrypted(context, COMPLETED_KEY, encodeSessions(updated))) {
+            setStatus(context, "Cloud upload succeeded, but local backup status could not be saved. Retry safely; the route remains available.")
+            return false
+        }
+        val verified = readSessions(context, COMPLETED_KEY)?.any { it.id == id && it.synced } == true
+        if (!verified) {
+            setStatus(context, "Cloud upload succeeded, but local sync status verification failed. The route remains available for a safe retry.")
+            return false
+        }
+        return true
     }
 
     private fun readSession(context: Context, key: String): WalkOnSession? {

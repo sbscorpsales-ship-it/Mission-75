@@ -1,0 +1,155 @@
+package com.paramitsolutions.gativx
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class GativxMemberProfileRulesTest {
+    @Test
+    fun derivesAgeFromDateOfBirthAndRejectsInvalidOrFutureDates() {
+        val today = LocalDate.of(2026, 12, 3)
+        assertEquals(49, GativxMemberProfileRules.ageFromDateOfBirth("1977-02-24", today))
+        assertEquals(48, GativxMemberProfileRules.ageFromDateOfBirth("1977-12-04", today))
+        assertEquals(17, GativxMemberProfileRules.ageFromDateOfBirth("2009-12-03", today))
+        assertNull(GativxMemberProfileRules.ageFromDateOfBirth("2027-01-01", today))
+        assertNull(GativxMemberProfileRules.ageFromDateOfBirth("not-a-date", today))
+        assertEquals(
+            "Enter a valid date of birth in YYYY-MM-DD format, not in the future.",
+            GativxMemberProfileRules.validationError(GativxMemberProfile(dateOfBirth = "2027-01-01"))
+        )
+    }
+
+    @Test
+    fun mapsMemberGenderToSupabaseAllowedValues() {
+        assertEquals("female", GativxMemberProfileRules.databaseGender("Female"))
+        assertEquals("male", GativxMemberProfileRules.databaseGender("Male"))
+        assertEquals("non_binary", GativxMemberProfileRules.databaseGender("Non-binary"))
+        assertEquals("self_described", GativxMemberProfileRules.databaseGender("Self-described"))
+        assertEquals("prefer_not_to_say", GativxMemberProfileRules.databaseGender("Prefer not to say"))
+        assertEquals("Self-described", GativxMemberProfileRules.displayGender("self_described"))
+    }
+
+    @Test
+    fun allowsUncollectedOptionalMeasurements() {
+        assertNull(GativxMemberProfileRules.validationError(GativxMemberProfile()))
+    }
+
+    @Test
+    fun acceptsDatabaseMeasurementBoundaries() {
+        val profile = GativxMemberProfile(
+            displayName = "Member",
+            gender = "Female",
+            heightCm = 80.0,
+            currentWeightKg = 25.0,
+            targetWeightKg = 25.0,
+            startingWeightKg = 25.0
+        )
+        assertNull(GativxMemberProfileRules.validationError(profile))
+        assertNull(
+            GativxMemberProfileRules.validationError(
+                profile.copy(heightCm = 250.0, currentWeightKg = 400.0, targetWeightKg = 300.0, startingWeightKg = 400.0)
+            )
+        )
+    }
+
+    @Test
+    fun rejectsInvalidGenderAndOutOfRangeOrNonFiniteMeasurements() {
+        assertEquals(
+            "Choose Female, Male, Non-binary, Self-described or Prefer not to say.",
+            GativxMemberProfileRules.validationError(GativxMemberProfile(gender = "unknown"))
+        )
+        assertEquals(
+            "Height must be between 80 and 250 cm.",
+            GativxMemberProfileRules.validationError(GativxMemberProfile(heightCm = 79.9))
+        )
+        assertEquals(
+            "Current weight must be between 25 and 400 kg.",
+            GativxMemberProfileRules.validationError(GativxMemberProfile(currentWeightKg = Double.NaN))
+        )
+        assertEquals(
+            "Target weight must be between 25 and 300 kg.",
+            GativxMemberProfileRules.validationError(GativxMemberProfile(targetWeightKg = 301.0))
+        )
+        assertEquals(
+            "Starting weight must be between 25 and 400 kg.",
+            GativxMemberProfileRules.validationError(GativxMemberProfile(startingWeightKg = Double.POSITIVE_INFINITY))
+        )
+    }
+
+    @Test
+    fun rejectsOverlongDisplayName() {
+        assertEquals(
+            "Profile name must be 100 characters or fewer.",
+            GativxMemberProfileRules.validationError(GativxMemberProfile(displayName = "x".repeat(101)))
+        )
+    }
+
+    @Test
+    fun requiresValidEmailAndMobileForRegistration() {
+        assertEquals(
+            "Enter a valid email address to create your GATIVX account.",
+            GativxRegistrationRules.validationError("not-an-email", "+919876543210")
+        )
+        assertEquals(
+            "Enter a valid mobile number with country code (10–15 digits).",
+            GativxRegistrationRules.validationError("member@example.com", "12345")
+        )
+        assertNull(GativxRegistrationRules.validationError(" member@example.com ", "+91 98765-43210"))
+    }
+
+    @Test
+    fun normalizesMobileWithoutChangingItsCountryCode() {
+        assertEquals("+919876543210", GativxRegistrationRules.normalizeMobile("+91 98765-43210"))
+        assertEquals("+919876543210", GativxRegistrationRules.normalizeMobile("98765 43210"))
+        assertEquals("+919876543210", GativxRegistrationRules.normalizeMobile("919876543210"))
+        assertEquals("+447911123456", GativxRegistrationRules.normalizeMobile("+44 7911 123456"))
+        assertNull(GativxRegistrationRules.normalizeMobile("+91+9876543210"))
+        assertNull(GativxRegistrationRules.normalizeMobile("98765abc"))
+    }
+
+    @Test
+    fun androidBrandAccentMatchesApprovedGativxOrangeAndHasReadableInk() {
+        assertEquals(0xFFFF7A1AL, GativxAndroidPalette.BRAND_LIME_ARGB)
+        assertTrue(
+            "Dark text on the approved GATIVX orange accent must be readable",
+            GativxAndroidPalette.contrastRatio(
+                0xFF0B1115L,
+                GativxAndroidPalette.BRAND_LIME_ARGB
+            ) >= 4.5
+        )
+    }
+
+    @Test
+    fun androidDashboardAndFormPaletteMeetsContrastRequirements() {
+        assertTrue(
+            "Primary text must be readable on dashboard cards",
+            GativxAndroidPalette.contrastRatio(
+                GativxAndroidPalette.PRIMARY_TEXT_ARGB,
+                GativxAndroidPalette.CARD_BACKGROUND_ARGB
+            ) >= 4.5
+        )
+        assertTrue(
+            "Supporting dashboard text must remain readable",
+            GativxAndroidPalette.contrastRatio(
+                GativxAndroidPalette.SECONDARY_TEXT_ARGB,
+                GativxAndroidPalette.CARD_BACKGROUND_ARGB
+            ) >= 4.5
+        )
+        assertTrue(
+            "Text must be readable inside dark login/profile fields",
+            GativxAndroidPalette.contrastRatio(
+                GativxAndroidPalette.PRIMARY_TEXT_ARGB,
+                GativxAndroidPalette.INPUT_BACKGROUND_ARGB
+            ) >= 4.5
+        )
+        assertTrue(
+            "Input outlines must remain visible against their fill",
+            GativxAndroidPalette.contrastRatio(
+                GativxAndroidPalette.INPUT_BORDER_ARGB,
+                GativxAndroidPalette.INPUT_BACKGROUND_ARGB
+            ) >= 3.0
+        )
+    }
+}
