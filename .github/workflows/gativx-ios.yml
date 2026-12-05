@@ -13,6 +13,8 @@ on:
   push:
     branches:
       - main
+      - 'fix/**'
+      - 'feat/**'
     paths:
       - "ios/GATIVX/**"
       - "ios/GATIVXTests/**"
