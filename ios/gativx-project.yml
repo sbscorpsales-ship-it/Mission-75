@@ -1,3 +1,4 @@
+# Dedicated native iOS workspace; Android and Web retain independent source and CI lanes.
 name: GATIVX
 options:
   bundleIdPrefix: com.paramitsolutions
