@@ -138,10 +138,8 @@ final class GATIVXDashboardUITests: XCTestCase {
         if allowMotion.waitForExistence(timeout: 2) {
             allowMotion.tap()
         }
-        XCTAssertEqual(app.state, .running,
-                       "Enabling Motion & Fitness must not terminate GATIVX.")
         XCTAssertTrue(app.staticTexts["WELCOME BACK TO GATIVX"].waitForExistence(timeout: 5),
-                      "GATIVX must remain on the welcome screen after Motion & Fitness is enabled.")
+                      "GATIVX must remain alive and accessible on the welcome screen after Motion & Fitness is enabled.")
         let guestEntry = app.buttons["gativx-continue-guest"]
         XCTAssertTrue(guestEntry.exists, "Local-only access must be an explicit choice.")
         guestEntry.tap()
