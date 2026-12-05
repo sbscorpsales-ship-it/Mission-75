@@ -1052,6 +1052,7 @@ struct ContentView: View {
     }
 
     private let neon = Color(red: 0.953, green: 0.420, blue: 0.086)
+    private let brandOrange = Color(red: 1.0, green: 0.48, blue: 0.02)
     private var pageBackground: Color { Color(uiColor: .systemGroupedBackground) }
     private var cardBackground: Color { Color(uiColor: .secondarySystemGroupedBackground) }
 
@@ -1115,7 +1116,7 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             LinearGradient(
-                colors: [Color(red: 0.78, green: 0.16, blue: 0.04), Color(red: 1.0, green: 0.48, blue: 0.02), Color(red: 0.98, green: 0.68, blue: 0.05)],
+                colors: [Color(red: 0.78, green: 0.16, blue: 0.04), brandOrange, Color(red: 0.98, green: 0.68, blue: 0.05)],
                 startPoint: .leading,
                 endPoint: .trailing
             ),
