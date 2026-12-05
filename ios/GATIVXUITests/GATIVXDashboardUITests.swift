@@ -39,8 +39,8 @@ final class GATIVXDashboardUITests: XCTestCase {
         let logo = app.images["gativx-splash-approved-logo"]
         XCTAssertTrue(logo.waitForExistence(timeout: 5),
                       "The launch splash must show the exact approved GATIVX logo asset.")
-        XCTAssertTrue(app.staticTexts["Loading GATIVX"].exists,
-                      "The launch splash must show a clear loading status.")
+        XCTAssertTrue(app.staticTexts["gativx-splash-loading-status"].waitForExistence(timeout: 5),
+                      "The launch splash must expose its loading status to accessibility.")
     }
 
     func testFirstLaunchOnboardingLeadsToExistingLoginFlow() {
