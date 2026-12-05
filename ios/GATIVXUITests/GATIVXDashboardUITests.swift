@@ -121,8 +121,13 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "Existing members must be able to start password recovery without creating another account.")
         authModeToggle.tap()
         XCTAssertTrue(app.staticTexts["CREATE YOUR GATIVX ACCOUNT"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.textFields["gativx-mobile-field"].exists,
-                      "The mobile field belongs only to the optional new-account flow.")
+        let mobileField = app.textFields["gativx-mobile-field"]
+        XCTAssertTrue(mobileField.waitForExistence(timeout: 5),
+                      "The mobile field must appear after switching to the new-account flow.")
+        XCTAssertTrue(app.textFields["gativx-email-field"].exists,
+                      "The new-account flow must retain the email field alongside mobile number.")
+        XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists,
+                      "The new-account flow must retain password setup.")
         authModeToggle.tap()
         XCTAssertTrue(app.staticTexts["WELCOME BACK TO GATIVX"].exists)
         XCTAssertFalse(app.buttons["gativx-connect-apple-health"].exists,
@@ -472,9 +477,10 @@ final class GATIVXDashboardUITests: XCTestCase {
             app.descendants(matching: .any)["gativx-session-report-steps"].firstMatch.label.contains("Not started"),
             "A session that has not started must say Not started, not display an unexplained dash."
         )
+        let gpsDistanceLabel = app.descendants(matching: .any)["gativx-session-report-gps-distance"].firstMatch.label
         XCTAssertTrue(
-            app.descendants(matching: .any)["gativx-session-report-gps-distance"].firstMatch.label.contains("GPS fixes"),
-            "GPS route distance must identify its GPS-fix source."
+            gpsDistanceLabel.contains("GPS fixes") || gpsDistanceLabel.contains("GPS route measurement only"),
+            "GPS route distance must identify GPS as its source, including the idle/unavailable state."
         )
         XCTAssertTrue(
             app.descendants(matching: .any)["gativx-session-report-motion-distance"].firstMatch.label.contains("Core Motion"),
