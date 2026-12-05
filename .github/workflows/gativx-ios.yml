@@ -124,7 +124,7 @@ jobs:
           assert "private let neon = Color(red: 0.953, green: 0.420, blue: 0.086)" in view and "private let brandOrange = Color(red: 1.0, green: 0.48, blue: 0.02)" in view, "The approved orange accent must be consistent across dashboard and launch splash"
           assert 'accessibilityIdentifier("gativx-splash-approved-logo")' in view and "testLaunchSplashShowsTheExactApprovedLogoArtwork" in ui_tests, "Launch splash must display the exact approved logo artwork with UI coverage"
           logo_asset = Path("ios/GATIVX/Assets.xcassets/GATIVXLogo.imageset/Contents.json")
-          assert logo_asset.is_file() and Path("ios/GATIVX/Assets.xcassets/GATIVXLogo.imageset/gativx-logo.jpg").is_file(), "Original GATIVX logo asset must be included in the iOS app"
+          assert logo_asset.is_file() and Path("ios/GATIVX/Assets.xcassets/GATIVXLogo.imageset/gativx-master.png").is_file(), "Approved GATIVX logo asset must be included in the iOS app"
           logo_manifest = json.loads(logo_asset.read_text())
           for image in logo_manifest.get("images", []):
               filename = image.get("filename")
