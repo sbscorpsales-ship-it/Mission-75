@@ -187,6 +187,14 @@ checks.update({
         and "readSessions(context, COMPLETED_KEY)?.any { it.id == id && it.synced } == true" in store
         and "check(WalkOnStore.markSynced(context, walk.id))" in activity
     ),
+    "offline route ownership assignment requires encrypted write and read-back verification before cloud sync": (
+        "fun assignUnowned(context: Context, userId: String): Boolean" in store
+        and "if (!writeEncrypted(context, COMPLETED_KEY, encodeSessions(history)))" in store
+        and "val verified = readSessions(context, COMPLETED_KEY)" in store
+        and "if (verified != history)" in store
+        and "if (WalkOnStore.assignUnowned(context, userId))" in activity
+        and "Device-only routes assigned to this account by your request." not in activity
+    ),
     "nullable profile fields can be explicitly cleared on the server": (
         'body.put("display_name", profile.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)' in activity
         and 'body.put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)' in activity
