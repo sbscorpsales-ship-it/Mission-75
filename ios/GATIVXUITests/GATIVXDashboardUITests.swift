@@ -106,8 +106,21 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["WELCOME BACK TO GATIVX"].exists)
         XCTAssertFalse(app.buttons["gativx-connect-apple-health"].exists,
                        "Free sideload build must not expose an Apple Health control without its entitlement.")
-        XCTAssertTrue(app.buttons["gativx-enable-motion-tracking"].exists,
+        let motionEnable = app.buttons["gativx-enable-motion-tracking"]
+        XCTAssertTrue(motionEnable.exists,
                       "Welcome must offer explicit Motion & Fitness permission setup.")
+        motionEnable.tap()
+        // A clean simulator may show the system permission alert. Accept it when
+        // available, then verify GATIVX remains alive on the welcome screen.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allowMotion = springboard.alerts.buttons["Allow"]
+        if allowMotion.waitForExistence(timeout: 2) {
+            allowMotion.tap()
+        }
+        XCTAssertEqual(app.state, .running,
+                       "Enabling Motion & Fitness must not terminate GATIVX.")
+        XCTAssertTrue(app.staticTexts["WELCOME BACK TO GATIVX"].waitForExistence(timeout: 5),
+                      "GATIVX must remain on the welcome screen after Motion & Fitness is enabled.")
         let guestEntry = app.buttons["gativx-continue-guest"]
         XCTAssertTrue(guestEntry.exists, "Local-only access must be an explicit choice.")
         guestEntry.tap()

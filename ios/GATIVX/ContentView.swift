@@ -79,6 +79,10 @@ struct ContentView: View {
     @State private var activeSessionID: UUID?
     @State private var sessionStatus = "Start a session to count steps."
     @State private var liveMotionSteps: Int?
+    // Core Motion can be requested from the settings toggle, initial view appearance,
+    // and scene activation. Keep the pedometer subscription idempotent so lifecycle
+    // callbacks cannot repeatedly stop and restart the same sensor stream.
+    @State private var liveMotionMonitorRunning = false
     @State private var liveMotionDistanceMeters: Double?
     @State private var liveMotionFloorsAscended: Int?
     @State private var liveMotionCurrentPaceSecondsPerMeter: Double?
@@ -104,16 +108,22 @@ struct ContentView: View {
 
     /// Foreground live sensor feed. This is shown separately from HealthKit's
     /// deduplicated all-source daily total; never add the two together.
+    private func stopLiveMotionMonitor() {
+        liveMotionMonitorRunning = false
+        livePedometer.stopUpdates()
+    }
+
     private func startLiveMotionMonitor() {
+        guard !liveMotionMonitorRunning else { return }
         guard motionMonitoringEnabled else {
-            livePedometer.stopUpdates()
+            stopLiveMotionMonitor()
             motionStatus = "Daily iPhone step tracking is off. Enable Motion & Fitness in Profile to show live steps."
             return
         }
         guard motionTrackingMatchesCurrentContext else {
             motionMonitoringEnabled = false
             motionTrackingAccountID = ""
-            livePedometer.stopUpdates()
+            stopLiveMotionMonitor()
             liveMotionSteps = nil
             liveMotionDistanceMeters = nil
             motionStatus = "Daily iPhone step tracking was paused because the GATIVX account changed. Enable it again for this account."
@@ -133,12 +143,16 @@ struct ContentView: View {
         }
         let start = Calendar.current.startOfDay(for: Date())
         liveMotionActiveMinutes = motionActiveMinuteStore.count(for: Date())
-        livePedometer.stopUpdates()
+        liveMotionMonitorRunning = true
         livePedometer.startUpdates(from: start) { data, error in
             DispatchQueue.main.async {
-                guard self.motionMonitoringEnabled, self.motionTrackingMatchesCurrentContext else { return }
+                guard self.motionMonitoringEnabled, self.motionTrackingMatchesCurrentContext else {
+                    self.stopLiveMotionMonitor()
+                    return
+                }
                 if let error {
                     self.motionStatus = "iPhone pedometer error: " + error.localizedDescription
+                    self.stopLiveMotionMonitor()
                     return
                 }
                 guard let data else {
@@ -202,7 +216,7 @@ struct ContentView: View {
         } else {
             motionMonitoringEnabled = false
             motionTrackingAccountID = ""
-            livePedometer.stopUpdates()
+            stopLiveMotionMonitor()
             liveMotionSteps = nil
             liveMotionDistanceMeters = nil
             motionStatus = "Daily iPhone step tracking is off. Your saved activities are unchanged."
@@ -220,6 +234,7 @@ struct ContentView: View {
     /// Never leave a previous member's live sensor snapshot visible after an
     /// authentication transition. Persisted history is read from the new scope.
     private func resetLiveMotionSnapshotForAccountChange() {
+        stopLiveMotionMonitor()
         liveMotionSteps = nil
         liveMotionDistanceMeters = nil
         liveMotionFloorsAscended = nil
@@ -3327,7 +3342,7 @@ struct ContentView: View {
                     syncSavedActivitySessions()
                 }
             } else if sessionStarted == nil && !routeRecorder.isRecording {
-                livePedometer.stopUpdates()
+                stopLiveMotionMonitor()
             }
         }
         } else if !hasCompletedOnboarding &&
