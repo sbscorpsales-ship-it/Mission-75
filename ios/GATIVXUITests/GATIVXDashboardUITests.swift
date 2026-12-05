@@ -30,18 +30,17 @@ final class GATIVXDashboardUITests: XCTestCase {
         app.tabBars.buttons["gativx-tab-\(label.lowercased())"]
     }
 
-    func testLaunchSplashShowsApprovedOrangeBrandLockup() {
+    func testLaunchSplashShowsTheExactApprovedLogoArtwork() {
         let app = XCUIApplication()
         app.launchArguments.append("-ui-testing")
         app.launchEnvironment["GATIVX_UI_TEST_SHOW_SPLASH"] = "1"
         app.launch()
 
-        let acronym = app.descendants(matching: .any)["gativx-splash-acronym"]
-        XCTAssertTrue(acronym.waitForExistence(timeout: 5),
-                      "The launch splash must expose the complete GATIVX acronym in one line.")
-        let brand = app.descendants(matching: .any)["gativx-splash-brand"]
-        XCTAssertTrue(brand.waitForExistence(timeout: 5),
-                      "The launch splash must expose Param IT Solutions, Belgaum beneath the acronym.")
+        let logo = app.images["gativx-splash-approved-logo"]
+        XCTAssertTrue(logo.waitForExistence(timeout: 5),
+                      "The launch splash must show the exact approved GATIVX logo asset.")
+        XCTAssertTrue(app.staticTexts["Loading GATIVX"].exists,
+                      "The launch splash must show a clear loading status.")
     }
 
     func testFirstLaunchOnboardingLeadsToExistingLoginFlow() {

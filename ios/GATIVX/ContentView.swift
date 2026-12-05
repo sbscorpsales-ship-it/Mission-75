@@ -3390,68 +3390,43 @@ struct ContentView: View {
 }
 
 private struct GATIVXLaunchSplashView: View {
-    @State private var arrowOffset: CGFloat = -5
-    private let brandOrange = Color(red: 1.0, green: 0.48, blue: 0.02)
-    private let brandRed = Color(red: 0.72, green: 0.08, blue: 0.02)
-
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [Color(red: 0.98, green: 0.12, blue: 0.02), brandOrange, brandRed],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
-            Circle()
-                .stroke(Color.white.opacity(0.20), lineWidth: 1)
-                .frame(width: 340, height: 340)
-                .offset(x: 170, y: -220)
-            Circle()
-                .stroke(Color.white.opacity(0.10), lineWidth: 1)
-                .frame(width: 470, height: 470)
-                .offset(x: -190, y: 260)
-            VStack(spacing: 0) {
-                Image("GATIVXLogo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 188, height: 188)
-                    .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
-                    .shadow(color: .black.opacity(0.28), radius: 28, y: 16)
-                Text("GATIVX")
-                    .font(.system(size: 43, weight: .black, design: .rounded))
-                    .italic()
-                    .tracking(-1.8)
-                    .foregroundStyle(.white)
-                    .padding(.top, 18)
-                Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL")
-                    .font(.system(size: 8, weight: .heavy, design: .rounded))
-                    .tracking(0.15)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .foregroundStyle(.white)
-                    .padding(.top, 10)
-                    .accessibilityIdentifier("gativx-splash-acronym")
-                Text("Param IT Solutions™, Belgaum")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.92))
-                    .padding(.top, 7)
-                    .accessibilityIdentifier("gativx-splash-brand")
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 21, weight: .bold))
-                    .foregroundStyle(.white)
-                    .offset(x: arrowOffset)
-                    .padding(.top, 34)
-                    .accessibilityHidden(true)
+        GeometryReader { geometry in
+            ZStack {
+                LinearGradient(
+                    colors: [
+                        Color(red: 1.0, green: 0.16, blue: 0.015),
+                        Color(red: 1.0, green: 0.34, blue: 0.005),
+                        Color(red: 0.68, green: 0.045, blue: 0.015)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .ignoresSafeArea()
+
+                VStack(spacing: 26) {
+                    Image("GATIVXLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(
+                            width: min(geometry.size.width * 0.78, 320),
+                            height: min(geometry.size.width * 0.78, 320)
+                        )
+                        .accessibilityLabel("Approved GATIVX logo")
+                        .accessibilityIdentifier("gativx-splash-approved-logo")
+
+                    ProgressView()
+                        .tint(.white)
+                        .scaleEffect(1.15)
+                    Text("Loading GATIVX…")
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.94))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .accessibilityElement(children: .contain)
         }
         .accessibilityElement(children: .contain)
         .preferredColorScheme(.dark)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) {
-                arrowOffset = 7
-            }
-        }
     }
 }
 
