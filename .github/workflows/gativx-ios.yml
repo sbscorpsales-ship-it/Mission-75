@@ -307,6 +307,18 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+      - name: Print XCTest failure summary for diagnosis
+        if: always()
+        run: |
+          if [ -d build/GATIVX.xcresult ]; then
+            echo "XCTest result summary:"
+            xcrun xcresulttool get test-results summary --path build/GATIVX.xcresult --format json
+            echo "XCTest individual test results:"
+            xcrun xcresulttool get test-results tests --path build/GATIVX.xcresult --format json
+          else
+            echo "No XCTest result bundle was produced."
+          fi
+
       - name: Verify free-sideload Core Motion configuration
         id: healthkit
         if: always()
