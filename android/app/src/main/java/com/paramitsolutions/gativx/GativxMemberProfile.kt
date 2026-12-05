@@ -106,11 +106,11 @@ internal object GativxRegistrationRules {
 
 /** Shared high-contrast GATIVX Android palette; values are opaque ARGB. */
 internal object GativxAndroidPalette {
-    const val CARD_BACKGROUND_ARGB: Long = 0xFF17232AL
-    const val INPUT_BACKGROUND_ARGB: Long = 0xFF101820L
+    const val CARD_BACKGROUND_ARGB: Long = 0xFF102544L
+    const val INPUT_BACKGROUND_ARGB: Long = 0xFF0A1A36L
     const val PRIMARY_TEXT_ARGB: Long = 0xFFF5F7FAL
     const val SECONDARY_TEXT_ARGB: Long = 0xFFE1E7ECL
-    const val INPUT_BORDER_ARGB: Long = 0xFFB8C4CFL
+    const val INPUT_BORDER_ARGB: Long = 0xFF6B83A8L
     const val BRAND_LIME_ARGB: Long = 0xFFFF7A1AL
     const val BRAND_ORANGE_ARGB: Long = BRAND_LIME_ARGB
 
