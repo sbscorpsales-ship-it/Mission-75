@@ -250,17 +250,13 @@ jobs:
           xcrun simctl status_bar "$SIMULATOR_ID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
           echo "GATIVX_SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
 
-      - name: Run GATIVX unit tests (serial simulator, 60-minute cap)
-        id: xctest
+      - name: Run GATIVX unit tests (isolated target, bounded compiler parallelism)
+        id: xctest_unit
         continue-on-error: true
-        timeout-minutes: 60
+        timeout-minutes: 45
         run: |
           SIMULATOR_ID="${GATIVX_SIMULATOR_ID:-}"
-          if [ -z "$SIMULATOR_ID" ]; then
-            echo "Prepared iPhone simulator ID is missing; XCTest cannot start."
-            exit 1
-          fi
-
+          test -n "$SIMULATOR_ID" || { echo "Prepared iPhone simulator ID is missing."; exit 1; }
           mkdir -p build
           set +e
           xcodebuild \
@@ -268,56 +264,68 @@ jobs:
             -scheme GATIVX \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath build/GATIVX-Tests \
-            -resultBundlePath build/GATIVX.xcresult \
+            -resultBundlePath build/GATIVX-unit.xcresult \
             -parallel-testing-enabled NO \
+            -jobs 2 \
+            -only-testing:GATIVXTests \
             CODE_SIGNING_ALLOWED=NO \
-            test 2>&1 | tee build/GATIVX-xctest.log
+            test 2>&1 | tee build/GATIVX-unit-tests.log
           TEST_STATUS=${PIPESTATUS[0]}
           set -e
+          echo "Unit-test xcodebuild exit code: $TEST_STATUS"
+          exit "$TEST_STATUS"
 
-          # Retry only the known simulator Accessibility startup timeout.
-          # Assertion failures and all other XCTest failures remain blocking.
-          if [ "$TEST_STATUS" -ne 0 ] && grep -Fq "Timed out waiting for AX loaded notification" build/GATIVX-xctest.log; then
-            echo "Detected XCTest Accessibility startup timeout; retrying once on a freshly erased simulator."
-            xcrun simctl shutdown "$SIMULATOR_ID" 2>/dev/null || true
-            xcrun simctl erase "$SIMULATOR_ID"
-            xcrun simctl boot "$SIMULATOR_ID"
-            xcrun simctl bootstatus "$SIMULATOR_ID" -b
-            rm -rf build/GATIVX-retry.xcresult
-            xcodebuild \
-              -project ios/GATIVX.xcodeproj \
-              -scheme GATIVX \
-              -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-              -derivedDataPath build/GATIVX-Tests-Retry \
-              -resultBundlePath build/GATIVX-retry.xcresult \
-              -parallel-testing-enabled NO \
-              CODE_SIGNING_ALLOWED=NO \
-              test
-          else
-            exit "$TEST_STATUS"
-          fi
+      - name: Run GATIVX UI tests (isolated target, bounded compiler parallelism)
+        id: xctest_ui
+        if: always() && env.GATIVX_SIMULATOR_ID != ''
+        continue-on-error: true
+        timeout-minutes: 45
+        run: |
+          SIMULATOR_ID="${GATIVX_SIMULATOR_ID:-}"
+          test -n "$SIMULATOR_ID" || { echo "Prepared iPhone simulator ID is missing."; exit 1; }
+          set +e
+          xcodebuild \
+            -project ios/GATIVX.xcodeproj \
+            -scheme GATIVX \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath build/GATIVX-Tests \
+            -resultBundlePath build/GATIVX-ui.xcresult \
+            -parallel-testing-enabled NO \
+            -jobs 2 \
+            -only-testing:GATIVXUITests \
+            CODE_SIGNING_ALLOWED=NO \
+            test 2>&1 | tee build/GATIVX-ui-tests.log
+          TEST_STATUS=${PIPESTATUS[0]}
+          set -e
+          echo "UI-test xcodebuild exit code: $TEST_STATUS"
+          exit "$TEST_STATUS"
 
-      - name: Upload XCTest result bundle and dashboard screenshot evidence
+      - name: Upload isolated XCTest results and logs
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: GATIVX-xcresult
-          path: build/GATIVX.xcresult
+          name: GATIVX-iOS-Test-Diagnostics
+          path: |
+            build/GATIVX-unit.xcresult
+            build/GATIVX-ui.xcresult
+            build/GATIVX-unit-tests.log
+            build/GATIVX-ui-tests.log
           if-no-files-found: warn
           compression-level: 0
           retention-days: 7
 
-      - name: Print XCTest failure summary for diagnosis
+      - name: Print isolated XCTest summaries
         if: always()
         run: |
-          if [ -d build/GATIVX.xcresult ]; then
-            echo "XCTest result summary:"
-            xcrun xcresulttool get test-results summary --path build/GATIVX.xcresult --format json
-            echo "XCTest individual test results:"
-            xcrun xcresulttool get test-results tests --path build/GATIVX.xcresult --format json
-          else
-            echo "No XCTest result bundle was produced."
-          fi
+          for RESULT in build/GATIVX-unit.xcresult build/GATIVX-ui.xcresult; do
+            if [ -d "$RESULT" ]; then
+              echo "===== XCTest summary: $RESULT ====="
+              xcrun xcresulttool get test-results summary --path "$RESULT" --format json || true
+              xcrun xcresulttool get test-results tests --path "$RESULT" --format json || true
+            else
+              echo "No result bundle produced: $RESULT"
+            fi
+          done
 
       - name: Verify free-sideload Core Motion configuration
         id: healthkit
@@ -659,7 +667,7 @@ jobs:
         # has passed. Failed-test IPAs remain local to the runner for diagnostics.
         if: >-
           always() &&
-          steps.xctest.outcome == 'success' &&
+          steps.xctest_unit.outcome == 'success' &&\n          steps.xctest_ui.outcome == 'success' &&
           steps.healthkit.outcome == 'success' &&
           steps.tracking.outcome == 'success' &&
           steps.simulator_build.outcome == 'success' &&
@@ -681,7 +689,7 @@ jobs:
           python3 - <<'PY'
           import os
           outcomes = {
-              "XCTest": "${{ steps.xctest.outcome }}",
+              "iOS unit tests": "${{ steps.xctest_unit.outcome }}",\n              "iOS UI tests": "${{ steps.xctest_ui.outcome }}",
               "Free-sideload Core Motion configuration": "${{ steps.healthkit.outcome }}",
               "Tracking safeguards": "${{ steps.tracking.outcome }}",
               "iPhone Simulator build": "${{ steps.simulator_build.outcome }}",
