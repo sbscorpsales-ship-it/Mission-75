@@ -61,15 +61,25 @@ internal object WalkOnStore {
     fun completedFor(context: Context, userId: String): List<WalkOnSession> =
         completed(context).filter { it.ownerUserId == userId }
 
-    fun assignUnowned(context: Context, userId: String) {
+    fun assignUnowned(context: Context, userId: String): Boolean {
         val existing = readSessions(context, COMPLETED_KEY) ?: run {
             setStatus(context, "Saved route history could not be read. The encrypted original is preserved; no routes were replaced.")
-            return
+            return false
         }
         val history = existing.map {
             if (it.ownerUserId == null && !it.synced) it.copy(ownerUserId = userId) else it
         }
-        writeEncrypted(context, COMPLETED_KEY, encodeSessions(history))
+        if (!writeEncrypted(context, COMPLETED_KEY, encodeSessions(history))) {
+            setStatus(context, "Offline routes could not be assigned and verified. They remain device-only; no cloud upload was started.")
+            return false
+        }
+        val verified = readSessions(context, COMPLETED_KEY)
+        if (verified != history) {
+            setStatus(context, "Offline route ownership could not be verified after saving. Routes remain local and were not uploaded.")
+            return false
+        }
+        setStatus(context, "Offline routes were assigned to this account and verified on this device.")
+        return true
     }
 
     fun status(context: Context): String =
