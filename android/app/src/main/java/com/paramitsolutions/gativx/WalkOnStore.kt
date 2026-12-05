@@ -55,6 +55,11 @@ internal object WalkOnStore {
     fun pendingFor(context: Context, userId: String): List<WalkOnSession> =
         completed(context).filter { !it.synced && it.ownerUserId == userId }
 
+    /// A completed walk is valid when at least one real activity measurement exists.
+    /// GPS can be unavailable while the hardware step counter still records the walk.
+    fun canFinish(pointsCount: Int, sessionSteps: Long): Boolean =
+        pointsCount > 0 || sessionSteps > 0
+
     fun unassigned(context: Context): List<WalkOnSession> =
         completed(context).filter { !it.synced && it.ownerUserId == null }
 
@@ -118,10 +123,10 @@ internal object WalkOnStore {
             points = points.toList(),
             synced = false
         )
-        // A temporary GPS outage must never delete a session that may already
-        // contain measured steps. Keep the encrypted active draft recoverable.
-        if (finished.points.isEmpty()) {
-            setStatus(context, "No reliable GPS points were recorded. Your active walk draft and measured steps are retained; reopen WalkOn when location is available and retry.")
+        // GPS is optional when the hardware step counter supplied a real measurement.
+        // Reject only a session with neither a route nor measured steps.
+        if (!canFinish(finished.points.size, finished.sessionSteps)) {
+            setStatus(context, "No verified GPS points or measured steps were recorded. Your active walk draft is retained; check permissions and retry.")
             return null
         }
         val history = readSessions(context, COMPLETED_KEY)?.filterNot { it.id == finished.id }
