@@ -11,8 +11,14 @@ class WalkOnStoreFinishRulesTest {
     }
 
     @Test
-    fun acceptsMeasuredStepOnlySessionWhenGpsIsUnavailable() {
+    fun acceptsMeasuredStepsAsARealMeasurementButDoesNotPersistAnEmptyGpsRoute() {
         assertTrue(WalkOnStore.canFinish(pointsCount = 0, sessionSteps = 245))
+        assertFalse(WalkOnStore.canPersistCompletedRoute(pointsCount = 0))
+    }
+
+    @Test
+    fun allowsCompletedGpsRoutePersistenceWhenAtLeastOneFixExists() {
+        assertTrue(WalkOnStore.canPersistCompletedRoute(pointsCount = 1))
     }
 
     @Test
