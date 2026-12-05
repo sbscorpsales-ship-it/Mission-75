@@ -3311,6 +3311,9 @@ struct ContentView: View {
                         if let target = Double(profileTargetDraft), (25...350).contains(target) {
                             profileTargetWeightKilograms = target
                         }
+                        if cloud.isSignedIn && !isGuestDemoMode {
+                            saveMemberProfileToCloud()
+                        }
                         profileSetupCompleted = true
                     } label: {
                         HStack { Spacer(); Text("Save profile & continue").fontWeight(.bold); Spacer() }
