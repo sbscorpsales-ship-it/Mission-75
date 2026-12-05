@@ -279,7 +279,7 @@ jobs:
 
       - name: Run GATIVX UI tests (isolated target, bounded compiler parallelism)
         id: xctest_ui
-        if: always() && env.GATIVX_SIMULATOR_ID != ''
+        if: always()
         continue-on-error: true
         timeout-minutes: 45
         run: |
