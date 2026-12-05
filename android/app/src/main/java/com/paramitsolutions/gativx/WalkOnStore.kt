@@ -60,6 +60,8 @@ internal object WalkOnStore {
     fun canFinish(pointsCount: Int, sessionSteps: Long): Boolean =
         pointsCount > 0 || sessionSteps > 0
 
+    fun canPersistCompletedRoute(pointsCount: Int): Boolean = pointsCount > 0
+
     fun unassigned(context: Context): List<WalkOnSession> =
         completed(context).filter { !it.synced && it.ownerUserId == null }
 
@@ -123,8 +125,12 @@ internal object WalkOnStore {
             points = points.toList(),
             synced = false
         )
-        // GPS is optional when the hardware step counter supplied a real measurement.
-        // Reject only a session with neither a route nor measured steps.
+        // A GPS route must retain its active encrypted draft when no GPS fix was accepted.
+        // Step counts remain in that draft; do not relabel a route-less session as a saved route.
+        if (finished.points.isEmpty()) {
+            setStatus(context, "No GPS route points were recorded. Your active walk draft and measured steps are retained; retry or recover the walk before saving.")
+            return null
+        }
         if (!canFinish(finished.points.size, finished.sessionSteps)) {
             setStatus(context, "No verified GPS points or measured steps were recorded. Your active walk draft is retained; check permissions and retry.")
             return null
