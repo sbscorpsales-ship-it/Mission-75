@@ -58,6 +58,28 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists)
     }
 
+    func testGuestTesterCanEnterWithoutEmailOrPhoneAndSeesFreshProfileFields() {
+        let app = XCUIApplication()
+        launchFreshGuestApp(app)
+
+        let guestEntry = app.buttons["gativx-guest-tester-entry"]
+        XCTAssertTrue(guestEntry.waitForExistence(timeout: 10),
+                      "A guest tester entry must be available without creating another account.")
+        guestEntry.tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-home-dashboard"].waitForExistence(timeout: 10),
+                      "Guest tester must enter the actual dashboard.")
+        app.tabBars.buttons["gativx-tab-profile"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-guest-tester-active"].waitForExistence(timeout: 5),
+                      "Profile must clearly identify the isolated guest tester session.")
+        XCTAssertTrue(app.textFields["gativx-profile-name"].exists)
+        XCTAssertTrue(app.textFields["gativx-profile-date-of-birth"].exists)
+        XCTAssertTrue(app.textFields["gativx-profile-height"].exists)
+        XCTAssertTrue(app.textFields["gativx-profile-weight"].exists)
+        XCTAssertTrue(app.textFields["gativx-profile-target-weight"].exists)
+        XCTAssertTrue(app.buttons["gativx-guest-tester-exit"].exists)
+    }
+
     func testSlideOutModuleMenuNavigatesToActivity() {
         let app = XCUIApplication()
         launchFreshGuestApp(app)

@@ -19,12 +19,26 @@ struct ContentView: View {
     @StateObject private var routeRecorder = GPSRouteRecorder()
     @State private var routeMapCameraPosition: MapCameraPosition = .automatic
     @State private var showLiveRouteMap = false
+    @State private var isGuestDemoMode = false
+    @State private var demoSessionID = UUID().uuidString
+    private let demoProfileBackupKey = "gativx.demo.profile-backup.v1"
+    private let demoProfileKeys = [
+        "gativx.profile.name", "gativx.profile.age", "gativx.profile.dateOfBirth",
+        "gativx.profile.gender", "gativx.profile.heightCentimetres",
+        "gativx.profile.weightKilograms", "gativx.profile.targetWeightKilograms",
+        "gativx.profile.startingWeightKilograms"
+    ]
     @State private var launchSplashVisible = !ProcessInfo.processInfo.arguments.contains("-ui-testing") || ProcessInfo.processInfo.environment["GATIVX_UI_TEST_SHOW_SPLASH"] == "1"
     @AppStorage("gativx.onboarding.completed") private var hasCompletedOnboarding = false
-    private let activityStore = ActivitySessionStore()
+    private var activityStore: ActivitySessionStore {
+        guard isGuestDemoMode else { return ActivitySessionStore() }
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GATIVX-Demo-\(demoSessionID)", isDirectory: true)
+        return ActivitySessionStore(directoryOverride: directory)
+    }
     private let importedDailyStepsArchiveStore = ImportedDailyStepsArchiveStore()
     private var memberProfilePhotoStore: MemberProfilePhotoStore {
-        MemberProfilePhotoStore(scope: cloud.authenticatedUserID ?? "guest")
+        MemberProfilePhotoStore(scope: isGuestDemoMode ? "demo-\(demoSessionID)" : (cloud.authenticatedUserID ?? "guest"))
     }
     private let memberProfileLocalStore = GATIVXMemberProfileLocalStore()
     private let guruProfileStore = GATIVXGuruProfileStore()
@@ -50,6 +64,7 @@ struct ContentView: View {
            !accountID.isEmpty {
             return accountID
         }
+        if isGuestDemoMode { return "demo-\(demoSessionID)" }
         return cloud.isSignedIn ? "unverified-account" : "guest"
     }
     private var motionActiveMinuteStore: MotionActiveMinuteStore {
@@ -92,9 +107,9 @@ struct ContentView: View {
     @State private var waterIntakeStatus = "No water logged yet."
     @State private var waterGoalMillilitres = 2_000
     private var dailyWaterIntakeStore: DailyWaterIntakeStore {
-        let accountScope = cloud.isSignedIn
-            ? (cloud.authenticatedUserID ?? "unverified-account")
-            : "local-guest"
+        let accountScope = isGuestDemoMode
+            ? "demo-\(demoSessionID)"
+            : (cloud.isSignedIn ? (cloud.authenticatedUserID ?? "unverified-account") : "local-guest")
         return DailyWaterIntakeStore(accountScope: accountScope)
     }
     @State private var stretchCompleted = false
@@ -248,6 +263,7 @@ struct ContentView: View {
 
     private var canAccessCurrentRouteDraft: Bool {
         guard routeRecorder.activitySessionID != nil else { return true }
+        if isGuestDemoMode { return routeRecorder.activityOwnerID == demoSessionID }
         return ActivitySessionOwnership.canAccessDraft(
             ownerID: routeRecorder.activityOwnerID,
             isSignedIn: cloud.isSignedIn,
@@ -261,6 +277,9 @@ struct ContentView: View {
             return activityHistory.filter { $0.ownerID == ownerID }
         }
         // Guest/local-only activities are visible only while no cloud account is active.
+        if isGuestDemoMode {
+            return activityHistory.filter { $0.ownerID == demoSessionID }
+        }
         return activityHistory.filter { $0.ownerID == nil }
     }
 
@@ -274,6 +293,58 @@ struct ContentView: View {
         } catch {
             historyStatus = "Saved activity history could not be read. Existing data has been left untouched."
         }
+    }
+
+    /// Restore member profile fields if the app was closed during a guest demo.
+    private func restoreProfileAfterInterruptedDemoIfNeeded() {
+        let defaults = UserDefaults.standard
+        guard let encoded = defaults.string(forKey: demoProfileBackupKey),
+              let data = encoded.data(using: .utf8),
+              let values = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+        for key in demoProfileKeys {
+            if let value = values[key] { defaults.set(value, forKey: key) }
+            else { defaults.removeObject(forKey: key) }
+        }
+        defaults.removeObject(forKey: demoProfileBackupKey)
+    }
+
+    private func beginGuestDemo() {
+        guard !cloud.isSignedIn else { return }
+        let defaults = UserDefaults.standard
+        let existing = defaults.dictionaryRepresentation().filter { demoProfileKeys.contains($0.key) }
+        if let data = try? JSONSerialization.data(withJSONObject: existing, options: [.fragmentsAllowed]),
+           let encoded = String(data: data, encoding: .utf8) {
+            defaults.set(encoded, forKey: demoProfileBackupKey)
+        }
+        for key in demoProfileKeys { defaults.removeObject(forKey: key) }
+
+        demoSessionID = UUID().uuidString
+        isGuestDemoMode = true
+        localModeEntered = false
+        profileHeightInput = ""
+        profileWeightInput = ""
+        profileTargetWeightInput = ""
+        selectedTab = 0
+        activityHistory = []
+        loadGuruProfile(for: demoSessionID)
+        loadMemberProfilePhoto()
+        loadActivityHistory()
+    }
+
+    private func endGuestDemo() {
+        guard isGuestDemoMode else { return }
+        stopLiveMotionMonitor()
+        if routeRecorder.activityOwnerID == demoSessionID { routeRecorder.clearDraft() }
+        isGuestDemoMode = false
+        restoreProfileAfterInterruptedDemoIfNeeded()
+        localModeEntered = false
+        selectedTab = 0
+        profileHeightInput = formattedProfileMeasurement(profileHeightCentimetres)
+        profileWeightInput = formattedProfileMeasurement(profileWeightKilograms)
+        profileTargetWeightInput = formattedProfileMeasurement(profileTargetWeightKilograms)
+        loadGuruProfile(for: cloud.authenticatedUserID)
+        loadMemberProfilePhoto()
+        loadActivityHistory()
     }
 
     private func loadMemberProfilePhoto() {
@@ -523,7 +594,7 @@ struct ContentView: View {
         sessionCadenceStepsPerSecond = nil
         // GPS recording is independent of the motion sensor. A device without
         // CMPedometer must still be able to record and save a complete route.
-        routeRecorder.start(activity: selectedActivity, ownerID: cloud.authenticatedUserID)
+        routeRecorder.start(activity: selectedActivity, ownerID: isGuestDemoMode ? demoSessionID : cloud.authenticatedUserID)
         activeSessionID = routeRecorder.activitySessionID
         // GPS distance is recorded independently; Core Motion supplies steps.
         // Never add GPS-derived estimates to the pedometer's measured step count.
@@ -875,7 +946,7 @@ struct ContentView: View {
             return
         }
         do {
-            let profile = try guruProfileStore.load(for: accountID)
+            let profile = try guruProfileStore.load(for: isGuestDemoMode ? Optional(demoSessionID) : accountID)
             guruProfile = profile
             canImportLegacyGuruProfile = accountID != nil && profile.isEmpty && guruProfileStore.legacyProfile() != nil
             guruProfileStatus = ""
@@ -891,7 +962,7 @@ struct ContentView: View {
             return
         }
         do {
-            try guruProfileStore.save(profile, for: cloud.authenticatedUserID)
+            try guruProfileStore.save(profile, for: isGuestDemoMode ? Optional(demoSessionID) : cloud.authenticatedUserID)
             if !profile.isEmpty { canImportLegacyGuruProfile = false }
             guruProfileStatus = ""
         } catch {
@@ -2465,7 +2536,7 @@ struct ContentView: View {
     }
 
     private func saveMemberProfileToCloud() {
-        guard cloud.isSignedIn, let accountID = cloud.authenticatedUserID else { return }
+        guard !isGuestDemoMode, cloud.isSignedIn, let accountID = cloud.authenticatedUserID else { return }
         let snapshot = currentMemberProfileSnapshot
         if let dateOfBirth = snapshot.dateOfBirth,
            !dateOfBirth.isEmpty,
@@ -2494,7 +2565,16 @@ struct ContentView: View {
     private var profileScreen: some View {
         Form {
             Section("Member account") {
-                if cloud.isSignedIn {
+                if isGuestDemoMode {
+                    Label("Guest tester session", systemImage: "person.crop.circle.badge.questionmark")
+                        .accessibilityIdentifier("gativx-guest-tester-active")
+                    Text("You are exploring GATIVX as a brand-new member. No email, phone number or cloud account is used. Your demo profile and activity are kept separate from your real account.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Button("Exit guest tester and restore my profile", role: .destructive) {
+                        endGuestDemo()
+                    }
+                    .accessibilityIdentifier("gativx-guest-tester-exit")
+                } else if cloud.isSignedIn {
                     Label("Signed in to GATIVX", systemImage: "checkmark.icloud")
                     Text("LOGIN ID")
                         .font(.caption.weight(.bold))
@@ -3065,10 +3145,21 @@ struct ContentView: View {
                         }
                         Text(cloud.status).font(.caption).foregroundStyle(.secondary)
                     }.padding(17).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
+                    Button { beginGuestDemo() } label: {
+                        VStack(spacing: 5) {
+                            HStack { Spacer(); Text("Explore as Guest / Tester").fontWeight(.bold); Spacer() }
+                            Text("No email, phone number or password. Demo information stays separate on this device.")
+                                .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        }
+                        .padding(14)
+                        .background(cardBackground.opacity(0.88), in: RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(neon.opacity(0.55), lineWidth: 1))
+                    }
+                    .accessibilityIdentifier("gativx-guest-tester-entry")
                     #if DEBUG
                     Button { localModeEntered = true } label: {
-                        HStack { Spacer(); Text("Continue without account").fontWeight(.semibold); Spacer() }
-                            .padding(14).background(cardBackground.opacity(0.88), in: Capsule())
+                        HStack { Spacer(); Text("Continue without account (debug)").fontWeight(.semibold); Spacer() }
+                            .padding(12).background(cardBackground.opacity(0.55), in: Capsule())
                     }.accessibilityIdentifier("gativx-continue-guest")
                     #endif
                     if health.isAvailable {
@@ -3112,9 +3203,9 @@ struct ContentView: View {
 
     private var canEnterDashboard: Bool {
         #if DEBUG
-        return cloud.isSignedIn || localModeEntered
+        return cloud.isSignedIn || isGuestDemoMode || localModeEntered
         #else
-        return cloud.isSignedIn
+        return cloud.isSignedIn || isGuestDemoMode
         #endif
     }
 
@@ -3220,12 +3311,13 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(dashboardColorScheme)
         .onAppear {
+            restoreProfileAfterInterruptedDemoIfNeeded()
             _ = motionActiveMinuteStore.migrateLegacyDataToGuestIfNeeded()
             bindMemberProfileStorage(to: cloud.authenticatedUserID)
             if let accountID = cloud.authenticatedUserID {
                 refreshMemberProfileFromCloud(for: accountID)
             }
-            loadGuruProfile(for: cloud.authenticatedUserID)
+            loadGuruProfile(for: isGuestDemoMode ? Optional(demoSessionID) : cloud.authenticatedUserID)
             // Migrate existing journeys once, preserving the duration they were already using.
             if guruProfile.journeyStartedAt > 0 && guruProfile.activeJourneyDurationDays <= 0 {
                 guruProfile.activeJourneyDurationDays = guruProfile.journeyDurationDays
