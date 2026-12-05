@@ -3278,24 +3278,24 @@ struct ContentView: View {
                         }
                     }
                     Group {
-                        profileSetupField("Full name", text: $profileNameDraft, hint: "Enter your name")
-                        DatePicker("Date of birth", selection: $profileDOB, in: ...Date(), displayedComponents: .date)
+                        profileSetupField("Full name", text: $profileNameDraft, hint: "Enter your name").accessibilityIdentifier("gativx-profile-setup-name")
+                        DatePicker("Date of birth", selection: $profileDOB, in: ...Date(), displayedComponents: .date).accessibilityIdentifier("gativx-profile-setup-dob")
                             .datePickerStyle(.compact).padding(13).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
                         Picker("Gender", selection: $profileGender) {
                             Text("Prefer not to say").tag("Prefer not to say")
                             Text("Female").tag("Female")
                             Text("Male").tag("Male")
                             Text("Non-binary").tag("Non-binary")
-                        }.padding(10).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
-                        profileSetupField("Height (cm)", text: $profileHeightDraft, hint: "e.g. 176", numeric: true)
-                        profileSetupField("Current weight (kg)", text: $profileWeightDraft, hint: "e.g. 84", numeric: true)
-                        profileSetupField("Target weight (kg) — optional", text: $profileTargetDraft, hint: "e.g. 75", numeric: true)
+                        }.padding(10).background(cardBackground, in: RoundedRectangle(cornerRadius: 13)).accessibilityIdentifier("gativx-profile-setup-gender")
+                        profileSetupField("Height (cm)", text: $profileHeightDraft, hint: "e.g. 176", numeric: true).accessibilityIdentifier("gativx-profile-setup-height")
+                        profileSetupField("Current weight (kg)", text: $profileWeightDraft, hint: "e.g. 84", numeric: true).accessibilityIdentifier("gativx-profile-setup-weight")
+                        profileSetupField("Target weight (kg) — optional", text: $profileTargetDraft, hint: "e.g. 75", numeric: true).accessibilityIdentifier("gativx-profile-setup-target")
                         Picker("Fitness goal", selection: $profileFitnessGoal) {
                             ForEach(["Improve overall fitness", "Weight management", "Build strength", "Improve endurance", "Stay active and healthy"], id: \.self) { Text($0).tag($0) }
-                        }.padding(10).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
+                        }.padding(10).background(cardBackground, in: RoundedRectangle(cornerRadius: 13)).accessibilityIdentifier("gativx-profile-setup-goal")
                         Picker("Food preference", selection: $profileFoodPreference) {
                             ForEach(["Vegetarian", "Vegan", "Eggetarian", "Non-vegetarian", "Other"], id: \.self) { Text($0).tag($0) }
-                        }.padding(10).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
+                        }.padding(10).background(cardBackground, in: RoundedRectangle(cornerRadius: 13)).accessibilityIdentifier("gativx-profile-setup-food")
                     }
                     Button {
                         let cleanName = profileNameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -3357,7 +3357,7 @@ struct ContentView: View {
         // Registration/sign-in is the first-run entry point.
         ZStack {
         Group {
-        if canEnterDashboard && !profileSetupCompleted {
+        if canEnterDashboard && !profileSetupCompleted && !localModeEntered {
             memberProfileSetupScreen
         } else if canEnterDashboard {
         TabView(selection: $selectedTab) {
