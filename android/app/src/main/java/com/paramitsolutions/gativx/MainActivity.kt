@@ -657,7 +657,10 @@ private fun GativxAndroidScreen() {
         onProfileWeight = { profileCurrentWeightKg = it },
         profileTarget = profileTargetWeightKg,
         onProfileTarget = { profileTargetWeightKg = it },
-        accountStatus = if (session != null) "Signed in · account session active" else "Not signed in · use account access to sign in",
+        accountStatus = if (session != null) "Signed in · account session active" else "Not signed in · sign in or create your GATIVX account",
+        isBusy = busy,
+        isRegistering = isRegistering,
+        onToggleRegistration = { isRegistering = !isRegistering; password = ""; confirmPassword = ""; status = if (isRegistering) "Enter your details to create your account." else "Sign in with your existing account." },
         onSignInOut = {
             val activeSession = session
             if (activeSession != null) {
@@ -670,6 +673,13 @@ private fun GativxAndroidScreen() {
             } else {
                 status = "Sign-in is available in the account access panel below."
             }
+        },
+        onRegister = { registerEmail, registerMobile, registerPassword, registerConfirmation ->
+            email = registerEmail
+            mobileNumber = registerMobile
+            password = registerPassword
+            confirmPassword = registerConfirmation
+            register()
         },
         onSignIn = { loginEmail, loginPassword ->
             if (loginEmail.isBlank() || loginPassword.isBlank()) {
