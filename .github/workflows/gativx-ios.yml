@@ -32,6 +32,86 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Build an unsigned, AltStore-compatible device IPA independently from the
+  # simulator. This gives the owner a test candidate even when simulator boot
+  # or XCTest is still being diagnosed; it is never labeled release-validated.
+  build-ipa-test-candidate:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+
+      - name: Select Xcode 26 and install XcodeGen
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          xcodebuild -version
+          brew install xcodegen
+
+      - name: Generate GATIVX project and approved app icon
+        run: |
+          set -euo pipefail
+          xcodegen generate --spec ios/gativx-project.yml --project ios
+          ASSET_DIR="ios/GATIVX/Assets.xcassets/AppIcon.appiconset"
+          SOURCE="ios/GATIVX/Assets.xcassets/GATIVXLogo.imageset/gativx-master.png"
+          test -s "$SOURCE"
+          test -s "$ASSET_DIR/Contents.json"
+          sips -s format png -z 1024 1024 "$SOURCE" --out "$ASSET_DIR/AppIcon.png" >/dev/null
+          test "$(sips -g pixelWidth "$ASSET_DIR/AppIcon.png" | awk '/pixelWidth/ {print $2}')" = "1024"
+          test "$(sips -g pixelHeight "$ASSET_DIR/AppIcon.png" | awk '/pixelHeight/ {print $2}')" = "1024"
+
+      - name: Build unsigned iPhone Release app for device testing
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ios/GATIVX.xcodeproj \
+            -scheme GATIVX \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath build/GATIVX-Device \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package and verify AltStore test IPA
+        run: |
+          set -euo pipefail
+          APP="build/GATIVX-Device/Build/Products/Release-iphoneos/GATIVX.app"
+          test -d "$APP"
+          mkdir -p build/GATIVX-IPA/Payload
+          cp -R "$APP" build/GATIVX-IPA/Payload/GATIVX.app
+          cd build/GATIVX-IPA
+          /usr/bin/zip -qry ../GATIVX-unsigned.ipa Payload
+          /usr/bin/unzip -t ../GATIVX-unsigned.ipa
+          python3 - <<'PY'
+          import plistlib
+          import zipfile
+
+          with zipfile.ZipFile("../GATIVX-unsigned.ipa") as archive:
+              info = plistlib.loads(archive.read("Payload/GATIVX.app/Info.plist"))
+          expected = {
+              "CFBundleIdentifier": "com.paramitsolutions.gativx",
+              "CFBundleVersion": "1",
+              "CFBundleShortVersionString": "1.0.0",
+          }
+          for key, value in expected.items():
+              if info.get(key) != value:
+                  raise SystemExit(f"IPA has incorrect {key}: {info.get(key)!r}")
+          launch = info.get("UILaunchScreen")
+          if not isinstance(launch, dict) or launch.get("UIImageName") != "GATIVXLogo":
+              raise SystemExit("IPA is missing the approved GATIVX launch screen")
+          print("PASS: IPA archive structure, bundle identity, version and launch screen")
+          PY
+          test -s ../GATIVX-unsigned.ipa
+
+      - name: Upload unsigned iPhone IPA test candidate
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: GATIVX-iPhone-unsigned-IPA-TEST-CANDIDATE
+          path: build/GATIVX-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+
   build-ios:
     runs-on: macos-26-intel
     # UI tests, result-bundle upload and both builds need headroom on hosted macOS.
