@@ -3280,7 +3280,7 @@ struct ContentView: View {
                         }
                     }
                     Group {
-                        profileSetupField("Full name", text: $profileNameDraft, hint: "Enter your name").accessibilityIdentifier("gativx-profile-setup-name")
+                        profileSetupField("Full name", text: $profileNameDraft, hint: "Enter your name", accessibilityID: "gativx-profile-setup-name")
                         DatePicker("Date of birth", selection: $profileDOB, in: ...Date(), displayedComponents: .date).accessibilityIdentifier("gativx-profile-setup-dob")
                             .datePickerStyle(.compact).padding(13).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
                         Picker("Gender", selection: $profileGender) {
@@ -3289,9 +3289,9 @@ struct ContentView: View {
                             Text("Male").tag("Male")
                             Text("Non-binary").tag("Non-binary")
                         }.padding(10).background(cardBackground, in: RoundedRectangle(cornerRadius: 13)).accessibilityIdentifier("gativx-profile-setup-gender")
-                        profileSetupField("Height (cm)", text: $profileHeightDraft, hint: "e.g. 176", numeric: true).accessibilityIdentifier("gativx-profile-setup-height")
-                        profileSetupField("Current weight (kg)", text: $profileWeightDraft, hint: "e.g. 84", numeric: true).accessibilityIdentifier("gativx-profile-setup-weight")
-                        profileSetupField("Target weight (kg) — optional", text: $profileTargetDraft, hint: "e.g. 75", numeric: true).accessibilityIdentifier("gativx-profile-setup-target")
+                        profileSetupField("Height (cm)", text: $profileHeightDraft, hint: "e.g. 176", numeric: true, accessibilityID: "gativx-profile-setup-height")
+                        profileSetupField("Current weight (kg)", text: $profileWeightDraft, hint: "e.g. 84", numeric: true, accessibilityID: "gativx-profile-setup-weight")
+                        profileSetupField("Target weight (kg) — optional", text: $profileTargetDraft, hint: "e.g. 75", numeric: true, accessibilityID: "gativx-profile-setup-target")
                         Picker("Fitness goal", selection: $profileFitnessGoal) {
                             ForEach(["Improve overall fitness", "Weight management", "Build strength", "Improve endurance", "Stay active and healthy"], id: \.self) { Text($0).tag($0) }
                         }.padding(10).background(cardBackground, in: RoundedRectangle(cornerRadius: 13)).accessibilityIdentifier("gativx-profile-setup-goal")
@@ -3347,13 +3347,23 @@ struct ContentView: View {
             }
     }
 
-    private func profileSetupField(_ title: String, text: Binding<String>, hint: String, numeric: Bool = false) -> some View {
+    private func profileSetupField(
+        _ title: String,
+        text: Binding<String>,
+        hint: String,
+        numeric: Bool = false,
+        accessibilityID: String
+    ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             TextField(hint, text: text)
                 .focused($isProfileSetupFieldFocused)
                 .keyboardType(numeric ? .decimalPad : .default)
                 .textInputAutocapitalization(numeric ? .never : .words)
+                // Put the identifier on the actual editable control, not its
+                // decorative VStack, so XCTest and VoiceOver address the field
+                // that owns the live @State binding.
+                .accessibilityIdentifier(accessibilityID)
                 .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
         }
     }
