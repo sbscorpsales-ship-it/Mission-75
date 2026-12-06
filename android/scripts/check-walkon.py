@@ -5,6 +5,8 @@ manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text()
 service = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnLocationService.kt").read_text()
 store = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnStore.kt").read_text()
 activity = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/MainActivity.kt").read_text()
+activity_migration = (ROOT / "supabase/migrations/20261206030000_activity_session_duration.sql").read_text()
+base_activity_migration = (ROOT / "supabase/migrations/20261130120000_reconcile_native_activity_session_rpcs.sql").read_text()
 
 checks = {
     "member profile photo picker uses the GetContent string MIME contract": (
@@ -206,6 +208,27 @@ checks.update({
         and 'body.put("height_cm", profile.heightCm ?: JSONObject.NULL)' in activity
         and 'body.put("current_weight_kg", profile.currentWeightKg ?: JSONObject.NULL)' in activity
         and 'body.put("starting_weight_kg", profile.startingWeightKg ?: JSONObject.NULL)' in activity
+    ),
+})
+
+checks.update({
+    "step-only activity migration stores elapsed duration with authenticated owner-scoped idempotency": (
+        "duration_seconds integer not null default 0" in activity_migration
+        and "p_duration_seconds integer" in activity_migration
+        and "v_user_id uuid := auth.uid()" in activity_migration
+        and "on conflict (user_id, session_id) do update" in activity_migration
+        and "android_hardware_step_counter" in activity_migration
+    ),
+    "existing iOS five-argument activity RPC remains backward compatible": (
+        "p_session_id uuid" in activity_migration
+        and "p_steps integer" in activity_migration
+        and "'core_motion'" in activity_migration
+        and "sync_activity_session_steps(uuid, text, timestamptz, timestamptz, integer)" in activity_migration
+    ),
+    "Android GPS route RPC uses the migration's authenticated activity-session contract": (
+        "sync_activity_session_route" in base_activity_migration
+        and "p_route_points jsonb" in base_activity_migration
+        and "where user_id = v_user_id and session_id = p_session_id" in base_activity_migration
     ),
 })
 
