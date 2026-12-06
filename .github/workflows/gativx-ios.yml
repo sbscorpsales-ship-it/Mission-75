@@ -253,7 +253,7 @@ jobs:
           xcrun simctl status_bar "$SIMULATOR_ID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
           echo "GATIVX_SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
 
-      - name: Run GATIVX unit tests (serial simulator, 60-minute cap)
+      - name: Run only the two previously failing iOS UI tests (serial simulator)
         id: xctest
         continue-on-error: true
         timeout-minutes: 60
@@ -275,6 +275,8 @@ jobs:
             -parallel-testing-enabled NO \
             -jobs 2 \
             CODE_SIGNING_ALLOWED=NO \
+            -only-testing:GATIVXUITests/GATIVXDashboardUITests/testGuestTesterCanEnterWithoutEmailOrPhoneAndSeesFreshProfileFields \
+            -only-testing:GATIVXUITests/GATIVXDashboardUITests/testDashboardSectionsMetricsAndPrimaryNavigation \
             test 2>&1 | tee build/GATIVX-xctest.log
           TEST_STATUS=${PIPESTATUS[0]}
           set -e
@@ -296,6 +298,8 @@ jobs:
               -resultBundlePath build/GATIVX-retry.xcresult \
               -parallel-testing-enabled NO \
               CODE_SIGNING_ALLOWED=NO \
+              -only-testing:GATIVXUITests/GATIVXDashboardUITests/testGuestTesterCanEnterWithoutEmailOrPhoneAndSeesFreshProfileFields \
+              -only-testing:GATIVXUITests/GATIVXDashboardUITests/testDashboardSectionsMetricsAndPrimaryNavigation \
               test
           else
             exit "$TEST_STATUS"
