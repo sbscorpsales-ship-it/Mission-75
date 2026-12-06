@@ -48,7 +48,9 @@ internal fun GativxFourteenScreen(
     var guruAction by remember { mutableStateOf(prefs.getString("guru_action", "").orEmpty()) }
     var guruWhy by remember { mutableStateOf(prefs.getString("guru_why", "").orEmpty()) }
     var challenge by remember { mutableStateOf(prefs.getString("challenge", "").orEmpty()) }
-    var localMessage by remember { mutableStateOf("") }\n    var loginEmail by remember { mutableStateOf("") }\n    var loginPassword by remember { mutableStateOf("") }
+    var localMessage by remember { mutableStateOf("") }
+    var loginEmail by remember { mutableStateOf("") }
+    var loginPassword by remember { mutableStateOf("") }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = GxOrange, onPrimary = GxInk, secondary = GxOrange,
@@ -122,8 +124,8 @@ internal fun GativxFourteenScreen(
                     }
                     "My Journey" -> item { GxPanel("My transformation", "Profile information comes from your GATIVX account.") {
                         GxField("Full name", profileName, onProfileName)
-                        GxField("Current weight (kg)", profileWeight, onProfileWeight, KeyboardType.Decimal)
-                        GxField("Target weight (kg)", profileTarget, onProfileTarget, KeyboardType.Decimal)
+                        GxField("Current weight (kg)", profileWeight, KeyboardType.Decimal, onProfileWeight)
+                        GxField("Target weight (kg)", profileTarget, KeyboardType.Decimal, onProfileTarget)
                         GxAction("Refresh profile", onRefreshProfile); GxAction("Save profile", onSaveProfile); GxStatus(profileStatus)
                     } }
                     "My Goals & Missions" -> item { GxPanel("Goals with a purpose", "Goal and reason are saved locally. No progress percentage is fabricated.") {
@@ -136,7 +138,7 @@ internal fun GativxFourteenScreen(
                         GxMetric("Measured steps", activeWalk?.sessionSteps?.toString() ?: "—")
                         GxMetric("Recorded distance", activeWalk?.let { "%.2f km".format(it.distanceMeters/1000.0) } ?: "—")
                         GxAction(if (activeWalk == null) "Start walk" else "Finish and save walk") { if (activeWalk == null) onStartWalk() else onStopWalk() }
-                        GxAction("Sync saved activities", onSyncWalks, walkSyncBusy)
+                        GxAction("Sync saved activities", enabled = !walkSyncBusy, onClick = onSyncWalks)
                         latestWalk?.let { GxMetric("Latest saved activity", "${it.activity} · ${it.sessionSteps} steps") }
                         GxStatus(walkStatus)
                     } }
@@ -148,16 +150,16 @@ internal fun GativxFourteenScreen(
                     } }
                     "Nutrition", "Nutrition & Diet" -> item { GxPanel("Nutrition log", "Entries are stored locally. A nutrition database is not connected.") {
                         GxField("Meal / food description", meal) { meal=it; prefs.edit().putString("meal",it).apply() }
-                        GxField("Calories (optional)", mealKcal, { mealKcal=it; prefs.edit().putString("meal_kcal",it).apply() }, KeyboardType.Number)
+                        GxField("Calories (optional)", mealKcal, KeyboardType.Number) { mealKcal=it; prefs.edit().putString("meal_kcal",it).apply() }
                         GxAction("Save meal entry") { if (meal.isNotBlank()) { prefs.edit().putString("meal",meal).putString("meal_kcal",mealKcal).apply(); localMessage="Meal entry saved locally." } else localMessage="Enter a meal description first." }; GxStatus(localMessage)
                     } }
                     "Sleep" -> item { GxPanel("Sleep log", "Member-entered sleep. No sleep sensor integration is connected.") {
-                        GxField("Duration in hours", sleepHours, { sleepHours=it; prefs.edit().putString("sleep_hours",it).apply() }, KeyboardType.Decimal)
+                        GxField("Duration in hours", sleepHours, KeyboardType.Decimal) { sleepHours=it; prefs.edit().putString("sleep_hours",it).apply() }
                         GxField("How did you sleep?", sleepQuality) { sleepQuality=it; prefs.edit().putString("sleep_quality",it).apply() }
                         GxAction("Save sleep entry") { if ((sleepHours.toDoubleOrNull() ?: 0.0) > 0) { prefs.edit().putString("sleep_hours",sleepHours).putString("sleep_quality",sleepQuality).apply(); localMessage="Sleep entry saved locally." } else localMessage="Enter a valid duration." }; GxStatus(localMessage)
                     } }
                     "Hydration" -> item { GxPanel("Hydration log", "Water intake is manually recorded; no unverified target is shown.") {
-                        GxField("Water consumed today (ml)", waterMl, { waterMl=it; prefs.edit().putString("water_ml",it).apply() }, KeyboardType.Number)
+                        GxField("Water consumed today (ml)", waterMl, KeyboardType.Number) { waterMl=it; prefs.edit().putString("water_ml",it).apply() }
                         GxAction("Save hydration entry") { if ((waterMl.toIntOrNull() ?: -1) >= 0) { prefs.edit().putString("water_ml",waterMl).apply(); localMessage="Hydration entry saved locally." } else localMessage="Enter water in millilitres." }; GxStatus(localMessage)
                     } }
                     "Media", "Media & Motivation" -> item { GxPanel("Media & motivation", "Streaming and licensed content are not connected. No fake playlists or audio controls.") {
@@ -195,9 +197,10 @@ internal fun GativxFourteenScreen(
 
 @Composable private fun GxPanel(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = GxCard), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, color = GxOrange, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text(subtitle, color = GxMuted, fontSize = 11.sp)
+            content()
         }
     }
 }
@@ -206,10 +209,16 @@ internal fun GativxFourteenScreen(
         Text(label, color = GxMuted, fontSize = 10.sp); Text(value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
-@Composable private fun GxAction(label: String, onClick: () -> Unit, enabled: Boolean = true) {
+@Composable private fun GxAction(label: String, onClick: () -> Unit) {
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = GxOrange, contentColor = GxInk)) { Text(label, fontWeight = FontWeight.Bold) }
+}
+@Composable private fun GxAction(label: String, enabled: Boolean, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = GxOrange, contentColor = GxInk)) { Text(label, fontWeight = FontWeight.Bold) }
 }
 @Composable private fun GxStatus(message: String) { Text(message, color = GxMuted, fontSize = 11.sp) }
-@Composable private fun GxField(label: String, value: String, onValue: (String) -> Unit, type: KeyboardType = KeyboardType.Text) {
+@Composable private fun GxField(label: String, value: String, onValue: (String) -> Unit) {
+    GxField(label, value, KeyboardType.Text, onValue)
+}
+@Composable private fun GxField(label: String, value: String, type: KeyboardType, onValue: (String) -> Unit) {
     OutlinedTextField(value=value, onValueChange=onValue, label={ Text(label) }, modifier=Modifier.fillMaxWidth(), keyboardOptions=KeyboardOptions(keyboardType=type), singleLine=false)
 }
