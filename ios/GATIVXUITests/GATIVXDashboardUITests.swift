@@ -75,10 +75,13 @@ final class GATIVXDashboardUITests: XCTestCase {
         let weight = app.textFields["gativx-profile-setup-weight"]
         XCTAssertTrue(name.exists)
         name.tap()
+        XCTAssertTrue(waitForKeyboardFocus(name), "The name field must own keyboard focus before text entry.")
         name.typeText("GATIVX Test Member")
         height.tap()
+        XCTAssertTrue(waitForKeyboardFocus(height), "The height field must take focus when selected.")
         height.typeText("170")
         weight.tap()
+        XCTAssertTrue(waitForKeyboardFocus(weight), "The weight field must take focus independently from height.")
         weight.typeText("70")
         let profileKeyboardDone = app.buttons["gativx-profile-setup-keyboard-done"]
         XCTAssertTrue(profileKeyboardDone.waitForExistence(timeout: 5),
@@ -391,6 +394,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         }
         XCTAssertTrue(goalField.isHittable, "The Guru goal field must be scrolled into view before editing.")
         goalField.tap()
+        XCTAssertTrue(waitForKeyboardFocus(goalField), "The Guru goal editor must become the active text input.")
         // SwiftUI's multiline TextField can open the keyboard without exposing
         // hasKeyboardFocus in XCTest's accessibility snapshot. Verify actual
         // editing behavior through keyboard presentation and the entered value.
@@ -779,6 +783,14 @@ final class GATIVXDashboardUITests: XCTestCase {
     }
 
 
+    private func waitForKeyboardFocus(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
+        let focused = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "hasKeyboardFocus == true"),
+            object: element
+        )
+        return XCTWaiter.wait(for: [focused], timeout: timeout) == .completed
+    }
+
     func testFailedSignInReturnsWelcomeScreenToTop() {
         let app = XCUIApplication()
         app.launchArguments.append("GATIVX_UI_TEST_INVALID_CREDENTIALS")
@@ -803,7 +815,9 @@ final class GATIVXDashboardUITests: XCTestCase {
         // Use the field's centre rather than relying on a scroll-adjusted
         // accessibility tap; wait for the keyboard before typing so XCTest does
         // not race the welcome Form's first-responder transition.
+        XCTAssertTrue(email.isHittable, "The sign-in email field must be reachable before tapping.")
         email.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(waitForKeyboardFocus(email), "The email field must become the active input before typing.")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5),
                       "Tapping the email field must present the keyboard before typing.")
         email.typeText("not-a-real-member@example.com")
@@ -814,6 +828,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         // the keyboard-adjusted viewport. A ScrollView swipe while the keyboard
         // owns the lower screen does not reliably perform that reveal on iOS 26.
         password.tap()
+        XCTAssertTrue(waitForKeyboardFocus(password), "The password field must become the active input before typing.")
         XCTAssertTrue(password.isHittable, "The password field must be reachable after XCTest scrolls it above the open keyboard.")
         password.typeText("WrongPassword123!")
 
