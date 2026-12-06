@@ -3388,6 +3388,13 @@ struct ContentView: View {
                 .focused($focusedProfileSetupField, equals: focusField)
                 .keyboardType(numeric ? .decimalPad : .default)
                 .textInputAutocapitalization(numeric ? .never : .words)
+                // Give each field a full-height hit target and explicitly update
+                // the shared focus state without consuming SwiftUI's native tap.
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .contentShape(Rectangle())
+                .simultaneousGesture(TapGesture().onEnded {
+                    focusedProfileSetupField = focusField
+                })
                 // Put the identifier on the actual editable control, not its
                 // decorative VStack, so XCTest and VoiceOver address the field
                 // that owns the live @State binding.
