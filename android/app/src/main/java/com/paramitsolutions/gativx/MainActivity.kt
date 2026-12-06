@@ -154,7 +154,7 @@ private fun GativxAndroidScreen() {
     var profileStartingWeightKg by remember { mutableStateOf("") }
     var profileSyncStatus by remember { mutableStateOf("Sign in to load your shared member profile.") }
     val profilePhotoPreferences = remember { context.getSharedPreferences("gativx_member_profile_photo", Context.MODE_PRIVATE) }
-    var profilePhotoPath by remember { mutableStateOf(profilePhotoPreferences.getString("photo_path", null)) }
+    var profilePhotoPath by remember(missionScope) { mutableStateOf(profilePhotoPreferences.getString(memberProfilePhotoPreferenceKey(session?.userId), null)) }
     var profilePhotoBitmap by remember { mutableStateOf<Bitmap?>(null) }
     val profilePhotoScope = rememberCoroutineScope()
     val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { selectedUri ->
@@ -163,7 +163,7 @@ private fun GativxAndroidScreen() {
                 val savedPath = withContext(Dispatchers.IO) { copyProfilePhotoIntoPrivateStorage(context, selectedUri) }
                 if (savedPath != null) {
                     profilePhotoPath = savedPath
-                    profilePhotoPreferences.edit().putString("photo_path", savedPath).remove("photo_uri").apply()
+                    profilePhotoPreferences.edit().putString(memberProfilePhotoPreferenceKey(session?.userId), savedPath).apply()
                 }
             }
         }
