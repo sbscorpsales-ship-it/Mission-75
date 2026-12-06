@@ -5,6 +5,18 @@ import UniformTypeIdentifiers
 import PhotosUI
 import UIKit
 
+private enum GATIVXAuthField: Hashable {
+    case email
+    case password
+}
+
+private enum GATIVXProfileSetupField: Hashable {
+    case name
+    case height
+    case weight
+    case targetWeight
+}
+
 private enum GATIVXProfileMeasurementField: Hashable {
     case height
     case weight
@@ -46,7 +58,7 @@ struct ContentView: View {
     @State private var email = ""
     @State private var mobileNumber = ""
     @State private var password = ""
-    @FocusState private var authFieldFocused: Bool
+    @FocusState private var focusedAuthField: GATIVXAuthField?
     @State private var isCreatingAccount = false
     @AppStorage("gativx.motion.dailyTrackingEnabled") private var motionMonitoringEnabled = false
     @AppStorage("gativx.motion.dailyTrackingAccountID") private var motionTrackingAccountID = ""
@@ -67,7 +79,7 @@ struct ContentView: View {
     @State private var profileHeightDraft = ""
     @State private var profileWeightDraft = ""
     @State private var profileTargetDraft = ""
-    @FocusState private var isProfileSetupFieldFocused: Bool
+    @FocusState private var focusedProfileSetupField: GATIVXProfileSetupField?
     @State private var pedometer = CMPedometer()
     private var motionDataAccountScope: String {
         if let accountID = cloud.authenticatedUserID?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -3124,18 +3136,18 @@ struct ContentView: View {
                                 .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
                         }
                         TextField("Email address", text: $email).textContentType(.emailAddress)
-                            .focused($authFieldFocused)
+                            .focused($focusedAuthField, equals: .email)
                             .accessibilityIdentifier("gativx-email-field")
                             .textInputAutocapitalization(.never).keyboardType(.emailAddress).autocorrectionDisabled()
                             .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
                         SecureField(isCreatingAccount ? "Create password (8+ characters)" : "Password", text: $password)
-                            .focused($authFieldFocused)
+                            .focused($focusedAuthField, equals: .password)
                             .textContentType(isCreatingAccount ? .newPassword : .password)
                             .textInputAutocapitalization(.never)
                             .accessibilityIdentifier("gativx-password-field")
                             .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
                         Button {
-                            authFieldFocused = false
+                            focusedAuthField = nil
                             let creatingAccount = isCreatingAccount
                             Task {
                                 let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -3157,7 +3169,7 @@ struct ContentView: View {
                                 } else if creatingAccount && cloud.status.localizedCaseInsensitiveContains("check your email") {
                                     isCreatingAccount = false
                                 } else if !creatingAccount {
-                                    authFieldFocused = false
+                                    focusedAuthField = nil
                                     withAnimation(.easeOut(duration: 0.25)) {
                                         proxy.scrollTo("gativx-welcome-top", anchor: .top)
                                     }
@@ -3183,7 +3195,7 @@ struct ContentView: View {
                             Button(isCreatingAccount ? "Sign in" : "Create account") {
                                 isCreatingAccount.toggle()
                                 password = ""
-                                authFieldFocused = false
+                                focusedAuthField = nil
                                 withAnimation(.easeOut(duration: 0.25)) {
                                     proxy.scrollTo("gativx-welcome-top", anchor: .top)
                                 }
@@ -3280,7 +3292,7 @@ struct ContentView: View {
                         }
                     }
                     Group {
-                        profileSetupField("Full name", text: $profileNameDraft, hint: "Enter your name", accessibilityID: "gativx-profile-setup-name")
+                        profileSetupField("Full name", text: $profileNameDraft, hint: "Enter your name", focusField: .name, accessibilityID: "gativx-profile-setup-name")
                         DatePicker("Date of birth", selection: $profileDOB, in: ...Date(), displayedComponents: .date).accessibilityIdentifier("gativx-profile-setup-dob")
                             .datePickerStyle(.compact).padding(13).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
                         Picker("Gender", selection: $profileGender) {
@@ -3289,9 +3301,9 @@ struct ContentView: View {
                             Text("Male").tag("Male")
                             Text("Non-binary").tag("Non-binary")
                         }.padding(10).background(cardBackground, in: RoundedRectangle(cornerRadius: 13)).accessibilityIdentifier("gativx-profile-setup-gender")
-                        profileSetupField("Height (cm)", text: $profileHeightDraft, hint: "e.g. 176", numeric: true, accessibilityID: "gativx-profile-setup-height")
-                        profileSetupField("Current weight (kg)", text: $profileWeightDraft, hint: "e.g. 84", numeric: true, accessibilityID: "gativx-profile-setup-weight")
-                        profileSetupField("Target weight (kg) — optional", text: $profileTargetDraft, hint: "e.g. 75", numeric: true, accessibilityID: "gativx-profile-setup-target")
+                        profileSetupField("Height (cm)", text: $profileHeightDraft, hint: "e.g. 176", numeric: true, focusField: .height, accessibilityID: "gativx-profile-setup-height")
+                        profileSetupField("Current weight (kg)", text: $profileWeightDraft, hint: "e.g. 84", numeric: true, focusField: .weight, accessibilityID: "gativx-profile-setup-weight")
+                        profileSetupField("Target weight (kg) — optional", text: $profileTargetDraft, hint: "e.g. 75", numeric: true, focusField: .targetWeight, accessibilityID: "gativx-profile-setup-target")
                         Picker("Fitness goal", selection: $profileFitnessGoal) {
                             ForEach(["Improve overall fitness", "Weight management", "Build strength", "Improve endurance", "Stay active and healthy"], id: \.self) { Text($0).tag($0) }
                         }.padding(10).background(cardBackground, in: RoundedRectangle(cornerRadius: 13)).accessibilityIdentifier("gativx-profile-setup-goal")
@@ -3334,7 +3346,7 @@ struct ContentView: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") { isProfileSetupFieldFocused = false }
+                Button("Done") { focusedProfileSetupField = nil }
                     .accessibilityIdentifier("gativx-profile-setup-keyboard-done")
             }
         }
@@ -3352,12 +3364,13 @@ struct ContentView: View {
         text: Binding<String>,
         hint: String,
         numeric: Bool = false,
+        focusField: GATIVXProfileSetupField,
         accessibilityID: String
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             TextField(hint, text: text)
-                .focused($isProfileSetupFieldFocused)
+                .focused($focusedProfileSetupField, equals: focusField)
                 .keyboardType(numeric ? .decimalPad : .default)
                 .textInputAutocapitalization(numeric ? .never : .words)
                 // Put the identifier on the actual editable control, not its
