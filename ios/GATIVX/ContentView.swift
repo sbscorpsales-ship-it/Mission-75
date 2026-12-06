@@ -2459,7 +2459,7 @@ struct ContentView: View {
                     .accessibilityIdentifier("gativx-guru-keyboard-done")
             }
         }
-        .accessibilityIdentifier("gativx-guru-screen")
+        .accessibilityIdentifier(isSheet ? "gativx-guru-screen-sheet" : "gativx-guru-screen-tab")
     }
 
     private var currentMemberProfileSnapshot: GATIVXMemberProfileSnapshot {
