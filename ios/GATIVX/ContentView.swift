@@ -3407,7 +3407,12 @@ struct ContentView: View {
                     .navigationTitle("Guru")
                     .toolbar(.hidden, for: .navigationBar)
             }
-                .tabItem { Label("Guru", systemImage: "leaf.fill").accessibilityLabel("Guru").accessibilityIdentifier("gativx-tab-guru") }.tag(3)
+            // The tab remains mounted beneath the Guru sheet. Remove its editor
+            // from hit testing and accessibility while the sheet owns text input,
+            // so two TextFields bound to the same goal cannot compete for focus.
+            .accessibilityHidden(isGuruPresented)
+            .allowsHitTesting(!isGuruPresented)
+            .tabItem { Label("Guru", systemImage: "leaf.fill").accessibilityLabel("Guru").accessibilityIdentifier("gativx-tab-guru") }.tag(3)
             NavigationStack { profileScreen.navigationTitle("Profile") }
                 .tabItem { Label("Profile", systemImage: "person.crop.circle").accessibilityLabel("Profile").accessibilityIdentifier("gativx-tab-profile") }.tag(4)
         }
