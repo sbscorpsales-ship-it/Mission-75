@@ -24,7 +24,7 @@ import androidx.core.app.NotificationCompat
 import java.time.Instant
 import java.util.UUID
 
-/** Foreground GPS service. It continues recording while the screen is locked. */
+/** Foreground activity service for GPS routes and hardware step-only walks. */
 class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
     companion object {
         const val ACTION_START = "com.paramitsolutions.gativx.walkon.START"
@@ -164,16 +164,18 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         // useful for a rough device location, but it can distort a walking route.
         val providers = listOf(LocationManager.GPS_PROVIDER)
             .filter { provider -> runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false) }
-        if (providers.isEmpty()) {
+        val activityPermissionGranted = Build.VERSION.SDK_INT < 29 ||
+            checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+        val canMeasureSteps = WalkOnActivityRules.canRecordStepOnly(stepCounter != null, activityPermissionGranted)
+        if (providers.isEmpty() && !canMeasureSteps) {
             if (isNewSession) WalkOnStore.clearActive(this)
-            WalkOnStore.setStatus(this, "Location services are off. Enable GPS and try WalkOn again.")
+            WalkOnStore.setStatus(this, "GPS is unavailable and this device has no permitted hardware step counter. No activity measurement was started.")
             broadcastUpdate()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return
         }
-
-        if (Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) {
+        if (canMeasureSteps) {
             stepCounter?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         }
 
@@ -182,8 +184,12 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
                 locationManager.requestLocationUpdates(provider, 1_000L, 3f, this, Looper.getMainLooper())
             }
             recording = true
-            WalkOnStore.setStatus(this, if (stepCounter != null && Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) "WalkOn is recording GPS and measured session steps. You can lock your screen." else "WalkOn GPS is recording. Measured session steps are unavailable: this device needs a step counter and Activity Recognition permission.")
-            updateNotification("GPS route recording · screen may be locked")
+            WalkOnStore.setStatus(this, when {
+                providers.isEmpty() && canMeasureSteps -> "WalkOn is recording genuine hardware steps only. No GPS route points will be created."
+                canMeasureSteps -> "WalkOn is recording GPS and measured hardware steps. You can lock your screen."
+                else -> "WalkOn GPS is recording. Measured session steps are unavailable: this device needs a step counter and Activity Recognition permission."
+            })
+            updateNotification(if (providers.isEmpty()) "Hardware step-only activity recording · screen may be locked" else "GPS route recording · screen may be locked")
             broadcastUpdate()
         } catch (error: SecurityException) {
             if (isNewSession) WalkOnStore.clearActive(this)
@@ -281,6 +287,8 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         ownerUserId = existing.ownerUserId
         startedAtMillis = runCatching { Instant.parse(existing.startedAt).toEpochMilli() }.getOrDefault(System.currentTimeMillis())
         distanceMeters = existing.distanceMeters
+        sessionSteps = existing.sessionSteps
+        lastStepCounterValue = existing.stepCounterLastValue
         points.clear()
         points.addAll(existing.points.takeLast(MAX_LOCAL_POINTS))
         lastAcceptedLocation = points.lastOrNull()?.let { point ->
