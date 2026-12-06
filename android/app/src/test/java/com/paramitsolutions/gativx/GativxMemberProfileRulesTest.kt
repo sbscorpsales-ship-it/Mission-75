@@ -13,6 +13,11 @@ class GativxMemberProfileRulesTest {
         assertEquals("photo_path_member-b", memberProfilePhotoPreferenceKey("member-b"))
         assertEquals("photo_path_guest", memberProfilePhotoPreferenceKey(null))
         assertTrue(memberProfilePhotoPreferenceKey("member-a") != memberProfilePhotoPreferenceKey("member-b"))
+        assertTrue(memberProfilePhotoStorageFileName("member-a") != memberProfilePhotoStorageFileName("member-b"))
+        assertTrue(memberProfilePhotoStorageFileName("member-a") != memberProfilePhotoStorageFileName(null))
+        assertTrue(memberProfilePhotoStorageFileName("member-b") != memberProfilePhotoStorageFileName(null))
+        assertTrue(memberProfilePhotoStorageFileName("member-a").startsWith("gativx-member-profile-photo-"))
+        assertTrue(!memberProfilePhotoStorageFileName("member-a").contains("member-a"))
     }
 
     @Test
