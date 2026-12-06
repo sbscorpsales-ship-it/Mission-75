@@ -8,12 +8,14 @@ android {
     namespace = "com.paramitsolutions.gativx"
     compileSdk = 36
 
+    val gativxBuildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+
     defaultConfig {
         applicationId = "com.paramitsolutions.gativx"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = gativxBuildNumber
+        versionName = "0.1.$gativxBuildNumber"
     }
 
     compileOptions {
