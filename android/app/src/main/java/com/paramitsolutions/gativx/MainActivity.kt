@@ -246,14 +246,15 @@ private fun GativxAndroidScreen() {
             try {
                 var activeSession = currentSession
                 for (walk in pending) {
-                    activeSession = SupabaseApi.syncWalkSessionRoute(context, activeSession, walk)
+                    activeSession = if (walk.points.isEmpty()) SupabaseApi.syncWalkSessionSteps(context, activeSession, walk)
+                    else SupabaseApi.syncWalkSessionRoute(context, activeSession, walk)
                     SessionVault.save(context, activeSession)
                     check(WalkOnStore.markSynced(context, walk.id)) {
                         "Route reached the cloud, but local sync status could not be verified. Your saved route is retained for a safe retry."
                     }
                 }
                 session = activeSession
-                walkStatus = "WalkOn route backup complete. Your GPS history is in your GATIVX account."
+                walkStatus = "WalkOn activity backup complete. Your GPS routes and step-only activities are in your GATIVX account."
                 WalkOnStore.setStatus(context, walkStatus)
             } catch (error: Exception) {
                 session = SessionVault.load(context) ?: currentSession
@@ -856,7 +857,7 @@ private fun GativxAndroidScreen() {
                                 enabled = !busy && !walkSyncBusy && activeWalk == null && !foreignActiveWalk,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Assign offline routes to this account ($unassignedWalkCount)")
+                                Text("Assign offline activities to this account ($unassignedWalkCount)")
                             }
                         } else if (session == null && unassignedWalkCount > 0) {
                             Text("$unassignedWalkCount device-only route(s) saved while signed out. Sign in to choose an account before uploading.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
@@ -867,7 +868,7 @@ private fun GativxAndroidScreen() {
                                 enabled = session != null && !busy && !walkSyncBusy && activeWalk == null && !foreignActiveWalk,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(if (walkSyncBusy) "Backing up routes…" else "Sync saved routes ($pendingWalkCount)")
+                                Text(if (walkSyncBusy) "Backing up activities…" else "Sync saved activities ($pendingWalkCount)")
                             }
                         }
                         Text(walkStatus, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
@@ -1248,43 +1249,65 @@ internal object SupabaseApi {
         activeSession
     }
 
-    suspend fun syncWalkSessionRoute(context: Context, session: GativxSession, walk: WalkOnSession): GativxSession = withContext(Dispatchers.IO) {
-        require(walk.ownerUserId == session.userId) { "This WalkOn route belongs to a different account." }
-        require(walk.points.size >= 2) { "This WalkOn route has fewer than two reliable GPS points. It was not uploaded or marked as backed up." }
-        require(walk.finishedAt != null) { "This WalkOn route is not finished yet. Finish and save it before cloud backup." }
+    private suspend fun postActivityRpc(
+        context: Context,
+        session: GativxSession,
+        functionName: String,
+        body: JSONObject
+    ): GativxSession = withContext(Dispatchers.IO) {
+        var activeSession = session
+        var response = request("POST", "/rest/v1/rpc/$functionName", activeSession.accessToken, body.toString())
+        if (response.first == 401) {
+            activeSession = refresh(activeSession)
+            SessionVault.save(context, activeSession)
+            response = request("POST", "/rest/v1/rpc/$functionName", activeSession.accessToken, body.toString())
+        }
+        if (response.first !in 200..299) {
+            throw IllegalStateException(parseError(response.second, "$functionName cloud sync failed."))
+        }
+        activeSession
+    }
+
+    suspend fun syncWalkSessionSteps(context: Context, session: GativxSession, walk: WalkOnSession): GativxSession {
+        require(walk.ownerUserId == session.userId) { "This step activity belongs to a different account." }
+        require(walk.points.isEmpty() && walk.sessionSteps > 0) { "Only a measured step-only activity can use this sync operation." }
+        require(walk.finishedAt != null) { "This step activity is not finished yet." }
+        val body = JSONObject()
+            .put("p_session_id", walk.id)
+            .put("p_activity", walk.activity)
+            .put("p_started_at", walk.startedAt)
+            .put("p_finished_at", walk.finishedAt)
+            .put("p_duration_seconds", walk.durationSeconds.coerceIn(0, 86_400).toInt())
+            .put("p_steps", walk.sessionSteps.coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
+        return postActivityRpc(context, session, "sync_activity_session_steps", body)
+    }
+
+    suspend fun syncWalkSessionRoute(context: Context, session: GativxSession, walk: WalkOnSession): GativxSession {
+        require(walk.ownerUserId == session.userId) { "This GPS route belongs to a different account." }
+        require(walk.points.size >= 2) { "This GPS route has fewer than two reliable GPS points." }
+        require(walk.finishedAt != null) { "This GPS route is not finished yet." }
         val cloudPoints = if (walk.points.size > 20_000) {
             (0 until 20_000).map { index -> walk.points[index * (walk.points.size - 1) / 19_999] }
         } else walk.points
         val route = JSONArray()
         cloudPoints.forEach { point ->
-            route.put(
-                JSONObject()
-                    .put("latitude", point.latitude)
-                    .put("longitude", point.longitude)
-                    .put("timestamp", point.timestampMillis)
-                    .put("accuracy", point.accuracyMeters)
-                    .put("breakBefore", point.breakBefore)
-            )
+            route.put(JSONObject()
+                .put("latitude", point.latitude)
+                .put("longitude", point.longitude)
+                .put("timestamp", point.timestampMillis)
+                .put("accuracy", point.accuracyMeters)
+                .put("breakBefore", point.breakBefore))
         }
-        val body = JSONObject()
+        val stepsBody = JSONObject()
             .put("p_session_id", walk.id)
+            .put("p_activity", walk.activity)
             .put("p_started_at", walk.startedAt)
             .put("p_finished_at", walk.finishedAt)
-            .put("p_duration_seconds", walk.durationSeconds.coerceIn(0, 86_400))
-            .put("p_distance_m", walk.distanceMeters.coerceAtLeast(0.0))
-            .put("p_steps", walk.sessionSteps.takeIf { it > 0 }?.let { it } ?: JSONObject.NULL)
-            .put("p_route_points", route)
-        var activeSession = session
-        var response = request("POST", "/rest/v1/rpc/sync_walk_session_route", activeSession.accessToken, body.toString())
-        if (response.first == 401) {
-            activeSession = refresh(activeSession)
-            SessionVault.save(context, activeSession)
-            response = request("POST", "/rest/v1/rpc/sync_walk_session_route", activeSession.accessToken, body.toString())
-        }
-        if (response.first !in 200..299) {
-            throw IllegalStateException(parseError(response.second, "WalkOn route cloud sync failed."))
-        }
-        activeSession
+            .put("p_duration_seconds", walk.durationSeconds.coerceIn(0, 86_400).toInt())
+            .put("p_steps", walk.sessionSteps.coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
+        val withSteps = postActivityRpc(context, session, "sync_activity_session_steps", stepsBody)
+        val routeBody = JSONObject().put("p_session_id", walk.id).put("p_route_points", route)
+        return postActivityRpc(context, withSteps, "sync_activity_session_route", routeBody)
     }
 
     suspend fun syncDaily(context: Context, session: GativxSession, snapshot: DailyHealthSnapshot): GativxSession = withContext(Dispatchers.IO) {
