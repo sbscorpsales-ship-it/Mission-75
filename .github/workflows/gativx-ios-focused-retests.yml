@@ -1,0 +1,71 @@
+name: GATIVX iOS focused UI retests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/gativx-ios-focused-retests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gativx-ios-focused-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  focused-ui-retests:
+    runs-on: macos-26-intel
+    timeout-minutes: 75
+    steps:
+      - name: Check out PR source
+        uses: actions/checkout@v7.0.1
+
+      - name: Select Xcode and install XcodeGen
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          xcodebuild -version
+          brew install xcodegen
+
+      - name: Generate GATIVX project
+        run: xcodegen generate --spec ios/gativx-project.yml --project ios
+
+      - name: Prepare clean iPhone simulator
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          SIMULATOR_ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((x["udid"] for group in d["devices"].values() for x in group if x["isAvailable"] and x["name"].startswith("iPhone")), ""))')"
+          test -n "$SIMULATOR_ID"
+          xcrun simctl shutdown "$SIMULATOR_ID" 2>/dev/null || true
+          xcrun simctl erase "$SIMULATOR_ID"
+          xcrun simctl boot "$SIMULATOR_ID"
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          echo "SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
+
+      - name: Run only the two previously failing iOS UI tests
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild \
+            -project ios/GATIVX.xcodeproj \
+            -scheme GATIVX \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath build/GATIVX-Focused \
+            -resultBundlePath build/GATIVX-Focused.xcresult \
+            -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO \
+            -only-testing:GATIVXUITests/GATIVXDashboardUITests/testGuestTesterCanEnterWithoutEmailOrPhoneAndSeesFreshProfileFields \
+            -only-testing:GATIVXUITests/GATIVXDashboardUITests/testDashboardSectionsMetricsAndPrimaryNavigation \
+            test 2>&1 | tee build/GATIVX-Focused-xctest.log
+
+      - name: Upload focused XCTest evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GATIVX-iOS-Focused-XCTest-Evidence
+          path: |
+            build/GATIVX-Focused.xcresult
+            build/GATIVX-Focused-xctest.log
+          if-no-files-found: warn
+          retention-days: 14
