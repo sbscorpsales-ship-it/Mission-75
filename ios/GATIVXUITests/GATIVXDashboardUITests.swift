@@ -80,7 +80,17 @@ final class GATIVXDashboardUITests: XCTestCase {
         height.typeText("170")
         weight.tap()
         weight.typeText("70")
-        app.buttons["gativx-profile-setup-save"].tap()
+        let profileKeyboardDone = app.buttons["gativx-profile-setup-keyboard-done"]
+        XCTAssertTrue(profileKeyboardDone.waitForExistence(timeout: 5),
+                      "The profile setup numeric keyboard must expose a deterministic Done action.")
+        profileKeyboardDone.tap()
+        XCTAssertFalse(app.keyboards.firstMatch.exists,
+                       "Dismiss the numeric keyboard before committing the profile.")
+        let saveProfile = app.buttons["gativx-profile-setup-save"]
+        XCTAssertTrue(saveProfile.waitForExistence(timeout: 5))
+        XCTAssertTrue(saveProfile.isEnabled,
+                      "Valid name, height and weight must enable profile completion.")
+        saveProfile.tap()
         XCTAssertTrue(app.descendants(matching: .any)["gativx-home-dashboard"].waitForExistence(timeout: 10),
                       "Guest tester must reach the dashboard only after saving the starting profile.")
         app.tabBars.buttons["gativx-tab-profile"].tap()
@@ -357,7 +367,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         let guruScrollViews = app.scrollViews
         XCTAssertGreaterThan(guruScrollViews.count, 0, "The Guru sheet should expose its scrollable form.")
         let guruScrollView = guruScrollViews.element(boundBy: guruScrollViews.count - 1)
-        let goalField = app.textFields["gativx-guru-goal"]
+        let goalField = app.descendants(matching: .any)["gativx-guru-goal-sheet"].firstMatch
         XCTAssertTrue(goalField.waitForExistence(timeout: 5))
         // The intro card sits above the goal form on a phone-sized sheet. Scroll
         // the Guru form itself until the first input is inside the visible viewport.
