@@ -8,6 +8,7 @@ on:
       - "ios/GATIVXTests/**"
       - "ios/GATIVXUITests/**"
       - "ios/gativx-project.yml"
+      - "supabase/migrations/**"
       - ".github/workflows/gativx-ios.yml"
       - ".github/workflows/build-ipa.yml"
   push:
