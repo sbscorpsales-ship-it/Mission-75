@@ -34,7 +34,7 @@ internal fun GativxFourteenScreen(
     onSaveProfile: () -> Unit, profileName: String, onProfileName: (String) -> Unit,
     profileWeight: String, onProfileWeight: (String) -> Unit,
     profileTarget: String, onProfileTarget: (String) -> Unit,
-    accountStatus: String, onSignInOut: () -> Unit
+    accountStatus: String, onSignInOut: () -> Unit, onSignIn: (String, String) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("gativx_screen_logs", Context.MODE_PRIVATE) }
@@ -48,7 +48,7 @@ internal fun GativxFourteenScreen(
     var guruAction by remember { mutableStateOf(prefs.getString("guru_action", "").orEmpty()) }
     var guruWhy by remember { mutableStateOf(prefs.getString("guru_why", "").orEmpty()) }
     var challenge by remember { mutableStateOf(prefs.getString("challenge", "").orEmpty()) }
-    var localMessage by remember { mutableStateOf("") }
+    var localMessage by remember { mutableStateOf("") }\n    var loginEmail by remember { mutableStateOf("") }\n    var loginPassword by remember { mutableStateOf("") }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = GxOrange, onPrimary = GxInk, secondary = GxOrange,
