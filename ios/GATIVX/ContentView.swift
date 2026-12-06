@@ -67,6 +67,7 @@ struct ContentView: View {
     @State private var profileHeightDraft = ""
     @State private var profileWeightDraft = ""
     @State private var profileTargetDraft = ""
+    @FocusState private var isProfileSetupFieldFocused: Bool
     @State private var pedometer = CMPedometer()
     private var motionDataAccountScope: String {
         if let accountID = cloud.authenticatedUserID?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -2275,11 +2276,12 @@ struct ContentView: View {
                     }
                     // A single-line editor is deliberate here: goals are short labels,
                     // and it gives VoiceOver/XCTest a stable editable value on iPhone.
-                    TextField("What do you want to achieve?", text: $guruProfile.goal)
+                    TextField("What do you want to achieve?", text: $guruProfile.goal, axis: .vertical)
+                        .lineLimit(2...4)
                         .focused(isSheet ? $isGuruSheetFieldFocused : $isGuruTabFieldFocused)
                         .submitLabel(.done)
                         .onSubmit { dismissGuruKeyboard() }
-                        .accessibilityIdentifier("gativx-guru-goal")
+                        .accessibilityIdentifier(isSheet ? "gativx-guru-goal-sheet" : "gativx-guru-goal-tab")
                         .textFieldStyle(.roundedBorder)
                     Text("YOUR PURPOSE").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("Why does this matter to you?", text: $guruProfile.purpose, axis: .vertical)
@@ -3328,7 +3330,15 @@ struct ContentView: View {
                         .font(.caption2).foregroundStyle(.secondary)
                 }.padding(22)
             }.scrollDismissesKeyboard(.interactively)
-        }.preferredColorScheme(dashboardColorScheme)
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { isProfileSetupFieldFocused = false }
+                    .accessibilityIdentifier("gativx-profile-setup-keyboard-done")
+            }
+        }
+        .preferredColorScheme(dashboardColorScheme)
             .onAppear {
                 if profileNameDraft.isEmpty { profileNameDraft = profileName }
                 if profileHeightDraft.isEmpty && profileHeightCentimetres > 0 { profileHeightDraft = String(format: "%.0f", profileHeightCentimetres) }
@@ -3341,6 +3351,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             TextField(hint, text: text)
+                .focused($isProfileSetupFieldFocused)
                 .keyboardType(numeric ? .decimalPad : .default)
                 .textInputAutocapitalization(numeric ? .never : .words)
                 .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
