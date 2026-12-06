@@ -11,8 +11,6 @@ alter table public.activity_sessions
   add constraint activity_sessions_duration_seconds_check
   check (duration_seconds between 0 and 86400);
 
-drop function if exists public.sync_activity_session_steps(uuid, text, timestamptz, timestamptz, integer);
-
 create or replace function public.sync_activity_session_steps(
   p_session_id uuid,
   p_activity text,
