@@ -230,7 +230,9 @@ jobs:
 
       - name: Prepare clean iPhone simulator
         id: prepare-simulator
-        timeout-minutes: 25
+        # Simulator provisioning must not prevent the independent device Release IPA build.
+        continue-on-error: true
+        timeout-minutes: 12
         run: |
           SIMULATOR_ID="$(xcrun simctl list devices available -j | python3 -c 'import json, sys; data = json.load(sys.stdin); print(next((device["udid"] for devices in data["devices"].values() for device in devices if device["isAvailable"] and device["name"].startswith("iPhone")), ""))')"
           echo "Selected iPhone simulator: ${SIMULATOR_ID:-<none>}"
@@ -607,8 +609,8 @@ jobs:
           name: GATIVX-iOS-Simulator
           path: build/GATIVX-Simulator/Build/Products/Debug-iphonesimulator/GATIVX.app
           if-no-files-found: error
-      # This creates an optimized Release device build, but it remains unsigned.
-      # It is NOT installable until signed with a valid Apple provisioning profile.
+      # This creates an optimized Release device build without embedding a signing identity.
+      # It can be signed for personal device testing by AltStore/AltServer on Windows with an Apple ID.
       - name: Build unsigned iPhone Release app
         id: release_build
         if: always()
@@ -655,7 +657,19 @@ jobs:
           PY
           test -s ../GATIVX-unsigned.ipa
 
-      - name: Upload unsigned iPhone IPA
+      - name: Upload unsigned iPhone IPA test candidate
+        id: ipa_candidate_upload
+        # Make a build available for owner-led device testing even if simulator UI tests
+        # are still failing. This is explicitly not the fully validated release artifact.
+        if: always() && steps.release_build.outcome == 'success' && steps.ipa_package.outcome == 'success'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: GATIVX-iPhone-unsigned-IPA-TEST-CANDIDATE
+          path: build/GATIVX-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload fully validated unsigned iPhone IPA
         id: ipa_upload
         # Do not publish a testable package unless every automated release gate
         # has passed. Failed-test IPAs remain local to the runner for diagnostics.
