@@ -23,6 +23,13 @@ class WalkOnActivityRulesTest {
     }
 
     @Test
+    fun stepOnlyRecordingRequiresTheRealHardwareSensorAndPermission() {
+        assertTrue(WalkOnActivityRules.canRecordStepOnly(true, true))
+        assertFalse(WalkOnActivityRules.canRecordStepOnly(false, true))
+        assertFalse(WalkOnActivityRules.canRecordStepOnly(true, false))
+    }
+
+    @Test
     fun duplicateFinishUpsertsTheSameSessionInsteadOfCreatingAnotherRecord() {
         val original = Record("stable-session", "member-a", 120, "start", "finish-1", 60)
         val retry = original.copy(steps = 245, finishedAt = "finish-2", durationSeconds = 90)
