@@ -545,15 +545,10 @@ final class GATIVXDashboardUITests: XCTestCase {
         }
         XCTAssertTrue(guruStartWalk.isHittable, "Guru must expose its direct Start a walk action.")
         guruStartWalk.tap()
-        let guruStartWalkDismissed = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == false"),
-            object: guruStartWalk
-        )
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [guruStartWalkDismissed], timeout: 10),
-            .completed,
-            "Guru's Start a walk action must dismiss the sheet before Activity is presented."
-        )
+        // The same accessibility identifier is intentionally reused by the
+        // dedicated Guru tab beneath the sheet. Waiting for the button itself
+        // to disappear is therefore invalid: it can reappear as the sheet closes.
+        // Observe the sheet container and destination screen instead.
         let guruStartSheetContent = app.scrollViews["gativx-guru-screen-sheet"]
         let guruStartSheetDismissed = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == false"),
