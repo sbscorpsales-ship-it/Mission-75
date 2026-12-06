@@ -81,21 +81,24 @@ checks = {
         'Cipher.getInstance("AES/GCM/NoPadding")' in store
         and 'KeyStore.getInstance(KEYSTORE)' in store
     ),
-    "completed GPS history is synchronously committed and read back before active draft deletion": (
-        "val committed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()" in store
-        and ".commit()" in store
-        and "committed && readEncrypted(context, key) == plain" in store
-        and "if (!writeEncrypted(context, COMPLETED_KEY, encodedHistory))" in store
-        and store.index("if (!writeEncrypted(context, COMPLETED_KEY, encodedHistory))") < store.index("clearActive(context)", store.index("fun finishActive"))
+    "completed activity history is verified before active draft deletion": (
+        "WalkOnActivityRules.writeAndVerify(" in store
+        and "write = { records -> writeEncrypted(context, historyKey, encodeSessions(records)) }" in store
+        and "read = { readSessions(context, historyKey) }" in store
+        and "val committed = preferences.edit().remove(ACTIVE_KEY).commit()" in store
+        and "return committed && !preferences.contains(ACTIVE_KEY)" in store
+        and store.index("WalkOnActivityRules.writeAndVerify(") < store.index("clearActive(context)", store.index("fun finishActive"))
     ),
     "route-save verification failure is not mislabeled as an empty GPS recording": (
         "points.isNotEmpty() -> \"WalkOn could not verify the completed route history write" in service
         and "Your active GPS draft has been retained" in service
     ),
-    "finishing without GPS points preserves the encrypted active walk and measured steps": (
-        "if (finished.points.isEmpty())" in store
-        and "Your active walk draft and measured steps are retained" in store
-        and store.index("if (finished.points.isEmpty())") < store.index("clearActive(context)", store.index("fun finishActive"))
+    "step-only activities use separate encrypted history and never create GPS points": (
+        "STEP_ACTIVITIES_KEY" in store
+        and "points = points.toList()" in store
+        and "distanceMeters = if (points.isEmpty()) 0.0 else distanceMeters.coerceAtLeast(0.0)" in store
+        and "finished.points.isEmpty()" in store
+        and "Step-only activity saved and verified on this device." in store
         and "Your encrypted active walk draft and measured steps are retained" in service
     ),
     "GPS recording starts only after the initial encrypted draft is verified": (
@@ -114,9 +117,11 @@ checks = {
         and "require(walk.ownerUserId == session.userId)" in activity
         and "assignUnowned(context, userId)" in activity
     ),
-    "cloud route sync preserves unknown steps": (
-        "/rest/v1/rpc/sync_walk_session_route" in activity
-        and '.put("p_steps", walk.sessionSteps.takeIf { it > 0 }?.let { it } ?: JSONObject.NULL)' in activity
+    "cloud activity sync uses the reconciled step and route RPC contracts": (
+        'postActivityRpc(context, session, "sync_activity_session_steps", body)' in activity
+        and 'postActivityRpc(context, withSteps, "sync_activity_session_route", routeBody)' in activity
+        and '.put("p_duration_seconds", walk.durationSeconds.coerceIn(0, 86_400).toInt())' in activity
+        and '.put("p_steps", walk.sessionSteps.coerceIn(0, Int.MAX_VALUE.toLong()).toInt())' in activity
     ),
     "route sync keeps retryable local history": (
         "WalkOnStore.markSynced(context, walk.id)" in activity
@@ -127,7 +132,7 @@ checks = {
         and "Route reached the cloud, but local sync status could not be verified" in activity
         and activity.index("SupabaseApi.syncWalkSessionRoute(context, activeSession, walk)")
             < activity.index("check(WalkOnStore.markSynced(context, walk.id))")
-        and 'walkStatus = "WalkOn route backup complete.' in activity
+        and 'walkStatus = "WalkOn activity backup complete.' in activity
     ),
     "corrupt or undecryptable route data is never deleted": (
         ".edit().remove(key).apply()" not in store
@@ -135,14 +140,14 @@ checks = {
         and "encrypted original was preserved" in store
     ),
     "corrupt route history blocks destructive rewrites and preserves active drafts": (
-        "readSessions(context, COMPLETED_KEY) ?: run" in store
-        and "Your active route draft is preserved" in store
+        "readSessions(context, historyKey) ?: run" in store
+        and "Your active encrypted draft is preserved" in store
         and "mapNotNull" not in store.split("private fun readSessions", 1)[1].split("private fun writeEncrypted", 1)[0]
     ),
-    "route history limit never silently deletes the oldest saved walks": (
-        "if (history.size >= 100)" in store
-        and "Existing history was preserved and this active walk remains available" in store
-        and "val encodedHistory = encodeSessions(history)" in store
+    "activity history limit never silently deletes older saved activities": (
+        "if (existing.none { it.id == finished.id } && updated.size > 100)" in store
+        and "Your 100 saved activity slots are full. Existing history and the active walk were preserved." in store
+        and "encodeSessions(records)" in store
         and "encodeSessions(history.take(100))" not in store
     ),
     "Android shared profile reads are filtered to the authenticated Supabase user": (
@@ -184,14 +189,14 @@ checks.update({
     "a route is only marked synced after local encrypted state is written and read back": (
         "fun markSynced(context: Context, id: String): Boolean" in store
         and "return false" in store
-        and "readSessions(context, COMPLETED_KEY)?.any { it.id == id && it.synced } == true" in store
+        and "readSessions(context, key)?.any { it.id == id && it.synced } == true" in store
         and "check(WalkOnStore.markSynced(context, walk.id))" in activity
     ),
     "offline route ownership assignment requires encrypted write and read-back verification before cloud sync": (
         "fun assignUnowned(context: Context, userId: String): Boolean" in store
-        and "if (!writeEncrypted(context, COMPLETED_KEY, encodeSessions(history)))" in store
-        and "val verified = readSessions(context, COMPLETED_KEY)" in store
-        and "if (verified != history)" in store
+        and "val assignedSteps = steps.map" in store
+        and "writeEncrypted(context, STEP_ACTIVITIES_KEY, encodeSessions(assignedSteps))" in store
+        and "readSessions(context, STEP_ACTIVITIES_KEY) != assignedSteps" in store
         and "if (WalkOnStore.assignUnowned(context, userId))" in activity
         and "Device-only routes assigned to this account by your request." not in activity
     ),
