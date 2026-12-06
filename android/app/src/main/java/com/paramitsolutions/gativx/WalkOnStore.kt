@@ -57,7 +57,9 @@ internal object WalkOnStore {
         (completed(context) + completedStepActivities(context)).filter { !it.synced }
 
     fun pendingFor(context: Context, userId: String): List<WalkOnSession> =
-        (completed(context) + completedStepActivities(context)).filter { !it.synced && it.ownerUserId == userId }
+        (completed(context) + completedStepActivities(context))
+            .filter { !it.synced && it.ownerUserId == userId }
+            .sortedBy { it.startedAt }
 
     /// A completed walk is valid when at least one real activity measurement exists.
     /// GPS can be unavailable while the hardware step counter still records the walk.
@@ -70,7 +72,9 @@ internal object WalkOnStore {
         (completed(context) + completedStepActivities(context)).filter { !it.synced && it.ownerUserId == null }
 
     fun completedFor(context: Context, userId: String): List<WalkOnSession> =
-        (completed(context) + completedStepActivities(context)).filter { it.ownerUserId == userId }
+        (completed(context) + completedStepActivities(context))
+            .filter { it.ownerUserId == userId }
+            .sortedByDescending { it.finishedAt.orEmpty() }
 
     fun assignUnowned(context: Context, userId: String): Boolean {
         val routes = readSessions(context, COMPLETED_KEY) ?: return false
