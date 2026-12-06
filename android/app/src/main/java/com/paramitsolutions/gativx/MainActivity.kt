@@ -159,11 +159,18 @@ private fun GativxAndroidScreen() {
     val profilePhotoScope = rememberCoroutineScope()
     val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { selectedUri ->
         if (selectedUri != null) {
+            val photoOwnerId = session?.userId
             profilePhotoScope.launch {
-                val savedPath = withContext(Dispatchers.IO) { copyProfilePhotoIntoPrivateStorage(context, selectedUri) }
+                val savedPath = withContext(Dispatchers.IO) {
+                    copyProfilePhotoIntoPrivateStorage(context, selectedUri, photoOwnerId)
+                }
                 if (savedPath != null) {
-                    profilePhotoPath = savedPath
-                    profilePhotoPreferences.edit().putString(memberProfilePhotoPreferenceKey(session?.userId), savedPath).apply()
+                    profilePhotoPreferences.edit()
+                        .putString(memberProfilePhotoPreferenceKey(photoOwnerId), savedPath)
+                        .apply()
+                    // Do not let a picker result from a previous account overwrite the
+                    // currently displayed account's photo after a rapid account switch.
+                    if (session?.userId == photoOwnerId) profilePhotoPath = savedPath
                 }
             }
         }
@@ -1021,9 +1028,10 @@ private fun GativxAndroidScreen() {
     }
 }
 
-private fun copyProfilePhotoIntoPrivateStorage(context: Context, source: Uri): String? {
-    val destination = File(context.filesDir, "gativx-member-profile-photo")
-    val temporary = File(context.filesDir, "gativx-member-profile-photo.tmp")
+private fun copyProfilePhotoIntoPrivateStorage(context: Context, source: Uri, userId: String?): String? {
+    val scopedName = memberProfilePhotoStorageFileName(userId)
+    val destination = File(context.filesDir, scopedName)
+    val temporary = File(context.filesDir, "$scopedName.tmp")
     return runCatching {
         context.contentResolver.openInputStream(source)?.use { input ->
             temporary.outputStream().use { output -> input.copyTo(output) }
