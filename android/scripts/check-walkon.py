@@ -33,7 +33,8 @@ checks = {
     ),
     "location foreground-service permissions": (
         'android.permission.FOREGROUND_SERVICE_LOCATION' in manifest
-        and 'android:foregroundServiceType="location"' in manifest
+        and ('android:foregroundServiceType="location"' in manifest
+             or 'android:foregroundServiceType="location|health"' in manifest)
         and 'android.permission.ACCESS_FINE_LOCATION' in manifest
     ),
     "screen-locked foreground tracking lifecycle": (
@@ -54,8 +55,9 @@ checks = {
         and "MAX_GAP_SECONDS = 30.0" in service
     ),
     "route geometry uses satellite GPS only, not network-provider fixes": (
-        "val providers = listOf(LocationManager.GPS_PROVIDER)" in service
+        "listOf(LocationManager.GPS_PROVIDER)" in service
         and "LocationManager.NETWORK_PROVIDER" not in service
+        and "val providers = if (hasPreciseLocationPermission)" in service
     ),
     "first accepted GPS fix is persisted immediately before batching later fixes": (
         "if (points.size == 1 || points.size - lastPersistedPointCount >= 5) persistDraft()" in service
