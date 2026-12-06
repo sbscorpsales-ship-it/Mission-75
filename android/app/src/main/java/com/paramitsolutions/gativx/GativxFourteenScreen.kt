@@ -183,9 +183,31 @@ internal fun GativxFourteenScreen(
                         GxField("My challenge", challenge) { challenge=it; prefs.edit().putString("challenge",it).apply() }
                         GxAction("Save challenge note") { prefs.edit().putString("challenge",challenge).apply(); localMessage="Challenge note saved locally." }; GxStatus(localMessage)
                     } }
-                    "Settings" -> item { GxPanel("Settings & account", "Manage account and connected data.") {
-                        GxStatus(accountStatus); GxAction(if (signedIn) "Sign out" else "Sign in / account", onSignInOut)
-                        GxAction("Refresh profile", onRefreshProfile); GxStatus(profileStatus)
+                    "Settings" -> item { GxPanel("Settings & account", "Manage your GATIVX account and connected data.") {
+                        GxStatus(accountStatus)
+                        if (signedIn) {
+                            GxAction("Sign out", onSignInOut)
+                            GxAction("Refresh profile", onRefreshProfile)
+                            GxStatus(profileStatus)
+                        } else {
+                            Text("Welcome back", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text("Sign in with the email address and password used for your GATIVX account.", color = GxMuted, fontSize = 12.sp)
+                            GxField("Email address", loginEmail) { loginEmail = it }
+                            OutlinedTextField(
+                                value = loginPassword,
+                                onValueChange = { loginPassword = it },
+                                label = { Text("Password") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                            )
+                            GxAction("Sign in securely", enabled = !walkSyncBusy && loginEmail.isNotBlank() && loginPassword.isNotBlank()) {
+                                onSignIn(loginEmail.trim(), loginPassword)
+                            }
+                            GxAction("Refresh profile", onRefreshProfile)
+                            GxStatus(profileStatus)
+                        }
                         GxStatus("Activity drafts are encrypted locally. Cloud data is account-scoped.")
                     } }
                 }
