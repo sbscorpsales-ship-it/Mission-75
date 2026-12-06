@@ -5,6 +5,7 @@ manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text()
 service = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnLocationService.kt").read_text()
 store = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnStore.kt").read_text()
 activity = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/MainActivity.kt").read_text()
+profile = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/GativxMemberProfile.kt").read_text()
 activity_migration = (ROOT / "supabase/migrations/20261206030000_activity_session_duration.sql").read_text()
 base_activity_migration = (ROOT / "supabase/migrations/20261130120000_reconcile_native_activity_session_rpcs.sql").read_text()
 
@@ -15,8 +16,10 @@ checks = {
         and 'profilePhotoPicker.launch(arrayOf("image/*"))' not in activity
     ),
     "member profile photo is copied into app-private storage and survives temporary picker grants": (
-        "copyProfilePhotoIntoPrivateStorage(context, selectedUri)" in activity
-        and 'putString("photo_path", savedPath)' in activity
+        "copyProfilePhotoIntoPrivateStorage(context, selectedUri, photoOwnerId)" in activity
+        and "putString(memberProfilePhotoPreferenceKey(photoOwnerId), savedPath)" in activity
+        and "memberProfilePhotoStorageFileName(userId)" in activity
+        and "memberProfilePhotoStorageFileName(userId: String?)" in profile
         and "BitmapFactory.decodeFile(savedPath)" in activity
         and "temporary.renameTo(destination)" in activity
         and "temporary.length() !in 1..8_388_608L" in activity
