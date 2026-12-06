@@ -860,7 +860,7 @@ private fun GativxAndroidScreen() {
                                 Text("Assign offline activities to this account ($unassignedWalkCount)")
                             }
                         } else if (session == null && unassignedWalkCount > 0) {
-                            Text($unassignedWalkCount device-only activity/activities saved while signed out. Sign in to choose an account before uploading., color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
+                            Text("$unassignedWalkCount device-only activity/activities saved while signed out. Sign in to choose an account before uploading.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
                         }
                         if (pendingWalkCount > 0) {
                             Button(
