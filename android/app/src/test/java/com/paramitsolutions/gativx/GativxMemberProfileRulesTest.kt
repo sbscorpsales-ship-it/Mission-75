@@ -8,6 +8,14 @@ import java.time.LocalDate
 
 class GativxMemberProfileRulesTest {
     @Test
+    fun profilePhotoPreferenceKeysAreIsolatedByAuthenticatedAccount() {
+        assertEquals("photo_path_member-a", memberProfilePhotoPreferenceKey("member-a"))
+        assertEquals("photo_path_member-b", memberProfilePhotoPreferenceKey("member-b"))
+        assertEquals("photo_path_guest", memberProfilePhotoPreferenceKey(null))
+        assertTrue(memberProfilePhotoPreferenceKey("member-a") != memberProfilePhotoPreferenceKey("member-b"))
+    }
+
+    @Test
     fun derivesAgeFromDateOfBirthAndRejectsInvalidOrFutureDates() {
         val today = LocalDate.of(2026, 12, 3)
         assertEquals(49, GativxMemberProfileRules.ageFromDateOfBirth("1977-02-24", today))
