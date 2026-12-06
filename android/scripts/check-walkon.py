@@ -92,7 +92,7 @@ checks = {
         and store.index("WalkOnActivityRules.writeAndVerify(") < store.index("clearActive(context)", store.index("fun finishActive"))
     ),
     "route-save verification failure is not mislabeled as an empty GPS recording": (
-        "points.isNotEmpty() -> \"WalkOn could not verify the completed route history write" in service
+        "points.isNotEmpty() -> \"WalkOn could not verify the completed GPS route history write" in service
         and "Your active GPS draft has been retained" in service
     ),
     "step-only activities use separate encrypted history and never create GPS points": (
