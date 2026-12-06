@@ -2293,12 +2293,20 @@ struct ContentView: View {
                     }
                     // Goals are short labels. Keep this a true single-line
                     // TextField so the sheet has a predictable first-responder frame.
-                    TextField("What do you want to achieve?", text: $guruProfile.goal)
-                        .focused(isSheet ? $isGuruSheetFieldFocused : $isGuruTabFieldFocused)
-                        .submitLabel(.done)
-                        .onSubmit { dismissGuruKeyboard() }
-                        .accessibilityIdentifier(isSheet ? "gativx-guru-goal-sheet" : "gativx-guru-goal-tab")
-                        .textFieldStyle(.roundedBorder)
+                    Group {
+                        if isSheet {
+                            TextField("What do you want to achieve?", text: $guruProfile.goal)
+                                .focused($isGuruSheetFieldFocused)
+                                .accessibilityIdentifier("gativx-guru-goal-sheet")
+                        } else {
+                            TextField("What do you want to achieve?", text: $guruProfile.goal)
+                                .focused($isGuruTabFieldFocused)
+                                .accessibilityIdentifier("gativx-guru-goal-tab")
+                        }
+                    }
+                    .submitLabel(.done)
+                    .onSubmit { dismissGuruKeyboard() }
+                    .textFieldStyle(.roundedBorder)
                     Text("YOUR PURPOSE").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("Why does this matter to you?", text: $guruProfile.purpose, axis: .vertical)
                         .lineLimit(2...4).textFieldStyle(.roundedBorder)
@@ -3374,14 +3382,10 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             TextField(hint, text: text)
+                // Let SwiftUI's TextField own its native first-responder
+                // transition. A competing tap recognizer can consume the tap
+                // before the next numeric field receives keyboard focus.
                 .focused($focusedProfileSetupField, equals: focusField)
-                // Use the field's ordinary tap to transfer the enum-backed focus.
-                // A simultaneous gesture competed with SwiftUI's TextField
-                // first-responder transition on device/simulator when switching
-                // directly between numeric fields.
-                .onTapGesture {
-                    focusedProfileSetupField = focusField
-                }
                 .keyboardType(numeric ? .decimalPad : .default)
                 .textInputAutocapitalization(numeric ? .never : .words)
                 // Put the identifier on the actual editable control, not its
