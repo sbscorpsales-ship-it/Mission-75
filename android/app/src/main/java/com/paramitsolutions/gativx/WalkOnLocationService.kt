@@ -86,8 +86,29 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
 
     private fun startAsForeground() {
         val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        val hasLocationPermission =
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasActivityPermission = Build.VERSION.SDK_INT < 29 ||
+            checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            var serviceTypes = 0
+            if (hasLocationPermission) serviceTypes = serviceTypes or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            if (hasActivityPermission) serviceTypes = serviceTypes or ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH
+            if (serviceTypes == 0) {
+                throw SecurityException("Grant precise location for GPS or Activity Recognition for step-only tracking.")
+            }
+            startForeground(NOTIFICATION_ID, notification, serviceTypes)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // Android 10–13 do not expose the health foreground-service type.
+            // Keep GPS under the location type; step-only sessions use an untyped
+            // foreground service when location permission was not granted.
+            val serviceType = if ( hasLocationPermission) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            } else {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE
+            }
+            startForeground(NOTIFICATION_ID, notification, serviceType)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
@@ -151,19 +172,17 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
             lastPersistedPointCount = points.size
         }
 
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            if (isNewSession) WalkOnStore.clearActive(this)
-            WalkOnStore.setStatus(this, "Precise location permission is required to record a reliable WalkOn route.")
-            broadcastUpdate()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-            return
-        }
+        val hasPreciseLocationPermission =
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-        // Route geometry must use satellite GPS only. Network location may be
+        // Route geometry must use satellite GPS only. Precise location is optional
+        // for a genuine hardware step-only activity; it is not a prerequisite for
+        // starting WalkOn when the user has granted Activity Recognition. Network location may be
         // useful for a rough device location, but it can distort a walking route.
-        val providers = listOf(LocationManager.GPS_PROVIDER)
-            .filter { provider -> runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false) }
+        val providers = if (hasPreciseLocationPermission) {
+            listOf(LocationManager.GPS_PROVIDER)
+                .filter { provider -> runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false) }
+        } else emptyList()
         val activityPermissionGranted = Build.VERSION.SDK_INT < 29 ||
             checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
         val canMeasureSteps = WalkOnActivityRules.canRecordStepOnly(stepCounter != null, activityPermissionGranted)
