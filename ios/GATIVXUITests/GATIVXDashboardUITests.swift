@@ -459,7 +459,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         // The toolbar button can leave the accessibility tree before SwiftUI has
         // completed removing the sheet's scroll view and restoring the underlying
         // TabView. Wait for both sides of that transition before querying a tab item.
-        let guruSheetContent = app.scrollViews["gativx-guru-screen"]
+        let guruSheetContent = app.scrollViews["gativx-guru-screen-sheet"]
         let guruContentDismissed = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == false"),
             object: guruSheetContent
@@ -535,11 +535,24 @@ final class GATIVXDashboardUITests: XCTestCase {
             .completed,
             "Guru's Start a walk action must dismiss the sheet before Activity is presented."
         )
+        let guruStartSheetContent = app.scrollViews["gativx-guru-screen-sheet"]
+        let guruStartSheetDismissed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"),
+            object: guruStartSheetContent
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [guruStartSheetDismissed], timeout: 10),
+            .completed,
+            "Starting a walk must finish dismissing the Guru sheet before tab navigation."
+        )
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10),
+                      "The dashboard tab bar must be restored after Guru starts a walk.")
         XCTAssertTrue(activityScreen.waitForExistence(timeout: 10),
                       "Guru's Start a walk action must open the Activity screen.")
 
         let missionsTab = tabButton(app, label: "Missions")
-        XCTAssertTrue(missionsTab.waitForExistence(timeout: 5))
+        XCTAssertTrue(missionsTab.waitForExistence(timeout: 10),
+                      "The Missions tab must be available after the Guru sheet and Activity transition finish.")
         missionsTab.tap()
         // Assert the destination module rather than UITabButton.isSelected; on iOS 26 that property can stall a full accessibility snapshot.
         let missionsScreen = app.scrollViews["gativx-missions-screen"]
