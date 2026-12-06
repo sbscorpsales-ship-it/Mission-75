@@ -184,11 +184,20 @@ private fun GativxAndroidScreen() {
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        if (result[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
+        val locationGranted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val activityGranted = Build.VERSION.SDK_INT < 29 ||
+            result[Manifest.permission.ACTIVITY_RECOGNITION] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+        if (locationGranted || activityGranted) {
             startWalkOnService(context)
-            walkStatus = "Starting WalkOn GPS and hardware step tracking…"
+            walkStatus = if (locationGranted) {
+                "Starting WalkOn GPS and hardware step tracking…"
+            } else {
+                "Starting WalkOn hardware step-only tracking. GPS permission was not granted."
+            }
         } else {
-            walkStatus = "Precise location permission is required for reliable WalkOn route recording."
+            walkStatus = "Grant precise location for GPS tracking or Activity Recognition for hardware step-only tracking."
         }
     }
 
