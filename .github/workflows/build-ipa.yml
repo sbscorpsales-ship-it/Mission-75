@@ -1,43 +1,51 @@
-name: GATIVX unsigned iPhone IPA
+name: GATIVX unsigned iPhone IPA test candidate
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "ios/GATIVX/**"
+      - "ios/GATIVXTests/**"
+      - "ios/GATIVXUITests/**"
+      - "ios/gativx-project.yml"
+      - "supabase/migrations/**"
+      - ".github/workflows/build-ipa.yml"
+      - ".github/workflows/gativx-ios.yml"
 
 permissions:
   contents: read
 
+# This workflow intentionally builds an owner-testing candidate independently
+# of simulator UI tests. The GATIVX iOS CI workflow remains the release gate.
 jobs:
-  build-unsigned-ipa:
+  build-unsigned-ipa-candidate:
     runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - name: Check out source
         uses: actions/checkout@v7.0.1
 
-      - name: Generate AppIcon from the approved GATIVX logo
+      - name: Select Xcode 26.3 and install XcodeGen
         run: |
           set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          brew install xcodegen
+
+      - name: Generate GATIVX project and approved app icon
+        run: |
+          set -euo pipefail
+          xcodegen generate --spec ios/gativx-project.yml --project ios
           ASSET_DIR="ios/GATIVX/Assets.xcassets/AppIcon.appiconset"
-          SOURCE="ios/GATIVX/Assets.xcassets/GATIVXLogo.imageset/gativx-logo.jpg"
+          SOURCE="ios/GATIVX/Assets.xcassets/GATIVXLogo.imageset/gativx-master.png"
           test -s "$SOURCE"
           test -s "$ASSET_DIR/Contents.json"
           sips -s format png -z 1024 1024 "$SOURCE" --out "$ASSET_DIR/AppIcon.png" >/dev/null
           test "$(sips -g pixelWidth "$ASSET_DIR/AppIcon.png" | awk '/pixelWidth/ {print $2}')" = "1024"
           test "$(sips -g pixelHeight "$ASSET_DIR/AppIcon.png" | awk '/pixelHeight/ {print $2}')" = "1024"
 
-      - name: Select Xcode 26.3
-        run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Generate the native Xcode project
-        run: xcodegen generate --spec ios/gativx-project.yml --project ios
-
-      - name: Verify free-sideload configuration
+      - name: Verify free-sideload permissions and entitlements
         run: |
           python3 - <<'PY'
           import plistlib
@@ -46,8 +54,7 @@ jobs:
           with Path("ios/GATIVX/GATIVX.entitlements").open("rb") as stream:
               entitlements = plistlib.load(stream)
           if entitlements:
-              raise SystemExit(f"Free sideload build must not request privileged entitlements: {entitlements}")
-
+              raise SystemExit(f"Free sideload candidate must not request privileged entitlements: {entitlements}")
           with Path("ios/GATIVX/Info.plist").open("rb") as stream:
               info = plistlib.load(stream)
           for key in (
@@ -58,33 +65,9 @@ jobs:
               if not info.get(key):
                   raise SystemExit(f"Missing required permission description: {key}")
           if any(key.startswith("NSHealth") for key in info):
-              raise SystemExit("HealthKit permission strings must not be present in the free-sideload build")
+              raise SystemExit("HealthKit permission strings must not be present in the free-sideload candidate")
+          print("PASS: Core Motion and location purpose strings; no privileged HealthKit entitlement.")
           PY
-
-      - name: Run unit and UI tests before producing an IPA
-        timeout-minutes: 45
-        run: |
-          set -euo pipefail
-          SIMULATOR_ID="$(xcrun simctl list devices available -j | python3 -c 'import json, sys; data=json.load(sys.stdin); print(next((d["udid"] for devices in data["devices"].values() for d in devices if d["isAvailable"] and d["name"].startswith("iPhone")), ""))')"
-          if [ -z "$SIMULATOR_ID" ]; then
-            echo "No available iPhone simulator was found."
-            xcodebuild -showdestinations -project ios/GATIVX.xcodeproj -scheme GATIVX || true
-            exit 1
-          fi
-          xcrun simctl shutdown "$SIMULATOR_ID" 2>/dev/null || true
-          xcrun simctl erase "$SIMULATOR_ID"
-          xcrun simctl boot "$SIMULATOR_ID"
-          xcrun simctl bootstatus "$SIMULATOR_ID" -b
-          mkdir -p build
-          xcodebuild \
-            -project ios/GATIVX.xcodeproj \
-            -scheme GATIVX \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            -derivedDataPath build/GATIVX-Tests \
-            -resultBundlePath build/GATIVX-Tests.xcresult \
-            -parallel-testing-enabled NO \
-            CODE_SIGNING_ALLOWED=NO \
-            test
 
       - name: Build unsigned iPhone Release app
         run: |
@@ -99,7 +82,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Package and validate unsigned IPA
+      - name: Package and verify unsigned iPhone IPA
         run: |
           set -euo pipefail
           APP="build/GATIVX-Device/Build/Products/Release-iphoneos/GATIVX.app"
@@ -119,22 +102,25 @@ jobs:
               info = plistlib.loads(archive.read(app + "Info.plist"))
               executable = archive.read(app + info["CFBundleExecutable"])
               if len(executable) < 100_000:
-                  raise SystemExit("The IPA executable is unexpectedly small or missing")
+                  raise SystemExit("IPA executable is unexpectedly small or missing")
               if info.get("CFBundleIdentifier") != "com.paramitsolutions.gativx":
-                  raise SystemExit("Unexpected bundle identifier")
-              if info.get("CFBundleShortVersionString") != "1.0.0":
-                  raise SystemExit("Unexpected marketing version")
+                  raise SystemExit("Unexpected GATIVX bundle identifier")
+              if info.get("CFBundleVersion") != "1" or info.get("CFBundleShortVersionString") != "1.0.0":
+                  raise SystemExit("Unexpected GATIVX version")
               if info.get("UIDeviceFamily") != [1]:
                   raise SystemExit("Expected an iPhone-only application")
-          print("PASS: real iPhone app executable, Info.plist and bundle identity verified.")
-          print("NOTE: this IPA is unsigned and requires AltStore signing before installation.")
+              launch = info.get("UILaunchScreen")
+              if not isinstance(launch, dict) or launch.get("UIImageName") != "GATIVXLogo":
+                  raise SystemExit("IPA is missing the approved GATIVX launch screen")
+          print("PASS: iPhone executable, bundle identity, version and approved launch screen.")
+          print("NOTE: unsigned test candidate; use AltStore/AltServer to sign for personal testing.")
           PY
           test -s ../GATIVX-unsigned.ipa
 
-      - name: Upload validated unsigned IPA
+      - name: Upload unsigned iPhone IPA test candidate
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: GATIVX-free-sideload-unsigned-IPA
+          name: GATIVX-iPhone-unsigned-IPA-TEST-CANDIDATE
           path: build/GATIVX-unsigned.ipa
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14
