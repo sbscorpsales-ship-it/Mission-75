@@ -566,11 +566,11 @@ final class GATIVXDashboardUITests: XCTestCase {
         guruTab.tap()
         // The dedicated Guru screen below is the navigation assertion.
         XCTAssertTrue(
-            app.scrollViews["gativx-guru-screen"].waitForExistence(timeout: 10),
+            app.scrollViews["gativx-guru-screen-tab"].waitForExistence(timeout: 10),
             "The dedicated Guru tab must render its interactive coaching screen."
         )
         XCTAssertTrue(app.staticTexts["gativx-guru-heading"].waitForExistence(timeout: 5))
-        let guidedLinksScrollView = app.scrollViews["gativx-guru-screen"]
+        let guidedLinksScrollView = app.scrollViews["gativx-guru-screen-tab"]
         let guidedLinks = [
             app.descendants(matching: .any)["gativx-guided-yoga"],
             app.descendants(matching: .any)["gativx-guided-strength"],
