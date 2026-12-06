@@ -258,8 +258,8 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         }
     }
 
-    private fun persistDraft() {
-        if (sessionId.isBlank()) return
+    private fun persistDraft(): Boolean {
+        if (sessionId.isBlank()) return false
         val session = WalkOnSession(
             id = sessionId,
             activity = "Walking",
@@ -272,12 +272,16 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
             stepCounterLastValue = lastStepCounterValue,
             ownerUserId = ownerUserId
         )
-        runCatching { WalkOnStore.saveActive(this, session) }
-            .onSuccess { saved ->
-                if (saved) lastPersistedPointCount = points.size
-                else WalkOnStore.setStatus(this, "Route is still recording, but encrypted draft storage could not be verified. Keep GATIVX open and finish only after storage recovers.")
-            }
-            .onFailure { WalkOnStore.setStatus(this, "Route is still recording, but encrypted draft storage needs attention.") }
+        val saved = runCatching { WalkOnStore.saveActive(this, session) }.getOrElse {
+            WalkOnStore.setStatus(this, "WalkOn encrypted activity storage failed. The previous verified draft remains preserved.")
+            false
+        }
+        if (saved) {
+            lastPersistedPointCount = points.size
+            return true
+        }
+        WalkOnStore.setStatus(this, "WalkOn could not verify the latest encrypted activity draft. Keep GATIVX open and retry Finish & Save; the previous verified draft remains preserved.")
+        return false
     }
 
     private fun restoreActiveIfNeeded() {
@@ -313,7 +317,11 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         runCatching { locationManager.removeUpdates(this) }
         runCatching { sensorManager.unregisterListener(this) }
         recording = false
-        persistDraft()
+        if (!persistDraft()) {
+            WalkOnStore.setStatus(this, "The latest measured steps or GPS points could not be saved. Your previous verified active draft is preserved; keep GATIVX open and retry Finish & Save after storage recovers.")
+            broadcastUpdate()
+            return
+        }
         val finishedMillis = System.currentTimeMillis()
         val duration = ((finishedMillis - startedAtMillis).coerceAtLeast(0L) / 1000L).coerceAtMost(86_400L)
         val finished = WalkOnStore.finishActive(
@@ -328,8 +336,9 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
             when {
                 finished != null && finished.points.isEmpty() -> "WalkOn step activity saved · %d measured steps · %d seconds. Sync it to your GATIVX account when signed in.".format(finished.sessionSteps, finished.durationSeconds)
                 finished != null -> "WalkOn GPS route saved · %.2f km · %d GPS points. Sync it to your GATIVX account when signed in.".format(distanceMeters / 1000.0, points.size)
-                points.isNotEmpty() -> "WalkOn could not verify the completed route history write. Your active GPS draft has been retained; reopen GATIVX and retry saving."
-                else -> "WalkOn finished without a reliable GPS fix. Your encrypted active walk draft and measured steps are retained; reopen WalkOn when location is available and retry saving."
+                points.isEmpty() && sessionSteps > 0 -> "WalkOn could not verify the completed step-only activity write. Your encrypted active draft and measured hardware steps are retained; reopen GATIVX and retry saving."
+                points.isNotEmpty() -> "WalkOn could not verify the completed GPS route history write. Your active GPS draft has been retained; reopen GATIVX and retry saving."
+                else -> "WalkOn finished without reliable GPS fixes or measured hardware steps. Your encrypted active draft is retained; retry when a real measurement is available."
             }
         )
         broadcastUpdate()
