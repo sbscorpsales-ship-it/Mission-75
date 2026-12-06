@@ -129,7 +129,7 @@ private fun GativxAndroidScreen() {
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var isRegistering by remember { mutableStateOf(false) }
-    var selectedFeature by remember { mutableStateOf("Home") }
+    var selectedFeature by remember { mutableStateOf("Home / Dashboard") }
     var session by remember { mutableStateOf(SessionVault.load(context)) }
     val missionPreferences = remember { context.getSharedPreferences("gativx_member_missions", Context.MODE_PRIVATE) }
     val missionScope = session?.userId ?: "guest"
@@ -631,6 +631,48 @@ private fun GativxAndroidScreen() {
             } finally { busy = false }
         }
     }
+
+    GativxFourteenScreen(
+        selectedPage = selectedFeature,
+        onSelectPage = { selectedFeature = it },
+        memberName = profileName,
+        signedIn = session != null,
+        steps = steps,
+        activeKcal = activeEnergy,
+        healthStatus = status,
+        onConnectHealth = { connectHealthConnect() },
+        activeWalk = activeWalk,
+        latestWalk = latestWalk,
+        walkStatus = walkStatus,
+        onStartWalk = { startWalkOn() },
+        onStopWalk = { stopWalkOn() },
+        onSyncWalks = { syncWalkOnRoutes() },
+        walkSyncBusy = walkSyncBusy,
+        profileStatus = profileSyncStatus,
+        onRefreshProfile = { session?.userId?.let { id -> scope.launch { refreshMemberProfile(id) } } },
+        onSaveProfile = { saveMemberProfile() },
+        profileName = profileName,
+        onProfileName = { profileName = it },
+        profileWeight = profileCurrentWeightKg,
+        onProfileWeight = { profileCurrentWeightKg = it },
+        profileTarget = profileTargetWeightKg,
+        onProfileTarget = { profileTargetWeightKg = it },
+        accountStatus = if (session != null) "Signed in · account session active" else "Not signed in · use account access to sign in",
+        onSignInOut = {
+            val activeSession = session
+            if (activeSession != null) {
+                scope.launch {
+                    busy = true
+                    try { SupabaseApi.signOut(activeSession) }
+                    catch (_: Exception) { status = "Signed out locally; server revocation could not be confirmed." }
+                    finally { SessionVault.clear(context); session = null; busy = false }
+                }
+            } else {
+                status = "Sign-in is available in the account access panel below."
+            }
+        }
+    )
+    return
 
     MaterialTheme(
         colorScheme = darkColorScheme(
