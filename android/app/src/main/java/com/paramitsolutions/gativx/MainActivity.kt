@@ -186,7 +186,7 @@ private fun GativxAndroidScreen() {
     ) { result ->
         if (result[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
             startWalkOnService(context)
-            walkStatus = "Starting WalkOn GPS tracking…"
+            walkStatus = "Starting WalkOn GPS and hardware step tracking…"
         } else {
             walkStatus = "Precise location permission is required for reliable WalkOn route recording."
         }
@@ -195,7 +195,7 @@ private fun GativxAndroidScreen() {
     fun startWalkOn() {
         val existingWalk = WalkOnStore.active(context)
         if (existingWalk != null && existingWalk.ownerUserId != session?.userId) {
-            walkStatus = "A WalkOn route belongs to another account or was recorded offline. Finish or explicitly assign it before starting a new route."
+            walkStatus = "A WalkOn activity belongs to another account or was recorded offline. Finish or explicitly assign it before starting another activity."
             return
         }
         val requested = buildList {
@@ -214,7 +214,7 @@ private fun GativxAndroidScreen() {
         }
         if (requested.isEmpty()) {
             startWalkOnService(context)
-            walkStatus = "Starting WalkOn GPS and measured step tracking…"
+            walkStatus = "Starting WalkOn GPS and measured hardware step tracking…"
         } else {
             locationPermissionLauncher.launch(requested.toTypedArray())
         }
@@ -224,20 +224,20 @@ private fun GativxAndroidScreen() {
         context.startService(
             Intent(context, WalkOnLocationService::class.java).setAction(WalkOnLocationService.ACTION_STOP)
         )
-        walkStatus = "Finishing and saving your WalkOn route…"
+        walkStatus = "Finishing and saving your WalkOn activity…"
     }
 
     fun syncWalkOnRoutes() {
         val currentSession = session ?: run {
-            walkStatus = "Sign in to back up saved WalkOn routes."
+            walkStatus = "Sign in to back up saved WalkOn activities."
             return
         }
         val pending = WalkOnStore.pendingFor(context, currentSession.userId)
         if (pending.isEmpty()) {
             walkStatus = if (WalkOnStore.unassigned(context).isNotEmpty()) {
-                "Some routes were recorded while signed out. Assign them to this account explicitly before upload."
+                "Some activities were recorded while signed out. Assign them to this account explicitly before upload."
             } else {
-                "All saved WalkOn routes for this account are already backed up."
+                "All saved WalkOn activities for this account are already backed up."
             }
             return
         }
@@ -250,7 +250,7 @@ private fun GativxAndroidScreen() {
                     else SupabaseApi.syncWalkSessionRoute(context, activeSession, walk)
                     SessionVault.save(context, activeSession)
                     check(WalkOnStore.markSynced(context, walk.id)) {
-                        "Route reached the cloud, but local sync status could not be verified. Your saved route is retained for a safe retry."
+                        "Activity reached the cloud, but local sync status could not be verified. Your saved activity is retained for a safe retry."
                     }
                 }
                 session = activeSession
@@ -258,7 +258,7 @@ private fun GativxAndroidScreen() {
                 WalkOnStore.setStatus(context, walkStatus)
             } catch (error: Exception) {
                 session = SessionVault.load(context) ?: currentSession
-                walkStatus = error.message ?: "WalkOn cloud backup failed. Your encrypted local route remains saved."
+                walkStatus = error.message ?: "WalkOn cloud backup failed. Your encrypted local activity remains saved."
                 WalkOnStore.setStatus(context, walkStatus)
             } finally {
                 latestWalk = WalkOnStore.completedFor(context, currentSession.userId).firstOrNull()
@@ -860,7 +860,7 @@ private fun GativxAndroidScreen() {
                                 Text("Assign offline activities to this account ($unassignedWalkCount)")
                             }
                         } else if (session == null && unassignedWalkCount > 0) {
-                            Text("$unassignedWalkCount device-only route(s) saved while signed out. Sign in to choose an account before uploading.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
+                            Text($unassignedWalkCount device-only activity/activities saved while signed out. Sign in to choose an account before uploading., color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
                         }
                         if (pendingWalkCount > 0) {
                             Button(
