@@ -110,10 +110,12 @@ checks = {
         and "if (!initialDraftSaved)" in service
         and "GPS was not started, so no route can be lost" in service
     ),
-    "ongoing GPS draft writes detect failed encrypted persistence": (
-        ".onSuccess { saved ->" in service
-        and "if (saved) lastPersistedPointCount = points.size" in service
-        and "encrypted draft storage could not be verified" in service
+    "ongoing activity draft writes detect failed encrypted persistence": (
+        "private fun persistDraft(): Boolean" in service
+        and "if (saved) {" in service
+        and "lastPersistedPointCount = points.size" in service
+        and "could not verify the latest encrypted activity draft" in service
+        and "if (!persistDraft())" in service
     ),
     "route history is isolated by account": (
         "ownerUserId" in store
