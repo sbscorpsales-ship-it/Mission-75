@@ -2291,6 +2291,16 @@ struct ContentView: View {
                     TextField("What do you want to achieve?", text: $guruProfile.goal, axis: .vertical)
                         .lineLimit(2...4)
                         .focused(isSheet ? $isGuruSheetFieldFocused : $isGuruTabFieldFocused)
+                        // The tab's editor remains mounted beneath the sheet. Explicitly
+                        // reaffirm the active presentation's focus when the member taps
+                        // the sheet editor, without replacing TextField's native tap.
+                        .simultaneousGesture(TapGesture().onEnded {
+                            if isSheet {
+                                isGuruSheetFieldFocused = true
+                            } else {
+                                isGuruTabFieldFocused = true
+                            }
+                        })
                         .submitLabel(.done)
                         .onSubmit { dismissGuruKeyboard() }
                         .accessibilityIdentifier(isSheet ? "gativx-guru-goal-sheet" : "gativx-guru-goal-tab")
@@ -3371,6 +3381,11 @@ struct ContentView: View {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             TextField(hint, text: text)
                 .focused($focusedProfileSetupField, equals: focusField)
+                // Keep the selected field explicit when the keyboard is already
+                // visible and the member moves directly between measurements.
+                .simultaneousGesture(TapGesture().onEnded {
+                    focusedProfileSetupField = focusField
+                })
                 .keyboardType(numeric ? .decimalPad : .default)
                 .textInputAutocapitalization(numeric ? .never : .words)
                 // Put the identifier on the actual editable control, not its
