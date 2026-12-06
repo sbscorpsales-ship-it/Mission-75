@@ -670,6 +670,24 @@ private fun GativxAndroidScreen() {
             } else {
                 status = "Sign-in is available in the account access panel below."
             }
+        },
+        onSignIn = { loginEmail, loginPassword ->
+            if (loginEmail.isBlank() || loginPassword.isBlank()) {
+                status = "Enter your email and password."
+            } else {
+                scope.launch {
+                    busy = true
+                    try {
+                        val signedIn = SupabaseApi.signIn(loginEmail, loginPassword)
+                        SessionVault.save(context, signedIn)
+                        session = signedIn
+                        status = "Signed in securely."
+                        password = ""
+                    } catch (error: Exception) {
+                        status = error.message ?: "Sign-in failed. Check your credentials."
+                    } finally { busy = false }
+                }
+            }
         }
     )
     return
