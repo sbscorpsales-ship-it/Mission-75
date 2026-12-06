@@ -1,14 +1,14 @@
 import Foundation
 import CoreFoundation
 
-/// Imports RunJeet schema-1 JSON backups into GATIVX's canonical activity model.
+/// Imports legacy backup schema-1 JSON backups into GATIVX's canonical activity model.
 /// Daily step totals are returned separately: they are not merged into HealthKit totals.
-struct RunJeetBackupImport {
+struct LegacyActivityBackupImport {
     let activities: [ActivitySessionRecord]
     let dailyStepsByDay: [String: Int]
 }
 
-enum RunJeetBackupImportError: LocalizedError {
+enum LegacyActivityBackupImportError: LocalizedError {
     case invalidBackup
     case unsupportedSchema
     case invalidDailySteps(String)
@@ -17,19 +17,19 @@ enum RunJeetBackupImportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidBackup:
-            return "This file is not a valid RunJeet backup."
+            return "This file is not a valid legacy activity backup."
         case .unsupportedSchema:
-            return "This RunJeet backup version is not supported."
+            return "This legacy activity backup version is not supported."
         case .invalidDailySteps(let day):
-            return "The RunJeet backup contains an invalid step total for \(day)."
+            return "The legacy activity backup contains an invalid step total for \(day)."
         case .invalidSession(let id):
-            return "The RunJeet backup contains an invalid activity session: \(id)."
+            return "The legacy activity backup contains an invalid activity session: \(id)."
         }
     }
 }
 
-struct RunJeetBackupImporter {
-    // RunJeet was introduced in 2026. Keep imported timestamps within a
+struct LegacyActivityBackupImporter {
+    // The legacy RunJeet format was introduced in 2026. Keep imported timestamps within a
     // representable, plausible archive range and require integer epoch milliseconds.
     private static let earliestTimestampMilliseconds = 946_684_800_000.0 // 2000-01-01
     private static let latestTimestampMilliseconds = 4_102_444_800_000.0 // 2100-01-01
@@ -37,16 +37,16 @@ struct RunJeetBackupImporter {
     private static let maximumDailySteps = 1_000_000
     private static let maximumSessionSteps = 200_000
 
-    func decode(_ data: Data) throws -> RunJeetBackupImport {
+    func decode(_ data: Data) throws -> LegacyActivityBackupImport {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               root["app"] as? String == "RunJeet" else {
-            throw RunJeetBackupImportError.invalidBackup
+            throw LegacyActivityBackupImportError.invalidBackup
         }
         guard integer(root["schema"]) == 1,
               let state = root["state"] as? [String: Any],
               let rawDailySteps = state["stepsByDay"] as? [String: Any],
               let rawSessions = state["sessions"] as? [[String: Any]] else {
-            throw RunJeetBackupImportError.unsupportedSchema
+            throw LegacyActivityBackupImportError.unsupportedSchema
         }
 
         var dailySteps: [String: Int] = [:]
@@ -54,13 +54,13 @@ struct RunJeetBackupImporter {
             guard Self.isValidDay(day),
                   let steps = integer(rawValue),
                   (0...Self.maximumDailySteps).contains(steps) else {
-                throw RunJeetBackupImportError.invalidDailySteps(day)
+                throw LegacyActivityBackupImportError.invalidDailySteps(day)
             }
             dailySteps[day] = steps
         }
 
         let activities = try rawSessions.map { try decodeSession($0) }
-        return RunJeetBackupImport(activities: activities, dailyStepsByDay: dailySteps)
+        return LegacyActivityBackupImport(activities: activities, dailyStepsByDay: dailySteps)
     }
 
     /// Assign ownership only after the member explicitly chooses an account import.
@@ -80,12 +80,18 @@ struct RunJeetBackupImporter {
         }
     }
 
-    /// Merge imported sessions without overwriting existing records. Existing IDs win.
+    /// Merge imported sessions without overwriting existing records.
+    /// A session's identity includes both its UUID and owner: the same legacy UUID
+    /// may legitimately exist in a guest archive and in a separately owned account.
     func merging(_ imported: [ActivitySessionRecord], into existing: [ActivitySessionRecord]) -> [ActivitySessionRecord] {
         var merged = existing
-        var knownIDs = Set(existing.map(\.id))
-        for record in imported where knownIDs.insert(record.id).inserted {
-            merged.append(record)
+        for record in imported {
+            let alreadyPresent = merged.contains {
+                $0.id == record.id && $0.ownerID == record.ownerID
+            }
+            if !alreadyPresent {
+                merged.append(record)
+            }
         }
         return merged.sorted { $0.finishedAt > $1.finishedAt }
     }
@@ -103,7 +109,7 @@ struct RunJeetBackupImporter {
               let rawDistance = raw["distanceM"] as? NSNumber,
               CFGetTypeID(rawDistance) != CFBooleanGetTypeID(),
               rawDistance.doubleValue.isFinite, rawDistance.doubleValue >= 0 else {
-            throw RunJeetBackupImportError.invalidSession(identifier)
+            throw LegacyActivityBackupImportError.invalidSession(identifier)
         }
 
         let points = try rawPoints.map { point -> GATIVXRoutePoint in
@@ -114,7 +120,7 @@ struct RunJeetBackupImporter {
                   let timestamp = millisecondsDate(point["ts"]),
                   let accuracy = finiteDouble(point["accuracy"]),
                   accuracy >= 0 else {
-                throw RunJeetBackupImportError.invalidSession(identifier)
+                throw LegacyActivityBackupImportError.invalidSession(identifier)
             }
             return GATIVXRoutePoint(
                 latitude: latitude,
@@ -129,12 +135,12 @@ struct RunJeetBackupImporter {
         let rawSteps = integer(rawStepValue)
         if rawStepValue != nil && rawSteps == nil {
             // A present but malformed step value is not the same as an unavailable reading.
-            throw RunJeetBackupImportError.invalidSession(identifier)
+            throw LegacyActivityBackupImportError.invalidSession(identifier)
         }
         if let rawSteps, !(0...Self.maximumSessionSteps).contains(rawSteps) {
-            throw RunJeetBackupImportError.invalidSession(identifier)
+            throw LegacyActivityBackupImportError.invalidSession(identifier)
         }
-        // RunJeet's MVP initializes sessionSteps to zero even when no step source
+        // legacy backup's MVP initializes sessionSteps to zero even when no step source
         // was connected. Preserve only positive readings as measured session steps.
         let measuredSteps = (rawSteps ?? 0) > 0 ? rawSteps : nil
         let measuredDistance = rawDistance.doubleValue > 0 ? rawDistance.doubleValue : nil

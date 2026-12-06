@@ -8,7 +8,9 @@ on:
       - "ios/GATIVXTests/**"
       - "ios/GATIVXUITests/**"
       - "ios/gativx-project.yml"
+      - "supabase/migrations/**"
       - ".github/workflows/gativx-ios.yml"
+      - ".github/workflows/build-ipa.yml"
   push:
     branches:
       - main
@@ -18,6 +20,7 @@ on:
       - "ios/GATIVXUITests/**"
       - "ios/gativx-project.yml"
       - ".github/workflows/gativx-ios.yml"
+      - ".github/workflows/build-ipa.yml"
 
 permissions:
   contents: read
@@ -32,10 +35,23 @@ jobs:
   build-ios:
     runs-on: macos-26-intel
     # UI tests, result-bundle upload and both builds need headroom on hosted macOS.
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Check out source
         uses: actions/checkout@v7.0.1
+
+      - name: Generate AppIcon from the approved GATIVX logo
+        run: |
+          set -euo pipefail
+          ASSET_DIR="ios/GATIVX/Assets.xcassets/AppIcon.appiconset"
+          SOURCE="ios/GATIVX/Assets.xcassets/GATIVXLogo.imageset/gativx-master.png"
+          test -s "$SOURCE"
+          test -s "$ASSET_DIR/Contents.json"
+          mkdir -p "$ASSET_DIR"
+          sips -s format png -z 1024 1024 "$SOURCE" --out "$ASSET_DIR/AppIcon.png" >/dev/null
+          test "$(sips -g pixelWidth "$ASSET_DIR/AppIcon.png" | awk '/pixelWidth/ {print $2}')" = "1024"
+          test "$(sips -g pixelHeight "$ASSET_DIR/AppIcon.png" | awk '/pixelHeight/ {print $2}')" = "1024"
+          echo "PASS: 1024x1024 AppIcon generated from the repository's approved GATIVX logo."
 
       - name: Select Xcode 26
         run: |
@@ -55,14 +71,20 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import json
           import plistlib
           import re
 
           cloud = Path("ios/GATIVX/Cloud/SupabaseRESTClient.swift").read_text()
           view = Path("ios/GATIVX/ContentView.swift").read_text()
+          healthkit_manager = Path("ios/GATIVX/HealthKit/HealthKitManager.swift").read_text()
           guru_model = Path("ios/GATIVX/Models/GATIVXGoalJourney.swift").read_text()
+          guru_store = Path("ios/GATIVX/Storage/GATIVXGuruProfileStore.swift").read_text()
+          guru_store_tests = Path("ios/GATIVXTests/GATIVXGuruProfileStoreTests.swift").read_text()
           guru_tests = Path("ios/GATIVXTests/GATIVXGoalJourneyTests.swift").read_text()
           gps_tests = Path("ios/GATIVXTests/GPSRouteDraftPersistenceTests.swift").read_text()
+          motion_metrics = Path("ios/GATIVX/Models/MotionFitnessMetrics.swift").read_text()
+          motion_tests = Path("ios/GATIVXTests/MotionFitnessMetricsTests.swift").read_text()
           ui_tests = Path("ios/GATIVXUITests/GATIVXDashboardUITests.swift").read_text()
           spec = Path("ios/gativx-project.yml").read_text()
           with Path("ios/GATIVX/Info.plist").open("rb") as stream:
@@ -74,17 +96,43 @@ jobs:
           assert "sb_secret_" not in cloud and "service_role" not in cloud, "A privileged Supabase key must never ship in the app"
           assert "https://crarbbsvcczwmtvxyrxo.supabase.co" in cloud, "Supabase project URL changed unexpectedly"
           assert "auth/v1/signup" in cloud and "auth/v1/token" in cloud, "Sign-up and password sign-in endpoints must both exist"
-          assert "await cloud.signUp(email: cleanEmail, password: password)" in view, "Optional account registration action is not connected"
+          assert "await cloud.signUp(email: cleanEmail, password: password, mobileNumber: normalizedMobileNumber ?? \"\")" in view, "Required email and mobile registration action is not connected"
+          assert 'accessibilityIdentifier("gativx-mobile-field")' in view and '"data": ["mobile_number": mobileNumber]' in cloud, "Mobile number must be collected at signup and attached to the Auth account metadata"
           assert "await cloud.signIn(email: cleanEmail, password: password)" in view, "Optional account sign-in action is not connected"
           assert 'Section("Account")' in view and 'Button("Sign out", role: .destructive)' in view, "Account management must remain available in Profile"
-          assert "An account is optional." in view, "Dashboard must remain usable without an account"
-          root_start = view.index("    var body: some View {", view.index("private var welcomeScreen"))
-          root_end = view.index(".sheet(isPresented:", root_start)
-          launch_root = view[root_start:root_end]
-          assert "if cloud.isSignedIn || localModeEntered" in launch_root, "Member dashboard must require an authenticated account or explicit local-only entry"
+          assert "Explore as Guest / Tester" in view and "without email, phone number or password" in view and "An account is optional." not in view, "Account sign-in must remain available while guest tester access is explicit and isolated"
+          root_start = view.index("    private var canEnterDashboard: Bool {")
+          root_end = view.index("    var body: some View {", root_start)
+          auth_gate = view[root_start:root_end]
+          assert "#if DEBUG" in auth_gate and "return cloud.isSignedIn || isGuestDemoMode || localModeEntered" in auth_gate and "#else" in auth_gate and "return cloud.isSignedIn || isGuestDemoMode" in auth_gate, "Release must allow only authenticated members or the explicitly isolated guest tester session"
+          launch_root_start = view.index("    var body: some View {", view.index("private var welcomeScreen"))
+          launch_root_end = view.index(".sheet(isPresented:", launch_root_start)
+          launch_root = view[launch_root_start:launch_root_end]
+          assert "if canEnterDashboard" in launch_root and "welcomeScreen" in view[launch_root_start:], "First launch must gate dashboard behind the account session"
           assert "TabView(selection: $selectedTab)" in launch_root and "homeDashboard" in launch_root, "The approved dashboard tab shell must be available after member entry"
-          assert "        } else {\n            welcomeScreen\n        }\n    }\n}" in view, "First launch must present registration/sign-in before the dashboard"
-          assert "gativx-continue-guest" in view and "gativx-auth-submit" in view and "gativx-auth-mode-toggle" in view, "Registration, sign-in and explicit local-only entry controls must be available"
+          welcome_start = view.index("private var welcomeScreen")
+          guest_entry = view.index('accessibilityIdentifier("gativx-continue-guest")', welcome_start)
+          guest_guard_start = view.rfind("#if DEBUG", welcome_start, guest_entry)
+          guest_guard_end = view.find("#endif", guest_entry)
+          assert guest_guard_start >= welcome_start and guest_guard_end > guest_entry, "Debug-only legacy test route must remain available for deterministic UI tests"
+          assert 'accessibilityIdentifier("gativx-guest-tester-entry")' in view and "beginGuestDemo()" in view and "testGuestTesterCanEnterWithoutEmailOrPhoneAndSeesFreshProfileFields" in ui_tests, "Release guest tester entry must work without email or mobile and expose fresh profile fields"
+          assert "demoProfileBackupKey" in view and "restoreProfileAfterInterruptedDemoIfNeeded" in view and "GATIVX-Demo-" in view, "Guest tester must preserve the member profile and isolate demo activity data"
+          assert 'if isGuestDemoMode { return "demo-' in view and "guard !isGuestDemoMode, cloud.isSignedIn" in view, "Guest tester data must use isolated scopes and must never sync as an authenticated member"
+          assert "gativx-auth-submit" in view and "gativx-auth-mode-toggle" in view, "Registration and sign-in controls must remain available"
+          assert 'accessibilityIdentifier("gativx-welcome-heading")' in view and 'proxy.scrollTo("gativx-welcome-top", anchor: .top)' in view and "testFailedSignInReturnsWelcomeScreenToTop" in ui_tests, "Failed sign-in must restore a visible welcome heading and have UI coverage"
+          assert 'Image("GATIVXLogo")' in view and 'accessibilityIdentifier("gativx-welcome-logo")' in view, "First launch must display the original GATIVX logo"
+          assert "private var onboardingScreen: some View" in view and "gativx-onboarding-get-started" in view and "testFirstLaunchOnboardingLeadsToExistingLoginFlow" in ui_tests, "First-run onboarding must lead into the existing sign-in flow with UI coverage"
+          assert "private let neon = Color(red: 0.953, green: 0.420, blue: 0.086)" in view and "private let brandOrange = Color(red: 1.0, green: 0.48, blue: 0.02)" in view, "The approved orange accent must be consistent across dashboard and launch splash"
+          assert 'accessibilityIdentifier("gativx-splash-approved-logo")' in view and "testLaunchSplashShowsTheExactApprovedLogoArtwork" in ui_tests, "Launch splash must display the exact approved logo artwork with UI coverage"
+          logo_asset = Path("ios/GATIVX/Assets.xcassets/GATIVXLogo.imageset/Contents.json")
+          assert logo_asset.is_file() and Path("ios/GATIVX/Assets.xcassets/GATIVXLogo.imageset/gativx-master.png").is_file(), "Approved GATIVX logo asset must be included in the iOS app"
+          logo_manifest = json.loads(logo_asset.read_text())
+          for image in logo_manifest.get("images", []):
+              filename = image.get("filename")
+              if filename:
+                  assert (logo_asset.parent / filename).is_file(), f"GATIVX logo asset manifest references missing file: {filename}"
+          assert 'accessibilityIdentifier("gativx-welcome-acronym")' in view and 'accessibilityIdentifier("gativx-welcome-brand")' in view and 'gativx-welcome-acronym' in ui_tests and 'gativx-welcome-brand' in ui_tests, "Welcome must show and test the single-line GATIVX acronym with Param IT Solutions, Belgaum directly beneath it"
+          assert "GATIVX_UI_TEST_INVALID_CREDENTIALS" in view and "simulateInvalidCredentialsForUITest" in cloud, "Failed sign-in UI test must use a deterministic local auth response"
           assert "authenticatedUserEmail" in cloud and "gativx-dashboard-member-identity" in view and "gativx-member-login-id" in view, "Authenticated login ID must be visible in the dashboard and Profile"
           assert 'accessibilityIdentifier("gativx-home-dashboard")' in view, "Dashboard needs a stable test identifier"
           assert "GATIVX GURU" in view and "GATIVX Guru" in view, "GATIVX Guru branding must remain available in dashboard and navigation"
@@ -92,35 +140,75 @@ jobs:
           assert 'Text("GATI GURU")' in dashboard, "Approved home dashboard must show the Gati Guru section"
           assert 'Image(systemName: "bell.badge")' in dashboard, "Approved dashboard header must include the notification bell"
           assert 'Image(systemName: "person.crop.circle.fill")' in dashboard, "Approved dashboard header must include the member profile image"
-          approved_sections = ["TODAY'S STEPS", "private var todayMissionCard", "private var todayActivityCard", "private var activityTrackerCard", "private var guruEntryCard", "private var myJourneyCard", "private var communityGatiCard"]
+          approved_sections = ["TODAY'S STEPS", "private var todayMissionCard", "private var todayActivityCard", "private var activityTrackerCard", "private var guruEntryCard", "private var myJourneyCard", "private var guidedWellnessCard"]
           section_positions = [dashboard.index(section) for section in approved_sections]
           assert section_positions == sorted(section_positions), "Dashboard sections must retain the approved order"
           activity_card = dashboard.split("private var todayActivityCard", 1)[1].split("private var activityTrackerCard", 1)[0]
-          assert activity_card.count("wellnessSnapshotCard(") == 4 and all(f'"{metric}"' in activity_card for metric in ("Distance", "Active time", "Calories", "Avg. heart rate")), "Dashboard must show exactly four approved health metrics"
+          assert activity_card.count("wellnessSnapshotCard(") == 4 and all(f'"{metric}"' in activity_card for metric in ("Distance", "Active time", "Calories", "Floors ascended")), "Dashboard must show exactly four approved health metrics"
           assert dashboard.count(".tabItem { Label(") == 0, "Navigation tabs belong to the persistent app shell, not the scrollable dashboard"
           step_ring = view.split("private var stepRing: some View", 1)[1].split("private var homeDashboard", 1)[0]
           assert ".frame(width: 190, height: 190)" not in step_ring, "Step ring must respect its responsive dashboard container"
           assert "let ringDiameter = min(max(width * 0.34, 128), 148)" in view, "Dashboard must size the step ring responsively for iPhone width"
           assert "stepRing.frame(width: ringDiameter, height: ringDiameter)" in view, "Step ring must use the responsive dashboard size"
+          wellness_rings = view.split("private func progressMeterCard", 1)[1].split("private var wellnessMeters", 1)[0]
+          assert '.frame(width: 48, height: 48)' in wellness_rings and '.lineLimit(1)' in wellness_rings and 'String(format: "%.1f%% of goal"' in wellness_rings, "Wellness ring values and one-decimal percentages must stay readable on narrow iPhone cards"
+          guru_screen = view.split("private func guruScreen(isSheet: Bool)", 1)[1].split("private var currentMemberProfileSnapshot", 1)[0]
+          assert "ToolbarItemGroup(placement: .keyboard)" in guru_screen and 'accessibilityIdentifier("gativx-guru-keyboard-done")' in guru_screen, "Guru must expose an accessible Done control in the keyboard accessory, not only inside scroll content"
+          assert ".padding(.bottom, 80)" in view, "Dashboard scroll content must leave clearance below the last card for translucent bottom navigation"
           assert "GeometryReader { geometry in" in view and "homeDashboardContent(width: geometry.size.width, height: geometry.size.height)" in view and ".frame(height: heroHeight)" in view, "Dashboard hero and spacing must adapt to available screen dimensions"
           assert "motionMonitoringEnabled" in view and "if motionMonitoringEnabled { startLiveMotionMonitor() }" in view, "Daily motion tracking must be opt-in, not prompted at launch"
+          assert "struct DailyWaterIntakeStore" in motion_metrics and all(test in motion_tests for test in ("testDailyWaterIntakeStartsUnloggedAndAccumulatesByLocalDay", "testDailyWaterIntakeAllowsCorrectionsWithoutGoingNegative", "testDailyWaterIntakeRejectsInvalidPortionsAndUnreasonableTotals", "testDailyWaterIntakeAndTargetAreIsolatedByMember")), "Water intake must be locally persisted by member/day, validated, correctable and unit-tested"
+          assert 'Label("Water intake"' in view and "dailyWaterIntakeStore.adjust(by: amount, on: Date())" in view and 'Toggle("Hydration check-in"' not in view, "Missions must log water volume rather than a boolean hydration checkbox"
+          assert "Actual sleep duration is not measured in this free-sideload build." in view, "Sleep routine check-ins must not be represented as measured sleep duration"
+          assert (
+              "struct MotionActiveMinuteStore" in motion_metrics
+              and "accountScope" in motion_metrics
+              and "migrateLegacyDataToGuestIfNeeded" in motion_metrics
+              and "motionDataAccountScope" in view
+              and "resetLiveMotionSnapshotForAccountChange" in view
+              and all(test in motion_tests for test in (
+                  "testDailyMotionDataIsIsolatedByAccount",
+                  "testLegacyMotionDataMigratesOnlyToGuestAndPreservesOriginalValues",
+                  "testLegacyMotionMigrationDoesNotOverwriteExistingGuestValues",
+              ))
+          ), "Daily Core Motion totals must be isolated by account; legacy readings may migrate to guest only without deleting the source"
           assert "GATIVXGuruCoach.suggestedNextAction" in view and "GATIVXGuruCoach.purposeAnchor" in view, "Guru must generate purpose-aware next actions, not only store form answers"
           assert "moves you toward feeling" in guru_model and "testGuruConnectsGoalPurposeAndEmotionToPracticalNextAction" in guru_tests, "Guru next actions must connect goal, purpose and desired emotion"
-          assert "gativx.journey.durationDays" in view and "gativx.journey.startedAt" in view and "gativx.journey.goal" in view, "Goal journey state must persist locally"
-          assert "gativx.journey.activeDurationDays" in view and "guruActiveJourneyDurationDays > 0 ? guruActiveJourneyDurationDays : guruJourneyDurationDays" in view and "guruActiveJourneyDurationDays = guruJourneyDurationDays" in view, "An active journey must keep its original duration when the next selection changes"
+          assert (
+              "struct GATIVXGuruProfile: Codable, Equatable" in guru_store
+              and all(field in guru_store for field in ("journeyDurationDays", "activeJourneyDurationDays", "journeyStartedAt", "journeyGoal", "dietPreference", "fitnessLevel"))
+              and "decodeIfPresent(String.self, forKey: .dietPreference)" in guru_store
+              and "decodeIfPresent(String.self, forKey: .fitnessLevel)" in guru_store
+              and "testPreviouslySavedGuruProfileDecodesWithNewPreferencesDefaulted" in guru_store_tests
+              and "func load(for accountID: String?)" in guru_store
+              and "func save(_ profile: GATIVXGuruProfile, for accountID: String?)" in guru_store
+              and "try JSONEncoder().encode(profile)" in guru_store
+              and "try JSONDecoder().decode(GATIVXGuruProfile.self, from: data)" in guru_store
+              and "testGuruProfilesAreIsolatedByAuthenticatedAccount" in guru_store_tests
+              and "testLegacyGuruAnswersMoveOnlyAfterExplicitImportAndOnlyToChosenAccount" in guru_store_tests
+          ), "Goal journey state must persist in the account-scoped Guru profile"
+          assert "guruProfile.activeJourneyDurationDays > 0 ? guruProfile.activeJourneyDurationDays : guruProfile.journeyDurationDays" in view and "guruProfile.activeJourneyDurationDays = guruProfile.journeyDurationDays" in view, "An active journey must keep its original duration when the next selection changes"
           assert all(f'Text("{days} days").tag({days})' in view for days in (30, 90, 180, 365)), "30/90/180/365-day journey choices are required"
           assert "testJourneyCalculatesElapsedDaysRemainingAndProgress" in guru_tests and "testGuruAdaptsNextActionToRemainingDailySteps" in guru_tests and "testAllSupportedJourneyDurationsCalculateProgressAndCompletion" in guru_tests, "Guru and all four journey durations must have unit coverage"
           assert "gativx-journey-duration" in view and "gativx-start-journey" in view, "Journey controls need stable UI test targets"
-          assert "gativx-guru-goal" in view and "gativx-guru-goal" in ui_tests and "isGuruFieldFocused = true" in view, "Guru goal entry must expose an explicit, focusable UI control"
-          assert "Community feed and shared missions are not available yet" in view and "gativx-community-gated" in view, "Community must be clearly gated until real shared data exists"
-          assert "GATIVX notifications are not active in this build yet" in view and "gativx-notifications-gated" in view, "Notifications must be clearly gated until delivery is implemented"
+          assert "gativx-guru-goal" in view and "gativx-guru-goal" in ui_tests and "@FocusState private var isGuruSheetFieldFocused: Bool" in view and "@FocusState private var isGuruTabFieldFocused: Bool" in view and ".focused(isSheet ? $isGuruSheetFieldFocused : $isGuruTabFieldFocused)" in view and 'accessibilityIdentifier("gativx-guru-keyboard-done")' in view and "keyboardDone.isHittable" in ui_tests, "Guru goal editor must expose a visible, tested keyboard-dismiss action"
+          assert 'Label("Guru", systemImage: "leaf.fill")' in view and "gativx-guru-screen" in view, "Guru must be a dedicated primary tab"
+          assert "TODAY'S PERSONAL PLAN" in view and all(token in view for token in ("guruDailyPlan.nutrition", "guruDailyPlan.protein", "guruDailyPlan.hydration", "guruDailyPlan.movement", "guruDailyPlan.recovery")), "Guru must provide goal-aware nutrition, protein, hydration, movement and recovery guidance"
+          assert "currentConcern" in guru_store and "gativx-guru-current-concern" in view, "Guru must collect and persist the member's specific pain or recovery concern"
+          assert "gativx-ankle-sprain-rehab" in guru_model and "https://www.youtube.com/watch?v=377TGNXS4sI" in guru_model, "A confirmed ankle sprain must route to its specific rehabilitation video"
+          assert "gativx-ankle-pain-assessment" in guru_model and "gativx-ankle-red-flag-care" in guru_model and "Do not start an ankle exercise video" in guru_model, "Unspecified ankle pain and warning signs must not be routed to generic exercise videos"
+          assert all(test in guru_tests for test in ("testGuruRoutesConfirmedAnkleSprainToSpecificRehabilitationVideo", "testGuruDoesNotGuessExerciseVideoForUnspecifiedAnklePain", "testGuruDoesNotTreatSelfReportedAnkleSprainAsConfirmedDiagnosis", "testGuruBlocksAnkleExerciseWhenWarningSignsAreReported")), "Guru ankle-specific routing and safety tests are required"
+          assert "GUIDED MOVEMENT · CURATED INSTRUCTORS" in view and "GATIVXGuruGuidance.resources" in view and all(token in guru_model for token in ("gativx-guided-yoga", "gativx-guided-strength", "gativx-guided-cardio", "gativx-guided-tai-chi")), "Guru must include curated direct instructor and lesson destinations"
+          assert "youtube.com/results?search_query=" not in view and "open.spotify.com/search/workout" not in view and "youtube.com/results?search_query=" not in guru_model, "Guru must not send members to generic search pages instead of curated resources"
           assert "gativx-guru-entry" in view and "YOUR GOAL JOURNEY" in view and "ONE PRACTICAL NEXT ACTION" in view, "Dashboard must expose the implemented Guru journey"
-          assert "gativx-journey-duration" in ui_tests and "gativx-community-gated" in ui_tests and "gativx-notifications-gated" in ui_tests, "UI tests must cover journey entry and inactive feature gates"
+          assert all(token in view for token in ("private func pauseActivitySession()", "private func resumeActivitySession()", "gativx-session-pause", "gativx-session-resume", "gativx-session-finish", "gativx-session-timer")), "Activity must provide Pause, Resume, Finish and a live timer"
+          assert all(token in view for token in ("gativx-profile-name", "gativx-profile-age", "gativx-profile-height", "gativx-profile-weight", "gativx-profile-target-weight", "gativx-brand-signature", "GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL", "Param IT Solutions™, Belgaum")), "Profile fields and compact Param IT Solutions brand signature are incomplete"
+          assert "Community feed is not active yet" not in view and "Notifications aren't active yet" not in view, "Visible placeholder screens must not ship"
+          assert "gativx-journey-duration" in ui_tests and "gativx-guru-screen" in ui_tests and all(token in ui_tests for token in ("Beginner yoga", "Dr Paul Lam", "TODAY'S PERSONAL PLAN", "gativx-guru-diet-preference", "gativx-guru-fitness-level")), "UI tests must cover Guru's personalized plan and direct instructor links"
+          assert "gativx-daily-summary" in view and "Today's movement summary" in view and "gativx-daily-summary" in ui_tests, "Dashboard summary control must show live movement metrics instead of a placeholder"
           assert "DAY 1 OF 180" in ui_tests and "DAY 1 OF 30" in ui_tests, "UI tests must prove a started journey keeps its duration after changing the next selection"
 
           required_usage = [
-              "NSHealthShareUsageDescription",
-              "NSHealthUpdateUsageDescription",
               "NSMotionUsageDescription",
               "NSLocationWhenInUseUsageDescription",
               "NSLocationAlwaysAndWhenInUseUsageDescription",
@@ -133,27 +221,51 @@ jobs:
           assert "NSContactsUsageDescription" not in info and "CNContactStore" not in view, "Do not request Contacts for core fitness features"
 
           print("PASS: publishable Supabase configuration and both auth endpoints")
-          print("PASS: member-first registration/sign-in with explicit local-only dashboard entry")
+          print("PASS: authenticated Release dashboard gate; Debug-only local test entry; email/mobile registration")
           print("PASS: opt-in Motion permission and portrait-only native layout")
-          print("PASS: HealthKit, Motion and GPS usage descriptions")
+          print("PASS: account-scoped Core Motion totals with guest-only legacy migration")
+          print("PASS: Motion & Fitness and GPS usage descriptions; no HealthKit permission prompt")
           print("PASS: no unnecessary Contacts permission")
           PY
 
-      - name: Run GATIVX unit tests (serial simulator, 40-minute cap)
-        id: xctest
+      - name: Prepare clean iPhone simulator
+        id: prepare-simulator
+        # Simulator provisioning must not prevent the independent device Release IPA build.
         continue-on-error: true
-        timeout-minutes: 40
+        timeout-minutes: 12
         run: |
           SIMULATOR_ID="$(xcrun simctl list devices available -j | python3 -c 'import json, sys; data = json.load(sys.stdin); print(next((device["udid"] for devices in data["devices"].values() for device in devices if device["isAvailable"] and device["name"].startswith("iPhone")), ""))')"
           echo "Selected iPhone simulator: ${SIMULATOR_ID:-<none>}"
-          echo "Available simulator devices:"
           xcrun simctl list devices available
           if [ -z "$SIMULATOR_ID" ]; then
             echo "No available iPhone simulator was found on this runner."
-            echo "Xcode destinations for the GATIVX scheme:"
             xcodebuild -showdestinations -project ios/GATIVX.xcodeproj -scheme GATIVX || true
             exit 1
           fi
+
+          # Simulator startup can be unusually slow on a cold macOS runner.
+          # Keep provisioning in its own step so it cannot consume the XCTest
+          # build-and-test timeout before xcodebuild has even started.
+          xcrun simctl shutdown "$SIMULATOR_ID" 2>/dev/null || true
+          xcrun simctl erase "$SIMULATOR_ID"
+          xcrun simctl boot "$SIMULATOR_ID"
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          xcrun simctl status_bar "$SIMULATOR_ID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          echo "GATIVX_SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
+
+      - name: Run GATIVX unit tests (serial simulator, 60-minute cap)
+        id: xctest
+        continue-on-error: true
+        timeout-minutes: 60
+        run: |
+          SIMULATOR_ID="${GATIVX_SIMULATOR_ID:-}"
+          if [ -z "$SIMULATOR_ID" ]; then
+            echo "Prepared iPhone simulator ID is missing; XCTest cannot start."
+            exit 1
+          fi
+
+          mkdir -p build
+          set +e
           xcodebuild \
             -project ios/GATIVX.xcodeproj \
             -scheme GATIVX \
@@ -161,8 +273,33 @@ jobs:
             -derivedDataPath build/GATIVX-Tests \
             -resultBundlePath build/GATIVX.xcresult \
             -parallel-testing-enabled NO \
+            -jobs 2 \
             CODE_SIGNING_ALLOWED=NO \
-            test
+            test 2>&1 | tee build/GATIVX-xctest.log
+          TEST_STATUS=${PIPESTATUS[0]}
+          set -e
+
+          # Retry only the known simulator Accessibility startup timeout.
+          # Assertion failures and all other XCTest failures remain blocking.
+          if [ "$TEST_STATUS" -ne 0 ] && grep -Fq "Timed out waiting for AX loaded notification" build/GATIVX-xctest.log; then
+            echo "Detected XCTest Accessibility startup timeout; retrying once on a freshly erased simulator."
+            xcrun simctl shutdown "$SIMULATOR_ID" 2>/dev/null || true
+            xcrun simctl erase "$SIMULATOR_ID"
+            xcrun simctl boot "$SIMULATOR_ID"
+            xcrun simctl bootstatus "$SIMULATOR_ID" -b
+            rm -rf build/GATIVX-retry.xcresult
+            xcodebuild \
+              -project ios/GATIVX.xcodeproj \
+              -scheme GATIVX \
+              -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+              -derivedDataPath build/GATIVX-Tests-Retry \
+              -resultBundlePath build/GATIVX-retry.xcresult \
+              -parallel-testing-enabled NO \
+              CODE_SIGNING_ALLOWED=NO \
+              test
+          else
+            exit "$TEST_STATUS"
+          fi
 
       - name: Upload XCTest result bundle and dashboard screenshot evidence
         if: always()
@@ -174,25 +311,54 @@ jobs:
           compression-level: 0
           retention-days: 7
 
-      - name: Verify generated target references HealthKit source entitlements
+      - name: Print XCTest failure summary for diagnosis
+        if: always()
+        run: |
+          if [ -d build/GATIVX.xcresult ]; then
+            echo "XCTest result summary:"
+            xcrun xcresulttool get test-results summary --path build/GATIVX.xcresult --format json
+            echo "XCTest individual test results:"
+            xcrun xcresulttool get test-results tests --path build/GATIVX.xcresult --format json
+          else
+            echo "No XCTest result bundle was produced."
+          fi
+
+      - name: Verify free-sideload Core Motion configuration
         id: healthkit
         if: always()
         run: |
-          SETTINGS="$(xcodebuild -showBuildSettings -project ios/GATIVX.xcodeproj -scheme GATIVX)"
-          echo "$SETTINGS" | grep -F 'CODE_SIGN_ENTITLEMENTS = GATIVX/GATIVX.entitlements'
           python3 - <<'PY'
           from pathlib import Path
           import plistlib
+
           spec = Path("ios/gativx-project.yml").read_text()
-          if "CODE_SIGN_ENTITLEMENTS: GATIVX/GATIVX.entitlements" not in spec:
-              raise SystemExit("Generated GATIVX target is not configured with HealthKit entitlements")
+          view = Path("ios/GATIVX/ContentView.swift").read_text()
+          manager = Path("ios/GATIVX/HealthKit/HealthKitManager.swift").read_text()
           with Path("ios/GATIVX/GATIVX.entitlements").open("rb") as stream:
               entitlements = plistlib.load(stream)
-          if entitlements.get("com.apple.developer.healthkit") is not True:
-              raise SystemExit("HealthKit entitlement missing")
-          if entitlements.get("com.apple.developer.healthkit.background-delivery") is not True:
-              raise SystemExit("HealthKit background-delivery entitlement missing")
-          print("HealthKit source entitlement configuration verified; device signing remains a separate gate.")
+          with Path("ios/GATIVX/Info.plist").open("rb") as stream:
+              info = plistlib.load(stream)
+
+          if "CODE_SIGN_ENTITLEMENTS" in spec or "entitlements:" in spec:
+              raise SystemExit("Free sideload target must not request a privileged entitlement file")
+          if entitlements:
+              raise SystemExit(f"Free sideload entitlement plist must be empty: {entitlements}")
+          if any(key.startswith("NSHealth") for key in info):
+              raise SystemExit("Free sideload target must not show unused HealthKit permission prompts")
+          if "private var displayedDailySteps: Int? { liveMotionSteps ?? health.todaySteps }" not in view:
+              raise SystemExit("Core Motion must be the primary daily step source")
+          if "#if GATIVX_ENABLE_HEALTHKIT" not in manager or "@Published private(set) var isAvailable = false" not in manager:
+              raise SystemExit("Optional HealthKit must be disabled in the default free-sideload build")
+          if "if health.isAvailable" not in view:
+              raise SystemExit("Optional HealthKit controls must be hidden when the entitlement build is disabled")
+          welcome_start = view.index("private var welcomeScreen")
+          welcome_end = view.index("private var normalizedMobileNumber", welcome_start)
+          welcome = view[welcome_start:welcome_end]
+          if "if health.isAvailable" not in welcome or "gativx-connect-apple-health" not in welcome:
+              raise SystemExit("Apple Health onboarding control must only exist in an explicitly enabled HealthKit build")
+          print("PASS: no HealthKit entitlement or permission prompt in the free-sideload target")
+          print("PASS: Core Motion is the primary daily step source")
+          print("PASS: optional HealthKit path is disabled and its controls are hidden")
           PY
 
       - name: Verify real-time tracking safeguards
@@ -206,59 +372,68 @@ jobs:
           gps_tests = Path("ios/GATIVXTests/GPSRouteDraftPersistenceTests.swift").read_text()
           activity_store = Path("ios/GATIVX/Storage/ActivitySessionStore.swift").read_text()
           activity_outbox_tests = Path("ios/GATIVXTests/GATIVXActivitySessionTests.swift").read_text()
-          archive_store = Path("ios/GATIVX/Storage/RunJeetDailyStepsArchiveStore.swift").read_text()
-          archive_tests = Path("ios/GATIVXTests/RunJeetBackupImporterTests.swift").read_text()
+          archive_store = Path("ios/GATIVX/Storage/ImportedDailyStepsArchiveStore.swift").read_text()
+          archive_tests = Path("ios/GATIVXTests/LegacyActivityBackupImporterTests.swift").read_text()
           activity_model = Path("ios/GATIVX/Models/ActivitySessionRecord.swift").read_text()
           view = Path("ios/GATIVX/ContentView.swift").read_text()
           health = Path("ios/GATIVX/HealthKit/HealthKitManager.swift").read_text()
+          health_compact = "".join(health.split())
+          # Compare multiline Swift calls independent of formatting-only whitespace.
           health_outbox = Path("ios/GATIVX/Storage/HealthKitWorkoutOutboxStore.swift").read_text()
           health_outbox_tests = Path("ios/GATIVXTests/HealthKitWorkoutOutboxStoreTests.swift").read_text()
           sensor_outbox = Path("ios/GATIVX/Storage/HealthSyncOutboxStore.swift").read_text()
           sensor_outbox_tests = Path("ios/GATIVXTests/HealthSyncOutboxStoreTests.swift").read_text()
           cloud = Path("ios/GATIVX/Cloud/SupabaseRESTClient.swift").read_text()
           migration = Path("supabase/migrations/20261109113101_allow_gps_route_sync_without_step_count.sql").read_text()
+          activity_rpc_migration = Path("supabase/migrations/20261130120000_reconcile_native_activity_session_rpcs.sql").read_text()
           outbox = cloud.split("enum PendingHealthSyncKind", 1)[1] if "enum PendingHealthSyncKind" in cloud else ""
           activity_outbox = cloud.split("struct PendingActivitySession", 1)[1] if "struct PendingActivitySession" in cloud else ""
           activity_retry = cloud.split("func retryPendingActivitySessions()", 1)[1].split("func signIn", 1)[0] if "func retryPendingActivitySessions()" in cloud else ""
-          step_sync = cloud.split("func syncSteps(date: Date, steps: Int, pendingItem:", 1)[1].split("func syncActiveEnergy", 1)[0]
+          step_start = cloud.index("func syncSteps(")
+          step_end = cloud.index("func syncActiveEnergy(", step_start)
+          step_sync = cloud[step_start:step_end]
           energy_sync = cloud.split("func syncActiveEnergy", 1)[1].split("func syncMotionDailySteps", 1)[0]
           motion_sync = cloud.split("func syncMotionDailySteps", 1)[1].split("private func performStepSync", 1)[0]
           start_activity = view.split("private func startActivitySession()", 1)[1].split("private func finishActivitySession()", 1)[0]
           daily_display = view.split("private var displayedDailySteps", 1)[1].split("private var displayedStepSource", 1)[0]
           motion_monitor = view.split("private func startLiveMotionMonitor()", 1)[1].split("private func loadActivityHistory()", 1)[0]
-          finish_activity = view.split("private func finishActivitySession()", 1)[1].split("/// Prefer HealthKit", 1)[0]
+          finish_activity = view.split("private func finishActivitySession()", 1)[1].split("/// Core Motion", 1)[0]
           auth_handler = gps.split("func locationManagerDidChangeAuthorization", 1)[1].split("func locationManager(", 1)[0]
           workout_export = health.split("func saveActivityWorkout(", 1)[1].split("func disconnect()", 1)[0]
           duplicate_check = workout_export.find("if samples?.isEmpty == false")
-          first_workout_ack = workout_export.find("self.acknowledgeWorkout(id)")
+          first_workout_ack = workout_export.find("self.acknowledgeWorkout(pending)")
           finish_workout = workout_export.find("builder.finishWorkout")
           confirmed_save = workout_export.find("else if workout != nil")
-          second_workout_ack = workout_export.find("self.acknowledgeWorkout(id)", first_workout_ack + 1)
+          second_workout_ack = workout_export.find("self.acknowledgeWorkout(pending)", first_workout_ack + 1)
           confirmed_save_completion = workout_export.find("completion(.success(()))", confirmed_save)
 
           invalid_date_guard = "guard let date = HealthSyncOutboxStore.dateForLocalDay(item.localDay) else"
           invalid_date_recovery = cloud.split(invalid_date_guard, 1)[1].split("}", 1)[0] if invalid_date_guard in cloud else ""
 
           checks = {
-              "Native daily total falls back to the live iPhone pedometer": "health.todaySteps ?? liveMotionSteps" in daily_display,
-              "Starting a walk never fabricates a zero-step reading": "sessionSteps = 0" not in start_activity and "self.sessionSteps = data?.numberOfSteps.intValue" in start_activity,
+              "Core Motion is the primary daily step source": "liveMotionSteps ?? health.todaySteps" in daily_display,
+              "Starting a walk never fabricates a zero-step reading": "sessionSteps = 0" not in start_activity and "self.sessionSteps = self.accumulatedSessionSteps + segmentSteps" in start_activity,
               "Core Motion authorization state is surfaced": "CMPedometer.authorizationStatus()" in motion_monitor and "Motion & Fitness access is denied" in motion_monitor,
               "Core Motion sensor errors are not silently discarded": "iPhone pedometer error:" in motion_monitor,
               "Core Motion live daily steps remain a separate sensor source": "self.liveMotionSteps = steps" in motion_monitor and "syncMotionDailySteps" in motion_monitor,
-              "GPS activity starts even without pedometer": "routeRecorder.start(activity: selectedActivity, ownerID: cloud.authenticatedUserID)" in start_activity and start_activity.index("routeRecorder.start(activity: selectedActivity, ownerID: cloud.authenticatedUserID)") < start_activity.index("guard CMPedometer.isStepCountingAvailable()"),
+              "GPS activity starts even without pedometer": "routeRecorder.start(activity: selectedActivity, ownerID: isGuestDemoMode ? demoSessionID : cloud.authenticatedUserID)" in start_activity and start_activity.index("routeRecorder.start(activity: selectedActivity, ownerID: isGuestDemoMode ? demoSessionID : cloud.authenticatedUserID)") < start_activity.index("guard CMPedometer.isStepCountingAvailable()"),
               "GPS-only activity button remains enabled without pedometer": 'Button { startActivitySession() } label:' in view and ".disabled(!CMPedometer.isStepCountingAvailable())" not in view,
               "GPS route is saved when pedometer is unavailable": "saveRecord(nil, nil)" in finish_activity or "saveRecord(nil,nil)" in finish_activity and "routePoints: routePoints" in finish_activity,
               "Workout finish rejects duplicate in-flight taps": "guard !isFinishingSession, let start = sessionStarted else { return }" in finish_activity,
-              "Workout finish reconciles by stable session ID before clearing the recovered GPS draft": "let recordID = routeRecorder.activitySessionID ?? activeSessionID ?? UUID()" in finish_activity and "id: recordID" in finish_activity and "history = self.activityStore.upserting(record, into: history)" in finish_activity and "persistedHistory.contains(where: { $0.id == recordID })" in finish_activity and "func upserting(_ record: ActivitySessionRecord" in activity_store and "updated[index] = updated[index].mergingRecovery(record)" in activity_store,
+              "Pause queries and accumulates only the current sensor segment": "pedometer.queryPedometerData(from: segmentStart, to: pausedAt)" in view and "accumulatedSessionSteps += measuredSteps" in view,
+              "Resume starts a fresh pedometer segment and preserves prior totals": "pedometer.startUpdates(from: resumedAt)" in view and "self.accumulatedSessionSteps + segmentSteps" in view,
+              "Finish queries only the active segment to avoid double-counting paused steps": "if let segmentStart = sessionSegmentStarted" in finish_activity and "pedometer.queryPedometerData(from: segmentStart, to: finishedAt)" in finish_activity,
+              "Recovered walks use the last recorded GPS fix and never invent an end time": "var recoveredFinishAt: Date?" in gps and "let recoveredFinishAt = isRecoveredSession ? routeRecorder.recoveredFinishAt : nil" in finish_activity and "guard !isRecoveredSession || recoveredFinishAt != nil" in finish_activity and finish_activity.index("routeRecorder.stop()") < finish_activity.index("let finishedAt = isRecoveredSession") and "finishedAt > segmentStart" in finish_activity and "testRecoveredGPSFinishTimeIsUnavailableWithoutRecordedPoints" in activity_outbox_tests,
+              "Workout finish reconciles by stable session ID before clearing the recovered GPS draft": "let recordID = routeRecorder.activitySessionID ?? activeSessionID ?? UUID()" in finish_activity and "id: recordID" in finish_activity and "history = self.activityStore.upserting(record, into: history)" in finish_activity and "self.activityStore.containsVerifiedRecord(record, in: persistedHistory)" in finish_activity and "func upserting(_ record: ActivitySessionRecord" in activity_store and "updated[index] = updated[index].mergingRecovery(record)" in activity_store,
               "Workout finish button is disabled while saving": ".disabled(isFinishingSession)" in view and "Saving activity…" in view,
               "Failed local save leaves the session retryable": "tap Finish & save activity to retry" in finish_activity and "self.sessionStarted = start" in finish_activity,
               "Sensor-empty activity is retained for retry rather than discarded": "Your session remains available" in finish_activity and "self.sessionStarted = nil" not in finish_activity.split("guard finalSteps != nil || !routePoints.isEmpty else", 1)[1].split("}", 1)[0] and "self.routeRecorder.clearDraft()" not in finish_activity.split("guard finalSteps != nil || !routePoints.isEmpty else", 1)[1].split("}", 1)[0],
               "Sensor-empty Finish & Save resumes the durable GPS draft for retry": "self.routeRecorder.resumeRecovered()" in finish_activity and "Your session remains available" in finish_activity,
               "Cloud activity sync reports corrupt local history instead of treating it as empty": "Cloud sync paused: saved activity history could not be read" in view and "try activityStore.load()" in view,
               "Completed activity is atomically stored and read back before GPS draft clearing": "try self.activityStore.save(history)" in finish_activity and "let persistedHistory = try self.activityStore.load()" in finish_activity and finish_activity.index("try self.activityStore.save(history)") < finish_activity.index("let persistedHistory = try self.activityStore.load()") < finish_activity.index("self.routeRecorder.clearDraft()"),
-              "Local activity is decoded and verified before GPS draft clearing": "let persistedHistory = try self.activityStore.load()" in finish_activity and "persistedHistory.contains(where: { $0.id == recordID })" in finish_activity and finish_activity.index("persistedHistory.contains") < finish_activity.index("self.routeRecorder.clearDraft()"),
+              "Local activity is decoded and verified before GPS draft clearing": "let persistedHistory = try self.activityStore.load()" in finish_activity and "self.activityStore.containsVerifiedRecord(record, in: persistedHistory)" in finish_activity and finish_activity.index("containsVerifiedRecord") < finish_activity.index("self.routeRecorder.clearDraft()"),
               "Activity history uses atomic Application Support file writes": "applicationSupportDirectory" in activity_store and "data.write(to: url, options: .atomic)" in activity_store,
-              "Activity history file is read back and decoded before success": "let savedData = try Data(contentsOf: url)" in activity_store and "JSONDecoder().decode([ActivitySessionRecord].self, from: savedData)" in activity_store and "savedRecords.map(\\.id) == records.map(\\.id)" in activity_store,
+              "Activity history file is read back and decoded before success": "let savedData = try Data(contentsOf: url)" in activity_store and "JSONDecoder().decode([ActivitySessionRecord].self, from: savedData)" in activity_store and "Self.hasMatchingPersistedIdentity(records, savedRecords)" in activity_store,
               "Legacy history is removed only after verified file migration": "try write(records, to: url)" in activity_store and activity_store.index("try write(records, to: url)") < activity_store.index("userDefaults.removeObject(forKey: legacyKey)"),
               "Corrupt activity history is never overwritten with an empty list": "Could not read existing activity history" in finish_activity and "try self.activityStore.load()" in finish_activity,
               "Failed local activity save preserves GPS draft": "Your GPS draft remains preserved" in finish_activity and "catch {" in finish_activity,
@@ -291,11 +466,12 @@ jobs:
               "Apple Health workout export omits unavailable steps instead of inventing zero": '"com.paramitsolutions.gativx.measuredSteps"] = steps' in health and "steps ?? 0" not in health and "max(0, steps" not in health,
               "Apple Health requests measured read types and workout/distance write access": "let shareTypes: Set<HKSampleType> = [workoutType, distanceType]" in health and "let readTypes: Set<HKObjectType> = [stepType, energyType, distanceType, exerciseType, heartRateType, workoutType]" in health and "store.requestAuthorization(toShare: shareTypes, read: readTypes)" in health,
               "Apple Health workout export checks sync identifiers before duplicate writes": "HKMetadataKeySyncIdentifier" in health and "HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier" in health,
-              "Apple Health workout export is durably queued before HealthKit work": "enqueueWorkout(pending)" in health and "workoutOutbox.enqueue(item)" in health and "workout-export-outbox.v1" in health_outbox,
-              "Finish & Save verifies local history and enqueues HealthKit before clearing the recoverable GPS draft": all(term in finish_activity for term in ["try self.activityStore.save(history)", "let persistedHistory = try self.activityStore.load()", "self.health.saveActivityWorkout(", "self.routeRecorder.clearDraft()"]) and finish_activity.index("try self.activityStore.save(history)") < finish_activity.index("let persistedHistory = try self.activityStore.load()") < finish_activity.index("self.health.saveActivityWorkout(") < finish_activity.index("self.routeRecorder.clearDraft()") and "testCrashAfterHistoryWriteBeforeDraftClearRecoversSameSessionOnDisk" in activity_outbox_tests,
-              "Apple Health export queue is read-back verified": "verified.map(\\.id) == items.map(\\.id)" in health_outbox,
-              "Apple Health outbox enqueue is idempotent by stable workout ID": "if !items.contains(where: { $0.id == item.id })" in health_outbox and "testEnqueueIsIdempotentByStableWorkoutID" in health_outbox_tests,
-              "Apple Health outbox acknowledgement removes only confirmed workout": "func acknowledge(_ id: UUID)" in health_outbox and "testAcknowledgeRemovesOnlyTheConfirmedWorkout" in health_outbox_tests,
+              "Apple Health workout export is durably queued before HealthKit work": "guard let pending = enqueueWorkout(requested)" in health and "workoutOutbox.enqueue(item)" in health and "workout-export-outbox.v1" in health_outbox,
+              "Apple Health export acknowledges the canonical persisted retry revision": "return items.first { $0.id == item.id && $0.ownerID == item.ownerID }" in health and "guard let pending = enqueueWorkout(requested)" in workout_export and "testIdempotentRetryUsesCanonicalRevisionForAcknowledgement" in health_outbox_tests,
+              "Finish & Save verifies local history before optional HealthKit export and draft clearing": all(term in finish_activity for term in ["try self.activityStore.save(history)", "let persistedHistory = try self.activityStore.load()", "if self.health.isAvailable", "self.health.saveActivityWorkout(", "self.routeRecorder.clearDraft()"]) and finish_activity.index("try self.activityStore.save(history)") < finish_activity.index("let persistedHistory = try self.activityStore.load()") < finish_activity.index("if self.health.isAvailable") < finish_activity.index("self.routeRecorder.clearDraft()") and "testCrashAfterHistoryWriteBeforeDraftClearRecoversSameSessionOnDisk" in activity_outbox_tests,
+              "Apple Health export queue is read-back verified": "verified == items" in health_outbox,
+              "Apple Health outbox enqueue is idempotent by owner and stable workout ID": "if let index = items.firstIndex(where: { $0.id == item.id && $0.ownerID == item.ownerID })" in health_outbox and "testEnqueueIsIdempotentByStableWorkoutID" in health_outbox_tests and "testEnqueueMergesRicherMeasurementsForTheSameWorkoutID" in health_outbox_tests,
+              "Apple Health outbox acknowledgement removes only the confirmed owner/workout revision": "func acknowledge(_ item: PendingHealthWorkout)" in health_outbox and "testAcknowledgeRemovesOnlyTheConfirmedWorkout" in health_outbox_tests and "testStaleAcknowledgementCannotRemoveRicherRecoveredWorkout" in health_outbox_tests and "testLegacyOutboxWithoutRevisionIDRemainsReadable" in health_outbox_tests,
               "Apple Health acknowledgement read-back failure preserves pending workout": "testAcknowledgeReportsVerificationFailureAndRetainsPendingWorkoutWhenQueueWriteCannotBeReadBack" in health_outbox_tests,
               "Apple Health export reports failure when queue acknowledgement cannot be verified": "Apple Health export acknowledgement could not be verified" in health and "Apple Health saved the workout, but the export queue could not be safely acknowledged" in workout_export and "completion(.failure(NSError(" in workout_export,
               "Corrupt Apple Health outbox is preserved and enqueue is blocked": "Original data was preserved" in health_outbox and "testCorruptOutboxIsPreservedAndCannotBeReplacedByEnqueue" in health_outbox_tests,
@@ -304,7 +480,7 @@ jobs:
               "Apple Health workout export retries are available on foreground": "retryPendingWorkoutExports()" in view,
               "HealthKit refresh clears stale today's value before querying": "self.todaySteps = nil" in health,
               "Daily distance, exercise and heart-rate refresh clears stale values before querying": "todayWalkingRunningDistanceKm = nil" in health and "todayExerciseMinutes = nil" in health and "todayAverageHeartRateBPM = nil" in health,
-              "Active-energy query requires explicit HealthKit connection": "guard UserDefaults.standard.bool(forKey: connectionRequestedKey), isAvailable else" in health,
+              "Active-energy query requires account-bound HealthKit connection": "guard isActiveForCurrentAccount, isAvailable else" in health,
               "GPS route upload allows unknown steps without inventing zero": '"p_steps": steps.map { $0 as Any } ?? NSNull()' in cloud,
               "Sensor retry outbox is persisted on device": "HealthSyncOutboxStore()" in cloud and "userDefaults.set(data, forKey: key)" in sensor_outbox,
               "Sensor outbox writes are read-back verified": "saved == data" in sensor_outbox and "verified.count == items.count" in sensor_outbox and "verified.map(\\.revisionID)" in sensor_outbox,
@@ -326,6 +502,8 @@ jobs:
               "Enqueue and acknowledgement never overwrite unreadable sensor outbox": "var items = try load()" in sensor_outbox and "let items = try load()" in sensor_outbox,
               "Invalid sensor outbox dates are retained for recovery": invalid_date_guard in cloud and "static func dateForLocalDay" in sensor_outbox and "original queue item was retained for recovery" in cloud and "acknowledgeHealthSync(item)" not in invalid_date_recovery,
               "Sensor outbox retry preserves original revision through token refresh": "retryAfterRefresh: false, pendingItem: item" in cloud,
+              "Cloud retries are bound to the originating member and session generation": "static func isCurrentSyncSession" in cloud and "expectedSessionGeneration" in cloud and "refreshTaskOwnerID" in cloud and "testCloudSyncSessionGuardRejectsAccountOrGenerationChanges" in activity_outbox_tests,
+              # Session-generation checks prevent async retry and token-refresh callbacks from crossing account changes.
               "Member can see pending sensor-sync count": "pendingHealthSyncCount" in cloud and "pendingHealthSyncCount" in view,
               "Pending sync count never exposes another account's queue": "items.filter { $0.ownerID == authenticatedUserID }.count" in cloud,
               "Older sensor upload cannot acknowledge a newer queued value": "($0.id == item.id && $0.revisionID == item.revisionID)" in sensor_outbox,
@@ -345,12 +523,21 @@ jobs:
               "Local activity backfill and cloud queue are scoped to the recording account": "let accountRecords = history.filter { $0.ownerID == ownerID }" in view and "guard record.ownerID == ownerID else" in cloud,
               "Activity history display is filtered by the authenticated account": "private var visibleActivityHistory" in view and "activityHistory.filter { $0.ownerID == ownerID }" in view and "ForEach(visibleActivityHistory.prefix(20))" in view,
               "Recovered GPS drafts retain a stable session ID and account owner": "activitySessionID = draft.sessionID ?? UUID()" in gps and "sessionID: sessionID" in gps and "ownerID: activityOwnerID" in gps and "ownerID: self.routeRecorder.activityOwnerID" in finish_activity,
+              "Recovered GPS drafts are hidden from non-owning accounts": "enum ActivitySessionOwnership" in activity_model and "static func canAccessDraft" in activity_model and "canAccessCurrentRouteDraft" in view and "routeRecorder.pauseForAccountChange()" in view and "func pauseForAccountChange()" in gps and "testRouteDraftAccessIsRestrictedToTheRecordingAccount" in activity_outbox_tests and "testGuestRouteDraftIsNotAutomaticallyAssignedToASignedInAccount" in activity_outbox_tests,
+              "HealthKit connection is bound to the current GATIVX account": "connectionAccountKey" in health and "GATIVXAccountBinding.matches" in health and "isActiveForCurrentAccount" in health and "resumeIfPreviouslyConnected(for: accountID, isSignedIn:" in view,
+              "HealthKit query results are discarded after account changes": "private var accountGeneration = UUID()" in health and "invalidateActiveQueries()" in health and "self.accountGeneration == generation" in health and "pendingCompletions.removeAll()" in health,
+              "Stale HealthKit permission callbacks cannot reactivate a previous account": "letrequestGeneration=accountGeneration" in health_compact and "Self.isCurrentAuthorizationRequest(requestGeneration:requestGeneration,currentGeneration:self.accountGeneration)" in health_compact and "testHealthKitAuthorizationCompletionIsRejectedAfterAccountChange" in activity_outbox_tests,
+              "HealthKit step-history callback rejects stale account results before publishing": "guard self.isActiveForCurrentAccount, self.accountGeneration == generation else { return }" in health,
+              "HealthKit cloud callbacks recheck the account before syncing": "health.isActiveForCurrentAccount" in view and "cloud.authenticatedUserID == ownerID" in view,
+              "HealthKit workout outbox is isolated by recording account": "ownerID == connectedAccountID" in health and "ownerID: record.ownerID" in finish_activity and "testSameWorkoutUUIDRemainsIsolatedAcrossAccounts" in health_outbox_tests,
+              "Motion tracking preference is bound to the current GATIVX account": "motionTrackingAccountID" in view and "motionTrackingMatchesCurrentContext" in motion_monitor and "motionTrackingAccountID == ownerID" in view,
+              "Native activity-session RPCs are reproducible with authenticated owner checks": all(token in activity_rpc_migration for token in ("create table if not exists public.activity_sessions", "auth.uid()", "sync_activity_session_steps", "sync_activity_session_route", "revoke all on function public.sync_activity_session_steps", "grant execute on function public.sync_activity_session_steps", "enable row level security", "with check ((select auth.uid()) = user_id)")),
               "Activity outbox retries on sign-in and foreground": "await cloud.retryPendingActivitySessions()" in view,
               "Unreadable activity outbox is preserved and not treated as empty": "Original data was preserved; pending count is unknown" in cloud and "return nil" in cloud.split("private func loadActivityOutbox()", 1)[1].split("private func saveActivityOutbox", 1)[0],
-              "RunJeet daily totals are archived separately from Apple Health": "runJeetDailyStepsArchiveStore.merge" in view and "not merged into Apple Health" in view,
-              "RunJeet daily archive writes are atomic and read-back verified": "data.write(to: url, options: .atomic)" in archive_store and "let verified = try load()" in archive_store and "guard verified == merged" in archive_store,
-              "RunJeet archive imports are idempotent and preserve existing dates": "for (day, steps) in incoming where merged[day] == nil" in archive_store and "testMergeIsIdempotentAndExistingDatesWin" in archive_tests,
-              "Corrupt RunJeet archives are preserved for recovery": "original file was preserved" in archive_store and "testCorruptArchiveIsPreservedAndNeverTreatedAsEmpty" in archive_tests,
+              "Imported legacy daily totals are archived separately from Apple Health": "importedDailyStepsArchiveStore.merge" in view and "not merged into Apple Health" in view,
+              "Imported daily archive writes are atomic and read-back verified": "data.write(to: url, options: .atomic)" in archive_store and "let verified = try load()" in archive_store and "guard verified == merged" in archive_store,
+              "Imported archive merges are idempotent and preserve existing dates": "for (day, steps) in incoming where merged[day] == nil" in archive_store and "testMergeIsIdempotentAndExistingDatesWin" in archive_tests,
+              "Corrupt imported archives are preserved for recovery": "original file was preserved" in archive_store and "testCorruptArchiveIsPreservedAndNeverTreatedAsEmpty" in archive_tests,
               "Database allows unknown route steps without writing zero": "alter column steps drop not null" in migration and "steps = coalesce(excluded.steps, public.walk_sessions.steps)" in migration,
           }
           for name, ok in checks.items():
@@ -373,7 +560,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Verify simulator privacy strings and source entitlement declarations
+      - name: Verify simulator privacy strings and free-sideload entitlements
         id: simulator_privacy
         if: always()
         run: |
@@ -392,8 +579,10 @@ jobs:
               raise SystemExit("GATIVX CFBundleVersion must be 1 for this release")
           if info.get("CFBundleShortVersionString") != "1.0.0":
               raise SystemExit("GATIVX marketing version must be 1.0.0 for this release")
+          launch_screen = info.get("UILaunchScreen")
+          if not isinstance(launch_screen, dict) or launch_screen.get("UIImageName") != "GATIVXLogo":
+              raise SystemExit("Built GATIVX Info.plist must include the GATIVXLogo launch screen; without it iPhone may use the legacy 3:2 compatibility viewport")
           for key in (
-              "NSHealthShareUsageDescription",
               "NSMotionUsageDescription",
               "NSLocationWhenInUseUsageDescription",
               "NSLocationAlwaysAndWhenInUseUsageDescription",
@@ -407,23 +596,21 @@ jobs:
           with entitlements_path.open("rb") as stream:
               entitlements = plistlib.load(stream)
           print("GATIVX source entitlements:", entitlements)
-          if entitlements.get("com.apple.developer.healthkit") != True:
-              raise SystemExit("HealthKit entitlement is missing")
-          if entitlements.get("com.apple.developer.healthkit.background-delivery") != True:
-              raise SystemExit("HealthKit background-delivery entitlement is missing")
-          print("Simulator privacy strings and source entitlement declarations validated; signed device entitlements are not asserted.")
+          if entitlements:
+              raise SystemExit(f"Free sideload build must not request HealthKit entitlements: {entitlements}")
+          print("Simulator privacy strings validated; no privileged HealthKit entitlement is requested by the free-sideload target.")
           PY
 
       - name: Upload simulator build
         id: simulator_upload
-        if: always()
+        if: always() && steps.simulator_build.outcome == 'success' && steps.simulator_privacy.outcome == 'success'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: GATIVX-iOS-Simulator
           path: build/GATIVX-Simulator/Build/Products/Debug-iphonesimulator/GATIVX.app
           if-no-files-found: error
-      # This creates an optimized Release device build, but it remains unsigned.
-      # It is NOT installable until signed with a valid Apple provisioning profile.
+      # This creates an optimized Release device build without embedding a signing identity.
+      # It can be signed for personal device testing by AltStore/AltServer on Windows with an Apple ID.
       - name: Build unsigned iPhone Release app
         id: release_build
         if: always()
@@ -463,13 +650,27 @@ jobs:
           for key, value in expected.items():
               if info.get(key) != value:
                   raise SystemExit(f"Release IPA has incorrect {key}: {info.get(key)!r}")
-          print("Release IPA bundle identity and version metadata verified.")
+          launch_screen = info.get("UILaunchScreen")
+          if not isinstance(launch_screen, dict) or launch_screen.get("UIImageName") != "GATIVXLogo":
+              raise SystemExit("Release IPA is missing the configured GATIVXLogo launch screen")
+          print("Release IPA bundle identity, version and launch-screen metadata verified.")
           PY
           test -s ../GATIVX-unsigned.ipa
 
-      - name: Upload unsigned iPhone IPA
+      - name: Upload fully validated unsigned iPhone IPA
         id: ipa_upload
-        if: always()
+        # Do not publish a testable package unless every automated release gate
+        # has passed. Failed-test IPAs remain local to the runner for diagnostics.
+        if: >-
+          always() &&
+          steps.xctest.outcome == 'success' &&
+          steps.healthkit.outcome == 'success' &&
+          steps.tracking.outcome == 'success' &&
+          steps.simulator_build.outcome == 'success' &&
+          steps.simulator_privacy.outcome == 'success' &&
+          steps.simulator_upload.outcome == 'success' &&
+          steps.release_build.outcome == 'success' &&
+          steps.ipa_package.outcome == 'success'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: GATIVX-iPhone-unsigned-IPA
@@ -477,7 +678,7 @@ jobs:
           if-no-files-found: error
 
       # Keep XCTest as a release gate, but evaluate it only after every independent
-      # entitlement, tracking, simulator and unsigned-IPA gate has been attempted.
+      # sensor-configuration, tracking, simulator and unsigned-IPA gate has been attempted.
       - name: Enforce complete GATIVX release validation
         if: always()
         run: |
@@ -485,10 +686,10 @@ jobs:
           import os
           outcomes = {
               "XCTest": "${{ steps.xctest.outcome }}",
-              "HealthKit source entitlements": "${{ steps.healthkit.outcome }}",
+              "Free-sideload Core Motion configuration": "${{ steps.healthkit.outcome }}",
               "Tracking safeguards": "${{ steps.tracking.outcome }}",
               "iPhone Simulator build": "${{ steps.simulator_build.outcome }}",
-              "Simulator privacy and entitlement validation": "${{ steps.simulator_privacy.outcome }}",
+              "Simulator privacy and free-sideload validation": "${{ steps.simulator_privacy.outcome }}",
               "Simulator artifact upload": "${{ steps.simulator_upload.outcome }}",
               "Unsigned iPhone Release build": "${{ steps.release_build.outcome }}",
               "Unsigned IPA packaging": "${{ steps.ipa_package.outcome }}",
@@ -499,5 +700,71 @@ jobs:
           failed = [name for name, outcome in outcomes.items() if outcome != "success"]
           if failed:
               raise SystemExit("Release validation incomplete or failed: " + ", ".join(failed))
-          print("All automated release gates passed. Physical-device signing, installation and HealthKit behavior remain separate manual gates.")
+          print("All automated release gates passed. Physical-device signing, installation and Core Motion / GPS behavior remain separate manual gates.")
           PY
+
+  # Optional beta lane. Enable only when a real runner with the requested
+  # beta Xcode and simulator runtime is registered under the xcode-27 label.
+  # The stable release gate never depends on an unavailable beta toolchain.
+  beta-compatibility:
+    # Keep this optional lane out of normal CI until the xcode-27 runner image
+    # actually contains Xcode 27.3 beta and its iOS 27.3 simulator runtime.
+    # Set the repository variable GATIVX_IOS_27_3_BETA_RUNNER_READY=true only after verifying that image.
+    if: ${{ vars.GATIVX_IOS_27_3_BETA_RUNNER_READY == 'true' }}
+    name: iOS 27.3 beta SDK compatibility
+    runs-on: xcode-27
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+
+      - name: Select and verify Xcode 27.3 beta runner
+        run: |
+          DEVELOPER_DIR="/Applications/Xcode_27.3_beta.app/Contents/Developer"
+          if [ ! -d "$DEVELOPER_DIR" ]; then
+            echo "Expected Xcode 27.3 beta is missing from the xcode-27 runner image."
+            ls -la /Applications | grep -E "Xcode"
+            exit 1
+          fi
+          sudo xcode-select -s "$DEVELOPER_DIR"
+          xcodebuild -version
+          xcodebuild -version | grep -F "Xcode 27.3"
+          xcrun --sdk iphoneos --show-sdk-version | grep -F "27.3"
+          xcrun simctl list runtimes | grep -F "iOS 27.3"
+          xcrun simctl list devices available
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate GATIVX project
+        run: xcodegen generate --spec ios/gativx-project.yml --project ios
+
+      - name: Run unit tests on the iOS 27.3 simulator
+        timeout-minutes: 25
+        run: |
+          SIMULATOR_ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; data=json.load(sys.stdin); devices=data["devices"]; runtime=next((items for key,items in devices.items() if "iOS-27-3" in key), []); print(next((d["udid"] for d in runtime if d["isAvailable"] and d["name"].startswith("iPhone")), ""))')"
+          if [ -z "$SIMULATOR_ID" ]; then
+            echo "No iOS 27.3 iPhone simulator is available on the xcode-27 runner."
+            exit 1
+          fi
+          echo "Selected iOS 27.3 simulator: $SIMULATOR_ID"
+          xcodebuild \
+            -project ios/GATIVX.xcodeproj \
+            -scheme GATIVX \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath build/GATIVX-iOS27.3 \
+            -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO \
+            test
+
+      - name: Build unsigned iPhone Release with the iOS 27.3 SDK
+        run: |
+          xcodebuild \
+            -project ios/GATIVX.xcodeproj \
+            -scheme GATIVX \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath build/GATIVX-iOS27.3-Device \
+            CODE_SIGNING_ALLOWED=NO \
+            build

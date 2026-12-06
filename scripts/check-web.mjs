@@ -8,6 +8,7 @@ const read = file => fs.readFileSync(file, "utf8");
 const entry = read("index.html");
 const app = read("app-v2.html");
 const sw = read("sw.js");
+const manifest = read("manifest.webmanifest");
 let failed = false;
 const fail = message => { failed = true; console.error("FAIL: " + message); };
 const pass = message => console.log("PASS: " + message);
@@ -28,8 +29,21 @@ for (const [label, ok] of [
   ["Recovery journal verifies its own persisted write", app.includes("Walk recovery journal read-back failed")],
   ["Signing out switches to an isolated device store", app.includes("localStorage.setItem(ACCOUNT_MIGRATED_KEY,'1')") && app.includes("stateStorageKey=KEY+'.device'")],
   ["Cloud backup retry is enabled when the device is online", app.includes("navigator.onLine&&cloudUser&&state.walks.some")],
+  ["Walk cloud uploads use a persisted UUID and idempotent upsert", app.includes("w.id=crypto.randomUUID()") && app.includes("upsert({id:w.id,user_id:syncAccountId") && app.includes("{onConflict:'id'}")],
+  ["Cloud walk history merges by stable session UUID before legacy heuristics", app.includes("localWalks.findIndex(l=>String(l.id||'').toLowerCase()===String(rw.cloudId||'').toLowerCase())") && app.includes("!stableSessionId.test(String(l.id||''))&&matches(l,rw)")],
+  ["New account registration collects and persists the member mobile number", app.includes('id="cloudMobile"') && app.includes("mobile_number:mobile") && app.includes("mobile_number:syncUser.user_metadata?.mobile_number")],
+  ["Web Hub hides workspace navigation until an authenticated session exists", app.includes('<body class="authLocked">') && app.includes("document.body.classList.toggle('authLocked',!signed)") && app.includes("ACCOUNT REQUIRED")],
   ["GPS walk controls and route history are present", ["gpsStart","gpsPause","gpsFinish","gpsHistory"].every(id => app.includes('id="'+id+'"'))],
   ["GURU purpose and next-action controls are present", ["guruPurpose","guruNextAction","reconnectGuru"].every(id => app.includes('id="'+id+'"'))],
+
+  ["GATIVX premium splash experience is present with official mark, promise and reduced-motion support", app.includes('id="brandSplash"') && app.includes('src="./gativx-logo.jpg"') && app.includes('aria-label="Loading GATIVX"') && app.includes("prefers-reduced-motion:reduce")],
+  ["PWA shell uses the locked charcoal surface and the same neon-lime accent in Day and Night", app.includes('name="theme-color" content="#0B1115"') && app.includes('rel="apple-touch-icon" href="./gativx-logo.jpg"') && app.includes("--lime:#ADF71F") && /body\[data-theme="light"\]\{[^}]*--lime:#ADF71F/.test(app) && manifest.includes('"background_color": "#F13B08"') && manifest.includes('"theme_color": "#F13B08"')],
+  ["New signups explicitly return to the currently published GATIVX app URL", app.includes("emailRedirectTo:window.location.origin+window.location.pathname") && app.includes("gativx_onboarding_required:true")],
+  ["New members are gated into a three-step profile intake before the dashboard", app.includes('id="onboardingGate"') && app.includes("refreshMemberProfile()") && app.includes("document.body.classList.add('onboardingRequired')")],
+  ["Onboarding saves member-owned health and goal fields to the RLS-protected profiles table", app.includes("from('profiles').upsert(payload,{onConflict:'id'})") && ["date_of_birth","height_cm","current_weight_kg","primary_wellness_goal","goal_purpose","goal_feeling","profile_completed_at"].every(field=>app.includes(field))],
+  ["New account passwords require eight characters without blocking existing sign-in credentials", app.includes("if(mode==='signup'&&password.length<8)") && !app.includes("if(password.length<6)")],
+  ["Web sign-in and onboarding inputs have readable fill, text, border and focus states in both themes", app.includes("body[data-theme=\"light\"] .formgrid input") && app.includes("--control-border:#718077") && app.includes("--control-border:#8A96A6") && app.includes("color:var(--ink);font:inherit") && !app.includes("var(--text)")],
+  ["Target weight is not copied from current weight; the legacy 75 kg fallback is documented until the live column becomes nullable", app.includes("target_weight_kg:number('obTargetWeight')??memberProfile?.target_weight_kg??75") && !app.includes("??number('obWeight')") && app.includes("Live DB currently enforces NOT NULL DEFAULT 75")],
   ["No privileged Supabase secret is embedded in the browser app", !/service_role|service-role|sb_secret_/.test(app)]
 ]) ok ? pass(label) : fail(label);
 

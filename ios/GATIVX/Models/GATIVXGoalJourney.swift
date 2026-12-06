@@ -65,7 +65,7 @@ enum GATIVXGuruCoach {
 
         // Carry the member's own goal, reason and desired emotion into the
         // practical action instead of merely checking that the fields exist.
-        let motivation = "It supports \(cleanGoal), honours \(cleanPurpose), and moves you toward feeling \(cleanEmotion)."
+        let motivation = "Your goal is \(cleanGoal). Your reason is \(cleanPurpose). Keep \(cleanEmotion) in mind. This action moves you toward feeling \(cleanEmotion)."
 
         guard let dailySteps else {
             return "Take a comfortable 5-minute walk. \(motivation) Then check your measured step reading."
@@ -92,6 +92,214 @@ enum GATIVXGuruCoach {
         guard !cleanGoal.isEmpty, !cleanPurpose.isEmpty, !cleanEmotion.isEmpty else {
             return "Complete your goal, purpose and emotion reflections. Guru will use your own words to reconnect you with your reason."
         }
-        return "You are working toward \(cleanGoal) because \(cleanPurpose). Keep \(cleanEmotion) in view; today's small action is one vote for that future."
+        return "Your goal: \(cleanGoal). Your reason: \(cleanPurpose). Your desired feeling: \(cleanEmotion). Today's small action is one step toward that future."
+    }
+}
+
+
+struct GATIVXGuidedResource: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let instructor: String
+    let detail: String
+    let url: String
+}
+
+struct GATIVXGuruDailyPlan: Equatable {
+    let nutrition: String
+    let protein: String
+    let hydration: String
+    let movement: String
+    let recovery: String
+    let safetyNote: String?
+    let recommendedResource: GATIVXGuidedResource
+}
+
+/// Conservative, transparent first-pass guidance. Targets are estimates, not
+/// diagnoses or medical prescriptions; missing measurements remain explicitly unknown.
+enum GATIVXGuruGuidance {
+    static let resources: [GATIVXGuidedResource] = [
+        GATIVXGuidedResource(
+            id: "gativx-guided-yoga",
+            title: "Beginner yoga",
+            instructor: "Yoga With Adriene",
+            detail: "A free, complete-beginner 20-minute practice",
+            url: "https://www.youtube.com/watch?v=v7AYKMP6rOE"
+        ),
+        GATIVXGuidedResource(
+            id: "gativx-guided-strength",
+            title: "Strength and flexibility",
+            instructor: "NHS Fitness Studio",
+            detail: "Instructor-led strength and flexibility how-to videos",
+            url: "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        ),
+        GATIVXGuidedResource(
+            id: "gativx-guided-cardio",
+            title: "Beginner aerobic workout",
+            instructor: "NHS Fitness Studio",
+            detail: "A guided aerobic session with safety guidance",
+            url: "https://www.nhs.uk/live-well/exercise/aerobic-exercises/aerobics-for-beginners/"
+        ),
+        GATIVXGuidedResource(
+            id: "gativx-guided-tai-chi",
+            title: "Tai Chi for beginners",
+            instructor: "Dr Paul Lam · Tai Chi Productions",
+            detail: "Direct instructor channel with beginner lessons and Tai Chi walking",
+            url: "https://www.youtube.com/@drpaullamtaichiproductions"
+        ),
+        GATIVXGuidedResource(
+            id: "gativx-ankle-pain-assessment",
+            title: "Ankle pain: understand the cause first",
+            instructor: "NHS",
+            detail: "Symptom guidance and when to seek medical assessment; not a generic exercise video",
+            url: "https://www.nhs.uk/symptoms/foot-pain/ankle-pain/"
+        ),
+        GATIVXGuidedResource(
+            id: "gativx-ankle-sprain-rehab",
+            title: "Ankle sprain rehabilitation exercises",
+            instructor: "Dr David Geier · Orthopaedic surgeon, with a physical therapist",
+            detail: "Specific video demonstrating rehabilitation exercises for a sprained ankle",
+            url: "https://www.youtube.com/watch?v=377TGNXS4sI"
+        ),
+        GATIVXGuidedResource(
+            id: "gativx-ankle-red-flag-care",
+            title: "Ankle pain: get medical help",
+            instructor: "NHS urgent-care guidance",
+            detail: "Use this guidance instead of exercise when warning signs are present",
+            url: "https://www.nhs.uk/symptoms/foot-pain/ankle-pain/"
+        )
+    ]
+
+    /// Keep condition-specific rehabilitation resources out of unrelated members' feeds.
+    /// General wellness resources remain available to everyone; ankle-specific guidance
+    /// appears only when the member has actually described an ankle concern.
+    static func resources(for currentConcern: String) -> [GATIVXGuidedResource] {
+        let concern = currentConcern.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let hasAnkleConcern = ["ankle", "sprained ankle", "ankle sprain"].contains { concern.contains($0) }
+        let generalResources = Array(resources.prefix(4))
+        guard hasAnkleConcern else { return generalResources }
+        return generalResources + Array(resources.suffix(3))
+    }
+
+    static func dailyPlan(
+        goal: String,
+        currentConcern: String = "",
+        dietPreference: String,
+        fitnessLevel: String,
+        weightKilograms: Double?,
+        targetWeightKilograms: Double?
+    ) -> GATIVXGuruDailyPlan {
+        let text = goal.lowercased()
+        let concern = currentConcern.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let combinedConcern = concern
+        let strengthFocused = ["muscle", "strength", "build", "gain", "tone"].contains { text.contains($0) }
+        let fatLossFocused = ["weight loss", "lose", "fat loss", "reduce weight"].contains { text.contains($0) }
+        let mentionsAnkle = ["ankle", "sprained ankle", "ankle sprain"].contains { combinedConcern.contains($0) }
+        let confirmedSprain = combinedConcern.contains("clinician confirmed ankle sprain") ||
+            combinedConcern.contains("diagnosed ankle sprain") ||
+            (combinedConcern.contains("sprain") && combinedConcern.contains("fracture ruled out"))
+        let urgentAnkleWarningTerms = [
+            "cannot walk", "can't walk", "unable to walk", "cannot bear weight", "can't bear weight",
+            "cannot put weight", "severe pain", "very severe pain", "deformity", "odd angle",
+            "bone sticking out", "open wound", "numb", "blue toes", "white toes", "heard a snap",
+            "heard a pop", "popping sound", "fever", "hot red swollen", "large swelling",
+            "large bruising", "worsening swelling", "shivering"
+        ]
+        let ankleWarning = mentionsAnkle && urgentAnkleWarningTerms.contains { combinedConcern.contains($0) }
+
+        let proteinBasis: Double? = {
+            guard let weight = weightKilograms, (30...250).contains(weight) else { return nil }
+            if fatLossFocused, let target = targetWeightKilograms, (30...250).contains(target) {
+                return target
+            }
+            return weight
+        }()
+        let protein = proteinBasis.map { basis in
+            let lower = Int((basis * (strengthFocused ? 1.2 : 1.0)).rounded())
+            let upper = Int((basis * (strengthFocused ? 1.6 : 1.2)).rounded())
+            return "Estimated planning range: \(lower)–\(upper) g/day, based on \(Int(basis.rounded())) kg. Confirm suitability if you have kidney disease or a prescribed protein restriction."
+        } ?? "Add a current weight in Profile before Guru estimates a daily protein range."
+
+        let nutrition: String
+        switch dietPreference {
+        case "Vegetarian":
+            nutrition = "Build meals around dal, beans, curd, paneer, tofu, soy and sprouts. Include vegetables, fruit and whole grains; spread protein across meals."
+        case "Vegan":
+            nutrition = "Build meals around dal, beans, chickpeas, tofu, tempeh, soy and nuts. Include varied vegetables, fruit and whole grains; plan reliable B12 sources."
+        case "Eggetarian":
+            nutrition = "Combine eggs, curd or paneer with dal, beans, soy, vegetables, fruit and whole grains. Spread protein across meals."
+        case "Non-vegetarian":
+            nutrition = "Combine eggs, fish or lean poultry with dal, beans, curd, vegetables, fruit and whole grains. Prefer minimally processed options."
+        default:
+            nutrition = "Choose a protein-rich food at each meal, plenty of vegetables and fruit, and mostly minimally processed whole grains. Set your food preference to receive more relevant meal ideas."
+        }
+
+        let hydration: String
+        if let weight = weightKilograms, (30...250).contains(weight) {
+            let estimate = Int((weight * 30).rounded(to: 250))
+            hydration = "A rough starting fluid estimate is about \(estimate) ml/day. Increase appropriately for heat and exercise; follow clinician advice if you have a fluid restriction."
+        } else {
+            hydration = "Drink regularly through the day and around activity. Add your current weight in Profile for a rough starting estimate; follow any clinician-set fluid limit."
+        }
+
+        let movement: String
+        if ankleWarning {
+            movement = "Do not start an ankle exercise video. Pause training and seek urgent medical assessment because you reported a warning sign."
+        } else if mentionsAnkle && !confirmedSprain {
+            movement = "Do not guess which ankle exercise is right. First clarify how the pain started, where it is, how long it has lasted, and whether a clinician has diagnosed a sprain."
+        } else if confirmedSprain {
+            movement = "Use ankle-sprain rehabilitation only if a clinician has ruled out fracture and advised that gentle rehabilitation is appropriate. Stop if pain or swelling worsens."
+        } else if strengthFocused {
+            movement = fitnessLevel == "Beginner"
+                ? "Start with 15–20 minutes of comfortable, simple strength movements. Begin with 2 non-consecutive strength days each week and build gradually."
+                : "Plan a balanced strength session today if recovered. Train major muscle groups across 2–3 non-consecutive days weekly, increasing load gradually."
+        } else if fatLossFocused {
+            movement = "Combine comfortable walking or low-impact cardio with strength work on 2–3 non-consecutive days weekly. Start at a level you can repeat."
+        } else {
+            movement = "Choose a comfortable walk, mobility practice or enjoyable low-impact activity today. Build duration and intensity gradually."
+        }
+
+        let recovery = "Prioritise 7–9 hours of sleep, an easier day between demanding strength sessions, and stop if you feel pain, dizziness or unwell."
+
+        let resource: GATIVXGuidedResource
+        let safetyNote: String?
+        if ankleWarning {
+            resource = resources[6]
+            safetyNote = "You mentioned a possible warning sign. Do not exercise the ankle or rely on a video. Seek urgent medical help. Severe pain, deformity, inability to walk, numb or discoloured toes, or a snap/pop after injury can need urgent assessment."
+        } else if mentionsAnkle && !confirmedSprain {
+            resource = resources[4]
+            safetyNote = "Ankle pain can have different causes, including sprain, tendon injury or fracture. This symptom alone is not enough to safely choose a rehab video. Please clarify the cause or get assessed before exercising."
+        } else if confirmedSprain {
+            resource = resources[5]
+            safetyNote = "This video is specifically about ankle-sprain rehabilitation, not every type of ankle pain. Use it only after fracture has been ruled out and a clinician has advised that rehabilitation is suitable."
+        } else if ["recovery", "mobility", "balance", "tai chi", "joint", "gentle"].contains(where: { text.contains($0) }) {
+            resource = resources[3]
+            safetyNote = nil
+        } else if strengthFocused {
+            resource = resources[1]
+            safetyNote = nil
+        } else if fatLossFocused {
+            resource = resources[2]
+            safetyNote = nil
+        } else {
+            resource = resources[0]
+            safetyNote = nil
+        }
+
+        return GATIVXGuruDailyPlan(
+            nutrition: nutrition,
+            protein: protein,
+            hydration: hydration,
+            movement: movement,
+            recovery: recovery,
+            safetyNote: safetyNote,
+            recommendedResource: resource
+        )
+    }
+}
+
+private extension Double {
+    func rounded(to increment: Double) -> Double {
+        (self / increment).rounded() * increment
     }
 }

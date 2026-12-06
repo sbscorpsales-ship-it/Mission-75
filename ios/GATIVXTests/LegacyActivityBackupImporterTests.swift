@@ -1,10 +1,10 @@
 import XCTest
 @testable import GATIVX
 
-final class RunJeetBackupImporterTests: XCTestCase {
-    private let importer = RunJeetBackupImporter()
+final class LegacyActivityBackupImporterTests: XCTestCase {
+    private let importer = LegacyActivityBackupImporter()
 
-    func testImportsRunJeetSchemaOneWithoutInventingZeroStepsOrGPS() throws {
+    func testImportsLegacyBackupSchemaOneWithoutInventingZeroStepsOrGPS() throws {
         let data = Data("""
         {
           "app": "RunJeet",
@@ -179,6 +179,31 @@ final class RunJeetBackupImporterTests: XCTestCase {
         XCTAssertEqual(importer.merging(imported, into: existing).count, 1)
     }
 
+    func testSameSessionUUIDIsNotDeduplicatedAcrossDifferentOwners() throws {
+        let data = Data("""
+        {
+          "app": "RunJeet", "schema": 1,
+          "state": {"stepsByDay": {}, "sessions": [{
+            "id": "c79090d9-9753-4fab-8183-426f2ceec150",
+            "startedAt": 1794985731513, "endedAt": 1794985743724,
+            "durationSec": 12, "distanceM": 0, "points": [], "sessionSteps": 42
+          }]}
+        }
+        """.utf8)
+        let imported = try importer.decode(data).activities
+        let guestRecord = importer.assigningOwnerID(nil, to: imported)
+        let accountRecord = importer.assigningOwnerID("account-B", to: imported)
+
+        let merged = importer.merging(accountRecord, into: guestRecord)
+
+        XCTAssertEqual(merged.count, 2)
+        XCTAssertEqual(Set(merged.map(\.id)).count, 1)
+        XCTAssertEqual(Set(merged.compactMap(\.ownerID)), ["account-B"])
+        XCTAssertTrue(merged.contains { $0.ownerID == nil })
+        XCTAssertTrue(merged.contains { $0.ownerID == "account-B" })
+        XCTAssertEqual(importer.merging(accountRecord, into: merged).count, 2)
+    }
+
     func testRejectsWrongAppAndInvalidStepDay() {
         let wrongApp = Data("""
         {"app":"Other","schema":1,"state":{"stepsByDay":{},"sessions":[]}}
@@ -197,12 +222,12 @@ final class RunJeetBackupImporterTests: XCTestCase {
 }
 
 
-final class RunJeetDailyStepsArchiveStoreTests: XCTestCase {
+final class ImportedDailyStepsArchiveStoreTests: XCTestCase {
     func testMergeIsIdempotentAndExistingDatesWin() throws {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("GATIVXRunJeetArchiveTests.\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("GATIVXImportedArchiveTests.\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let store = RunJeetDailyStepsArchiveStore(directoryOverride: directory)
+        let store = ImportedDailyStepsArchiveStore(directoryOverride: directory)
 
         let first = try store.merge(["2026-11-18": 1234])
         XCTAssertEqual(first.addedDays, 1)
@@ -229,29 +254,47 @@ final class RunJeetDailyStepsArchiveStoreTests: XCTestCase {
 
     func testCorruptArchiveIsPreservedAndNeverTreatedAsEmpty() throws {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("GATIVXRunJeetArchiveCorrupt.\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("GATIVXImportedArchiveCorrupt.\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
 
-        let file = directory.appendingPathComponent("runjeet-daily-steps-archive.json")
+        let file = directory.appendingPathComponent("imported-daily-steps-archive.json")
         let corrupt = Data("keep-original-archive".utf8)
         try corrupt.write(to: file)
-        let store = RunJeetDailyStepsArchiveStore(directoryOverride: directory)
+        let store = ImportedDailyStepsArchiveStore(directoryOverride: directory)
 
         XCTAssertThrowsError(try store.load())
         XCTAssertThrowsError(try store.merge(["2026-11-18": 100]))
         XCTAssertEqual(try Data(contentsOf: file), corrupt)
     }
 
+    func testPreviousArchiveFilenameMigratesOnlyAfterVerifiedCopy() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GATIVXImportedArchiveMigration.\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let previous = directory.appendingPathComponent("runjeet-daily-steps-archive.json")
+        let current = directory.appendingPathComponent("imported-daily-steps-archive.json")
+        let payload = Data(#"{"schemaVersion":1,"stepsByDay":{"2026-11-18":1234}}"#.utf8)
+        try payload.write(to: previous)
+        let store = ImportedDailyStepsArchiveStore(directoryOverride: directory)
+
+        XCTAssertEqual(try store.load(), ["2026-11-18": 1234])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: current.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: previous.path))
+        XCTAssertEqual(try store.load(), ["2026-11-18": 1234])
+    }
+
     func testInvalidDailyTotalsAreRejectedBeforeArchiveCreation() throws {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("GATIVXRunJeetArchiveInvalid.\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("GATIVXImportedArchiveInvalid.\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let store = RunJeetDailyStepsArchiveStore(directoryOverride: directory)
+        let store = ImportedDailyStepsArchiveStore(directoryOverride: directory)
 
         XCTAssertThrowsError(try store.merge(["2026-02-30": 100]))
         XCTAssertFalse(FileManager.default.fileExists(
-            atPath: directory.appendingPathComponent("runjeet-daily-steps-archive.json").path
+            atPath: directory.appendingPathComponent("imported-daily-steps-archive.json").path
         ))
     }
 }

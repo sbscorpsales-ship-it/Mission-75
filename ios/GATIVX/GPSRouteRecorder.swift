@@ -122,6 +122,14 @@ final class GPSRouteRecorder: NSObject, ObservableObject {
         catch { return nil }
         return directory.appendingPathComponent("active-route-draft.json", isDirectory: false)
     }
+    /// Best available end time for a recovered route. The app-relaunch time
+    /// must not be substituted for the last recorded GPS fix, because that would
+    /// count time when no activity was being recorded.
+    var recoveredFinishAt: Date? {
+        guard recoveredStartedAt != nil else { return nil }
+        return points.last?.timestamp
+    }
+
     var routeDistanceMeters: Double {
         guard points.count > 1 else { return 0 }
         return zip(points, points.dropFirst()).reduce(0.0) { total, pair in
@@ -319,6 +327,23 @@ final class GPSRouteRecorder: NSObject, ObservableObject {
         let draftPersisted = persistDraft()
         if draftPersisted {
             status = points.isEmpty ? "No GPS points recorded. Check location permission and signal." : "Route paused and safely stored on this iPhone."
+        }
+    }
+
+    /// Stop collecting location when the authenticated member changes. The
+    /// draft keeps its original owner so only that member (or the guest context
+    /// for an unowned draft) can resume or save it later.
+    func pauseForAccountChange() {
+        guard activeStartedAt != nil else { return }
+        manager.stopUpdatingLocation()
+        manager.allowsBackgroundLocationUpdates = false
+        manager.showsBackgroundLocationIndicator = false
+        isRecording = false
+        pendingStartAfterAuthorization = false
+        recoveredStartedAt = activeStartedAt
+        recoveredActivity = activeActivity
+        if persistDraft() {
+            status = "Activity paused because the account changed. Sign in to the original account to resume or save it."
         }
     }
 
