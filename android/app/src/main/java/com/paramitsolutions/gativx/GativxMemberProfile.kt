@@ -69,6 +69,10 @@ internal object GativxMemberProfileRules {
 }
 
 
+/** Account-scoped private profile-photo preference key. */
+internal fun memberProfilePhotoPreferenceKey(userId: String?): String =
+    "photo_path_${userId?.takeIf { it.isNotBlank() } ?: "guest"}"
+
 /** Client-side contact validation for account creation. Server-side uniqueness remains mandatory. */
 internal object GativxRegistrationRules {
     fun normalizeMobile(input: String): String? {
