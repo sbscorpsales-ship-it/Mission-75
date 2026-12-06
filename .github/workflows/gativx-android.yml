@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "android/**"
+      - "supabase/migrations/**"
       - ".github/workflows/gativx-android.yml"
   push:
     branches: ["main", "feat/gativx/**"]
