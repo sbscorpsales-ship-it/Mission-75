@@ -1,5 +1,7 @@
 package com.paramitsolutions.gativx
 
+import java.security.MessageDigest
+
 import java.time.LocalDate
 import java.time.Period
 import java.time.format.DateTimeParseException
@@ -72,6 +74,14 @@ internal object GativxMemberProfileRules {
 /** Account-scoped private profile-photo preference key. */
 internal fun memberProfilePhotoPreferenceKey(userId: String?): String =
     "photo_path_${userId?.takeIf { it.isNotBlank() } ?: "guest"}"
+
+/** Stable, filesystem-safe private photo filename isolated to one member or the guest demo. */
+internal fun memberProfilePhotoStorageFileName(userId: String?): String {
+    val scope = memberProfilePhotoPreferenceKey(userId)
+    val digest = MessageDigest.getInstance("SHA-256").digest(scope.toByteArray(Charsets.UTF_8))
+    val suffix = digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    return "gativx-member-profile-photo-$suffix"
+}
 
 /** Client-side contact validation for account creation. Server-side uniqueness remains mandatory. */
 internal object GativxRegistrationRules {
