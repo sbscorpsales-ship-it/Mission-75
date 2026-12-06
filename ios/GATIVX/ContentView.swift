@@ -1750,33 +1750,38 @@ struct ContentView: View {
         return String(format: "%.2f km", distanceMeters / 1_000)
     }
 
+    // Explicit type erasure keeps the Activity screen's nested LazyVGrid generic
+    // metadata bounded. The previous deeply nested result-builder type was present
+    // in the device crash stack during Swift runtime type demangling.
     private func activityReportMetric(
         title: String,
         value: String,
         detail: String,
         identifier: String
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title.uppercased())
-                .font(.caption2.weight(.heavy))
-                .tracking(0.7)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.title3.weight(.bold).monospacedDigit())
-                .foregroundStyle(.primary)
-                .lineLimit(2)
-                .minimumScaleFactor(0.78)
-            Text(detail)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, minHeight: 88, alignment: .leading)
-        .padding(12)
-        .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title): \(value). \(detail)")
-        .accessibilityIdentifier(identifier)
+    ) -> AnyView {
+        AnyView(
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title.uppercased())
+                    .font(.caption2.weight(.heavy))
+                    .tracking(0.7)
+                    .foregroundStyle(.secondary)
+                Text(value)
+                    .font(.title3.weight(.bold).monospacedDigit())
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.78)
+                Text(detail)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 88, alignment: .leading)
+            .padding(12)
+            .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(title): \(value). \(detail)")
+            .accessibilityIdentifier(identifier)
+        )
     }
 
     private var activityScreen: some View {
