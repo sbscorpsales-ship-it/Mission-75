@@ -84,12 +84,27 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(profileKeyboardDone.waitForExistence(timeout: 5),
                       "The profile setup numeric keyboard must expose a deterministic Done action.")
         profileKeyboardDone.tap()
-        XCTAssertFalse(app.keyboards.firstMatch.exists,
-                       "Dismiss the numeric keyboard before committing the profile.")
+        let profileKeyboard = app.keyboards.firstMatch
+        let profileKeyboardDismissed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"),
+            object: profileKeyboard
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [profileKeyboardDismissed], timeout: 5),
+            .completed,
+            "The profile keyboard must be dismissed before committing the starting profile."
+        )
         let saveProfile = app.buttons["gativx-profile-setup-save"]
         XCTAssertTrue(saveProfile.waitForExistence(timeout: 5))
-        XCTAssertTrue(saveProfile.isEnabled,
-                      "Valid name, height and weight must enable profile completion.")
+        let saveEnabled = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "isEnabled == true"),
+            object: saveProfile
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [saveEnabled], timeout: 5),
+            .completed,
+            "Valid name, height and weight must update validation and enable profile completion."
+        )
         saveProfile.tap()
         XCTAssertTrue(app.descendants(matching: .any)["gativx-home-dashboard"].waitForExistence(timeout: 10),
                       "Guest tester must reach the dashboard only after saving the starting profile.")
