@@ -318,7 +318,8 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         WalkOnStore.setStatus(
             this,
             when {
-                finished != null -> "WalkOn saved · %.2f km · %d GPS points. Sync it to your GATIVX account when signed in.".format(distanceMeters / 1000.0, points.size)
+                finished != null && finished.points.isEmpty() -> "WalkOn step activity saved · %d measured steps · %d seconds. Sync it to your GATIVX account when signed in.".format(finished.sessionSteps, finished.durationSeconds)
+                finished != null -> "WalkOn GPS route saved · %.2f km · %d GPS points. Sync it to your GATIVX account when signed in.".format(distanceMeters / 1000.0, points.size)
                 points.isNotEmpty() -> "WalkOn could not verify the completed route history write. Your active GPS draft has been retained; reopen GATIVX and retry saving."
                 else -> "WalkOn finished without a reliable GPS fix. Your encrypted active walk draft and measured steps are retained; reopen WalkOn when location is available and retry saving."
             }
