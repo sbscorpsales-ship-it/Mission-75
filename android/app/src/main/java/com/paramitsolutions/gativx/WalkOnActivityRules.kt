@@ -8,6 +8,9 @@ internal object WalkOnActivityRules {
     fun isStepOnly(pointsCount: Int, measuredSteps: Long): Boolean =
         pointsCount == 0 && measuredSteps > 0
 
+    fun canRecordStepOnly(stepSensorAvailable: Boolean, activityPermissionGranted: Boolean): Boolean =
+        stepSensorAvailable && activityPermissionGranted
+
     fun <T> upsertBySessionId(
         existing: List<T>,
         record: T,
