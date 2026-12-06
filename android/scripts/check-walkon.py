@@ -101,7 +101,9 @@ checks = {
         and "distanceMeters = if (points.isEmpty()) 0.0 else distanceMeters.coerceAtLeast(0.0)" in store
         and "finished.points.isEmpty()" in store
         and "Step-only activity saved and verified on this device." in store
-        and "Your encrypted active walk draft and measured steps are retained" in service
+        and "private fun persistDraft(): Boolean" in service
+        and "if (!persistDraft())" in service
+        and "Your encrypted active draft and measured hardware steps are retained" in service
     ),
     "GPS recording starts only after the initial encrypted draft is verified": (
         "val initialDraftSaved = WalkOnStore.saveActive(" in service
