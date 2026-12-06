@@ -34,7 +34,9 @@ internal fun GativxFourteenScreen(
     onSaveProfile: () -> Unit, profileName: String, onProfileName: (String) -> Unit,
     profileWeight: String, onProfileWeight: (String) -> Unit,
     profileTarget: String, onProfileTarget: (String) -> Unit,
-    accountStatus: String, onSignInOut: () -> Unit, onSignIn: (String, String) -> Unit
+    accountStatus: String, isBusy: Boolean, isRegistering: Boolean, onToggleRegistration: () -> Unit,
+    onSignInOut: () -> Unit, onSignIn: (String, String) -> Unit,
+    onRegister: (String, String, String, String) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("gativx_screen_logs", Context.MODE_PRIVATE) }
@@ -50,7 +52,9 @@ internal fun GativxFourteenScreen(
     var challenge by remember { mutableStateOf(prefs.getString("challenge", "").orEmpty()) }
     var localMessage by remember { mutableStateOf("") }
     var loginEmail by remember { mutableStateOf("") }
+    var loginMobile by remember { mutableStateOf("") }
     var loginPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = GxOrange, onPrimary = GxInk, secondary = GxOrange,
@@ -186,13 +190,16 @@ internal fun GativxFourteenScreen(
                     "Settings" -> item { GxPanel("Settings & account", "Manage your GATIVX account and connected data.") {
                         GxStatus(accountStatus)
                         if (signedIn) {
-                            GxAction("Sign out", onSignInOut)
-                            GxAction("Refresh profile", onRefreshProfile)
+                            GxAction("Sign out", enabled = !isBusy, onClick = onSignInOut)
+                            GxAction("Refresh profile", enabled = !isBusy, onClick = onRefreshProfile)
                             GxStatus(profileStatus)
                         } else {
-                            Text("Welcome back", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            Text("Sign in with the email address and password used for your GATIVX account.", color = GxMuted, fontSize = 12.sp)
+                            Text(if (isRegistering) "Create your GATIVX account" else "Welcome back", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text(if (isRegistering) "Enter your email, mobile number and choose a password." else "Sign in with the email address and password used for your GATIVX account.", color = GxMuted, fontSize = 12.sp)
                             GxField("Email address", loginEmail) { loginEmail = it }
+                            if (isRegistering) {
+                                GxField("Mobile number", loginMobile, KeyboardType.Phone) { loginMobile = it }
+                            }
                             OutlinedTextField(
                                 value = loginPassword,
                                 onValueChange = { loginPassword = it },
@@ -202,10 +209,26 @@ internal fun GativxFourteenScreen(
                                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
                             )
-                            GxAction("Sign in securely", enabled = !walkSyncBusy && loginEmail.isNotBlank() && loginPassword.isNotBlank()) {
-                                onSignIn(loginEmail.trim(), loginPassword)
+                            if (isRegistering) {
+                                OutlinedTextField(
+                                    value = confirmPassword,
+                                    onValueChange = { confirmPassword = it },
+                                    label = { Text("Confirm password") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                                )
+                                GxAction("Create account", enabled = !isBusy && loginEmail.isNotBlank() && loginMobile.isNotBlank() && loginPassword.isNotBlank() && confirmPassword.isNotBlank()) {
+                                    onRegister(loginEmail.trim(), loginMobile.trim(), loginPassword, confirmPassword)
+                                }
+                            } else {
+                                GxAction("Sign in securely", enabled = !isBusy && loginEmail.isNotBlank() && loginPassword.isNotBlank()) {
+                                    onSignIn(loginEmail.trim(), loginPassword)
+                                }
                             }
-                            GxAction("Refresh profile", onRefreshProfile)
+                            GxAction(if (isRegistering) "Already have an account? Sign in" else "New to GATIVX? Create account", enabled = !isBusy, onClick = onToggleRegistration)
+                            GxAction("Refresh profile", enabled = !isBusy, onClick = onRefreshProfile)
                             GxStatus(profileStatus)
                         }
                         GxStatus("Activity drafts are encrypted locally. Cloud data is account-scoped.")
