@@ -106,3 +106,18 @@ struct GATIVXMemberProfileLocalStore {
         "\(keyPrefix).\(scope)"
     }
 }
+
+/// Selects the member-facing hero artwork without inferring gender from a name.
+enum GATIVXHeroBannerVariant: Equatable {
+    case male
+    case female
+    case couple
+
+    static func fromProfileGender(_ value: String?) -> GATIVXHeroBannerVariant {
+        switch value?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "male": return .male
+        case "female": return .female
+        default: return .couple
+        }
+    }
+}
