@@ -45,7 +45,7 @@
  <div class="side-bottom">GATIVX WEB HUB · PREVIEW<br>Param IT Solutions · Belgaum</div>
 </aside>
 <main class="main">
- <header class="topbar"><div class="top-left"><span>☰</span><span><b>GATIVX</b> Web Hub</span></div><div class="top-right"><input class="search" id="search" placeholder="⌕  Search GATIVX sections..."><button class="iconbtn" title="Notifications">♧</button><div class="user"><div class="avatar">R</div><span>Ranjeetsingh</span>⌄</div></div></header>
+ <header class="topbar"><div class="top-left"><span>☰</span><span><b>GATIVX</b> Web Hub</span></div><div class="top-right"><input class="search" id="search" placeholder="⌕  Search GATIVX sections..."><button class="iconbtn" title="Notifications">♧</button><div class="user"><div class="avatar" id="web-member-avatar">G</div><span id="web-member-name">GATIVX Member</span>⌄</div></div></header>
  <div class="content">
   <section class="view active" id="view-dashboard">
    <div class="hero" id="member-hero" data-variant="couple"><div class="hero-copy"><div class="hello" id="hero-member-name">YOUR GATIVX JOURNEY</div><h1 id="hero-mission-title">Your Personal Mission</h1><p id="hero-mission-copy">Set a goal that matters to you.</p><div class="tagline">GOAL&nbsp; | &nbsp;ACTION&nbsp; | &nbsp;TRACK&nbsp; | &nbsp;IMPROVE&nbsp; | &nbsp;VITALITY&nbsp; | &nbsp;eXCEL</div></div><div class="hero-figure" id="hero-figure" aria-hidden="true">🧑‍🤝‍🧑</div><div class="hero-credit">A Product of Param IT Solutions™, Belgaum</div></div>
@@ -94,6 +94,8 @@ nav.addEventListener('click',e=>{const b=e.target.closest('button[data-view]');i
     el("member-hero").dataset.variant = variant;
     el("hero-figure").textContent = figure;
     el("hero-member-name").textContent = preferences.name.trim() ? preferences.name.trim() + "’s GATIVX journey" : "YOUR GATIVX JOURNEY";
+    el("web-member-name").textContent = preferences.name.trim() || "GATIVX Member";
+    el("web-member-avatar").textContent = preferences.name.trim() ? preferences.name.trim().charAt(0).toUpperCase() : "G";
     el("hero-mission-title").textContent = preferences.mission.trim() || "Your Personal Mission";
     el("hero-mission-copy").textContent = preferences.mission.trim() ? "Your goal. Your purpose. Your journey." : "Set a goal that matters to you.";
   }
