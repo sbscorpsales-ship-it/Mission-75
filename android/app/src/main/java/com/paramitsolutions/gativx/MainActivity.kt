@@ -637,6 +637,7 @@ private fun GativxAndroidScreen() {
         onSelectPage = { selectedFeature = it },
         memberName = profileName,
         memberMission = memberMission,
+        onMemberMission = { value -> memberMission = value; missionPreferences.edit().putString("mission_$missionScope", value).apply() },
         profileGender = profileGender,
         onProfileGender = { profileGender = it },
         signedIn = session != null,
