@@ -184,6 +184,16 @@ final class GATIVXDashboardUITests: XCTestCase {
         let motionEnable = app.buttons["gativx-enable-motion-tracking"]
         XCTAssertTrue(motionEnable.exists,
                       "Welcome must offer explicit Motion & Fitness permission setup.")
+        // The welcome content is taller than an iPhone viewport. Scroll it into
+        // the visible hit-test region before tapping so XCTest does not rely on
+        // an off-screen coordinate or its retry-based auto-scroll behaviour.
+        let welcomeScrollView = app.scrollViews.firstMatch
+        XCTAssertTrue(welcomeScrollView.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !motionEnable.isHittable {
+            scrollTowardBottom(welcomeScrollView)
+        }
+        XCTAssertTrue(motionEnable.isHittable,
+                      "Motion & Fitness must be brought into the visible welcome-screen viewport before tapping.")
         motionEnable.tap()
         // A clean simulator may show the system permission alert. Accept it when
         // available, then verify GATIVX remains alive on the welcome screen.
