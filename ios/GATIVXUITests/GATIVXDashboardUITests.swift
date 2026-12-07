@@ -77,11 +77,14 @@ final class GATIVXDashboardUITests: XCTestCase {
         name.tap()
         XCTAssertTrue(waitForKeyboardFocus(name), "The name field must own keyboard focus before text entry.")
         name.typeText("GATIVX Test Member")
-        height.tap()
-        XCTAssertTrue(waitForKeyboardFocus(height), "The height field must take focus when selected.")
+        let profileKeyboardNext = app.buttons["gativx-profile-setup-keyboard-next"]
+        XCTAssertTrue(profileKeyboardNext.waitForExistence(timeout: 5),
+                      "The profile keyboard must expose a deterministic Next action.")
+        profileKeyboardNext.tap()
+        XCTAssertTrue(waitForKeyboardFocus(height), "Next must transfer focus from name to height.")
         height.typeText("170")
-        weight.tap()
-        XCTAssertTrue(waitForKeyboardFocus(weight), "The weight field must take focus independently from height.")
+        profileKeyboardNext.tap()
+        XCTAssertTrue(waitForKeyboardFocus(weight), "Next must transfer focus from height to weight.")
         weight.typeText("70")
         let profileKeyboardDone = app.buttons["gativx-profile-setup-keyboard-done"]
         XCTAssertTrue(profileKeyboardDone.waitForExistence(timeout: 5),
