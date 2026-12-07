@@ -3414,7 +3414,10 @@ struct ContentView: View {
     }
 
     private var needsMemberProfileSetup: Bool {
-        guard !profileSetupCompleted else { return false }
+        // The persisted profile fields are the source of truth for whether the
+        // required setup is complete. The completion flag can lag a SwiftUI
+        // @AppStorage refresh after the Save action; relying on it alone can
+        // leave a guest stuck on the setup screen even after valid fields save.
         let hasName = !profileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let hasMeasurements = profileHeightCentimetres > 0 && profileWeightKilograms > 0
         return !hasName || !hasMeasurements
