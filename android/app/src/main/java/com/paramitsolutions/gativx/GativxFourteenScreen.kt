@@ -307,7 +307,7 @@ private fun GxMemberHeroBanner(memberName: String, mission: String, gender: Stri
 @Composable private fun GxPanel(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = GxCard), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, color = gxAccent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(title, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text(subtitle, color = GxMuted, fontSize = 11.sp)
             content()
         }
