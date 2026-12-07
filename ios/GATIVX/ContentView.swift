@@ -950,6 +950,7 @@ struct ContentView: View {
     }
 
     @AppStorage("gativx.appearance") private var appearanceMode = "system"
+    @AppStorage("gativx.accentPalette") private var accentPalette = "orange"
     @AppStorage("gativx.localModeEntered") private var localModeEntered = false
     @AppStorage("gativx.activeEnergyGoalKcal") private var activeEnergyGoalKcal = 500
     @AppStorage("gativx.heartPointsGoal") private var heartPointsGoal = 30
@@ -1089,8 +1090,22 @@ struct ContentView: View {
         }
     }
 
-    private let neon = Color(red: 0.953, green: 0.420, blue: 0.086)
-    private let brandOrange = Color(red: 1.0, green: 0.48, blue: 0.02)
+    private var neon: Color {
+        switch accentPalette {
+        case "peach": return Color(red: 0.96, green: 0.55, blue: 0.48)
+        case "apricot": return Color(red: 0.98, green: 0.60, blue: 0.28)
+        case "deepOrange": return Color(red: 0.88, green: 0.25, blue: 0.04)
+        default: return Color(red: 0.953, green: 0.420, blue: 0.086)
+        }
+    }
+    private var brandOrange: Color {
+        switch accentPalette {
+        case "peach": return Color(red: 1.0, green: 0.63, blue: 0.56)
+        case "apricot": return Color(red: 1.0, green: 0.66, blue: 0.32)
+        case "deepOrange": return Color(red: 0.94, green: 0.29, blue: 0.05)
+        default: return Color(red: 1.0, green: 0.48, blue: 0.02)
+        }
+    }
     private var pageBackground: Color { Color(uiColor: .systemGroupedBackground) }
     private var cardBackground: Color { Color(uiColor: .secondarySystemGroupedBackground) }
 
@@ -2842,6 +2857,13 @@ struct ContentView: View {
                     Text("Night").tag("night")
                 }.pickerStyle(.segmented)
                 Text("Automatic follows your iPhone appearance setting.").font(.caption).foregroundStyle(.secondary)
+                Picker("Accent colour", selection: $accentPalette) {
+                    Text("Peach").tag("peach")
+                    Text("Apricot").tag("apricot")
+                    Text("Orange").tag("orange")
+                    Text("Deep Orange").tag("deepOrange")
+                }
+                Text("Changes accent colours only. Layout, typography and Night Mode remain unchanged.").font(.caption2).foregroundStyle(.secondary)
             }
             Section("Motion & Fitness") {
                 Toggle("Daily iPhone step tracking", isOn: $motionMonitoringEnabled)
