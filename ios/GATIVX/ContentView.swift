@@ -2293,18 +2293,13 @@ struct ContentView: View {
                     }
                     // Goals are short labels. Keep this a true single-line
                     // TextField so the sheet has a predictable first-responder frame.
-                    Group {
-                        if isSheet {
-                            TextField("What do you want to achieve?", text: $guruProfile.goal)
-                                .focused($isGuruSheetFieldFocused)
-                                .accessibilityIdentifier("gativx-guru-goal-sheet")
-                        } else {
-                            TextField("What do you want to achieve?", text: $guruProfile.goal)
-                                .focused($isGuruTabFieldFocused)
-                                .accessibilityIdentifier("gativx-guru-goal-tab")
-                        }
-                    }
-                    .submitLabel(.done)
+                    TextField("What do you want to achieve?", text: $guruProfile.goal)
+                        // Keep one stable editor in the view tree. The sheet and
+                        // tab select the owning focus binding without replacing
+                        // the TextField node during presentation.
+                        .focused(isSheet ? $isGuruSheetFieldFocused : $isGuruTabFieldFocused)
+                        .accessibilityIdentifier(isSheet ? "gativx-guru-goal-sheet" : "gativx-guru-goal-tab")
+                        .submitLabel(.done)
                     .onSubmit { dismissGuruKeyboard() }
                     .textFieldStyle(.roundedBorder)
                     Text("YOUR PURPOSE").font(.caption.weight(.bold)).foregroundStyle(.secondary)
@@ -3388,13 +3383,10 @@ struct ContentView: View {
                 .focused($focusedProfileSetupField, equals: focusField)
                 .keyboardType(numeric ? .decimalPad : .default)
                 .textInputAutocapitalization(numeric ? .never : .words)
-                // Give each field a full-height hit target and explicitly update
-                // the shared focus state without consuming SwiftUI's native tap.
+                // Keep the TextField's native hit testing and first-responder
+                // transition intact; the shared FocusState is the sole owner.
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                 .contentShape(Rectangle())
-                .simultaneousGesture(TapGesture().onEnded {
-                    focusedProfileSetupField = focusField
-                })
                 // Put the identifier on the actual editable control, not its
                 // decorative VStack, so XCTest and VoiceOver address the field
                 // that owns the live @State binding.
