@@ -402,7 +402,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         let guruScrollViews = app.scrollViews
         XCTAssertGreaterThan(guruScrollViews.count, 0, "The Guru sheet should expose its scrollable form.")
         let guruScrollView = guruScrollViews.element(boundBy: guruScrollViews.count - 1)
-        let goalField = app.descendants(matching: .any)["gativx-guru-goal-sheet"].firstMatch
+        let goalField = app.textFields["gativx-guru-goal-sheet"].firstMatch
         XCTAssertTrue(goalField.waitForExistence(timeout: 5))
         // The intro card sits above the goal form on a phone-sized sheet. Scroll
         // the Guru form itself until the first input is inside the visible viewport.
