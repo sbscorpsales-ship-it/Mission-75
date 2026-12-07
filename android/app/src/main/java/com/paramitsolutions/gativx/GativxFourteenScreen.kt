@@ -132,7 +132,7 @@ internal fun GativxFourteenScreen(
                         } }
                         item { GxPanel("Move today", "Tracking requires the relevant Android permissions and supported device sensors.") {
                             GxMetric("Activity", if (activeWalk != null) "Recording" else "Not recording")
-                            GxAction(if (activeWalk != null) "Finish activity" else "Start activity") { if (activeWalk != null) onStopWalk() else onStartWalk() }
+                            GxAction(if (activeWalk != null) "Finish activity" else "Open Activity") { if (activeWalk != null) onStopWalk() else onSelectPage("Activity & Workouts") }
                             GxStatus(walkStatus)
                         } }
                     }
@@ -285,7 +285,7 @@ private fun GxMemberHeroBanner(memberName: String, mission: String, gender: Stri
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                Brush.linearGradient(listOf(Color(0xFFEF3E12), Color(0xFFFF8A16), Color(0xFFFFD21F), Color(0xFF101A2B))),
+                Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary.copy(alpha = 0.78f), Color(0xFF101A2B))),
                 RoundedCornerShape(22.dp)
             )
             .padding(18.dp),
