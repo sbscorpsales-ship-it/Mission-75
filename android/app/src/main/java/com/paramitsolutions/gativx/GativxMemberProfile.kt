@@ -18,6 +18,13 @@ internal data class GativxMemberProfile(
 
 /** Validation and wire-value mapping shared by the Android profile UI and Supabase API. */
 internal object GativxMemberProfileRules {
+    /** Male/female receive their matching hero; every undisclosed/other value uses the couple hero. */
+    fun heroBannerVariant(gender: String?): String = when (gender?.trim()?.lowercase()) {
+        "male" -> "male"
+        "female" -> "female"
+        else -> "couple"
+    }
+
     fun databaseGender(label: String): String = when (label.trim().lowercase()) {
         "female" -> "female"
         "male" -> "male"
