@@ -7,7 +7,7 @@ on:
       - "supabase/migrations/**"
       - ".github/workflows/gativx-android.yml"
   push:
-    branches: ["main", "feat/gativx/**"]
+    branches: ["main", "feat/gativx/**", "fix/gativx-android-runtime-smoke-20261207"]
     paths:
       - "android/**"
       - ".github/workflows/gativx-android.yml"
@@ -22,7 +22,7 @@ concurrency:
 jobs:
   build-android:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -47,6 +47,14 @@ jobs:
         run: python android/scripts/check-walkon.py
       - name: Run Android member-profile unit tests
         run: gradle -p android :app:testDebugUnitTest
+      - name: Run Android emulator launch and navigation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: gradle -p android :app:connectedDebugAndroidTest
       - name: Build debug APK
         run: gradle -p android :app:assembleDebug
       - name: Record exact Android APK identity
