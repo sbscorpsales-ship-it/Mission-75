@@ -21,7 +21,7 @@ assert.match(html, /root\.style\.setProperty\("--accent-soft", palette\.soft\)/)
 assert.match(html, /root\.style\.setProperty\("--accent-shadow", palette\.shadow\)/);
 assert.match(html, /Layout, typography and Night Mode remain unchanged/);
 
-const inlineScripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)].map(match => match[1]);
+const inlineScripts = html.split("<script>").slice(1).map(part => part.split("</script>")[0]);
 assert.ok(inlineScripts.length >= 2, "Expected the navigation and member-preference scripts");
 for (const [index, source] of inlineScripts.entries()) new vm.Script(source, { filename: `web-hub-inline-${index + 1}.js` });
 
