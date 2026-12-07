@@ -27,7 +27,7 @@ private val GxMuted = Color(0xFFB8C5D8)
 @Composable
 internal fun GativxFourteenScreen(
     selectedPage: String, onSelectPage: (String) -> Unit,
-    memberName: String, memberMission: String, profileGender: String, onProfileGender: (String) -> Unit,
+    memberName: String, memberMission: String, onMemberMission: (String) -> Unit, profileGender: String, onProfileGender: (String) -> Unit,
     signedIn: Boolean, steps: Long?, activeKcal: Double?,
     healthStatus: String, onConnectHealth: () -> Unit,
     activeWalk: WalkOnSession?, latestWalk: WalkOnSession?, walkStatus: String,
@@ -136,9 +136,9 @@ internal fun GativxFourteenScreen(
                         GxAction("Refresh profile", onRefreshProfile); GxAction("Save profile", onSaveProfile); GxStatus(profileStatus)
                     } }
                     "My Goals & Missions" -> item { GxPanel("Goals with a purpose", "Goal and reason are saved locally. No progress percentage is fabricated.") {
-                        GxField("What is your goal?", goal) { goal=it; prefs.edit().putString("goal",it).apply() }
+                        GxField("What is your goal?", memberMission, onMemberMission)
                         GxField("Why does it matter?", goalWhy) { goalWhy=it; prefs.edit().putString("goal_why",it).apply() }
-                        GxAction("Save goal") { prefs.edit().putString("goal",goal).putString("goal_why",goalWhy).apply(); localMessage="Goal saved on this device." }; GxStatus(localMessage)
+                        GxAction("Save goal") { prefs.edit().putString("goal_why",goalWhy).apply(); localMessage="Goal saved on this device." }; GxStatus(localMessage)
                     } }
                     "Activity", "Activity & Workouts" -> item { GxPanel("Walk · Run · Cycle · Workout", "GPS route and step-only tracking use Android permissions and device sensors.") {
                         GxMetric("Activity", if (activeWalk == null) "Not recording" else activeWalk.activity)
