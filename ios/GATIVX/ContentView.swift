@@ -1207,7 +1207,7 @@ struct ContentView: View {
                 dashboardHeader(width: width, titleWidth: titleWidth, heroHeight: heroHeight)
                 memberMissionBanner
                 dailyStepCounterCard(width: width)
-                wellnessMeters
+                wellnessMeters(width: width)
                 todayMissionCard
                 todayActivityCard
                 activityTrackerCard
@@ -2940,65 +2940,105 @@ struct ContentView: View {
     }
 
     private func progressMeterCard(title: String, value: Int?, goal: Int, unit: String, symbol: String, tint: Color, explanation: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let accessibleValue = value.map { number in "\(number) of \(goal) \(unit)" } ?? "No current estimate"
+        return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 7) {
                 Image(systemName: symbol).foregroundStyle(tint)
-                Text(title).font(.subheadline.weight(.bold))
+                Text(title)
+                    .font(.subheadline.weight(.bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
                 Spacer(minLength: 0)
             }
-            HStack(spacing: 8) {
-                ZStack {
-                    Circle().stroke(tint.opacity(0.16), lineWidth: 7)
-                    Circle().trim(from: 0, to: GATIVXRingProgress.fraction(value: value, goal: goal))
-                        .stroke(tint, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90))
-                    Image(systemName: symbol).font(.system(size: 18, weight: .bold)).foregroundStyle(tint)
-                }
-                .frame(width: 48, height: 48)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text(value.map(String.init) ?? "—")
-                            .font(.system(size: 23, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.62)
-                        Text(unit)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
-                    Text("Goal: \(goal) \(unit)")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Text(value == nil ? "No current estimate" : String(format: "%.1f%% of goal", GATIVXRingProgress.fraction(value: value, goal: goal) * 100))
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(tint)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+
+            // Keep the progress ring and its numeric value in separate vertical
+            // regions. This prevents the number/unit from colliding with the ring
+            // on narrow iPhone widths and keeps single-digit values fully visible.
+            ZStack {
+                Circle().stroke(tint.opacity(0.16), lineWidth: 7)
+                Circle().trim(from: 0, to: GATIVXRingProgress.fraction(value: value, goal: goal))
+                    .stroke(tint, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Image(systemName: symbol)
+                    .font(.system(size: 19, weight: .bold))
+                    .foregroundStyle(tint)
             }
-            Text(explanation).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .frame(width: 54, height: 54)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 1)
+
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(value.map(String.init) ?? "—")
+                    .font(.system(size: 27, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(2)
+                Text(unit)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .frame(maxWidth: .infinity, alignment: .center)
+
+            VStack(spacing: 3) {
+                Text("Goal: \\(goal) \\(unit)")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Text(value == nil ? "No current estimate" : String(format: "%.1f%% of goal", GATIVXRingProgress.fraction(value: value, goal: goal) * 100))
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+            }
+            .frame(maxWidth: .infinity)
+
+            Text(explanation)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(13)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(cardBackground, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title) progress")
-        .accessibilityValue(value.map { "\($0) of \(goal) \(unit)" } ?? "No current estimate")
+        .accessibilityLabel("\\(title) progress")
+        .accessibilityValue(value.map { measuredValue in "\(measuredValue) of \(goal) \(unit)" } ?? "No current estimate")
         .accessibilityIdentifier(title == "Active Calories" ? "gativx-ring-active-calories" : "gativx-ring-heart-points")
     }
 
-    private var wellnessMeters: some View {
-        HStack(alignment: .top, spacing: 10) {
-            progressMeterCard(title: "Active Calories", value: displayedActiveCaloriesKcal,
-                goal: max(activeEnergyGoalKcal, 1), unit: "kcal", symbol: "flame.fill", tint: .orange,
-                explanation: "Estimate from Core Motion distance and your saved body weight; not a direct sensor measurement.")
-            progressMeterCard(title: "Heart Points", value: displayedExerciseMinutes,
-                goal: max(heartPointsGoal, 1), unit: "pts", symbol: "heart.fill", tint: .pink,
-                explanation: "Cadence-detected active minutes from Core Motion. One GATIVX point per qualifying minute.")
+    private func wellnessMeters(width: CGFloat) -> some View {
+        let compactSpacing: CGFloat = width < 380 ? 9 : 12
+        let calories = progressMeterCard(
+            title: "Active Calories", value: displayedActiveCaloriesKcal,
+            goal: max(activeEnergyGoalKcal, 1), unit: "kcal", symbol: "flame.fill", tint: .orange,
+            explanation: "Estimate from Core Motion distance and your saved body weight; not a direct sensor measurement."
+        )
+        let heartPoints = progressMeterCard(
+            title: "Heart Points", value: displayedExerciseMinutes,
+            goal: max(heartPointsGoal, 1), unit: "pts", symbol: "heart.fill", tint: .pink,
+            explanation: "Cadence-detected active minutes from Core Motion. One GATIVX point per qualifying minute."
+        )
+
+        return Group {
+            if width < 380 {
+                VStack(spacing: compactSpacing) {
+                    calories
+                    heartPoints
+                }
+            } else {
+                HStack(alignment: .top, spacing: compactSpacing) {
+                    calories
+                    heartPoints
+                }
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("gativx-wellness-rings")
     }

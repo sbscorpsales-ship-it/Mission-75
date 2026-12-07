@@ -151,7 +151,7 @@ jobs:
           assert "let ringDiameter = min(max(width * 0.34, 128), 148)" in view, "Dashboard must size the step ring responsively for iPhone width"
           assert "stepRing.frame(width: ringDiameter, height: ringDiameter)" in view, "Step ring must use the responsive dashboard size"
           wellness_rings = view.split("private func progressMeterCard", 1)[1].split("private var wellnessMeters", 1)[0]
-          assert '.frame(width: 48, height: 48)' in wellness_rings and '.lineLimit(1)' in wellness_rings and 'String(format: "%.1f%% of goal"' in wellness_rings, "Wellness ring values and one-decimal percentages must stay readable on narrow iPhone cards"
+          assert '.frame(width: 54, height: 54)' in wellness_rings and '.lineLimit(1)' in wellness_rings and 'String(format: "%.1f%% of goal"' in wellness_rings, "Wellness ring values and one-decimal percentages must stay readable on narrow iPhone cards"
           guru_screen = view.split("private func guruScreen(isSheet: Bool)", 1)[1].split("private var currentMemberProfileSnapshot", 1)[0]
           assert "ToolbarItemGroup(placement: .keyboard)" in guru_screen and 'accessibilityIdentifier("gativx-guru-keyboard-done")' in guru_screen, "Guru must expose an accessible Done control in the keyboard accessory, not only inside scroll content"
           assert ".padding(.bottom, 80)" in view, "Dashboard scroll content must leave clearance below the last card for translucent bottom navigation"
