@@ -2778,6 +2778,9 @@ struct ContentView: View {
                 .accessibilityLabel("Gender")
                 .accessibilityValue(profileGender)
                 .accessibilityIdentifier("gativx-profile-gender")
+                Text("Prefer not to share your gender? GATIVX will show the couple hero banner by default.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
                 HStack(spacing: 12) {
                     Group {
                         if let data = profilePhotoData, let image = UIImage(data: data) {
