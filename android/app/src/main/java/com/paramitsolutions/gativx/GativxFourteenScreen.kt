@@ -52,6 +52,13 @@ internal fun GativxFourteenScreen(
     var guruAction by remember { mutableStateOf(prefs.getString("guru_action", "").orEmpty()) }
     var guruWhy by remember { mutableStateOf(prefs.getString("guru_why", "").orEmpty()) }
     var challenge by remember { mutableStateOf(prefs.getString("challenge", "").orEmpty()) }
+    var accentPalette by remember { mutableStateOf(prefs.getString("accent_palette", "orange").orEmpty()) }
+    val gxAccent = when (accentPalette) {
+        "peach" -> Color(0xFFF58C7A)
+        "apricot" -> Color(0xFFF6A04D)
+        "deepOrange" -> Color(0xFFE64A19)
+        else -> GxOrange
+    }
     var localMessage by remember { mutableStateOf("") }
     var loginEmail by remember { mutableStateOf("") }
     var loginMobile by remember { mutableStateOf("") }
@@ -59,7 +66,7 @@ internal fun GativxFourteenScreen(
     var confirmPassword by remember { mutableStateOf("") }
 
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = GxOrange, onPrimary = GxInk, secondary = GxOrange,
+        primary = gxAccent, onPrimary = GxInk, secondary = gxAccent,
         background = GxInk, onBackground = Color.White, surface = GxCard,
         onSurface = Color.White, surfaceVariant = Color(0xFF263A58), onSurfaceVariant = GxMuted
     )) {
@@ -68,7 +75,7 @@ internal fun GativxFourteenScreen(
             topBar = {
                 Column(Modifier.fillMaxWidth().background(GxInk).padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("GATIVX", color = GxOrange, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                        Text("GATIVX", color = gxAccent, fontSize = 25.sp, fontWeight = FontWeight.Black)
                         Spacer(Modifier.width(10.dp))
                         Text("MOVE · GROW · EXCEL", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
@@ -84,7 +91,7 @@ internal fun GativxFourteenScreen(
                             selected = selectedPage == page, onClick = { onSelectPage(page) },
                             icon = { Text(when(page) { "Home / Dashboard" -> "⌂"; "Activity & Workouts" -> "↗"; "My Goals & Missions" -> "◎"; "Guru Mode" -> "✦"; else -> "⚙" }, fontSize = 18.sp) },
                             label = { Text(when(page) { "Home / Dashboard" -> "Home"; "Activity & Workouts" -> "Activity"; "My Goals & Missions" -> "Goals"; else -> page.substringBefore(" ") }, fontSize = 9.sp) },
-                            colors = NavigationBarItemDefaults.colors(selectedIconColor = GxOrange, selectedTextColor = GxOrange, indicatorColor = Color(0xFF3A2B20), unselectedIconColor = GxMuted, unselectedTextColor = GxMuted)
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = gxAccent, selectedTextColor = gxAccent, indicatorColor = Color(0xFF3A2B20), unselectedIconColor = GxMuted, unselectedTextColor = GxMuted)
                         )
                     }
                 }
@@ -101,7 +108,7 @@ internal fun GativxFourteenScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("My Journey","Health & Vitals","Nutrition & Diet","Sleep","Hydration","Media & Motivation","Reports & Insights","Community","Challenges & Events").forEach { p ->
                                 Surface(color = if (selectedPage == p) Color(0xFF4A301E) else GxCard, shape = RoundedCornerShape(20.dp), modifier = Modifier.clickable { onSelectPage(p) }) {
-                                    Text(p, color = if (selectedPage == p) GxOrange else GxMuted, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+                                    Text(p, color = if (selectedPage == p) gxAccent else GxMuted, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
                                 }
                             }
                         }
@@ -191,6 +198,17 @@ internal fun GativxFourteenScreen(
                         GxAction("Save challenge note") { prefs.edit().putString("challenge",challenge).apply(); localMessage="Challenge note saved locally." }; GxStatus(localMessage)
                     } }
                     "Settings" -> item { GxPanel("Settings & account", "Manage your GATIVX account and connected data.") {
+                        Text("Accent colour", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Peach" to "peach", "Apricot" to "apricot", "Orange" to "orange", "Deep Orange" to "deepOrange").forEach { (label, value) ->
+                                FilterChip(
+                                    selected = accentPalette == value,
+                                    onClick = { accentPalette = value; prefs.edit().putString("accent_palette", value).apply() },
+                                    label = { Text(label, fontSize = 10.sp) }
+                                )
+                            }
+                        }
+                        Text("Accent colours only. Screen layout, typography and Night Mode are unchanged.", color = GxMuted, fontSize = 10.sp)
                         GxStatus(accountStatus)
                         if (signedIn) {
                             Text("Hero banner appearance", color = GxMuted, fontSize = 12.sp)
@@ -289,7 +307,7 @@ private fun GxMemberHeroBanner(memberName: String, mission: String, gender: Stri
 @Composable private fun GxPanel(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = GxCard), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, color = GxOrange, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(title, color = gxAccent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text(subtitle, color = GxMuted, fontSize = 11.sp)
             content()
         }
@@ -301,7 +319,7 @@ private fun GxMemberHeroBanner(memberName: String, mission: String, gender: Stri
     }
 }
 @Composable private fun GxAction(label: String, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = GxOrange, contentColor = GxInk)) { Text(label, fontWeight = FontWeight.Bold) }
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = GxInk)) { Text(label, fontWeight = FontWeight.Bold) }
 }
 @Composable private fun GxAction(label: String, enabled: Boolean, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = GxOrange, contentColor = GxInk)) { Text(label, fontWeight = FontWeight.Bold) }
