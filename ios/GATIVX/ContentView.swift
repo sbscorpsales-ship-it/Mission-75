@@ -2293,13 +2293,18 @@ struct ContentView: View {
                     }
                     // Goals are short labels. Keep this a true single-line
                     // TextField so the sheet has a predictable first-responder frame.
-                    TextField("What do you want to achieve?", text: $guruProfile.goal)
-                        // Keep one stable editor in the view tree. The sheet and
-                        // tab select the owning focus binding without replacing
-                        // the TextField node during presentation.
-                        .focused(isSheet ? $isGuruSheetFieldFocused : $isGuruTabFieldFocused)
-                        .accessibilityIdentifier(isSheet ? "gativx-guru-goal-sheet" : "gativx-guru-goal-tab")
-                        .submitLabel(.done)
+                    Group {
+                        if isSheet {
+                            TextField("What do you want to achieve?", text: $guruProfile.goal)
+                                .focused($isGuruSheetFieldFocused)
+                                .accessibilityIdentifier("gativx-guru-goal-sheet")
+                        } else {
+                            TextField("What do you want to achieve?", text: $guruProfile.goal)
+                                .focused($isGuruTabFieldFocused)
+                                .accessibilityIdentifier("gativx-guru-goal-tab")
+                        }
+                    }
+                    .submitLabel(.done)
                     .onSubmit { dismissGuruKeyboard() }
                     .textFieldStyle(.roundedBorder)
                     Text("YOUR PURPOSE").font(.caption.weight(.bold)).foregroundStyle(.secondary)
@@ -3352,6 +3357,8 @@ struct ContentView: View {
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
+                Button("Next") { advanceProfileSetupFocus() }
+                    .accessibilityIdentifier("gativx-profile-setup-keyboard-next")
                 Spacer()
                 Button("Done") { focusedProfileSetupField = nil }
                     .accessibilityIdentifier("gativx-profile-setup-keyboard-done")
@@ -3364,6 +3371,15 @@ struct ContentView: View {
                 if profileWeightDraft.isEmpty && profileWeightKilograms > 0 { profileWeightDraft = String(format: "%.1f", profileWeightKilograms) }
                 if profileTargetDraft.isEmpty && profileTargetWeightKilograms > 0 { profileTargetDraft = String(format: "%.1f", profileTargetWeightKilograms) }
             }
+    }
+
+    private func advanceProfileSetupFocus() {
+        switch focusedProfileSetupField {
+        case .name: focusedProfileSetupField = .height
+        case .height: focusedProfileSetupField = .weight
+        case .weight: focusedProfileSetupField = .targetWeight
+        case .targetWeight, .none: focusedProfileSetupField = nil
+        }
     }
 
     private func profileSetupField(
@@ -3383,6 +3399,8 @@ struct ContentView: View {
                 .focused($focusedProfileSetupField, equals: focusField)
                 .keyboardType(numeric ? .decimalPad : .default)
                 .textInputAutocapitalization(numeric ? .never : .words)
+                .submitLabel(.next)
+                .onSubmit { advanceProfileSetupFocus() }
                 // Keep the TextField's native hit testing and first-responder
                 // transition intact; the shared FocusState is the sole owner.
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
