@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -26,7 +27,8 @@ private val GxMuted = Color(0xFFB8C5D8)
 @Composable
 internal fun GativxFourteenScreen(
     selectedPage: String, onSelectPage: (String) -> Unit,
-    memberName: String, signedIn: Boolean, steps: Long?, activeKcal: Double?,
+    memberName: String, memberMission: String, profileGender: String, onProfileGender: (String) -> Unit,
+    signedIn: Boolean, steps: Long?, activeKcal: Double?,
     healthStatus: String, onConnectHealth: () -> Unit,
     activeWalk: WalkOnSession?, latestWalk: WalkOnSession?, walkStatus: String,
     onStartWalk: () -> Unit, onStopWalk: () -> Unit, onSyncWalks: () -> Unit,
@@ -107,6 +109,7 @@ internal fun GativxFourteenScreen(
                 }
                 when (selectedPage) {
                     "Home", "Home / Dashboard" -> {
+                        item { GxMemberHeroBanner(memberName, memberMission, profileGender) }
                         item { GxPanel("Today's measured activity", "Only readings returned by connected sources are displayed.") {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 GxMetric("Steps", steps?.toString() ?: "Not available", Modifier.weight(1f))
@@ -190,6 +193,19 @@ internal fun GativxFourteenScreen(
                     "Settings" -> item { GxPanel("Settings & account", "Manage your GATIVX account and connected data.") {
                         GxStatus(accountStatus)
                         if (signedIn) {
+                            GxField("Full name", memberName) { /* Profile name is edited in My Journey. */ }
+                            Text("Hero banner appearance", color = GxMuted, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("Male", "Female", "Prefer not to say").forEach { option ->
+                                    FilterChip(
+                                        selected = profileGender.equals(option, ignoreCase = true),
+                                        onClick = { onProfileGender(option) },
+                                        label = { Text(option, fontSize = 11.sp) }
+                                    )
+                                }
+                            }
+                            Text("Prefer not to say displays the GATIVX couple banner by default.", color = GxMuted, fontSize = 10.sp)
+                            GxAction("Save profile & banner preference", enabled = !isBusy, onClick = onSaveProfile)
                             GxAction("Sign out", enabled = !isBusy, onClick = onSignInOut)
                             GxAction("Refresh profile", enabled = !isBusy, onClick = onRefreshProfile)
                             GxStatus(profileStatus)
@@ -237,6 +253,37 @@ internal fun GativxFourteenScreen(
                 item { Text("GATIVX · Param IT Solutions", color = GxMuted, fontSize = 10.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) }
             }
         }
+    }
+}
+
+@Composable
+private fun GxMemberHeroBanner(memberName: String, mission: String, gender: String) {
+    val normalized = gender.trim().lowercase()
+    val (figure, variantLabel) = when (normalized) {
+        "male" -> "🏃‍♂️" to "MALE HERO"
+        "female" -> "🏃‍♀️" to "FEMALE HERO"
+        else -> "🧑‍🤝‍🧑" to "COUPLE HERO"
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.linearGradient(listOf(Color(0xFFEF3E12), Color(0xFFFF8A16), Color(0xFFFFD21F), Color(0xFF101A2B))),
+                RoundedCornerShape(22.dp)
+            )
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Text("GX  |  GATIVX™", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+        Text(if (memberName.isBlank()) "YOUR PERSONAL MISSION" else "$memberName’s Mission", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(mission.ifBlank { "Set your personal mission in Guru" }, color = Color(0xFF101A2B), fontSize = 25.sp, fontWeight = FontWeight.Black, lineHeight = 29.sp)
+                Text("My journey to a fitter, stronger & healthier me", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Text(figure, fontSize = 52.sp)
+        }
+        Text("A Product of Param IT Solutions™, Belgaum", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
