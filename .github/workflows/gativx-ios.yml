@@ -35,7 +35,7 @@ jobs:
   build-ios:
     runs-on: macos-26-intel
     # UI tests, result-bundle upload and both builds need headroom on hosted macOS.
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - name: Check out source
         uses: actions/checkout@v7.0.1
@@ -331,7 +331,7 @@ jobs:
         id: full_xctest
         if: steps.xctest.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 90
+        timeout-minutes: 110
         run: |
           SIMULATOR_ID="${GATIVX_SIMULATOR_ID:-}"
           if [ -z "$SIMULATOR_ID" ]; then
