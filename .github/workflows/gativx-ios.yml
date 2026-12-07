@@ -327,6 +327,42 @@ jobs:
             echo "No XCTest result bundle was produced."
           fi
 
+      - name: Run complete iOS unit and UI XCTest suite
+        id: full_xctest
+        if: steps.xctest.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 90
+        run: |
+          SIMULATOR_ID="${GATIVX_SIMULATOR_ID:-}"
+          if [ -z "$SIMULATOR_ID" ]; then
+            echo "Prepared iPhone simulator ID is missing; full XCTest suite cannot start."
+            exit 1
+          fi
+          mkdir -p build
+          set -o pipefail
+          xcodebuild \
+            -project ios/GATIVX.xcodeproj \
+            -scheme GATIVX \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath build/GATIVX-Full-Tests \
+            -resultBundlePath build/GATIVX-Full.xcresult \
+            -parallel-testing-enabled NO \
+            -jobs 2 \
+            CODE_SIGNING_ALLOWED=NO \
+            test 2>&1 | tee build/GATIVX-Full-xctest.log
+
+      - name: Upload complete iOS XCTest evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: GATIVX-iOS-Full-XCTest-Evidence
+          path: |
+            build/GATIVX-Full.xcresult
+            build/GATIVX-Full-xctest.log
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 14
+
       - name: Verify free-sideload Core Motion configuration
         id: healthkit
         if: always()
@@ -668,6 +704,7 @@ jobs:
         if: >-
           always() &&
           steps.xctest.outcome == 'success' &&
+          steps.full_xctest.outcome == 'success' &&
           steps.healthkit.outcome == 'success' &&
           steps.tracking.outcome == 'success' &&
           steps.simulator_build.outcome == 'success' &&
@@ -689,7 +726,8 @@ jobs:
           python3 - <<'PY'
           import os
           outcomes = {
-              "XCTest": "${{ steps.xctest.outcome }}",
+              "Focused XCTest": "${{ steps.xctest.outcome }}",
+              "Complete iOS unit and UI XCTest suite": "${{ steps.full_xctest.outcome }}",
               "Free-sideload Core Motion configuration": "${{ steps.healthkit.outcome }}",
               "Tracking safeguards": "${{ steps.tracking.outcome }}",
               "iPhone Simulator build": "${{ steps.simulator_build.outcome }}",
