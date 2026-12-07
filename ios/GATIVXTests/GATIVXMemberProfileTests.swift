@@ -38,6 +38,14 @@ final class GATIVXMemberProfileTests: XCTestCase {
         XCTAssertEqual(GATIVXMemberProfile.displayGender(from: "self_described"), "Self-described")
     }
 
+    func testHeroBannerUsesGenderAndDefaultsUndisclosedProfilesToCouple() {
+        XCTAssertEqual(GATIVXHeroBannerVariant.fromProfileGender("Male"), .male)
+        XCTAssertEqual(GATIVXHeroBannerVariant.fromProfileGender("Female"), .female)
+        XCTAssertEqual(GATIVXHeroBannerVariant.fromProfileGender("Prefer not to say"), .couple)
+        XCTAssertEqual(GATIVXHeroBannerVariant.fromProfileGender("Non-binary"), .couple)
+        XCTAssertEqual(GATIVXHeroBannerVariant.fromProfileGender(nil), .couple)
+    }
+
     func testAgeUsesCompletedCalendarYearsAndRejectsFutureOrInvalidDates() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
