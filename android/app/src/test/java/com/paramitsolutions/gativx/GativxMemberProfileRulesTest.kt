@@ -35,6 +35,15 @@ class GativxMemberProfileRulesTest {
     }
 
     @Test
+    fun selectsMaleFemaleOrCoupleHeroWithoutInferringFromName() {
+        assertEquals("male", GativxMemberProfileRules.heroBannerVariant("Male"))
+        assertEquals("female", GativxMemberProfileRules.heroBannerVariant("Female"))
+        assertEquals("couple", GativxMemberProfileRules.heroBannerVariant("Prefer not to say"))
+        assertEquals("couple", GativxMemberProfileRules.heroBannerVariant("Non-binary"))
+        assertEquals("couple", GativxMemberProfileRules.heroBannerVariant(null))
+    }
+
+    @Test
     fun mapsMemberGenderToSupabaseAllowedValues() {
         assertEquals("female", GativxMemberProfileRules.databaseGender("Female"))
         assertEquals("male", GativxMemberProfileRules.databaseGender("Male"))
