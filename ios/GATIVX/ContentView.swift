@@ -32,6 +32,7 @@ struct ContentView: View {
     @State private var routeMapCameraPosition: MapCameraPosition = .automatic
     @State private var showLiveRouteMap = false
     @State private var isGuestDemoMode = false
+    @State private var didSaveStartingProfile = false
     @State private var demoSessionID = UUID().uuidString
     private let demoProfileBackupKey = "gativx.demo.profile-backup.v1"
     private let demoProfileKeys = [
@@ -348,6 +349,7 @@ struct ContentView: View {
 
         demoSessionID = UUID().uuidString
         isGuestDemoMode = true
+        didSaveStartingProfile = false
         localModeEntered = false
         profileSetupCompleted = false
         profileFoodPreference = "Vegetarian"
@@ -3341,6 +3343,7 @@ struct ContentView: View {
                             saveMemberProfileToCloud()
                         }
                         profileSetupCompleted = true
+                        didSaveStartingProfile = true
                     } label: {
                         HStack { Spacer(); Text("Save profile & continue").fontWeight(.bold); Spacer() }
                             .padding(16).foregroundStyle(.white)
@@ -3436,7 +3439,7 @@ struct ContentView: View {
         // Registration/sign-in is the first-run entry point.
         ZStack {
         Group {
-        if canEnterDashboard && needsMemberProfileSetup && !localModeEntered {
+        if canEnterDashboard && needsMemberProfileSetup && !didSaveStartingProfile && !localModeEntered {
             memberProfileSetupScreen
         } else if canEnterDashboard {
         TabView(selection: $selectedTab) {
