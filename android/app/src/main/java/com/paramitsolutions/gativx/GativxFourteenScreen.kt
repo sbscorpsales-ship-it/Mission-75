@@ -322,7 +322,7 @@ private fun GxMemberHeroBanner(memberName: String, mission: String, gender: Stri
     Button(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = GxInk)) { Text(label, fontWeight = FontWeight.Bold) }
 }
 @Composable private fun GxAction(label: String, enabled: Boolean, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = GxOrange, contentColor = GxInk)) { Text(label, fontWeight = FontWeight.Bold) }
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = GxInk)) { Text(label, fontWeight = FontWeight.Bold) }
 }
 @Composable private fun GxStatus(message: String) { Text(message, color = GxMuted, fontSize = 11.sp) }
 @Composable private fun GxField(label: String, value: String, onValue: (String) -> Unit) {
