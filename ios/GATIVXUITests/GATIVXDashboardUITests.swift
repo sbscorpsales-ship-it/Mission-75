@@ -81,11 +81,15 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(profileKeyboardNext.waitForExistence(timeout: 5),
                       "The profile keyboard must expose a deterministic Next action.")
         profileKeyboardNext.tap()
-        XCTAssertTrue(waitForKeyboardFocus(height), "Next must transfer focus from name to height.")
+        XCTAssertTrue(waitForKeyboard(app), "The height editor must present its numeric keyboard after Next.")
         height.typeText("170")
+        XCTAssertTrue((height.value as? String)?.contains("170") == true,
+                      "Typing after Next must update the height field, not the previous field.")
         profileKeyboardNext.tap()
-        XCTAssertTrue(waitForKeyboardFocus(weight), "Next must transfer focus from height to weight.")
+        XCTAssertTrue(waitForKeyboard(app), "The weight editor must present its numeric keyboard after Next.")
         weight.typeText("70")
+        XCTAssertTrue((weight.value as? String)?.contains("70") == true,
+                      "Typing after Next must update the weight field, not the previous field.")
         let profileKeyboardDone = app.buttons["gativx-profile-setup-keyboard-done"]
         XCTAssertTrue(profileKeyboardDone.waitForExistence(timeout: 5),
                       "The profile setup numeric keyboard must expose a deterministic Done action.")
@@ -397,12 +401,11 @@ final class GATIVXDashboardUITests: XCTestCase {
         }
         XCTAssertTrue(goalField.isHittable, "The Guru goal field must be scrolled into view before editing.")
         goalField.tap()
-        XCTAssertTrue(waitForKeyboardFocus(goalField), "The Guru goal editor must become the active text input.")
-        // SwiftUI's multiline TextField can open the keyboard without exposing
-        // hasKeyboardFocus in XCTest's accessibility snapshot. Verify actual
-        // editing behavior through keyboard presentation and the entered value.
+        // SwiftUI sheet TextFields can omit hasKeyboardFocus from XCTest's
+        // accessibility snapshot. Prove activation by keyboard presentation
+        // and by verifying that the intended field receives the typed value.
         let inputKeyboard = app.keyboards.firstMatch
-        guard inputKeyboard.waitForExistence(timeout: 5) else {
+        guard waitForKeyboard(app) else {
             XCTFail("Tapping the Guru goal field must open text input.")
             return
         }
@@ -780,6 +783,10 @@ final class GATIVXDashboardUITests: XCTestCase {
                        "Navigating from Home must not silently start GPS or pedometer recording.")
     }
 
+
+    private func waitForKeyboard(_ app: XCUIApplication, timeout: TimeInterval = 5) -> Bool {
+        app.keyboards.firstMatch.waitForExistence(timeout: timeout)
+    }
 
     private func waitForKeyboardFocus(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
         let focused = XCTNSPredicateExpectation(
