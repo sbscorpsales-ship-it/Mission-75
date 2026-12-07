@@ -1,0 +1,28 @@
+name: GATIVX Web Hub refinement checks
+
+on:
+  pull_request:
+    paths:
+      - "web-hub.html"
+      - "scripts/check-gativx-webhub.mjs"
+      - ".github/workflows/gativx-webhub.yml"
+  push:
+    branches: ["main", "feat/gativx/**"]
+    paths:
+      - "web-hub.html"
+      - "scripts/check-gativx-webhub.mjs"
+      - ".github/workflows/gativx-webhub.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  webhub-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate GATIVX Web Hub palette and script syntax
+        run: node scripts/check-gativx-webhub.mjs
