@@ -1234,7 +1234,7 @@ struct ContentView: View {
                 wellnessMeters
                 todayMissionCard
                 todayActivityCard
-                activityTrackerCard
+                // Start Walk is intentionally available only on the Activity destination.
                 guruEntryCard
                 myJourneyCard
                 guidedWellnessCard
