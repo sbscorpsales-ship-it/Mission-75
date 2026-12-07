@@ -10,6 +10,10 @@ const assert=(condition,message)=>{if(!condition)throw new Error(message)};
 assert(await page.locator(".sidebar").isVisible(),"Desktop sidebar is missing");
 assert(await page.locator(".hero").isVisible(),"Branded hero is missing");
 assert(await page.locator("#member-hero").getAttribute("data-variant")==="couple","Undisclosed gender must default to couple hero");
+assert(await page.locator(".goal-strip .goal-box").count()===4,"Expected four goal summary cards");
+assert(await page.locator(".grid-main .card").count()===3,"Expected progress, route and weight trend cards");
+assert(await page.locator(".health-grid .health-card").count()===5,"Expected five health summary cards");
+assert(await page.locator(".plan").isVisible(),"Daily plan is missing");
 await page.locator('[data-view="settings"]').click();
 assert(await page.locator("#profile-hero-settings").isVisible(),"Hero profile settings must open");
 await page.locator("#hero-profile-name").fill("Savitri");
@@ -25,10 +29,6 @@ await page.locator("#hero-profile-gender").selectOption("prefer_not_to_say");
 await page.locator("#save-hero-preferences").click();
 assert(await page.locator("#member-hero").getAttribute("data-variant")==="couple","Prefer-not-to-say must return to couple hero");
 
-assert(await page.locator(".goal-strip .goal-box").count()===4,"Expected four goal summary cards");
-assert(await page.locator(".grid-main .card").count()===3,"Expected progress, route and weight trend cards");
-assert(await page.locator(".health-grid .health-card").count()===5,"Expected five health summary cards");
-assert(await page.locator(".plan").isVisible(),"Daily plan is missing");
 const destinations=["goals","activity","health","nutrition","sleep","hydration","reports","community","challenges","guru","settings"];
 for(const name of destinations){
  await page.locator('[data-view="'+name+'"]').click();
