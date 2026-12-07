@@ -3454,15 +3454,20 @@ struct ContentView: View {
             }
                 .tabItem { Label("Missions", systemImage: "target").accessibilityLabel("Missions").accessibilityIdentifier("gativx-tab-missions") }.tag(2)
             NavigationStack {
-                guruScreen(isSheet: false)
-                    .navigationTitle("Guru")
-                    .toolbar(.hidden, for: .navigationBar)
+                Group {
+                    // Do not keep a second copy of Guru's editable form mounted
+                    // behind its sheet. Both copies bind to the same profile state;
+                    // accessibilityHidden alone still leaves duplicate SwiftUI
+                    // text-input and focus machinery alive during sheet transitions.
+                    if isGuruPresented {
+                        Color.clear.accessibilityHidden(true)
+                    } else {
+                        guruScreen(isSheet: false)
+                    }
+                }
+                .navigationTitle("Guru")
+                .toolbar(.hidden, for: .navigationBar)
             }
-            // The tab remains mounted beneath the Guru sheet. Remove its editor
-            // from hit testing and accessibility while the sheet owns text input,
-            // so two TextFields bound to the same goal cannot compete for focus.
-            .accessibilityHidden(isGuruPresented)
-            .allowsHitTesting(!isGuruPresented)
             .tabItem { Label("Guru", systemImage: "leaf.fill").accessibilityLabel("Guru").accessibilityIdentifier("gativx-tab-guru") }.tag(3)
             NavigationStack { profileScreen.navigationTitle("Profile") }
                 .tabItem { Label("Profile", systemImage: "person.crop.circle").accessibilityLabel("Profile").accessibilityIdentifier("gativx-tab-profile") }.tag(4)
