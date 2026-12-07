@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -89,6 +90,7 @@ internal fun GativxFourteenScreen(
                     listOf("Home / Dashboard", "Activity & Workouts", "My Goals & Missions", "Guru Mode", "Settings").forEach { page ->
                         NavigationBarItem(
                             selected = selectedPage == page, onClick = { onSelectPage(page) },
+                            modifier = Modifier.testTag(if (page == "Activity & Workouts") "gativx-nav-activity" else "gativx-nav-${page.substringBefore(' ').lowercase()}"),
                             icon = { Text(when(page) { "Home / Dashboard" -> "⌂"; "Activity & Workouts" -> "↗"; "My Goals & Missions" -> "◎"; "Guru Mode" -> "✦"; else -> "⚙" }, fontSize = 18.sp) },
                             label = { Text(when(page) { "Home / Dashboard" -> "Home"; "Activity & Workouts" -> "Activity"; "My Goals & Missions" -> "Goals"; else -> page.substringBefore(" ") }, fontSize = 9.sp) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = gxAccent, selectedTextColor = gxAccent, indicatorColor = Color(0xFF3A2B20), unselectedIconColor = GxMuted, unselectedTextColor = GxMuted)
