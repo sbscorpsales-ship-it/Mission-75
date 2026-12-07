@@ -1139,32 +1139,56 @@ struct ContentView: View {
 
     private var memberMissionBanner: some View {
         let mission = guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines)
-        return VStack(alignment: .leading, spacing: 9) {
-            Label("MY MISSION", systemImage: "scope")
+        let member = profileName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let variant = GATIVXHeroBannerVariant.fromProfileGender(profileGender)
+        let heroSymbol: String = {
+            switch variant {
+            case .male: return "figure.hiking"
+            case .female: return "figure.run"
+            case .couple: return "figure.2.walk"
+            }
+        }()
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 7) {
+                Text("GX")
+                    .font(.system(size: 15, weight: .black, design: .rounded))
+                Text("GATIVX™")
+                    .font(.system(size: 15, weight: .black, design: .rounded))
+                    .tracking(1)
+            }
+            .foregroundStyle(.white)
+            Text(member.isEmpty ? "YOUR PERSONAL MISSION" : "\(member)’s Mission")
                 .font(.caption.weight(.heavy))
-                .tracking(1)
-                .foregroundStyle(.white.opacity(0.94))
+                .tracking(0.8)
+                .foregroundStyle(.white.opacity(0.96))
             Text(mission.isEmpty ? "Set your personal mission in Guru" : mission)
                 .font(.system(size: 27, weight: .black, design: .rounded))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("gativx-member-mission-title")
+            Text("My journey to a fitter, stronger & healthier me")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.94))
+            Text("A Product of Param IT Solutions™, Belgaum")
+                .font(.system(size: 8, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.92))
+                .padding(.top, 5)
         }
         .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 190, alignment: .leading)
         .background(
             LinearGradient(
-                colors: [Color(red: 0.78, green: 0.16, blue: 0.04), brandOrange, Color(red: 0.98, green: 0.68, blue: 0.05)],
-                startPoint: .leading,
-                endPoint: .trailing
+                colors: [Color(red: 0.92, green: 0.16, blue: 0.02), brandOrange, Color(red: 1.0, green: 0.70, blue: 0.04), Color(red: 0.03, green: 0.10, blue: 0.22)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
             ),
             in: RoundedRectangle(cornerRadius: 22, style: .continuous)
         )
         .overlay(alignment: .bottomTrailing) {
-            Image(systemName: "figure.hiking")
-                .font(.system(size: 54, weight: .black))
-                .foregroundStyle(.white.opacity(0.16))
-                .padding(12)
+            Image(systemName: heroSymbol)
+                .font(.system(size: 70, weight: .black))
+                .foregroundStyle(.white.opacity(0.22))
+                .padding(14)
                 .accessibilityHidden(true)
         }
         .accessibilityElement(children: .contain)
@@ -2754,6 +2778,9 @@ struct ContentView: View {
                 .accessibilityLabel("Gender")
                 .accessibilityValue(profileGender)
                 .accessibilityIdentifier("gativx-profile-gender")
+                Text("Prefer not to share your gender? GATIVX will show the couple hero banner by default.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
                 HStack(spacing: 12) {
                     Group {
                         if let data = profilePhotoData, let image = UIImage(data: data) {
