@@ -193,7 +193,6 @@ internal fun GativxFourteenScreen(
                     "Settings" -> item { GxPanel("Settings & account", "Manage your GATIVX account and connected data.") {
                         GxStatus(accountStatus)
                         if (signedIn) {
-                            GxField("Full name", memberName) { /* Profile name is edited in My Journey. */ }
                             Text("Hero banner appearance", color = GxMuted, fontSize = 12.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf("Male", "Female", "Prefer not to say").forEach { option ->
@@ -258,11 +257,11 @@ internal fun GativxFourteenScreen(
 
 @Composable
 private fun GxMemberHeroBanner(memberName: String, mission: String, gender: String) {
-    val normalized = gender.trim().lowercase()
-    val (figure, variantLabel) = when (normalized) {
-        "male" -> "🏃‍♂️" to "MALE HERO"
-        "female" -> "🏃‍♀️" to "FEMALE HERO"
-        else -> "🧑‍🤝‍🧑" to "COUPLE HERO"
+    val variant = GativxMemberProfileRules.heroBannerVariant(gender)
+    val figure = when (variant) {
+        "male" -> "🏃‍♂️"
+        "female" -> "🏃‍♀️"
+        else -> "🧑‍🤝‍🧑"
     }
     Column(
         modifier = Modifier
