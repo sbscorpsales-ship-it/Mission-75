@@ -2309,7 +2309,7 @@ struct ContentView: View {
                             .accessibilityIdentifier("gativx-guru-inline-done")
                     }
                     // Goals are short labels. Keep this a true single-line
-                    // TextField so the sheet has a predictable first-responder frame.
+                    // TextField so the full-screen editor has a predictable first-responder frame.
                     TextField("What do you want to achieve?", text: $guruProfile.goal)
                         .focused($isGuruFieldFocused)
                         .accessibilityIdentifier("gativx-guru-goal-field")
