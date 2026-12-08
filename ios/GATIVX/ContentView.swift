@@ -973,7 +973,6 @@ struct ContentView: View {
     @FocusState private var isGuruTabFieldFocused: Bool
     @State private var isNotificationsPresented = false
     @State private var guruProfile = GATIVXGuruProfile()
-    @State private var guruSheetGoalDraft = ""
     @State private var canImportLegacyGuruProfile = false
     @State private var guruProfileStatus = ""
 
@@ -2322,11 +2321,8 @@ struct ContentView: View {
                     // TextField so the sheet has a predictable first-responder frame.
                     Group {
                         if isSheet {
-                            TextField("What do you want to achieve?", text: $guruSheetGoalDraft)
+                            TextField("What do you want to achieve?", text: $guruProfile.goal)
                                 .focused($isGuruSheetFieldFocused)
-                                .onChange(of: guruSheetGoalDraft) { _, value in
-                                    guruProfile.goal = value
-                                }
                                 .accessibilityIdentifier("gativx-guru-goal-sheet")
                         } else {
                             TextField("What do you want to achieve?", text: $guruProfile.goal)
@@ -2506,9 +2502,6 @@ struct ContentView: View {
         }
         .background(pageBackground.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
-        .onAppear {
-            if isSheet { guruSheetGoalDraft = guruProfile.goal }
-        }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
