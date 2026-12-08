@@ -490,6 +490,22 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(welcomeHeading.waitForExistence(timeout: 10))
         XCTAssertTrue(welcomeHeading.isHittable, "The welcome heading must be visible on first launch.")
 
+        let welcomeAcronym = app.staticTexts["gativx-welcome-acronym"]
+        let welcomeBrand = app.staticTexts["gativx-welcome-brand"]
+        XCTAssertTrue(welcomeAcronym.waitForExistence(timeout: 5),
+                      "The Welcome screen must show the GATIVX acronym.")
+        XCTAssertTrue(welcomeBrand.waitForExistence(timeout: 5),
+                      "The Welcome screen must show the Param IT Solutions attribution.")
+        XCTAssertEqual(welcomeAcronym.label, "GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL",
+                       "The complete GATIVX acronym must remain on one line.")
+        XCTAssertLessThanOrEqual(welcomeAcronym.frame.height, 16,
+                                 "The GATIVX acronym must render as a single compact line.")
+        XCTAssertEqual(welcomeBrand.label, "Param IT Solutions™, Belgaum")
+        XCTAssertGreaterThanOrEqual(welcomeBrand.frame.minY, welcomeAcronym.frame.maxY,
+                                    "The brand attribution must sit directly beneath the acronym.")
+        XCTAssertLessThanOrEqual(welcomeBrand.frame.minY - welcomeAcronym.frame.maxY, 8,
+                                 "The brand attribution must remain directly beneath the acronym.")
+
         // The production welcome screen now defaults to existing-member sign-in.
         // Do not toggle into account creation: this test must exercise the failed
         // sign-in recovery path and must never submit a real signup request.
