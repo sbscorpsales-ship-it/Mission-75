@@ -297,14 +297,13 @@ jobs:
               -resultBundlePath build/GATIVX-retry.xcresult \
               -parallel-testing-enabled NO \
               CODE_SIGNING_ALLOWED=NO \
-              -only-testing:GATIVXUITests/GATIVXDashboardUITests/testGuestTesterCanEnterWithoutEmailOrPhoneAndSeesFreshProfileFields \
-              -only-testing:GATIVXUITests/GATIVXDashboardUITests/testDashboardSectionsMetricsAndPrimaryNavigation \
+              -only-testing:GATIVXUITests/GATIVXDashboardUITests/testGuruModeFullScreenGoalJourneyAndActions \
               test
           else
             exit "$TEST_STATUS"
           fi
 
-      - name: Upload XCTest result bundle and dashboard screenshot evidence
+      - name: Upload Guru Mode XCTest result bundle and screenshot evidence
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
