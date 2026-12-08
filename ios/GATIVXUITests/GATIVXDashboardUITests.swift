@@ -285,11 +285,10 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "The full-screen Guru page must retain the Param IT Solutions, Belgaum brand signature.")
 
         let guruStartWalk = app.buttons["gativx-guru-start-walk"]
-        for _ in 0..<24 where !guruStartWalk.isHittable {
-            scrollTowardTop(guruScreen)
-        }
-        XCTAssertTrue(guruStartWalk.isHittable,
+        XCTAssertTrue(guruStartWalk.waitForExistence(timeout: 5),
                       "Guru must expose its direct Start a walk action.")
+        // XCTest's tap scrolls an existing off-screen button into view. Do not
+        // require it to be hittable before the framework performs that scroll.
         guruStartWalk.tap()
         let activityScreen = app.scrollViews["gativx-activity-screen"]
         XCTAssertTrue(activityScreen.waitForExistence(timeout: 10),
