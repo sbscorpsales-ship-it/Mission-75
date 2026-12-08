@@ -152,7 +152,7 @@ jobs:
           assert "stepRing.frame(width: ringDiameter, height: ringDiameter)" in view, "Step ring must use the responsive dashboard size"
           wellness_rings = view.split("private func progressMeterCard", 1)[1].split("private var wellnessMeters", 1)[0]
           assert '.frame(width: 48, height: 48)' in wellness_rings and '.lineLimit(1)' in wellness_rings and 'String(format: "%.1f%% of goal"' in wellness_rings, "Wellness ring values and one-decimal percentages must stay readable on narrow iPhone cards"
-          guru_screen = view.split("private func guruScreen(isSheet: Bool)", 1)[1].split("private var currentMemberProfileSnapshot", 1)[0]
+          guru_screen = view.split("private var guruScreen: some View", 1)[1].split("private var currentMemberProfileSnapshot", 1)[0]
           assert "ToolbarItemGroup(placement: .keyboard)" in guru_screen and 'accessibilityIdentifier("gativx-guru-keyboard-done")' in guru_screen, "Guru must expose an accessible Done control in the keyboard accessory, not only inside scroll content"
           assert ".padding(.bottom, 80)" in view, "Dashboard scroll content must leave clearance below the last card for translucent bottom navigation"
           assert "GeometryReader { geometry in" in view and "homeDashboardContent(width: geometry.size.width, height: geometry.size.height)" in view and ".frame(height: heroHeight)" in view, "Dashboard hero and spacing must adapt to available screen dimensions"
@@ -191,7 +191,7 @@ jobs:
           assert all(f'Text("{days} days").tag({days})' in view for days in (30, 90, 180, 365)), "30/90/180/365-day journey choices are required"
           assert "testJourneyCalculatesElapsedDaysRemainingAndProgress" in guru_tests and "testGuruAdaptsNextActionToRemainingDailySteps" in guru_tests and "testAllSupportedJourneyDurationsCalculateProgressAndCompletion" in guru_tests, "Guru and all four journey durations must have unit coverage"
           assert "gativx-journey-duration" in view and "gativx-start-journey" in view, "Journey controls need stable UI test targets"
-          assert "gativx-guru-goal" in view and "gativx-guru-goal" in ui_tests and "@FocusState private var isGuruSheetFieldFocused: Bool" in view and "@FocusState private var isGuruTabFieldFocused: Bool" in view and (".focused(isSheet ? $isGuruSheetFieldFocused : $isGuruTabFieldFocused)" in view or (".focused($isGuruSheetFieldFocused)" in view and ".focused($isGuruTabFieldFocused)" in view)) and 'accessibilityIdentifier("gativx-guru-keyboard-done")' in view and "keyboardDone.isHittable" in ui_tests, "Guru goal editor must expose a visible, tested keyboard-dismiss action"
+          assert 'accessibilityIdentifier("gativx-guru-goal-field")' in guru_screen and "gativx-guru-goal-field" in ui_tests and "@FocusState private var isGuruFieldFocused: Bool" in view and ".focused($isGuruFieldFocused)" in guru_screen and 'accessibilityIdentifier("gativx-guru-keyboard-done")' in guru_screen and "keyboardDone.isHittable" in ui_tests and 'accessibilityIdentifier("gativx-guru-screen")' in guru_screen and "selectedTab = 3" in view and "selectedTab = 1" in guru_screen, "Guru must use one full-screen screen, one goal editor, and tested keyboard/navigation actions"
           assert 'Label("Guru", systemImage: "leaf.fill")' in view and "gativx-guru-screen" in view, "Guru must be a dedicated primary tab"
           assert "TODAY'S PERSONAL PLAN" in view and all(token in view for token in ("guruDailyPlan.nutrition", "guruDailyPlan.protein", "guruDailyPlan.hydration", "guruDailyPlan.movement", "guruDailyPlan.recovery")), "Guru must provide goal-aware nutrition, protein, hydration, movement and recovery guidance"
           assert "currentConcern" in guru_store and "gativx-guru-current-concern" in view, "Guru must collect and persist the member's specific pain or recovery concern"
@@ -253,7 +253,7 @@ jobs:
           xcrun simctl status_bar "$SIMULATOR_ID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
           echo "GATIVX_SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
 
-      - name: Run only the two previously failing iOS UI tests (serial simulator)
+      - name: Run the GATIVX Guru Mode full-screen acceptance test (serial simulator)
         id: xctest
         continue-on-error: true
         timeout-minutes: 60
@@ -275,8 +275,7 @@ jobs:
             -parallel-testing-enabled NO \
             -jobs 2 \
             CODE_SIGNING_ALLOWED=NO \
-            -only-testing:GATIVXUITests/GATIVXDashboardUITests/testGuestTesterCanEnterWithoutEmailOrPhoneAndSeesFreshProfileFields \
-            -only-testing:GATIVXUITests/GATIVXDashboardUITests/testDashboardSectionsMetricsAndPrimaryNavigation \
+            -only-testing:GATIVXUITests/GATIVXDashboardUITests/testGuruModeFullScreenGoalJourneyAndActions \
             test 2>&1 | tee build/GATIVX-xctest.log
           TEST_STATUS=${PIPESTATUS[0]}
           set -e

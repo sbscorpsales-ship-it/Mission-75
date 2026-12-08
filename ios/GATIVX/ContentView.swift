@@ -965,12 +965,7 @@ struct ContentView: View {
     @State private var profileHeightInput = ""
     @State private var profileWeightInput = ""
     @State private var profileTargetWeightInput = ""
-    @State private var isGuruPresented = false
-    @State private var pendingGuruDismissalTab: Int?
-    // Guru is rendered twice at once (the dedicated tab remains mounted under the sheet).
-    // Separate focus bindings prevent the hidden tab editor from stealing sheet focus.
-    @FocusState private var isGuruSheetFieldFocused: Bool
-    @FocusState private var isGuruTabFieldFocused: Bool
+    @FocusState private var isGuruFieldFocused: Bool
     @State private var isNotificationsPresented = false
     @State private var guruProfile = GATIVXGuruProfile()
     @State private var canImportLegacyGuruProfile = false
@@ -1061,8 +1056,7 @@ struct ContentView: View {
     /// Clear SwiftUI focus and synchronously ask UIKit to resign the active editor.
     /// Repeat on the next main-loop turn to cover SwiftUI keyboard-toolbar timing.
     private func dismissGuruKeyboard() {
-        isGuruSheetFieldFocused = false
-        isGuruTabFieldFocused = false
+        isGuruFieldFocused = false
         UIApplication.shared.sendAction(
             #selector(UIResponder.resignFirstResponder),
             to: nil,
@@ -1070,8 +1064,7 @@ struct ContentView: View {
             for: nil
         )
         DispatchQueue.main.async {
-            self.isGuruSheetFieldFocused = false
-            self.isGuruTabFieldFocused = false
+            self.isGuruFieldFocused = false
             UIApplication.shared.sendAction(
                 #selector(UIResponder.resignFirstResponder),
                 to: nil,
@@ -1506,9 +1499,8 @@ struct ContentView: View {
 
     private var guruEntryCard: some View {
         Button {
-            isGuruTabFieldFocused = false
-            isGuruSheetFieldFocused = false
-            isGuruPresented = true
+            isGuruFieldFocused = false
+            selectedTab = 3
         } label: {
             HStack(alignment: .top, spacing: 13) {
                 Image(systemName: "sparkles").font(.system(size: 27, weight: .bold)).foregroundStyle(neon).frame(width: 38)
@@ -2278,7 +2270,7 @@ struct ContentView: View {
         .padding(.vertical, 3)
     }
 
-    private func guruScreen(isSheet: Bool) -> some View {
+    private var guruScreen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -2302,8 +2294,7 @@ struct ContentView: View {
                         }
                         .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
                     }
-                        brandSignature
-            .padding(16).background(cardBackground, in: RoundedRectangle(cornerRadius: 18))
+                    .padding(16).background(cardBackground, in: RoundedRectangle(cornerRadius: 18))
                 }
                 if !guruProfileStatus.isEmpty {
                     Text(guruProfileStatus).font(.caption).foregroundStyle(.secondary)
@@ -2319,26 +2310,20 @@ struct ContentView: View {
                     }
                     // Goals are short labels. Keep this a true single-line
                     // TextField so the sheet has a predictable first-responder frame.
-                    Group {
-                        if isSheet {
-                            TextField("What do you want to achieve?", text: $guruProfile.goal)
-                                .focused($isGuruSheetFieldFocused)
-                                .accessibilityIdentifier("gativx-guru-goal-sheet")
-                        } else {
-                            TextField("What do you want to achieve?", text: $guruProfile.goal)
-                                .focused($isGuruTabFieldFocused)
-                                .accessibilityIdentifier("gativx-guru-goal-tab")
-                        }
-                    }
+                    TextField("What do you want to achieve?", text: $guruProfile.goal)
+                        .focused($isGuruFieldFocused)
+                        .accessibilityIdentifier("gativx-guru-goal-field")
                     .submitLabel(.done)
                     .onSubmit { dismissGuruKeyboard() }
                     .textFieldStyle(.roundedBorder)
                     Text("YOUR PURPOSE").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("Why does this matter to you?", text: $guruProfile.purpose, axis: .vertical)
                         .lineLimit(2...4).textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("gativx-guru-purpose")
                     Text("THE EMOTION BEHIND IT").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("How will achieving it make you feel?", text: $guruProfile.emotion, axis: .vertical)
                         .lineLimit(2...3).textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("gativx-guru-emotion")
                     Text("CURRENT PAIN OR RECOVERY NEED (OPTIONAL)").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("e.g. ankle pain after a sprain; knee stiffness; lower-back discomfort", text: $guruProfile.currentConcern, axis: .vertical)
                         .lineLimit(2...4).textFieldStyle(.roundedBorder)
@@ -2434,13 +2419,8 @@ struct ContentView: View {
                         .textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier("gativx-guru-next-action")
                     Button {
-                        // Let the sheet finish dismissing before switching the underlying tab.
-                        // Changing both presentation and TabView selection in the same update
-                        // can leave the iOS accessibility/UI event loop waiting on the transition.
-                        isGuruSheetFieldFocused = false
-                        isGuruTabFieldFocused = false
-                        pendingGuruDismissalTab = 1
-                        isGuruPresented = false
+                        isGuruFieldFocused = false
+                        selectedTab = 1
                     } label: {
                         Label("Start a walk", systemImage: "figure.walk")
                             .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
@@ -2497,6 +2477,8 @@ struct ContentView: View {
                     }
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+                brandSignature
+                    .padding(16).background(cardBackground, in: RoundedRectangle(cornerRadius: 18))
             }
             .padding(16)
         }
@@ -2509,7 +2491,7 @@ struct ContentView: View {
                     .accessibilityIdentifier("gativx-guru-keyboard-done")
             }
         }
-        .accessibilityIdentifier(isSheet ? "gativx-guru-screen-sheet" : "gativx-guru-screen-tab")
+        .accessibilityIdentifier("gativx-guru-screen")
     }
 
     private var currentMemberProfileSnapshot: GATIVXMemberProfileSnapshot {
@@ -3481,19 +3463,9 @@ struct ContentView: View {
             }
                 .tabItem { Label("Missions", systemImage: "target").accessibilityLabel("Missions").accessibilityIdentifier("gativx-tab-missions") }.tag(2)
             NavigationStack {
-                Group {
-                    // Do not keep a second copy of Guru's editable form mounted
-                    // behind its sheet. Both copies bind to the same profile state;
-                    // accessibilityHidden alone still leaves duplicate SwiftUI
-                    // text-input and focus machinery alive during sheet transitions.
-                    if isGuruPresented {
-                        Color.clear.accessibilityHidden(true)
-                    } else {
-                        guruScreen(isSheet: false)
-                    }
-                }
-                .navigationTitle("Guru")
-                .toolbar(.hidden, for: .navigationBar)
+                guruScreen
+                    .navigationTitle("Guru")
+                    .toolbar(.hidden, for: .navigationBar)
             }
             .tabItem { Label("Guru", systemImage: "leaf.fill").accessibilityLabel("Guru").accessibilityIdentifier("gativx-tab-guru") }.tag(3)
             NavigationStack { profileScreen.navigationTitle("Profile") }
@@ -3503,6 +3475,7 @@ struct ContentView: View {
         .toolbarBackground(.visible, for: .tabBar)
         .toolbarColorScheme(dashboardIsNight ? .dark : .light, for: .tabBar)
         .onChange(of: selectedTab) { _, newTab in
+            if newTab != 3 { isGuruFieldFocused = false }
             if newTab != 4 { previousTabBeforeProfile = newTab }
         }
         .onChange(of: cloud.authenticatedUserID) { _, _ in
@@ -3545,30 +3518,6 @@ struct ContentView: View {
                         Button("Done") { isNotificationsPresented = false }
                     }
                 }
-            }
-        }
-        .sheet(isPresented: $isGuruPresented, onDismiss: {
-            if let destinationTab = pendingGuruDismissalTab {
-                pendingGuruDismissalTab = nil
-                selectedTab = destinationTab
-            }
-        }) {
-            NavigationStack {
-                guruScreen(isSheet: true)
-                    .navigationTitle("GATIVX Guru")
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Close Guru") {
-                                // Dismissing the sheet also dismisses its keyboard.
-                                // Avoid scheduling a second responder-resign action during
-                                // the sheet's transition.
-                                isGuruSheetFieldFocused = false
-                                isGuruTabFieldFocused = false
-                                isGuruPresented = false
-                            }
-                            .accessibilityIdentifier("gativx-guru-close")
-                        }
-                    }
             }
         }
         .tint(neon)
