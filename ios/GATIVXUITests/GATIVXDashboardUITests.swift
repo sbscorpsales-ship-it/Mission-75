@@ -30,6 +30,36 @@ final class GATIVXDashboardUITests: XCTestCase {
         app.tabBars.buttons["gativx-tab-\(label.lowercased())"]
     }
 
+    func testDashboardDailyMovementSummaryShowsLiveMetricFields() {
+        let app = XCUIApplication()
+        launchFreshGuestApp(app)
+
+        let guestEntry = app.buttons["gativx-continue-guest"]
+        XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
+        guestEntry.tap()
+
+        let summaryButton = app.buttons["gativx-header-notifications"]
+        XCTAssertTrue(summaryButton.waitForExistence(timeout: 5),
+                      "The dashboard header must expose the Daily summary action.")
+        summaryButton.tap()
+
+        let summaryHeading = app.staticTexts["gativx-daily-summary"]
+        XCTAssertTrue(summaryHeading.waitForExistence(timeout: 5),
+                      "Daily summary must open the live movement summary sheet.")
+        XCTAssertTrue(app.staticTexts["Steps"].exists,
+                      "Daily summary must expose the step metric.")
+        XCTAssertTrue(app.staticTexts["km"].exists,
+                      "Daily summary must expose the distance metric.")
+        XCTAssertTrue(app.staticTexts["Est. kcal"].exists,
+                      "Daily summary must expose the estimated active-calorie metric.")
+
+        let done = app.buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        XCTAssertFalse(summaryHeading.exists,
+                       "Done must dismiss the Daily summary sheet.")
+    }
+
     func testLaunchSplashShowsTheExactApprovedLogoArtwork() {
         let app = XCUIApplication()
         app.launchArguments.append("-ui-testing")
