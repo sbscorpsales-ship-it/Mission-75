@@ -455,7 +455,15 @@ final class GATIVXDashboardUITests: XCTestCase {
 
         let startJourney = app.buttons["gativx-start-journey"]
         XCTAssertTrue(startJourney.waitForExistence(timeout: 5))
-        startJourney.tap() // XCTest scrolls the start action into view if required.
+        // The journey card is below the goal editor and can be outside the
+        // Guru sheet viewport after the keyboard closes. Scroll the sheet
+        // deliberately until the action is visible and hittable before tapping.
+        for _ in 0..<20 where !startJourney.isHittable {
+            scrollTowardBottom(guruScrollView)
+        }
+        XCTAssertTrue(startJourney.isHittable,
+                      "The Start journey action must be visible in the Guru sheet before tapping.")
+        startJourney.tap()
         XCTAssertTrue(app.staticTexts["DAY 1 OF 180"].waitForExistence(timeout: 5))
         durationPicker.buttons["30 days"].tap()
 
