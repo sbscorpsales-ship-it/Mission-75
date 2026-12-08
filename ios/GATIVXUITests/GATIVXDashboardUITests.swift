@@ -399,9 +399,9 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["gativx-guru-diet-preference"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["gativx-guru-fitness-level"].exists)
 
-        let guruScrollViews = app.scrollViews
-        XCTAssertGreaterThan(guruScrollViews.count, 0, "The Guru sheet should expose its scrollable form.")
-        let guruScrollView = guruScrollViews.element(boundBy: guruScrollViews.count - 1)
+        let guruScrollView = app.scrollViews["gativx-guru-screen-sheet"]
+        XCTAssertTrue(guruScrollView.waitForExistence(timeout: 5),
+                      "The Guru sheet must expose its own identified scroll container.")
         let goalField = app.textFields["gativx-guru-goal-sheet"].firstMatch
         XCTAssertTrue(goalField.waitForExistence(timeout: 5))
         // The intro card sits above the goal form on a phone-sized sheet. Scroll
@@ -414,7 +414,6 @@ final class GATIVXDashboardUITests: XCTestCase {
         // SwiftUI sheet TextFields can omit hasKeyboardFocus from XCTest's
         // accessibility snapshot. Prove activation by keyboard presentation
         // and by verifying that the intended field receives the typed value.
-        let inputKeyboard = app.keyboards.firstMatch
         guard waitForKeyboard(app) else {
             XCTFail("Tapping the Guru goal field must open text input.")
             return
@@ -445,7 +444,6 @@ final class GATIVXDashboardUITests: XCTestCase {
             .completed,
             "The Guru Done action must dismiss the keyboard before journey navigation."
         )
-        XCTAssertFalse(keyboard.exists, "The keyboard should be dismissed before using the Guru journey controls.")
 
         let durationPicker = app.segmentedControls["gativx-journey-duration"]
         XCTAssertTrue(durationPicker.waitForExistence(timeout: 5))
@@ -517,6 +515,32 @@ final class GATIVXDashboardUITests: XCTestCase {
             "The dashboard tab bar must be restored after Guru is dismissed."
         )
 
+        // Reopen Guru and verify the edited goal survives sheet dismissal and
+        // re-presentation, not merely the current in-memory text-field state.
+        for _ in 0..<20 where !guruEntry.isHittable {
+            scrollTowardBottom(scrollView)
+        }
+        XCTAssertTrue(guruEntry.isHittable, "Guru must remain reachable to verify the saved goal.")
+        guruEntry.tap()
+        let reopenedGuruScrollView = app.scrollViews["gativx-guru-screen-sheet"]
+        XCTAssertTrue(reopenedGuruScrollView.waitForExistence(timeout: 5))
+        let reopenedGoalField = app.textFields["gativx-guru-goal-sheet"]
+        for _ in 0..<12 where !reopenedGoalField.isHittable {
+            scrollTowardBottom(reopenedGuruScrollView)
+        }
+        XCTAssertTrue(reopenedGoalField.waitForExistence(timeout: 5))
+        XCTAssertEqual(
+            reopenedGoalField.value as? String,
+            "Walk consistently",
+            "Guru must restore the member's saved goal when the sheet is opened again."
+        )
+        app.buttons["gativx-guru-close"].tap()
+        let reopenedGuruDismissed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"),
+            object: reopenedGuruScrollView
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [reopenedGuruDismissed], timeout: 10), .completed)
+
         let activityTab = tabButton(app, label: "Activity")
         XCTAssertTrue(activityTab.waitForExistence(timeout: 10))
         activityTab.tap()
@@ -562,7 +586,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(guruEntry.isHittable, "Guru must remain reachable after returning Home.")
         guruEntry.tap()
         let guruStartWalk = app.buttons["gativx-guru-start-walk"]
-        let guruActionScrollView = app.scrollViews.element(boundBy: app.scrollViews.count - 1)
+        let guruActionScrollView = app.scrollViews["gativx-guru-screen-sheet"]
         XCTAssertTrue(guruActionScrollView.waitForExistence(timeout: 5))
         for _ in 0..<20 where !guruStartWalk.isHittable {
             scrollTowardBottom(guruActionScrollView)
