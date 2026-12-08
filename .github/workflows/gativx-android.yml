@@ -49,6 +49,11 @@ jobs:
         run: gradle -p android :app:testDebugUnitTest
       - name: Run Android emulator launch and navigation tests
         uses: reactivecircus/android-emulator-runner@v2
+        # GitHub's Linux runner has no /dev/kvm in this job. Explicitly allow
+        # the emulator's supported TCG software CPU mode instead of failing
+        # immediately with "Software CPU emulation (-accel off) is not supported".
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
