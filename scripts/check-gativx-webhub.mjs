@@ -5,7 +5,7 @@ import vm from "node:vm";
 const html = readFileSync("web-hub.html", "utf8");
 assert.match(html, /<title>GATIVX Web Hub/);
 assert.match(html, /--orange:#ff641e;--accent-strong:#ef3f16;--accent-soft:#ffb329;/, "Dashboard must have valid standalone orange theme defaults");
-assert.doesNotMatch(html, /--orange:var\\(--orange\\)/, "Theme defaults must not self-reference");
+assert.doesNotMatch(html, /--orange:var\(--orange\)/, "Theme defaults must not self-reference");
 assert.match(html, /id="gativx-accent-palette"/);
 assert.match(html, /id="profile-hero-settings"/);
 assert.match(html, /--accent-strong:/);
