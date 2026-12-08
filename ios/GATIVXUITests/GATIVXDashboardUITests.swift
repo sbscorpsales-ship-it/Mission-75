@@ -541,6 +541,50 @@ final class GATIVXDashboardUITests: XCTestCase {
         )
         XCTAssertEqual(XCTWaiter.wait(for: [reopenedGuruDismissed], timeout: 10), .completed)
 
+        // Verify the dedicated Guru tab and curated resources before the
+        // final Guru-to-Activity handoff. This keeps the Guru acceptance path
+        // independent of unrelated tab navigation after Activity is opened.
+        let missionsTab = tabButton(app, label: "Missions")
+        XCTAssertTrue(missionsTab.waitForExistence(timeout: 10),
+                      "The Missions tab must be available after the Guru sheet and Activity transition finish.")
+        missionsTab.tap()
+        // Assert the destination module rather than UITabButton.isSelected; on iOS 26 that property can stall a full accessibility snapshot.
+        let missionsScreen = app.scrollViews["gativx-missions-screen"]
+        XCTAssertTrue(missionsScreen.waitForExistence(timeout: 10),
+                      "Selecting Missions must render its own screen.")
+        XCTAssertTrue(app.staticTexts["TODAY · CONSISTENCY"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Begin walking mission"].exists)
+
+        let guruTab = tabButton(app, label: "Guru")
+        XCTAssertTrue(guruTab.waitForExistence(timeout: 5))
+        guruTab.tap()
+        // The dedicated Guru screen below is the navigation assertion.
+        XCTAssertTrue(
+            app.scrollViews["gativx-guru-screen-tab"].waitForExistence(timeout: 10),
+            "The dedicated Guru tab must render its interactive coaching screen."
+        )
+        XCTAssertTrue(app.staticTexts["gativx-guru-heading"].waitForExistence(timeout: 5))
+        let guidedLinksScrollView = app.scrollViews["gativx-guru-screen-tab"]
+        let guidedLinks = [
+            app.descendants(matching: .any)["gativx-guided-yoga"],
+            app.descendants(matching: .any)["gativx-guided-strength"],
+            app.descendants(matching: .any)["gativx-guided-cardio"],
+            app.descendants(matching: .any)["gativx-guided-tai-chi"]
+        ]
+        // Guru is a long scroll view. Bring its lower guided-session links into
+        // the accessibility tree before asserting that all six destinations exist.
+        for _ in 0..<16 where guidedLinks.contains(where: { !$0.exists }) {
+            scrollTowardBottom(guidedLinksScrollView)
+        }
+        for link in guidedLinks {
+            XCTAssertTrue(link.waitForExistence(timeout: 5), "Missing a guided wellness destination.")
+        }
+        XCTAssertTrue(guidedLinks[0].label.contains("Beginner yoga"),
+                      "The first curated movement destination must retain its beginner yoga label.")
+        XCTAssertTrue(guidedLinks[3].label.contains("Dr Paul Lam"),
+                      "Tai Chi must open a named instructor channel rather than a generic search page.")
+        homeTab.tap()
+
         let activityTab = tabButton(app, label: "Activity")
         XCTAssertTrue(activityTab.waitForExistence(timeout: 10))
         activityTab.tap()
@@ -612,45 +656,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(activityScreen.waitForExistence(timeout: 10),
                       "Guru's Start a walk action must open the Activity screen.")
 
-        let missionsTab = tabButton(app, label: "Missions")
-        XCTAssertTrue(missionsTab.waitForExistence(timeout: 10),
-                      "The Missions tab must be available after the Guru sheet and Activity transition finish.")
-        missionsTab.tap()
-        // Assert the destination module rather than UITabButton.isSelected; on iOS 26 that property can stall a full accessibility snapshot.
-        let missionsScreen = app.scrollViews["gativx-missions-screen"]
-        XCTAssertTrue(missionsScreen.waitForExistence(timeout: 10),
-                      "Selecting Missions must render its own screen.")
-        XCTAssertTrue(app.staticTexts["TODAY · CONSISTENCY"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Begin walking mission"].exists)
 
-        let guruTab = tabButton(app, label: "Guru")
-        XCTAssertTrue(guruTab.waitForExistence(timeout: 5))
-        guruTab.tap()
-        // The dedicated Guru screen below is the navigation assertion.
-        XCTAssertTrue(
-            app.scrollViews["gativx-guru-screen-tab"].waitForExistence(timeout: 10),
-            "The dedicated Guru tab must render its interactive coaching screen."
-        )
-        XCTAssertTrue(app.staticTexts["gativx-guru-heading"].waitForExistence(timeout: 5))
-        let guidedLinksScrollView = app.scrollViews["gativx-guru-screen-tab"]
-        let guidedLinks = [
-            app.descendants(matching: .any)["gativx-guided-yoga"],
-            app.descendants(matching: .any)["gativx-guided-strength"],
-            app.descendants(matching: .any)["gativx-guided-cardio"],
-            app.descendants(matching: .any)["gativx-guided-tai-chi"]
-        ]
-        // Guru is a long scroll view. Bring its lower guided-session links into
-        // the accessibility tree before asserting that all six destinations exist.
-        for _ in 0..<16 where guidedLinks.contains(where: { !$0.exists }) {
-            scrollTowardBottom(guidedLinksScrollView)
-        }
-        for link in guidedLinks {
-            XCTAssertTrue(link.waitForExistence(timeout: 5), "Missing a guided wellness destination.")
-        }
-        XCTAssertTrue(guidedLinks[0].label.contains("Beginner yoga"),
-                      "The first curated movement destination must retain its beginner yoga label.")
-        XCTAssertTrue(guidedLinks[3].label.contains("Dr Paul Lam"),
-                      "Tai Chi must open a named instructor channel rather than a generic search page.")
 
 
     }
