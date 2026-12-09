@@ -3,28 +3,36 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const html = readFileSync("web-hub.html", "utf8");
-assert.match(html, /<title>GATIVX Web Hub/);
-assert.match(html, /--orange:#ff641e;--accent-strong:#ef3f16;--accent-soft:#ffb329;/, "Dashboard must have valid standalone orange theme defaults");
-assert.doesNotMatch(html, /--orange:var\(--orange\)/, "Theme defaults must not self-reference");
-assert.match(html, /id="gativx-accent-palette"/);
-assert.match(html, /id="profile-hero-settings"/);
-assert.match(html, /--accent-strong:/);
-assert.match(html, /--accent-soft:/);
-assert.match(html, /--accent-shadow:/);
-assert.match(html, /gativx\.webhub\.accent-palette\.v1/);
-for (const [label, value] of [["Peach", "peach"], ["Apricot", "apricot"], ["Orange", "orange"], ["Deep Orange", "deepOrange"]]) {
-  assert.match(html, new RegExp(`<option value="${value}">${label}</option>`));
-  assert.ok(html.includes(value), `Palette value ${value} must be supported by the theme map`);
+const requiredPages = ["dashboard","activity","journey","goals","workouts","health","nutrition","sleep","hydration","media","guru","reports","community","challenges","settings"];
+assert.match(html, /<title>GATIVX — Your Web Hub<\/title>/);
+assert.match(html, /id="login-screen"/, "Existing GATIVX account sign-in must be present");
+assert.match(html, /signInWithPassword/, "Web Hub must use the existing email/password account");
+assert.match(html, /crarbbsvcczwmtvxyrxo\.supabase\.co/, "Use the existing GATIVX Supabase project");
+assert.match(html, /sb_publishable_XAGRFtrWrFqJ-SfXh2WbRQ_jCcPnr-6/, "Use the existing publishable key, never a service-role key");
+assert.match(html, /onAuthStateChange/, "Account state must be observed");
+assert.match(html, /auth\.getSession/, "Existing sessions must be restored");
+assert.match(html, /data-theme="day"/, "Day mode must be the default");
+assert.match(html, /theme-night/, "Night mode control must exist");
+assert.match(html, /localStorage\.setItem\('gativx\.webhub\.theme\.v1'/, "Theme preference must persist locally");
+for (const page of requiredPages) {
+  assert.ok(html.includes('data-page="' + page + '"'), "Missing navigation item: " + page);
+  assert.ok(html.includes("['" + page + "'"), "Missing page registry entry: " + page);
 }
-assert.match(html, /localStorage\.setItem\(paletteStorageKey, savedPalette\)/);
-assert.match(html, /root\.style\.setProperty\("--orange", palette\.orange\)/);
-assert.match(html, /root\.style\.setProperty\("--accent-strong", palette\.strong\)/);
-assert.match(html, /root\.style\.setProperty\("--accent-soft", palette\.soft\)/);
-assert.match(html, /root\.style\.setProperty\("--accent-shadow", palette\.shadow\)/);
-assert.match(html, /Layout, typography and Night Mode remain unchanged/);
+assert.equal((html.match(/data-page="/g) || []).length, 15, "Exactly 15 top-level pages must be present");
+for (const table of ["profiles","daily_logs","motion_daily_steps","walk_sessions"]) {
+  assert.ok(html.includes(".from('" + table + "')"), "Missing shared account table: " + table);
+}
+assert.match(html, /\.eq\('user_id',uid\)/, "Member data queries must be scoped to the authenticated user");
+assert.match(html, /\.eq\('id',uid\)/, "Profile query must be scoped to the authenticated user");
+assert.match(html, /read-only in this Web Hub release/i, "Web Hub must clearly state its read-only scope");
+assert.match(html, /Not connected to the current Web Hub data contract/, "Unsupported sleep/health metrics must not be fabricated");
+assert.match(html, /youtube\.com\/results\?search_query=/, "YouTube discovery links must exist");
+assert.match(html, /music\.youtube\.com/, "YouTube Music link must exist");
+assert.match(html, /open\.spotify\.com/, "Music provider link must exist");
+assert.doesNotMatch(html, /7,842|362 kcal|1,520 kcal|72 bpm|5\.6 km/, "No illustrative health or activity metrics may be shown as live member data");
+assert.doesNotMatch(html, /signUp\(|\.insert\(|\.upsert\(/, "Web Hub is read-only; it must not create or mutate account records");
 
 const inlineScripts = html.split("<script>").slice(1).map(part => part.split("</script>")[0]);
-assert.ok(inlineScripts.length >= 2, "Expected the navigation and member-preference scripts");
-for (const [index, source] of inlineScripts.entries()) new vm.Script(source, { filename: `web-hub-inline-${index + 1}.js` });
-
-console.log("PASS: GATIVX Web Hub structure, all four accent palettes, local persistence and inline JavaScript syntax.");
+assert.ok(inlineScripts.length >= 1, "Expected the Web Hub application script");
+for (const [index, source] of inlineScripts.entries()) new vm.Script(source, { filename: "gativx-webhub-inline-" + (index + 1) + ".js" });
+console.log("PASS: 15-page GATIVX Web Hub, existing-account auth, member-scoped read-only Supabase sync, day/night mode, media links and inline JavaScript syntax.");
