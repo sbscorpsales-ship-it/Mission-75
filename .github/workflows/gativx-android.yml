@@ -60,6 +60,31 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: |
+            # sys.boot_completed can become 1 before PackageManager and ActivityManager
+            # are usable on a software-emulated GitHub runner. Wait for both services
+            # and verify package/settings shell commands before installing test APKs.
+            framework_ready=0
+            attempt=0
+            while [ "$attempt" -lt 60 ]; do
+              package_status="$(adb shell service check package 2>/dev/null || true)"
+              activity_status="$(adb shell service check activity 2>/dev/null || true)"
+              if echo "$package_status" | grep -q "found" &&
+                 echo "$activity_status" | grep -q "found" &&
+                 adb shell pm list packages >/dev/null 2>&1 &&
+                 adb shell settings get system screen_off_timeout >/dev/null 2>&1; then
+                framework_ready=1
+                break
+              fi
+              attempt=$((attempt + 1))
+              sleep 5
+            done
+            if [ "$framework_ready" -ne 1 ]; then
+              echo "Android framework services did not become ready after emulator boot."
+              adb shell getprop sys.boot_completed || true
+              adb shell service list | head -n 100 || true
+              adb logcat -d -v threadtime | tail -n 800
+              exit 1
+            fi
             set +e
             gradle -p android :app:connectedDebugAndroidTest --stacktrace --info
             test_status=$?
