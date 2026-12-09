@@ -32,6 +32,23 @@ assert.match(html, /open\.spotify\.com/, "Music provider link must exist");
 assert.doesNotMatch(html, /7,842|362 kcal|1,520 kcal|72 bpm|5\.6 km/, "No illustrative health or activity metrics may be shown as live member data");
 assert.doesNotMatch(html, /signUp\(|\.insert\(|\.upsert\(/, "Web Hub is read-only; it must not create or mutate account records");
 
+const stepHelpersStart = html.indexOf("function motionForDay(");
+const stepHelpersEnd = html.indexOf("function latestWeight()", stepHelpersStart);
+assert.ok(stepHelpersStart >= 0 && stepHelpersEnd > stepHelpersStart, "Dashboard must define shared Core Motion fallback helpers");
+const stepHelpers = html.slice(stepHelpersStart, stepHelpersEnd);
+const stepContext = {
+  motion: [{ log_date: "2026-12-09", steps: 4321 }],
+  todayKey: () => "2026-12-09",
+  num: value => Number.isFinite(Number(value)) ? Number(value) : null,
+  sourceLabel: value => value === "apple_health" ? "Apple Health" : value
+};
+vm.runInNewContext(stepHelpers, stepContext);
+assert.equal(stepContext.effectiveSteps(null), 4321, "Today's motion steps must display even when daily_logs has no row");
+assert.equal(stepContext.effectiveStepSource(null), "Device pedometer", "A motion-only dashboard value must identify its source");
+assert.equal(stepContext.effectiveSteps({ log_date: "2026-12-09", steps: 5100, steps_source: "apple_health" }), 5100, "Measured Apple Health total must retain priority when present");
+assert.equal(stepContext.effectiveSteps({ log_date: "2026-12-09", steps: 300, steps_source: "manual" }), 4321, "Current device pedometer total must supersede a stale manual daily value");
+
+
 const inlineScripts = html.split("<script>").slice(1).map(part => part.split("</script>")[0]);
 assert.ok(inlineScripts.length >= 1, "Expected the Web Hub application script");
 for (const [index, source] of inlineScripts.entries()) new vm.Script(source, { filename: "gativx-webhub-inline-" + (index + 1) + ".js" });
