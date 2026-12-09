@@ -3,6 +3,7 @@ package com.paramitsolutions.gativx
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -21,7 +22,7 @@ class GativxLaunchSmokeTest {
         composeRule.onNodeWithTag("gativx-nav-activity").performClick()
 
         composeRule.onNodeWithText("Walk · Run · Cycle · Workout").assertExists()
-        composeRule.onNodeWithText("Start walk").assertExists()
-        composeRule.onNodeWithText("Sync saved activities").assertExists()
+        composeRule.onNodeWithText("Sign in to start walk").assertExists()
+        composeRule.onNodeWithText("Sync saved activities").assertIsNotEnabled()
     }
 }
