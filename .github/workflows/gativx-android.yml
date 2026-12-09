@@ -59,41 +59,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: false
-          script: |
-            # sys.boot_completed can become 1 before PackageManager and ActivityManager
-            # are usable on a software-emulated GitHub runner. Wait for both services
-            # and verify package-manager commands before installing test APKs.
-            framework_ready=0
-            attempt=0
-            while [ "$attempt" -lt 60 ]; do
-              package_status="$(adb shell service check package 2>/dev/null || true)"
-              activity_status="$(adb shell service check activity 2>/dev/null || true)"
-              if echo "$package_status" | grep -q "found" &&
-                 echo "$activity_status" | grep -q "found" &&
-                 adb shell pm list packages >/dev/null 2>&1; then
-                framework_ready=1
-                break
-              fi
-              attempt=$((attempt + 1))
-              sleep 5
-            done
-            if [ "$framework_ready" -ne 1 ]; then
-              echo "Android framework services did not become ready after emulator boot."
-              adb shell getprop sys.boot_completed || true
-              adb shell service list | head -n 100 || true
-              adb logcat -d -v threadtime | tail -n 800
-              exit 1
-            fi
-            set +e
-            gradle -p android :app:connectedDebugAndroidTest --stacktrace --info
-            test_status=$?
-            if [ "$test_status" -ne 0 ]; then
-              echo "=== GATIVX emulator logcat crash diagnostics ==="
-              adb logcat -d -v threadtime | tail -n 800
-              echo "=== GATIVX emulator process diagnostics ==="
-              adb shell dumpsys activity processes | tail -n 200 || true
-            fi
-            exit "$test_status"
+          script: gradle -p android :app:connectedDebugAndroidTest --stacktrace --info
       - name: Build debug APK
         run: gradle -p android :app:assembleDebug
       - name: Record exact Android APK identity
