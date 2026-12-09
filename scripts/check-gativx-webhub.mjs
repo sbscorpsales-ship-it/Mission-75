@@ -37,6 +37,7 @@ const stepHelpersEnd = html.indexOf("function latestWeight()", stepHelpersStart)
 assert.ok(stepHelpersStart >= 0 && stepHelpersEnd > stepHelpersStart, "Dashboard must define shared Core Motion fallback helpers");
 const stepHelpers = html.slice(stepHelpersStart, stepHelpersEnd);
 const stepContext = {
+  daily: [{ log_date: "2026-12-08", steps: 1200, steps_source: "manual" }],
   motion: [{ log_date: "2026-12-09", steps: 4321 }],
   todayKey: () => "2026-12-09",
   num: value => Number.isFinite(Number(value)) ? Number(value) : null,
@@ -47,6 +48,7 @@ assert.equal(stepContext.effectiveSteps(null), 4321, "Today's motion steps must 
 assert.equal(stepContext.effectiveStepSource(null), "Device pedometer", "A motion-only dashboard value must identify its source");
 assert.equal(stepContext.effectiveSteps({ log_date: "2026-12-09", steps: 5100, steps_source: "apple_health" }), 5100, "Measured Apple Health total must retain priority when present");
 assert.equal(stepContext.effectiveSteps({ log_date: "2026-12-09", steps: 300, steps_source: "manual" }), 4321, "Current device pedometer total must supersede a stale manual daily value");
+assert.equal(JSON.stringify(stepContext.combinedDailyRows().map(row => row.log_date)), JSON.stringify(["2026-12-09", "2026-12-08"]), "Motion-only dates must appear in the activity and reports history");
 
 
 const inlineScripts = html.split("<script>").slice(1).map(part => part.split("</script>")[0]);
