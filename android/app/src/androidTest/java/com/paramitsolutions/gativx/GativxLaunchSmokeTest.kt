@@ -21,7 +21,7 @@ class GativxLaunchSmokeTest {
 
         composeRule.onNodeWithTag("gativx-nav-activity").performClick()
 
-        composeRule.onNodeWithText("Walk · Run · Cycle · Workout").assertExists()
+        composeRule.onNodeWithText("Activity & Workouts").assertExists()
         composeRule.onNodeWithText("Sign in to start walk").assertExists()
         composeRule.onNodeWithText("Sync saved activities").assertIsNotEnabled()
     }
