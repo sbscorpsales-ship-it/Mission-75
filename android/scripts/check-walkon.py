@@ -81,7 +81,7 @@ checks = {
     "new WalkOn activities require an authenticated member": (
         "val currentSession = session ?: run {" in activity
         and "Sign in to your GATIVX account before starting an activity." in activity
-        and 'Text(if (signedIn) "Start walk" else "Sign in to start walk")' in screen
+        and 'GxAction(if (activeWalk == null) if (signedIn) "Start walk" else "Sign in to start walk" else "Finish and save walk"' in screen
         and "enabled = signedIn || activeWalk != null" in screen
         and 'GxAction("Sync saved activities", enabled = signedIn && !walkSyncBusy' in screen
     ),
