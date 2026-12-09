@@ -11,6 +11,9 @@ assert.match(html, /crarbbsvcczwmtvxyrxo\.supabase\.co/, "Use the existing GATIV
 assert.match(html, /sb_publishable_XAGRFtrWrFqJ-SfXh2WbRQ_jCcPnr-6/, "Use the existing publishable key, never a service-role key");
 assert.match(html, /onAuthStateChange/, "Account state must be observed");
 assert.match(html, /auth\.getSession/, "Existing sessions must be restored");
+assert.match(html, /startAutoRefresh/, "Account data must refresh automatically while the Web Hub is open");
+assert.match(html, /setInterval/, "Automatic account refresh timer must be present");
+assert.match(html, /visibilitychange/, "Returning to a visible Web Hub tab must trigger an immediate refresh");
 assert.match(html, /data-theme="day"/, "Day mode must be the default");
 assert.match(html, /theme-night/, "Night mode control must exist");
 assert.match(html, /localStorage\.setItem\('gativx\.webhub\.theme\.v1'/, "Theme preference must persist locally");
