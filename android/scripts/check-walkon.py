@@ -73,8 +73,8 @@ checks = {
         and "Show the first reliable fix immediately" in activity
     ),
     "retained active WalkOn drafts expose a resume action": (
-        'Text(if (signedIn) "Resume GPS tracking" else "Sign in to resume GPS tracking")' in activity
-        and "enabled = signedIn && !busy && !walkSyncBusy" in activity
+        'Text(if (session != null) "Resume GPS tracking" else "Sign in to resume GPS tracking")' in activity
+        and "enabled = session != null && !busy && !walkSyncBusy" in activity
         and "onClick = { startWalkOn() }" in activity
         and 'Text("Finish & save WalkOn")' in activity
     ),
