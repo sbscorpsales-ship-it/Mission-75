@@ -23,6 +23,9 @@ for (const table of ["profiles","daily_logs","motion_daily_steps","walk_sessions
   assert.ok(html.includes(".from('" + table + "')"), "Missing shared account table: " + table);
 }
 assert.match(html, /\.from\('activity_sessions'\)/, "Step-only and GPS activity sessions must be read from the shared session table");
+assert.match(html, /sleep_hours/, "Sleep page must read the existing logged sleep-duration field");
+assert.match(html, /id="sleep-latest"/, "Sleep page must expose the latest logged duration");
+assert.match(html, /function renderSleep\(/, "Sleep page must render saved duration history");
 assert.match(html, /\.eq\('user_id',uid\)/, "Member data queries must be scoped to the authenticated user");
 assert.match(html, /\.eq\('id',uid\)/, "Profile query must be scoped to the authenticated user");
 assert.match(html, /read-only in this Web Hub release/i, "Web Hub must clearly state its read-only scope");
