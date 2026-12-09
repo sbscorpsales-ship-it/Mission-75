@@ -51,18 +51,18 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         # GitHub's Linux runner has no /dev/kvm. The API 35 image remained
         # offline under TCG for the full boot timeout; use the app's supported
-        # API 28 floor for this lightweight launch/navigation smoke test.
+        # API 30 Google APIs image for this lightweight launch/navigation smoke test.
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 30
           target: google_apis
           arch: x86_64
-          disable-animations: true
+          disable-animations: false
           script: |
             # sys.boot_completed can become 1 before PackageManager and ActivityManager
             # are usable on a software-emulated GitHub runner. Wait for both services
-            # and verify package/settings shell commands before installing test APKs.
+            # and verify package-manager commands before installing test APKs.
             framework_ready=0
             attempt=0
             while [ "$attempt" -lt 60 ]; do
@@ -70,8 +70,7 @@ jobs:
               activity_status="$(adb shell service check activity 2>/dev/null || true)"
               if echo "$package_status" | grep -q "found" &&
                  echo "$activity_status" | grep -q "found" &&
-                 adb shell pm list packages >/dev/null 2>&1 &&
-                 adb shell settings get system screen_off_timeout >/dev/null 2>&1; then
+                 adb shell pm list packages >/dev/null 2>&1; then
                 framework_ready=1
                 break
               fi
