@@ -19,9 +19,10 @@ for (const page of requiredPages) {
   assert.ok(html.includes("['" + page + "'"), "Missing page registry entry: " + page);
 }
 assert.equal((html.match(/data-page="/g) || []).length, 15, "Exactly 15 top-level pages must be present");
-for (const table of ["profiles","daily_logs","motion_daily_steps","walk_sessions"]) {
+for (const table of ["profiles","daily_logs","motion_daily_steps","walk_sessions","activity_sessions"]) {
   assert.ok(html.includes(".from('" + table + "')"), "Missing shared account table: " + table);
 }
+assert.match(html, /\.from\('activity_sessions'\)/, "Step-only and GPS activity sessions must be read from the shared session table");
 assert.match(html, /\.eq\('user_id',uid\)/, "Member data queries must be scoped to the authenticated user");
 assert.match(html, /\.eq\('id',uid\)/, "Profile query must be scoped to the authenticated user");
 assert.match(html, /read-only in this Web Hub release/i, "Web Hub must clearly state its read-only scope");
