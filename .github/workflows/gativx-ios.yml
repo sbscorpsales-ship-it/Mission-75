@@ -325,6 +325,22 @@ jobs:
             echo "No XCTest result bundle was produced."
           fi
 
+      - name: Reset simulator state before complete XCTest suite
+        if: steps.xctest.outcome == 'success'
+        run: |
+          SIMULATOR_ID="${GATIVX_SIMULATOR_ID:-}"
+          if [ -z "$SIMULATOR_ID" ]; then
+            echo "Prepared iPhone simulator ID is missing; cannot isolate the complete XCTest suite."
+            exit 1
+          fi
+          # The focused Guru acceptance test intentionally starts a journey.
+          # Erase the simulator before the full suite so that persisted guest
+          # state from that focused run cannot hide the Start journey action.
+          xcrun simctl shutdown "$SIMULATOR_ID" 2>/dev/null || true
+          xcrun simctl erase "$SIMULATOR_ID"
+          xcrun simctl boot "$SIMULATOR_ID"
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+
       - name: Run complete iOS unit and UI XCTest suite
         id: full_xctest
         if: steps.xctest.outcome == 'success'
