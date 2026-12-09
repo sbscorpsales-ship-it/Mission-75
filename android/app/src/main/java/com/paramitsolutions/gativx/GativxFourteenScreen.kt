@@ -80,7 +80,7 @@ internal fun GativxFourteenScreen(
                         Spacer(Modifier.width(10.dp))
                         Text("MOVE · GROW · EXCEL", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
-                        Text(if (signedIn) "● ACCOUNT" else "GUEST", color = if (signedIn) Color(0xFF77D99A) else GxMuted, fontSize = 9.sp)
+                        Text(if (signedIn) "● ACCOUNT" else "SIGN IN REQUIRED", color = if (signedIn) Color(0xFF77D99A) else Color(0xFFFFC66D), fontSize = 9.sp)
                     }
                     Text("Hello, ${memberName.ifBlank { "there" }}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -153,8 +153,8 @@ internal fun GativxFourteenScreen(
                         GxMetric("Activity", if (activeWalk == null) "Not recording" else activeWalk.activity)
                         GxMetric("Measured steps", activeWalk?.sessionSteps?.toString() ?: "—")
                         GxMetric("Recorded distance", activeWalk?.let { "%.2f km".format(it.distanceMeters/1000.0) } ?: "—")
-                        GxAction(if (activeWalk == null) "Start walk" else "Finish and save walk") { if (activeWalk == null) onStartWalk() else onStopWalk() }
-                        GxAction("Sync saved activities", enabled = !walkSyncBusy, onClick = onSyncWalks)
+                        GxAction(if (activeWalk == null) if (signedIn) "Start walk" else "Sign in to start walk" else "Finish and save walk", enabled = signedIn || activeWalk != null) { if (activeWalk == null) onStartWalk() else onStopWalk() }
+                        GxAction("Sync saved activities", enabled = signedIn && !walkSyncBusy, onClick = onSyncWalks)
                         latestWalk?.let { GxMetric("Latest saved activity", "${it.activity} · ${it.sessionSteps} steps") }
                         GxStatus(walkStatus)
                     } }
