@@ -10,9 +10,20 @@ await page.goto(pathToFileURL(path.resolve("web-hub.html")).href,{waitUntil:"dom
 const assert=(ok,message)=>{if(!ok)throw new Error(message)};
 assert(await page.locator("#login-screen").isVisible(),"Account sign-in gate is missing");
 assert(await page.locator("#app-shell").isHidden(),"Private account content must remain hidden before sign-in");
+// The smoke test has no live member credentials. Reveal the signed-in shell only for
+// navigation/theme layout checks; the application still starts behind the real sign-in gate.
+await page.evaluate(()=>{
+  document.getElementById("login-screen").hidden=true;
+  document.getElementById("app-shell").hidden=false;
+});
 const pages=["dashboard","activity","journey","goals","workouts","health","nutrition","sleep","hydration","media","guru","reports","community","challenges","settings"];
 assert(await page.locator("[data-page]").count()===15,"Expected 15 separate navigation destinations");
-for(const id of pages){await page.locator('[data-page="'+id+'"]').click();assert(await page.locator('[data-page="'+id+'"]').getAttribute("class").then(x=>x.includes("active")),"Navigation did not activate "+id)}
+for(const id of pages){
+  await page.locator('[data-page="'+id+'"]').click();
+  assert(await page.locator('[data-page="'+id+'"]').getAttribute("class").then(x=>x.includes("active")),"Navigation did not activate "+id);
+  assert(await page.locator("#page-"+id).isVisible(),"Page content did not open: "+id);
+}
+assert((await page.locator("#top-page-title").textContent()).includes("Settings"),"Header must follow the active page");
 await page.locator("#theme-night").click();
 assert(await page.locator("html").getAttribute("data-theme")==="night","Night theme did not activate");
 await page.locator("#theme-day").click();

@@ -57,7 +57,7 @@ html[data-theme="night"]{color-scheme:dark;--bg:#111317;--surface:#1a1d22;--surf
  </aside>
  <main class="main">
   <header class="topbar">
-   <div class="top-title"><span>GATIVX</span> / Web Hub</div>
+   <div class="top-title"><span>GATIVX</span> / <span id="top-page-title">Web Hub</span></div>
    <div class="top-actions">
     <input class="search" id="search" placeholder="Search your GATIVX space…" aria-label="Search sections">
     <button class="icon-button" id="refresh" title="Refresh account data" aria-label="Refresh account data">↻</button>
@@ -190,7 +190,7 @@ const fmt=v=>v==null?'—':Math.round(v).toLocaleString('en-IN');
 const fmtDate=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})};
 const fmtTime=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})};
 const todayKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const latestDaily=()=>daily.find(x=>String(x.log_date)===todayKey())||daily[0]||null;
+const latestDaily=()=>daily.find(x=>String(x.log_date)===todayKey())||null;
 const latestMotion=()=>motion.find(x=>String(x.log_date)===todayKey())||motion[0]||null;
 const sourceLabel=v=>({apple_health:'Apple Health',apple_health_shortcuts:'Apple Health via Shortcuts',health_connect:'Health Connect',manual:'Manual entry',core_motion:'Device pedometer'}[v]||v||'Source not specified');
 const setText=(id,value)=>{const n=$(id);if(n)n.textContent=value==null?'—':String(value)};
