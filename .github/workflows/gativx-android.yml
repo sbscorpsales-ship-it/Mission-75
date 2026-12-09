@@ -49,17 +49,56 @@ jobs:
         run: gradle -p android :app:testDebugUnitTest
       - name: Run Android emulator launch and navigation tests
         uses: reactivecircus/android-emulator-runner@v2
-        # GitHub's Linux runner has no /dev/kvm. The API 35 image remained
-        # offline under TCG for the full boot timeout; use the app's supported
-        # API 30 Google APIs image for this lightweight launch/navigation smoke test.
+        # This smoke test exercises only Android framework APIs used by the app.
+        # The smaller AOSP image avoids unnecessary Google APIs services on a
+        # software-rendered (TCG) hosted runner.
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 30
-          target: google_apis
+          target: default
           arch: x86_64
-          disable-animations: false
-          script: gradle -p android :app:connectedDebugAndroidTest --stacktrace --info
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048
+          script: |
+            set -euo pipefail
+            echo "Checking Android framework services before instrumentation."
+            framework_ready() {
+              adb shell service check package 2>&1 | grep -q "found"
+              adb shell service check activity 2>&1 | grep -q "found"
+              adb shell service check settings 2>&1 | grep -q "found"
+              adb shell cmd package list packages >/dev/null
+            }
+            wait_for_framework() {
+              for attempt in $(seq 1 45); do
+                if framework_ready; then
+                  echo "Android package, activity and settings services are ready."
+                  return 0
+                fi
+                echo "Framework services not ready (attempt $attempt/45); waiting 4 seconds."
+                sleep 4
+              done
+              return 1
+            }
+            if ! wait_for_framework; then
+              echo "Framework services did not register after initial boot; attempting one clean emulator reboot."
+              adb reboot
+              adb wait-for-device
+              for attempt in $(seq 1 180); do
+                booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+                if [ "$booted" = "1" ] && framework_ready; then
+                  echo "Android framework services recovered after reboot."
+                  break
+                fi
+                if [ "$attempt" -eq 180 ]; then
+                  echo "Android framework services remain unavailable after reboot."
+                  adb logcat -d -t 3000 | grep -E "SystemServer|PackageManager|ActivityManager|FATAL EXCEPTION|Watchdog" | tail -n 200 || true
+                  exit 1
+                fi
+                sleep 4
+              done
+            fi
+            gradle -p android :app:connectedDebugAndroidTest --stacktrace --info
       - name: Build debug APK
         run: gradle -p android :app:assembleDebug
       - name: Record exact Android APK identity
