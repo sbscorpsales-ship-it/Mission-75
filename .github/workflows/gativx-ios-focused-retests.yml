@@ -2,12 +2,6 @@ name: GATIVX iOS focused UI retests
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - ".github/workflows/gativx-ios-focused-retests.yml"
-      - "ios/GATIVX/**"
-      - "ios/GATIVXUITests/**"
-      - "ios/gativx-project.yml"
 
 permissions:
   contents: read
