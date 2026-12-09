@@ -5,6 +5,7 @@ manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text()
 service = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnLocationService.kt").read_text()
 store = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnStore.kt").read_text()
 activity = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/MainActivity.kt").read_text()
+screen = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/GativxFourteenScreen.kt").read_text()
 profile = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/GativxMemberProfile.kt").read_text()
 activity_migration = (ROOT / "supabase/migrations/20261206030000_activity_session_duration.sql").read_text()
 base_activity_migration = (ROOT / "supabase/migrations/20261130120000_reconcile_native_activity_session_rpcs.sql").read_text()
@@ -72,9 +73,17 @@ checks = {
         and "Show the first reliable fix immediately" in activity
     ),
     "retained active WalkOn drafts expose a resume action": (
-        'Text("Resume GPS tracking")' in activity
+        'Text(if (signedIn) "Resume GPS tracking" else "Sign in to resume GPS tracking")' in activity
+        and "enabled = signedIn && !busy && !walkSyncBusy" in activity
         and "onClick = { startWalkOn() }" in activity
         and 'Text("Finish & save WalkOn")' in activity
+    ),
+    "new WalkOn activities require an authenticated member": (
+        "val currentSession = session ?: run {" in activity
+        and "Sign in to your GATIVX account before starting an activity." in activity
+        and 'Text(if (signedIn) "Start walk" else "Sign in to start walk")' in screen
+        and "enabled = signedIn || activeWalk != null" in screen
+        and 'GxAction("Sync saved activities", enabled = signedIn && !walkSyncBusy' in screen
     ),
     "route distance never bridges a broken segment": (
         "if (!breakBefore) distanceMeters += delta.toDouble()" in service
