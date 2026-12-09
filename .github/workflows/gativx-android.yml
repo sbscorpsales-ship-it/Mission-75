@@ -59,7 +59,17 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: gradle -p android :app:connectedDebugAndroidTest
+          script: |
+            set +e
+            gradle -p android :app:connectedDebugAndroidTest --stacktrace --info
+            test_status=$?
+            if [ "$test_status" -ne 0 ]; then
+              echo "=== GATIVX emulator logcat crash diagnostics ==="
+              adb logcat -d -v threadtime | tail -n 800
+              echo "=== GATIVX emulator process diagnostics ==="
+              adb shell dumpsys activity processes | tail -n 200 || true
+            fi
+            exit "$test_status"
       - name: Build debug APK
         run: gradle -p android :app:assembleDebug
       - name: Record exact Android APK identity
