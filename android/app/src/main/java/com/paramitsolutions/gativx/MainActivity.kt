@@ -898,10 +898,10 @@ private fun GativxAndroidScreen() {
                             Text("ACTIVE WALK · %.2f km · %d GPS points · %d measured steps".format(activeWalk!!.distanceMeters / 1000.0, activeWalk!!.points.size, activeWalk!!.sessionSteps), color = Color.White, fontWeight = FontWeight.Bold)
                             OutlinedButton(
                                 onClick = { startWalkOn() },
-                                enabled = signedIn && !busy && !walkSyncBusy,
+                                enabled = session != null && !busy && !walkSyncBusy,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(if (signedIn) "Resume GPS tracking" else "Sign in to resume GPS tracking")
+                                Text(if (session != null) "Resume GPS tracking" else "Sign in to resume GPS tracking")
                             }
                             Button(onClick = { stopWalkOn() }, enabled = !busy && !walkSyncBusy, modifier = Modifier.fillMaxWidth()) {
                                 Text("Finish & save WalkOn")
@@ -910,10 +910,10 @@ private fun GativxAndroidScreen() {
                             Text("Record a GPS route or a hardware step-only activity while your screen is locked. Precise location is used for route points; Activity Recognition enables measured steps.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                             Button(
                                 onClick = { startWalkOn() },
-                                enabled = signedIn && !busy && !walkSyncBusy,
+                                enabled = session != null && !busy && !walkSyncBusy,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(GativxAndroidPalette.BRAND_LIME_ARGB), contentColor = Color(0xFF111820))
-                            ) { Text(if (signedIn) "Start WalkOn" else "Sign in to start WalkOn", fontWeight = FontWeight.Bold) }
+                            ) { Text(if (session != null) "Start WalkOn" else "Sign in to start WalkOn", fontWeight = FontWeight.Bold) }
                         }
                         val routePreviewPoints = activeWalk?.points?.takeIf { it.isNotEmpty() }
                             ?: latestWalk?.points?.takeIf { it.isNotEmpty() }
