@@ -7,7 +7,7 @@ on:
       - "supabase/migrations/**"
       - ".github/workflows/gativx-android.yml"
   push:
-    branches: ["main", "feat/gativx/**", "fix/gativx-android-runtime-smoke-20261207"]
+    branches: ["main"]
     paths:
       - "android/**"
       - ".github/workflows/gativx-android.yml"
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gativx-android-${{ github.head_ref || github.ref_name }}
+  group: gativx-android-${{ github.event.pull_request.number || github.ref_name }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
