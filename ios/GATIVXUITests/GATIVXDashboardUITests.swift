@@ -15,7 +15,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
-    private func launchFreshGuestApp(_ app: XCUIApplication) {
+    private func launchFreshUITestApp(_ app: XCUIApplication) {
         // Reset the persisted guest choice through a one-shot test environment flag.
         // A UserDefaults launch-argument override would also block the guest button
         // from changing the value to true during the test.
@@ -32,7 +32,7 @@ final class GATIVXDashboardUITests: XCTestCase {
 
     func testDashboardDailyMovementSummaryShowsLiveMetricFields() {
         let app = XCUIApplication()
-        launchFreshGuestApp(app)
+        launchFreshUITestApp(app)
 
         let guestEntry = app.buttons["gativx-continue-guest"]
         XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
@@ -88,80 +88,21 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists)
     }
 
-    func testGuestTesterCanEnterWithoutEmailOrPhoneAndSeesFreshProfileFields() {
+    func testWelcomeRequiresRegisteredAccountAndDoesNotOfferGuestEntry() {
         let app = XCUIApplication()
-        launchFreshGuestApp(app)
+        launchFreshUITestApp(app)
 
-        let guestEntry = app.buttons["gativx-guest-tester-entry"]
-        XCTAssertTrue(guestEntry.waitForExistence(timeout: 10),
-                      "A guest tester entry must be available without creating another account.")
-        guestEntry.tap()
-
-        let profileHeading = app.staticTexts["YOUR GATIVX PROFILE"]
-        XCTAssertTrue(profileHeading.waitForExistence(timeout: 10),
-                      "A new guest must complete the same starting profile as a new member.")
-        let name = app.textFields["gativx-profile-setup-name"]
-        let height = app.textFields["gativx-profile-setup-height"]
-        let weight = app.textFields["gativx-profile-setup-weight"]
-        XCTAssertTrue(name.exists)
-        name.tap()
-        XCTAssertTrue(waitForKeyboardFocus(name), "The name field must own keyboard focus before text entry.")
-        name.typeText("GATIVX Test Member")
-        let profileKeyboardNext = app.buttons["gativx-profile-setup-keyboard-next"]
-        XCTAssertTrue(profileKeyboardNext.waitForExistence(timeout: 5),
-                      "The profile keyboard must expose a deterministic Next action.")
-        profileKeyboardNext.tap()
-        XCTAssertTrue(waitForKeyboard(app), "The height editor must present its numeric keyboard after Next.")
-        height.typeText("170")
-        XCTAssertTrue((height.value as? String)?.contains("170") == true,
-                      "Typing after Next must update the height field, not the previous field.")
-        profileKeyboardNext.tap()
-        XCTAssertTrue(waitForKeyboard(app), "The weight editor must present its numeric keyboard after Next.")
-        weight.typeText("70")
-        XCTAssertTrue((weight.value as? String)?.contains("70") == true,
-                      "Typing after Next must update the weight field, not the previous field.")
-        let profileKeyboardDone = app.buttons["gativx-profile-setup-keyboard-done"]
-        XCTAssertTrue(profileKeyboardDone.waitForExistence(timeout: 5),
-                      "The profile setup numeric keyboard must expose a deterministic Done action.")
-        profileKeyboardDone.tap()
-        let profileKeyboard = app.keyboards.firstMatch
-        let profileKeyboardDismissed = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == false"),
-            object: profileKeyboard
-        )
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [profileKeyboardDismissed], timeout: 5),
-            .completed,
-            "The profile keyboard must be dismissed before committing the starting profile."
-        )
-        let saveProfile = app.buttons["gativx-profile-setup-save"]
-        XCTAssertTrue(saveProfile.waitForExistence(timeout: 5))
-        let saveEnabled = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "isEnabled == true"),
-            object: saveProfile
-        )
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [saveEnabled], timeout: 5),
-            .completed,
-            "Valid name, height and weight must update validation and enable profile completion."
-        )
-        saveProfile.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["gativx-home-dashboard"].waitForExistence(timeout: 10),
-                      "Guest tester must reach the dashboard only after saving the starting profile.")
-        app.tabBars.buttons["gativx-tab-profile"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["gativx-guest-tester-active"].waitForExistence(timeout: 5),
-                      "Profile must clearly identify the isolated guest tester session.")
-        XCTAssertTrue(app.textFields["gativx-profile-name"].exists)
-        XCTAssertTrue(app.textFields["gativx-profile-date-of-birth"].exists)
-        XCTAssertTrue(app.textFields["gativx-profile-height"].exists)
-        XCTAssertTrue(app.textFields["gativx-profile-weight"].exists)
-        XCTAssertTrue(app.textFields["gativx-profile-target-weight"].exists)
-        XCTAssertTrue(app.buttons["gativx-guest-tester-exit"].exists)
+        XCTAssertTrue(app.textFields["gativx-email-field"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists)
+        XCTAssertTrue(app.buttons["gativx-auth-submit"].exists)
+        XCTAssertTrue(app.staticTexts["gativx-account-required-note"].exists)
+        XCTAssertFalse(app.buttons["gativx-guest-tester-entry"].exists,
+                       "The released app must not offer guest or tester account access.")
     }
 
     func testSlideOutModuleMenuNavigatesToActivity() {
         let app = XCUIApplication()
-        launchFreshGuestApp(app)
+        launchFreshUITestApp(app)
 
         let guestEntry = app.buttons["gativx-continue-guest"]
         XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
@@ -181,7 +122,7 @@ final class GATIVXDashboardUITests: XCTestCase {
 
     func testGuruModeFullScreenGoalJourneyAndActions() {
         let app = XCUIApplication()
-        launchFreshGuestApp(app)
+        launchFreshUITestApp(app)
 
         let guestEntry = app.buttons["gativx-continue-guest"]
         XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
@@ -330,7 +271,7 @@ final class GATIVXDashboardUITests: XCTestCase {
 
     func testProfileTabLoadsAndExposesMemberFields() {
         let app = XCUIApplication()
-        launchFreshGuestApp(app)
+        launchFreshUITestApp(app)
 
         let guestEntry = app.buttons["gativx-continue-guest"]
         XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
@@ -385,7 +326,7 @@ final class GATIVXDashboardUITests: XCTestCase {
 
     func testProfileMeasurementsAndGenderPersistAcrossTabNavigation() {
         let app = XCUIApplication()
-        launchFreshGuestApp(app)
+        launchFreshUITestApp(app)
 
         let guestEntry = app.buttons["gativx-continue-guest"]
         XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
@@ -475,7 +416,7 @@ final class GATIVXDashboardUITests: XCTestCase {
 
     func testHomeStartWalkNavigatesWithoutStartingSession() {
         let app = XCUIApplication()
-        launchFreshGuestApp(app)
+        launchFreshUITestApp(app)
 
         let guestEntry = app.buttons["gativx-continue-guest"]
         XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
@@ -514,7 +455,7 @@ final class GATIVXDashboardUITests: XCTestCase {
     func testFailedSignInReturnsWelcomeScreenToTop() {
         let app = XCUIApplication()
         app.launchArguments.append("GATIVX_UI_TEST_INVALID_CREDENTIALS")
-        launchFreshGuestApp(app)
+        launchFreshUITestApp(app)
 
         let welcomeHeading = app.staticTexts["gativx-welcome-heading"]
         XCTAssertTrue(welcomeHeading.waitForExistence(timeout: 10))
