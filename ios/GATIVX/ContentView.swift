@@ -632,6 +632,10 @@ struct ContentView: View {
         sessionCadenceStepsPerSecond = nil
         // GPS recording is independent of the motion sensor. A device without
         // CMPedometer must still be able to record and save a complete route.
+        guard cloud.isSignedIn || isGuestDemoMode || localModeEntered else {
+            sessionStatus = "Sign in to your GATIVX account before starting an activity."
+            return
+        }
         routeRecorder.start(activity: selectedActivity, ownerID: isGuestDemoMode ? demoSessionID : cloud.authenticatedUserID)
         activeSessionID = routeRecorder.activitySessionID
         // GPS distance is recorded independently; Core Motion supplies steps.
@@ -3144,7 +3148,7 @@ struct ContentView: View {
                     Text("Move with purpose. Build a stronger you.").font(.system(size: 32, weight: .bold, design: .rounded))
                     Text("Track movement, understand your progress and build healthier habits with a community that keeps you moving.")
                         .font(.subheadline).foregroundStyle(.secondary)
-                    Text("Sign in or create an account to sync your progress, or explore as a guest tester without email, phone number or password. Guest information stays separate on this iPhone.")
+                    Text("Sign in or create a free account to continue. Your activities and health data remain private to your GATIVX account.")
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("gativx-account-required-note")
@@ -3239,17 +3243,6 @@ struct ContentView: View {
                         }
                         Text(cloud.status).font(.caption).foregroundStyle(.secondary)
                     }.padding(17).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
-                    Button { beginGuestDemo() } label: {
-                        VStack(spacing: 5) {
-                            HStack { Spacer(); Text("Explore as Guest / Tester").fontWeight(.bold); Spacer() }
-                            Text("No email, phone number or password. Demo information stays separate on this device.")
-                                .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        }
-                        .padding(14)
-                        .background(cardBackground.opacity(0.88), in: RoundedRectangle(cornerRadius: 16))
-                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(neon.opacity(0.55), lineWidth: 1))
-                    }
-                    .accessibilityIdentifier("gativx-guest-tester-entry")
                     #if DEBUG
                     Button { localModeEntered = true } label: {
                         HStack { Spacer(); Text("Continue without account (debug)").fontWeight(.semibold); Spacer() }
@@ -3437,9 +3430,9 @@ struct ContentView: View {
 
     private var canEnterDashboard: Bool {
         #if DEBUG
-        return cloud.isSignedIn || isGuestDemoMode || localModeEntered
+        return cloud.isSignedIn || localModeEntered
         #else
-        return cloud.isSignedIn || isGuestDemoMode
+        return cloud.isSignedIn
         #endif
     }
 
