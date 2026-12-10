@@ -353,6 +353,7 @@ jobs:
             exit 1
           fi
           mkdir -p build
+          set +e
           set -o pipefail
           xcodebuild \
             -project ios/GATIVX.xcodeproj \
@@ -364,6 +365,31 @@ jobs:
             -jobs 2 \
             CODE_SIGNING_ALLOWED=NO \
             test 2>&1 | tee build/GATIVX-Full-xctest.log
+          TEST_STATUS=${PIPESTATUS[0]}
+          set -e
+
+          # Retry once only when XCTest cannot initialize Accessibility on the simulator.
+          # Test assertion failures and unrelated build/test errors remain blocking.
+          if [ "$TEST_STATUS" -ne 0 ] && { grep -Fq "Timed out while loading Accessibility" build/GATIVX-Full-xctest.log || grep -Fq "Timed out waiting for AX loaded notification" build/GATIVX-Full-xctest.log; }; then
+            echo "Detected XCTest Accessibility startup timeout; retrying complete suite once on a freshly erased simulator."
+            xcrun simctl shutdown "$SIMULATOR_ID" 2>/dev/null || true
+            xcrun simctl erase "$SIMULATOR_ID"
+            xcrun simctl boot "$SIMULATOR_ID"
+            xcrun simctl bootstatus "$SIMULATOR_ID" -b
+            rm -rf build/GATIVX-Full-retry.xcresult
+            xcodebuild \
+              -project ios/GATIVX.xcodeproj \
+              -scheme GATIVX \
+              -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+              -derivedDataPath build/GATIVX-Full-Tests-Retry \
+              -resultBundlePath build/GATIVX-Full-retry.xcresult \
+              -parallel-testing-enabled NO \
+              -jobs 2 \
+              CODE_SIGNING_ALLOWED=NO \
+              test
+          else
+            exit "$TEST_STATUS"
+          fi
 
       - name: Upload complete iOS XCTest evidence
         if: always()
