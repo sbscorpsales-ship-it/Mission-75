@@ -95,9 +95,79 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.textFields["gativx-email-field"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists)
         XCTAssertTrue(app.buttons["gativx-auth-submit"].exists)
+        XCTAssertTrue(app.buttons["gativx-auth-mode-toggle"].exists,
+                      "Registered members must be able to switch between sign-in and account creation.")
+        XCTAssertTrue(app.buttons["gativx-forgot-password"].exists,
+                      "The registered-account sign-in flow must expose password recovery.")
         XCTAssertTrue(app.staticTexts["gativx-account-required-note"].exists)
         XCTAssertFalse(app.buttons["gativx-guest-tester-entry"].exists,
                        "The released app must not offer guest or tester account access.")
+
+        app.buttons["gativx-auth-mode-toggle"].tap()
+        XCTAssertTrue(app.staticTexts["CREATE YOUR GATIVX ACCOUNT"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["gativx-mobile-field"].waitForExistence(timeout: 5),
+                      "Account creation must request a mobile number as well as email and password.")
+        XCTAssertTrue(app.textFields["gativx-email-field"].exists)
+        XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists)
+        app.buttons["gativx-auth-mode-toggle"].tap()
+        XCTAssertTrue(app.staticTexts["WELCOME BACK TO GATIVX"].waitForExistence(timeout: 5))
+    }
+
+    func testDashboardAndActivityExposeMovementMetricsAndSourceLabels() {
+        let app = XCUIApplication()
+        launchFreshUITestApp(app)
+
+        let guestEntry = app.buttons["gativx-continue-guest"]
+        XCTAssertTrue(guestEntry.waitForExistence(timeout: 10),
+                      "Local-only dashboard entry must remain available to debug UI tests.")
+        guestEntry.tap()
+
+        let dashboard = app.scrollViews["gativx-home-dashboard"]
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-dashboard-header"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["gativx-header-notifications"].exists)
+        XCTAssertTrue(app.buttons["gativx-header-profile"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-daily-step-counter"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-ring-steps"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-ring-active-calories"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-ring-heart-points"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-todays-mission"].firstMatch.waitForExistence(timeout: 5))
+
+        let expectedHomeMetrics = [
+            "gativx-metric-distance",
+            "gativx-metric-active-time",
+            "gativx-metric-calories",
+            "gativx-metric-floors-ascended"
+        ]
+        for identifier in expectedHomeMetrics {
+            let metric = app.descendants(matching: .any)[identifier].firstMatch
+            for _ in 0..<20 where !metric.exists {
+                scrollTowardBottom(dashboard)
+            }
+            XCTAssertTrue(metric.waitForExistence(timeout: 2), "Home is missing movement metric: \(identifier)")
+        }
+
+        let activityTab = tabButton(app, label: "Activity")
+        XCTAssertTrue(activityTab.waitForExistence(timeout: 5))
+        activityTab.tap()
+        XCTAssertTrue(app.scrollViews["gativx-activity-screen"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["ACTIVITY TRACKER"].waitForExistence(timeout: 5))
+
+        let activityMetrics = [
+            "gativx-session-report-steps",
+            "gativx-session-report-motion-distance",
+            "gativx-session-report-gps-distance",
+            "gativx-session-report-moving-time",
+            "gativx-session-report-calories"
+        ]
+        for identifier in activityMetrics {
+            XCTAssertTrue(app.descendants(matching: .any)[identifier].firstMatch.waitForExistence(timeout: 5),
+                          "Activity report is missing source-aware metric: \(identifier)")
+        }
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-session-report-steps"].firstMatch.label.contains("Not started"))
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-session-report-motion-distance"].firstMatch.label.contains("Core Motion"))
+        let gpsLabel = app.descendants(matching: .any)["gativx-session-report-gps-distance"].firstMatch.label
+        XCTAssertTrue(gpsLabel.contains("GPS fixes") || gpsLabel.contains("GPS route measurement only"))
     }
 
     func testSlideOutModuleMenuNavigatesToActivity() {
