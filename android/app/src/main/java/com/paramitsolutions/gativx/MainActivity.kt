@@ -199,9 +199,9 @@ private fun GativxAndroidScreen() {
         if (locationGranted || activityGranted) {
             startWalkOnService(context)
             walkStatus = if (locationGranted) {
-                "Starting WalkOn GPS and hardware step tracking…"
+                "Starting GPS and hardware step tracking…"
             } else {
-                "Starting WalkOn hardware step-only tracking. GPS permission was not granted."
+                "Starting hardware step-only tracking. GPS permission was not granted."
             }
         } else {
             walkStatus = "Grant precise location for GPS tracking or Activity Recognition for hardware step-only tracking."
@@ -211,12 +211,12 @@ private fun GativxAndroidScreen() {
     fun startWalkOn() {
         val currentSession = session ?: run {
             walkStatus = "Sign in to your GATIVX account before starting an activity."
-            status = "Sign in to GATIVX before recording a WalkOn activity."
+            status = "Sign in to GATIVX before recording an activity."
             return
         }
         val existingWalk = WalkOnStore.active(context)
         if (existingWalk != null && existingWalk.ownerUserId != currentSession.userId) {
-            walkStatus = "A WalkOn activity belongs to another account or was recorded offline. Finish or explicitly assign it before starting another activity."
+            walkStatus = "An activity belongs to another account or was recorded offline. Finish it or explicitly assign it before starting another activity."
             return
         }
         val requested = buildList {
@@ -235,7 +235,7 @@ private fun GativxAndroidScreen() {
         }
         if (requested.isEmpty()) {
             startWalkOnService(context)
-            walkStatus = "Starting WalkOn GPS and measured hardware step tracking…"
+            walkStatus = "Starting GPS and measured hardware step tracking…"
         } else {
             locationPermissionLauncher.launch(requested.toTypedArray())
         }
@@ -245,12 +245,12 @@ private fun GativxAndroidScreen() {
         context.startService(
             Intent(context, WalkOnLocationService::class.java).setAction(WalkOnLocationService.ACTION_STOP)
         )
-        walkStatus = "Finishing and saving your WalkOn activity…"
+        walkStatus = "Finishing and saving your activity…"
     }
 
     fun syncWalkOnRoutes() {
         val currentSession = session ?: run {
-            walkStatus = "Sign in to back up saved WalkOn activities."
+            walkStatus = "Sign in to back up saved activities."
             return
         }
         val pending = WalkOnStore.pendingFor(context, currentSession.userId)
@@ -258,7 +258,7 @@ private fun GativxAndroidScreen() {
             walkStatus = if (WalkOnStore.unassigned(context).isNotEmpty()) {
                 "Some activities were recorded while signed out. Assign them to this account explicitly before upload."
             } else {
-                "All saved WalkOn activities for this account are already backed up."
+                "All saved activities for this account are already backed up."
             }
             return
         }
@@ -275,11 +275,11 @@ private fun GativxAndroidScreen() {
                     }
                 }
                 session = activeSession
-                walkStatus = "WalkOn activity backup complete. Your GPS routes and step-only activities are in your GATIVX account."
+                walkStatus = "Activity backup complete. Your GPS routes and step-only activities are in your GATIVX account."
                 WalkOnStore.setStatus(context, walkStatus)
             } catch (error: Exception) {
                 session = SessionVault.load(context) ?: currentSession
-                walkStatus = error.message ?: "WalkOn cloud backup failed. Your encrypted local activity remains saved."
+                walkStatus = error.message ?: "Cloud backup failed. Your encrypted local activity remains saved."
                 WalkOnStore.setStatus(context, walkStatus)
             } finally {
                 latestWalk = WalkOnStore.completedFor(context, currentSession.userId).firstOrNull()
@@ -887,10 +887,10 @@ private fun GativxAndroidScreen() {
                 if (selectedFeature == "Activity") {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("WalkOn · GPS + STEP ACTIVITY TRACKING", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("GPS + STEP ACTIVITY TRACKING", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         val foreignActiveWalk = WalkOnStore.active(context) != null && activeWalk == null
                         if (foreignActiveWalk) {
-                            Text("A WalkOn route from another account or an offline session is active. Its route details are hidden here.", color = Color(0xFFFFC66D), fontSize = 12.sp)
+                            Text("An activity from another account or an offline session is active. Its route details are hidden here.", color = Color(0xFFFFC66D), fontSize = 12.sp)
                             Button(onClick = { stopWalkOn() }, enabled = !busy && !walkSyncBusy, modifier = Modifier.fillMaxWidth()) {
                                 Text("Finish active device route")
                             }
@@ -904,7 +904,7 @@ private fun GativxAndroidScreen() {
                                 Text(if (session != null) "Resume GPS tracking" else "Sign in to resume GPS tracking")
                             }
                             Button(onClick = { stopWalkOn() }, enabled = !busy && !walkSyncBusy, modifier = Modifier.fillMaxWidth()) {
-                                Text("Finish & save WalkOn")
+                                Text("Finish & save activity")
                             }
                         } else {
                             Text("Record a GPS route or a hardware step-only activity while your screen is locked. Precise location is used for route points; Activity Recognition enables measured steps.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
@@ -913,7 +913,7 @@ private fun GativxAndroidScreen() {
                                 enabled = session != null && !busy && !walkSyncBusy,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(GativxAndroidPalette.BRAND_LIME_ARGB), contentColor = Color(0xFF111820))
-                            ) { Text(if (session != null) "Start WalkOn" else "Sign in to start WalkOn", fontWeight = FontWeight.Bold) }
+                            ) { Text(if (session != null) "Start activity" else "Sign in to start an activity", fontWeight = FontWeight.Bold) }
                         }
                         val routePreviewPoints = activeWalk?.points?.takeIf { it.isNotEmpty() }
                             ?: latestWalk?.points?.takeIf { it.isNotEmpty() }

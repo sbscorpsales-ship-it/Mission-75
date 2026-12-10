@@ -1,16 +1,24 @@
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[2]
-manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text()
-service = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnLocationService.kt").read_text()
-store = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnStore.kt").read_text()
-activity = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/MainActivity.kt").read_text()
-screen = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/GativxFourteenScreen.kt").read_text()
-profile = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/GativxMemberProfile.kt").read_text()
-activity_migration = (ROOT / "supabase/migrations/20261206030000_activity_session_duration.sql").read_text()
-base_activity_migration = (ROOT / "supabase/migrations/20261130120000_reconcile_native_activity_session_rpcs.sql").read_text()
+
+def read_utf8(path: str) -> str:
+    return (ROOT / path).read_text(encoding="utf-8")
+
+manifest = read_utf8("android/app/src/main/AndroidManifest.xml")
+service = read_utf8("android/app/src/main/java/com/paramitsolutions/gativx/WalkOnLocationService.kt")
+store = read_utf8("android/app/src/main/java/com/paramitsolutions/gativx/WalkOnStore.kt")
+activity = read_utf8("android/app/src/main/java/com/paramitsolutions/gativx/MainActivity.kt")
+screen = read_utf8("android/app/src/main/java/com/paramitsolutions/gativx/GativxFourteenScreen.kt")
+profile = read_utf8("android/app/src/main/java/com/paramitsolutions/gativx/GativxMemberProfile.kt")
+activity_migration = read_utf8("supabase/migrations/20261206030000_activity_session_duration.sql")
+base_activity_migration = read_utf8("supabase/migrations/20261130120000_reconcile_native_activity_session_rpcs.sql")
 
 checks = {
+    "public Android activity copy uses only the GATIVX product name": (
+        all(not re.search(r'"[^"\n]*WalkOn[^"\n]*"', source) for source in (activity, store, service))
+    ),
     "member profile photo picker uses the GetContent string MIME contract": (
         "rememberLauncherForActivityResult(ActivityResultContracts.GetContent())" in activity
         and 'profilePhotoPicker.launch("image/*")' in activity
@@ -76,7 +84,7 @@ checks = {
         'Text(if (session != null) "Resume GPS tracking" else "Sign in to resume GPS tracking")' in activity
         and "enabled = session != null && !busy && !walkSyncBusy" in activity
         and "onClick = { startWalkOn() }" in activity
-        and 'Text("Finish & save WalkOn")' in activity
+        and 'Text("Finish & save activity")' in activity
     ),
     "new WalkOn activities require an authenticated member": (
         "val currentSession = session ?: run {" in activity
@@ -106,7 +114,7 @@ checks = {
         and store.index("WalkOnActivityRules.writeAndVerify(") < store.index("clearActive(context)", store.index("fun finishActive"))
     ),
     "route-save verification failure is not mislabeled as an empty GPS recording": (
-        "points.isNotEmpty() -> \"WalkOn could not verify the completed GPS route history write" in service
+        "points.isNotEmpty() -> \"Could not verify the completed GPS route history write" in service
         and "Your active GPS draft has been retained" in service
     ),
     "step-only activities use separate encrypted history and never create GPS points": (
@@ -117,7 +125,7 @@ checks = {
         and "Step-only activity saved and verified on this device." in store
         and "private fun persistDraft(): Boolean" in service
         and "if (!persistDraft())" in service
-        and "Your encrypted active draft and measured hardware steps are retained" in service
+        and "Your encrypted draft and measured hardware steps are retained" in service
     ),
     "GPS recording starts only after the initial encrypted draft is verified": (
         "val initialDraftSaved = WalkOnStore.saveActive(" in service
@@ -128,7 +136,7 @@ checks = {
         "private fun persistDraft(): Boolean" in service
         and "if (saved) {" in service
         and "lastPersistedPointCount = points.size" in service
-        and "could not verify the latest encrypted activity draft" in service
+        and "The latest encrypted activity draft could not be verified" in service
         and "if (!persistDraft())" in service
     ),
     "route history is isolated by account": (
@@ -152,7 +160,7 @@ checks = {
         and "Activity reached the cloud, but local sync status could not be verified" in activity
         and activity.index("SupabaseApi.syncWalkSessionRoute(context, activeSession, walk)")
             < activity.index("check(WalkOnStore.markSynced(context, walk.id))")
-        and 'walkStatus = "WalkOn activity backup complete.' in activity
+        and 'walkStatus = "Activity backup complete.' in activity
     ),
     "corrupt or undecryptable route data is never deleted": (
         ".edit().remove(key).apply()" not in store
