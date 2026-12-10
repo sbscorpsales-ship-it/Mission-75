@@ -1239,7 +1239,7 @@ struct ContentView: View {
             }
             .padding(.horizontal, horizontalInset)
             .padding(.top, 10)
-            .padding(.bottom, 80)
+            .padding(.bottom, 112)
             .frame(width: width, alignment: .leading)
         }
         
@@ -1320,14 +1320,7 @@ struct ContentView: View {
                     Text("Every step moves you closer to your purpose.")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.white.opacity(0.9))
-                    Text(cloud.isSignedIn
-                         ? "LOGIN ID · " + (cloud.authenticatedUserEmail ?? "SIGNED-IN MEMBER")
-                         : "LOCAL-ONLY MEMBER")
-                        .font(.caption2.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.72)
-                        .foregroundStyle(.white.opacity(0.86))
-                        .accessibilityIdentifier("gativx-dashboard-member-identity")
+
                 }
             }
             .foregroundStyle(.white)
@@ -1917,10 +1910,16 @@ struct ContentView: View {
                             .tint(neon)
                             .accessibilityIdentifier("gativx-show-live-route-map")
                         }
-                        Text(routeRecorder.hasUnreadableDraft ? routeRecorder.status : sessionStatus).font(.caption).foregroundStyle(.secondary)
+                        Text(routeRecorder.hasUnreadableDraft
+                             ? "Your previous route needs attention. Your saved data is preserved."
+                             : (routeRecorder.isRecording ? "Recording your route…" : (sessionStarted != nil ? "Activity in progress" : "Ready when you are")))
+                            .font(.caption).foregroundStyle(.secondary)
                         if routeRecorder.isRecording { Label("Live route recording", systemImage: "record.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green) }
-                        if routeRecorder.authorization == .authorizedWhenInUse {
-                            Button("Enable background GPS (Always location)") { routeRecorder.requestBackgroundLocationAccess() }.font(.caption)
+                        if sessionStarted != nil && routeRecorder.authorization == .authorizedWhenInUse {
+                            Button("Allow route tracking while your screen is locked") {
+                                routeRecorder.requestBackgroundLocationAccess()
+                            }
+                            .font(.caption)
                         }
                         if sessionStarted == nil {
                             if routeRecorder.hasUnreadableDraft {
@@ -2008,8 +2007,7 @@ struct ContentView: View {
                             .buttonStyle(.borderedProminent).disabled(isFinishingSession)
                             .accessibilityIdentifier("gativx-session-finish")
                         }
-                        Text("GPS route recording is separate from step counting. Keep location permission enabled for route tracking.")
-                            .font(.caption2).foregroundStyle(.secondary)
+
                     }.padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
@@ -2139,7 +2137,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("TODAY · CONSISTENCY").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     Text("A little progress, every day.").font(.title2.weight(.bold))
-                    Text("Your mission progress updates from the iPhone pedometer and completed GATIVX activities.")
+                    Text("Build consistency with small, achievable steps.")
                         .font(.subheadline).foregroundStyle(.secondary)
                     Button("Begin walking mission") { selectedTab = 1 }.buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
                 }.padding(18).frame(maxWidth: .infinity, alignment: .leading).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
@@ -2219,7 +2217,7 @@ struct ContentView: View {
                         get: { sleepRoutineCompleted },
                         set: { sleepRoutineCompleted = $0; saveDailyWellness("sleep", completed: $0) }
                     ))
-                    Text("Stretch and sleep are self-reported routine check-ins. Actual sleep duration is not measured in this free-sideload build.")
+                    Text("Stretch and wind-down are self-reported check-ins.")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
@@ -2281,9 +2279,9 @@ struct ContentView: View {
                     Label("GATIVX GURU", systemImage: "leaf.fill")
                         .font(.caption.weight(.black)).foregroundStyle(neon)
                     Text("Reconnect with your why.")
-                        .font(.largeTitle.weight(.bold))
+                        .font(.title2.weight(.bold))
                         .accessibilityIdentifier("gativx-guru-heading")
-                    Text("When motivation gets low, return to the purpose behind your goal. Guru keeps your reason visible and helps you choose one manageable next step.")
+                    Text("Your purpose. Your next meaningful step.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 .padding(18).frame(maxWidth: .infinity, alignment: .leading)
@@ -2332,7 +2330,7 @@ struct ContentView: View {
                     TextField("e.g. ankle pain after a sprain; knee stiffness; lower-back discomfort", text: $guruProfile.currentConcern, axis: .vertical)
                         .lineLimit(2...4).textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier("gativx-guru-current-concern")
-                    Text("Describe the problem in your own words. For rehab videos, state whether a clinician confirmed the injury and ruled out fracture. Guru checks warning signs; it does not diagnose injuries.")
+                    Text("Share relevant injury or recovery details so suggestions can stay appropriately cautious.")
                         .font(.caption2).foregroundStyle(.secondary)
                     Picker("Food preference", selection: $guruProfile.dietPreference) {
                         Text("Not set").tag("Not set")
@@ -2360,7 +2358,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Label("YOUR GOAL JOURNEY", systemImage: "calendar.badge.clock")
                         .font(.headline).foregroundStyle(neon)
-                    Text("Choose a pace you can sustain. Your journey progress is stored on this iPhone.")
+                    Text("Choose a pace you can sustain and build momentum one day at a time.")
                         .font(.subheadline).foregroundStyle(.secondary)
                     Picker("Journey duration", selection: $guruProfile.journeyDurationDays) {
                         Text("30 days").tag(30)
@@ -2467,7 +2465,8 @@ struct ContentView: View {
                         .font(.headline).foregroundStyle(neon)
                     Text("Guru selects a starting point for your goal. These open directly to the instructor or lesson—no YouTube search required.")
                         .font(.caption).foregroundStyle(.secondary)
-                    ForEach(GATIVXGuruGuidance.resources(for: guruProfile.currentConcern)) { resource in
+                    ForEach(GATIVXGuruGuidance.resources(for: guruProfile.currentConcern)
+                        .filter { $0.title != guruDailyPlan.recommendedResource.title }) { resource in
                         Link(destination: URL(string: resource.url)!) {
                             VStack(alignment: .leading, spacing: 3) {
                                 Label(resource.title, systemImage: "play.rectangle.fill")
@@ -2783,7 +2782,7 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(profilePhotoData == nil ? "Add your member photo" : "Member photo saved")
                             .font(.subheadline.weight(.semibold))
-                        Text("Stored securely on this iPhone only. Not uploaded.")
+                        Text("Saved on this iPhone.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -2807,7 +2806,9 @@ struct ContentView: View {
             }
             if !isGuestDemoMode {
             Section("Cloud profile sync") {
-                Text(cloud.profileSyncStatus)
+                Text(cloud.isSignedIn
+                     ? cloud.profileSyncStatus
+                     : "Sign in to sync your member profile across devices.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Button {
@@ -2842,10 +2843,6 @@ struct ContentView: View {
                 Text("GATIVX requests location when you start a walk. While Using is enough for an open-app route; Always is optional for supported background GPS while your screen is locked.")
                     .font(.caption).foregroundStyle(.secondary)
                 Text(routeRecorder.status).font(.caption2).foregroundStyle(.secondary)
-            }
-            Section("Contacts") {
-                Text("Contacts access is not required for step counting, GPS, Apple Health or account sync. GATIVX does not request it.")
-                    .font(.caption).foregroundStyle(.secondary)
             }
             if health.isAvailable {
             Section("Optional Apple Health") {
