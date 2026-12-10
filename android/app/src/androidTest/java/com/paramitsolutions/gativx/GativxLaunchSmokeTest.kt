@@ -26,6 +26,7 @@ class GativxLaunchSmokeTest {
         composeRule.onNodeWithText("Activity & Workouts").assertExists()
         composeRule.onNodeWithTag("gativx-screen-content").performScrollToNode(hasText("Walk · Run · Cycle · Workout"))
         composeRule.onNodeWithText("Walk · Run · Cycle · Workout").assertExists()
+        composeRule.onNodeWithText("Sign in to start walk").assertIsNotEnabled()
         composeRule.onNodeWithText("Sync saved activities").assertIsNotEnabled()
     }
 }
