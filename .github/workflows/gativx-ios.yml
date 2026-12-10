@@ -159,7 +159,7 @@ jobs:
           assert "motionMonitoringEnabled" in view and "if motionMonitoringEnabled { startLiveMotionMonitor() }" in view, "Daily motion tracking must be opt-in, not prompted at launch"
           assert "struct DailyWaterIntakeStore" in motion_metrics and all(test in motion_tests for test in ("testDailyWaterIntakeStartsUnloggedAndAccumulatesByLocalDay", "testDailyWaterIntakeAllowsCorrectionsWithoutGoingNegative", "testDailyWaterIntakeRejectsInvalidPortionsAndUnreasonableTotals", "testDailyWaterIntakeAndTargetAreIsolatedByMember")), "Water intake must be locally persisted by member/day, validated, correctable and unit-tested"
           assert 'Label("Water intake"' in view and "dailyWaterIntakeStore.adjust(by: amount, on: Date())" in view and 'Toggle("Hydration check-in"' not in view, "Missions must log water volume rather than a boolean hydration checkbox"
-          assert "Actual sleep duration is not measured in this free-sideload build." in view, "Sleep routine check-ins must not be represented as measured sleep duration"
+          assert "Stretch and wind-down are self-reported check-ins." in view and 'Toggle("Wind-down / sleep routine"' in view, "Sleep routine must remain a self-reported check-in, not a measured sleep duration or sleep-stage claim"
           assert (
               "struct MotionActiveMinuteStore" in motion_metrics
               and "accountScope" in motion_metrics
