@@ -972,12 +972,14 @@ struct ContentView: View {
     @FocusState private var isGuruFieldFocused: Bool
     @State private var isNotificationsPresented = false
     @State private var guruProfile = GATIVXGuruProfile()
+    @State private var guruGoalDraft = ""
     @State private var canImportLegacyGuruProfile = false
     @State private var guruProfileStatus = ""
 
     private func loadGuruProfile(for accountID: String?) {
         guard !cloud.isSignedIn || accountID != nil else {
             guruProfile = GATIVXGuruProfile()
+            guruGoalDraft = ""
             canImportLegacyGuruProfile = false
             guruProfileStatus = "GATIVX could not verify this account's identity. Guru data remains hidden until the account can be verified."
             return
@@ -985,6 +987,7 @@ struct ContentView: View {
         do {
             let profile = try guruProfileStore.load(for: isGuestDemoMode ? Optional(demoSessionID) : accountID)
             guruProfile = profile
+            guruGoalDraft = profile.goal
             canImportLegacyGuruProfile = accountID != nil && profile.isEmpty && guruProfileStore.legacyProfile() != nil
             guruProfileStatus = ""
         } catch {
@@ -1016,6 +1019,7 @@ struct ContentView: View {
                 return
             }
             guruProfile = imported
+            guruGoalDraft = imported.goal
             canImportLegacyGuruProfile = false
             guruProfileStatus = "Previous Guru answers were imported into this account on this iPhone."
         } catch {
@@ -2312,8 +2316,11 @@ struct ContentView: View {
                     }
                     // Goals are short labels. Keep this a true single-line
                     // TextField so the full-screen editor has a predictable first-responder frame.
-                    TextField("What do you want to achieve?", text: $guruProfile.goal)
+                    TextField("What do you want to achieve?", text: $guruGoalDraft)
                         .focused($isGuruFieldFocused)
+                        .onChange(of: guruGoalDraft) { _, draft in
+                            if guruProfile.goal != draft { guruProfile.goal = draft }
+                        }
                         .accessibilityIdentifier("gativx-guru-goal-field")
                     .submitLabel(.done)
                     .onSubmit { dismissGuruKeyboard() }
