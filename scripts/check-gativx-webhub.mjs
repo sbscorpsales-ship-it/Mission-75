@@ -12,7 +12,7 @@ assert.equal(manifest.start_url, "./web-hub.html", "A home-screen install must l
 assert.equal(manifest.id, "./web-hub.html", "A home-screen install must identify the Web Hub app");
 assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest"/, "The Web Hub must expose its install metadata");
 assert.match(html, /<title>GATIVX — Your Web Hub<\/title>/);
-assert.match(html, /Meaning of GATIVX:<\/strong> Goal · Activity · Tracking · Insight · Values · Xcellence\./, "The GATIVX acronym must end with Xcellence, not Transform.");
+assert.match(html, /Meaning of GATIVX:<\/strong> Goal · Activity · Tracking · Insight · Vitality · Xcellence\./, "The GATIVX acronym must end with Xcellence, not Transform.");
 assert.match(html, /id="login-screen"/, "Existing GATIVX account sign-in must be present");
 assert.match(html, /signInWithPassword/, "Web Hub must use the existing email/password account");
 assert.match(html, /crarbbsvcczwmtvxyrxo\.supabase\.co/, "Use the existing GATIVX Supabase project");
