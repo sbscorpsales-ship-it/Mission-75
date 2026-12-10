@@ -200,6 +200,7 @@ internal fun GativxFourteenScreen(
                         GxAction("Save challenge note") { prefs.edit().putString("challenge",challenge).apply(); localMessage="Challenge note saved locally." }; GxStatus(localMessage)
                     } }
                     "Settings" -> item { GxPanel("Settings & account", "Manage your GATIVX account and connected data.") {
+                        Text("Goal · Activity · Tracking · Insight · Vitality · Xcellence", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Text("Accent colour", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("Peach" to "peach", "Apricot" to "apricot", "Orange" to "orange", "Deep Orange" to "deepOrange").forEach { (label, value) ->
