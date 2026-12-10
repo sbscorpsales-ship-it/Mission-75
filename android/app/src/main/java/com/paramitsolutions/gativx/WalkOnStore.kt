@@ -94,7 +94,7 @@ internal object WalkOnStore {
 
     fun status(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(STATUS_KEY, "WalkOn is ready. Start a walk when you are outdoors.") ?: "WalkOn is ready."
+            .getString(STATUS_KEY, "Ready. Start an activity when you are outdoors.") ?: "Ready."
 
     fun setStatus(context: Context, value: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -146,7 +146,7 @@ internal object WalkOnStore {
             read = { readSessions(context, historyKey) }
         )
         if (!saved) {
-            setStatus(context, "WalkOn could not verify the completed activity write. Your active encrypted draft is preserved; retry saving.")
+            setStatus(context, "Could not verify the completed activity write. Your encrypted draft is preserved; retry saving.")
             return null
         }
         if (!clearActive(context)) {
@@ -173,7 +173,7 @@ internal object WalkOnStore {
     private fun readSession(context: Context, key: String): WalkOnSession? {
         val raw = readEncrypted(context, key) ?: return null
         return try { decodeSession(JSONObject(raw)) } catch (_: Exception) {
-            setStatus(context, "A saved WalkOn route could not be decoded. Its encrypted original was preserved for recovery.")
+            setStatus(context, "A saved route could not be decoded. Its encrypted original was preserved for recovery.")
             null
         }
     }
@@ -186,7 +186,7 @@ internal object WalkOnStore {
             val array = JSONArray(raw)
             (0 until array.length()).map { index -> decodeSession(array.getJSONObject(index)) }
         } catch (_: Exception) {
-            setStatus(context, "Saved WalkOn history could not be decoded. The encrypted original was preserved; no partial history was loaded.")
+            setStatus(context, "Saved activity history could not be decoded. The encrypted original was preserved; no partial history was loaded.")
             null
         }
     }
@@ -203,7 +203,7 @@ internal object WalkOnStore {
                 .commit()
             committed && readEncrypted(context, key) == plain
         } catch (error: Exception) {
-            setStatus(context, "Encrypted WalkOn data could not be saved and verified: " + (error.message ?: "storage error") + ". The active route draft has been retained.")
+            setStatus(context, "Encrypted activity data could not be saved and verified: " + (error.message ?: "storage error") + ". The active route draft has been retained.")
             false
         }
     }
@@ -221,7 +221,7 @@ internal object WalkOnStore {
             )
             String(cipher.doFinal(Base64.decode(pieces[1], Base64.NO_WRAP)), Charsets.UTF_8)
         } catch (_: Exception) {
-            setStatus(context, "Encrypted WalkOn data could not be opened. The original encrypted data was preserved; do not clear app data.")
+            setStatus(context, "Encrypted activity data could not be opened. The original encrypted data was preserved; do not clear app data.")
             null
         }
     }
@@ -229,7 +229,7 @@ internal object WalkOnStore {
     private fun getExistingKey(): SecretKey {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         return keyStore.getKey(KEY_ALIAS, null) as? SecretKey
-            ?: throw IllegalStateException("The original WalkOn encryption key is unavailable.")
+            ?: throw IllegalStateException("The original activity encryption key is unavailable.")
     }
 
     private fun getOrCreateKey(): SecretKey {
