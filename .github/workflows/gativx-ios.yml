@@ -282,7 +282,7 @@ jobs:
 
           # Retry only the known simulator Accessibility startup timeout.
           # Assertion failures and all other XCTest failures remain blocking.
-          if [ "$TEST_STATUS" -ne 0 ] && grep -Fq "Timed out waiting for AX loaded notification" build/GATIVX-xctest.log; then
+          if [ "$TEST_STATUS" -ne 0 ] && { grep -Fq "Timed out waiting for AX loaded notification" build/GATIVX-xctest.log || grep -Fq "Timed out while loading Accessibility" build/GATIVX-xctest.log; }; then
             echo "Detected XCTest Accessibility startup timeout; retrying once on a freshly erased simulator."
             xcrun simctl shutdown "$SIMULATOR_ID" 2>/dev/null || true
             xcrun simctl erase "$SIMULATOR_ID"
