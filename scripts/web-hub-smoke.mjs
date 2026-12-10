@@ -6,8 +6,10 @@ const browser = await chromium.launch({headless:true});
 const page = await browser.newPage({viewport:{width:1440,height:1000}});
 const errors=[];
 page.on("pageerror",e=>errors.push(e.message));
-await page.goto(pathToFileURL(path.resolve("web-hub.html")).href,{waitUntil:"domcontentloaded"});
+await page.goto(pathToFileURL(path.resolve("index.html")).href,{waitUntil:"domcontentloaded"});
+await page.waitForURL(/web-hub\.html/, { timeout: 5000 });
 const assert=(ok,message)=>{if(!ok)throw new Error(message)};
+assert(page.url().endsWith("web-hub.html"),"The public root entry must route to the GATIVX Web Hub");
 assert(await page.locator("#login-screen").isVisible(),"Account sign-in gate is missing");
 assert(await page.locator("#app-shell").isHidden(),"Private account content must remain hidden before sign-in");
 // The smoke test has no live member credentials. Reveal the signed-in shell only for
@@ -32,4 +34,4 @@ await page.setViewportSize({width:390,height:844});
 assert(await page.locator(".sidebar").isVisible(),"Responsive navigation is missing");
 assert(errors.length===0,"Browser errors: "+errors.join("; "));
 await browser.close();
-console.log("GATIVX Web Hub smoke passed: 15 destinations, private sign-in gate, Day/Night mode and responsive navigation.");
+console.log("GATIVX Web Hub smoke passed from the public root: 15 destinations, private sign-in gate, Day/Night mode and responsive navigation.");

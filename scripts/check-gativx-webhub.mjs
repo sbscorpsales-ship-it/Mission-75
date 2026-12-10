@@ -3,7 +3,14 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const html = readFileSync("web-hub.html", "utf8");
+const entry = readFileSync("index.html", "utf8");
+const manifest = JSON.parse(readFileSync("manifest.webmanifest", "utf8"));
 const requiredPages = ["dashboard","activity","journey","goals","workouts","health","nutrition","sleep","hydration","media","guru","reports","community","challenges","settings"];
+assert.match(entry, /window\.location\.replace\("\.\/web-hub\.html"\+window\.location\.search\+window\.location\.hash\)/, "The hosted root must preserve query/hash and open the Web Hub");
+assert.match(entry, /rel="canonical" href="\.\/web-hub\.html"/, "The hosted root must identify the Web Hub as its canonical app");
+assert.equal(manifest.start_url, "./web-hub.html", "A home-screen install must launch the Web Hub");
+assert.equal(manifest.id, "./web-hub.html", "A home-screen install must identify the Web Hub app");
+assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest"/, "The Web Hub must expose its install metadata");
 assert.match(html, /<title>GATIVX — Your Web Hub<\/title>/);
 assert.match(html, /id="login-screen"/, "Existing GATIVX account sign-in must be present");
 assert.match(html, /signInWithPassword/, "Web Hub must use the existing email/password account");
