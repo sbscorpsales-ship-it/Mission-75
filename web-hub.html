@@ -258,13 +258,35 @@ function combinedDailyRows(limit=365){const byDate=new Map(daily.map(row=>[Strin
 function latestWeight(){for(const row of daily){if(row.weight_kg!=null)return num(row.weight_kg)}return null}
 function latestWater(){for(const row of daily){if(row.water_ml!=null)return num(row.water_ml)}return null}
 function latestProtein(){for(const row of daily){if(row.protein_g!=null)return num(row.protein_g)}return null}
+function routeDistanceMeters(points){
+ if(!Array.isArray(points))return null;
+ const earthRadius=6371000;let distance=0,pairs=0,previous=null;
+ for(const point of points){
+  if(point?.breakBefore===true||point?.break_before===true)previous=null;
+  const latitude=point?.latitude==null?null:num(point.latitude),longitude=point?.longitude==null?null:num(point.longitude);
+  if(latitude==null||longitude==null||latitude < -90||latitude > 90||longitude < -180||longitude > 180){previous=null;continue}
+  if(previous){
+   const radians=value=>value*Math.PI/180,lat1=radians(previous.latitude),lat2=radians(latitude),dLat=lat2-lat1,dLon=radians(longitude-previous.longitude);
+   const haversine=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+   distance+=2*earthRadius*Math.asin(Math.min(1,Math.sqrt(haversine)));pairs++;
+  }
+  previous={latitude,longitude};
+ }
+ return pairs?distance:null;
+}
+function workoutDistanceMeters(workout){
+ if(workout?.distance_m!=null){const stored=num(workout.distance_m);if(stored!=null&&stored>=0)return stored}
+ return routeDistanceMeters(workout?.route_points);
+}
+function workoutDistanceLabel(workout){const distance=workoutDistanceMeters(workout);return distance==null?'—':(distance/1000).toFixed(2)+' km'}
 function allWorkouts(){
  const byId=new Map(walks.map(w=>[String(w.id),{...w}]));
  for(const a of activities){
   const id=String(a.session_id||'');if(!id)continue;
+  const activityRoute=Array.isArray(a.route_points)?a.route_points:[];
   const prior=byId.get(id);
-  if(prior){byId.set(id,{...prior,activity:a.activity||prior.activity,duration_seconds:a.duration_seconds??prior.duration_seconds,steps:a.steps??prior.steps,source:a.source||prior.source});}
-  else{byId.set(id,{id,session_id:id,activity:a.activity,started_at:a.started_at,finished_at:a.finished_at,duration_seconds:a.duration_seconds,distance_m:0,route_points:[],steps:a.steps,source:a.source});}
+  if(prior){const route=Array.isArray(prior.route_points)&&prior.route_points.length?prior.route_points:activityRoute;byId.set(id,{...prior,activity:a.activity||prior.activity,duration_seconds:a.duration_seconds??prior.duration_seconds,distance_m:prior.distance_m??routeDistanceMeters(route),route_points:route,steps:a.steps??prior.steps,source:a.source||prior.source});}
+  else{byId.set(id,{id,session_id:id,activity:a.activity,started_at:a.started_at,finished_at:a.finished_at,duration_seconds:a.duration_seconds,distance_m:routeDistanceMeters(activityRoute),route_points:activityRoute,steps:a.steps,source:a.source});}
  }
  return [...byId.values()].sort((a,b)=>new Date(b.started_at||0).getTime()-new Date(a.started_at||0).getTime());
 }
@@ -276,7 +298,7 @@ function renderAll(showAccount=true){
  setText('daily-count',combinedDailyRows().length);setText('walk-count',sessionHistory.length);setText('last-refresh',lastRefresh?fmtTime(lastRefresh):'—');
  setText('mission-status',profile?.goal_type?'ACTIVE MISSION':'GOAL NOT SET');$('mission-dot').className='dot '+(profile?.goal_type?'good':'warn');setText('dash-goal',profile?.goal_type||'Your next chapter starts here.');setText('dash-purpose',profile?.goal_purpose||'Add your personal reason in the GATIVX mobile app. It will appear here when saved to your account.');setText('mission-duration',profile?.goal_duration||'Your chosen timeline');setText('mission-date',profile?.goal_started_at?'Started '+fmtDate(profile.goal_started_at):'Start date not available');
  setText('hero-title',profile?.goal_type?'Your '+profile.goal_type+'. Your next chapter.':'Move with purpose. Build your next chapter.');setText('hero-purpose',profile?.goal_purpose||'GATIVX brings your goals, daily movement and personal guidance together—so you can keep moving, one meaningful action at a time.');
- const recent=sessionHistory.slice(0,3);if(recent.length){const rows=recent.map(w=>[fmtDate(w.started_at),((num(w.distance_m)||0)/1000).toFixed(2)+' km',Math.round((num(w.duration_seconds)||0)/60)+' min',w.steps==null?'—':fmt(w.steps)+' steps']);table('dash-latest-walks',['Date','Distance','Duration','Steps'],rows,'No saved walks','Your completed sessions will appear here when synced.')}else safeEmpty('dash-latest-walks','No saved walks yet','Your mobile app activity will appear here after it is backed up to your GATIVX account.');
+ const recent=sessionHistory.slice(0,3);if(recent.length){const rows=recent.map(w=>[fmtDate(w.started_at),workoutDistanceLabel(w),Math.round((num(w.duration_seconds)||0)/60)+' min',w.steps==null?'—':fmt(w.steps)+' steps']);table('dash-latest-walks',['Date','Distance','Duration','Steps'],rows,'No saved walks','Your completed sessions will appear here when synced.')}else safeEmpty('dash-latest-walks','No saved walks yet','Your mobile app activity will appear here after it is backed up to your GATIVX account.');
  renderActivity(today,steps,energy,distance);renderJourney();renderGoals();renderWorkouts();renderHealth(today,steps,energy);renderNutrition();renderSleep();renderHydration();renderReports();renderGuru();renderSettings();
 }
 function renderActivity(today,steps,energy,distance){
@@ -288,9 +310,9 @@ function renderJourney(){setText('journey-goal',profile?.goal_type||'Your journe
 function renderGoals(){setText('goals-title',profile?.goal_type||'No active mission found');setText('goals-purpose',profile?.goal_purpose||'Create or update your mission in the GATIVX mobile app. This page displays the saved account goal.');setText('goals-duration',profile?.goal_duration||'Duration not set');setText('goals-start',profile?.goal_started_at?fmtDate(profile.goal_started_at):'Start date unavailable')}
 function renderWorkouts(){
  const sessions=allWorkouts();
- const totalDistance=sessions.reduce((sum,w)=>sum+(num(w.distance_m)||0),0)/1000,totalSeconds=sessions.reduce((sum,w)=>sum+(num(w.duration_seconds)||0),0),totalSteps=sessions.reduce((sum,w)=>sum+(num(w.steps)||0),0),hasSteps=sessions.some(w=>w.steps!=null);
- setText('workout-count',sessions.length);setText('workout-distance',totalDistance.toFixed(2)+' km');setText('workout-time',Math.round(totalSeconds/60)+' min');setText('workout-steps',hasSteps?fmt(totalSteps):'—');
- const rows=sessions.map(w=>[fmtDate(w.started_at),((num(w.distance_m)||0)/1000).toFixed(2)+' km',Math.round((num(w.duration_seconds)||0)/60)+' min',w.steps==null?'—':fmt(w.steps),Array.isArray(w.route_points)&&w.route_points.length?'GPS route':'Step-only / no route']);
+ const distances=sessions.map(workoutDistanceMeters).filter(value=>value!=null),totalDistance=distances.length?distances.reduce((sum,value)=>sum+value,0)/1000:null,totalSeconds=sessions.reduce((sum,w)=>sum+(num(w.duration_seconds)||0),0),totalSteps=sessions.reduce((sum,w)=>sum+(num(w.steps)||0),0),hasSteps=sessions.some(w=>w.steps!=null);
+ setText('workout-count',sessions.length);setText('workout-distance',totalDistance==null?'—':totalDistance.toFixed(2)+' km');setText('workout-time',Math.round(totalSeconds/60)+' min');setText('workout-steps',hasSteps?fmt(totalSteps):'—');
+ const rows=sessions.map(w=>[fmtDate(w.started_at),workoutDistanceLabel(w),Math.round((num(w.duration_seconds)||0)/60)+' min',w.steps==null?'—':fmt(w.steps),Array.isArray(w.route_points)&&w.route_points.length?'GPS route · '+fmt(w.route_points.length)+' points':'Step-only / no route']);
  table('workout-table',['Session date','Distance','Duration','Steps','Session type'],rows,'No saved workout sessions','Completed GPS and step-only sessions will appear here after they are saved and synced.');
 }
 function renderHealth(today,steps,energy){
@@ -307,7 +329,7 @@ function renderSleep(){
  table('sleep-history',['Date','Logged sleep'],rows,'No sleep duration logs','No sleep_hours values have been saved in daily_logs for this account.');
 }
 function renderHydration(){const water=latestWater();setText('hydration-latest',water==null?'—':(water>=1000?(water/1000).toFixed(2)+' L':fmt(water)+' ml'));const rows=daily.filter(r=>r.water_ml!=null).slice(0,12).map(r=>[fmtDate(r.log_date),fmt(r.water_ml)+' ml']);table('hydration-history',['Date','Water logged'],rows,'No hydration logs','No water values have been saved in the daily records returned for this account.')}
-function renderReports(){const sessions=allWorkouts(),distance=sessions.reduce((sum,w)=>sum+(num(w.distance_m)||0),0)/1000;setText('report-days',combinedDailyRows().length);setText('report-walks',sessions.length);setText('report-distance',distance.toFixed(2)+' km');setText('report-freshness',lastRefresh?fmtTime(lastRefresh):'—');const rows=combinedDailyRows(30).map(r=>[fmtDate(r.log_date),effectiveSteps(r)==null?'—':fmt(effectiveSteps(r)),r.water_ml==null?'—':fmt(r.water_ml)+' ml',r.weight_kg==null?'—':Number(r.weight_kg).toFixed(1)+' kg',effectiveStepSource(r)]);table('report-table',['Date','Steps','Water','Weight','Source'],rows,'No reportable daily records','Your trends will appear when the mobile app has synced records.')}
+function renderReports(){const sessions=allWorkouts(),distances=sessions.map(workoutDistanceMeters).filter(value=>value!=null),distance=distances.length?distances.reduce((sum,value)=>sum+value,0)/1000:null;setText('report-days',combinedDailyRows().length);setText('report-walks',sessions.length);setText('report-distance',distance==null?'—':distance.toFixed(2)+' km');setText('report-freshness',lastRefresh?fmtTime(lastRefresh):'—');const rows=combinedDailyRows(30).map(r=>[fmtDate(r.log_date),effectiveSteps(r)==null?'—':fmt(effectiveSteps(r)),r.water_ml==null?'—':fmt(r.water_ml)+' ml',r.weight_kg==null?'—':Number(r.weight_kg).toFixed(1)+' kg',effectiveStepSource(r)]);table('report-table',['Date','Steps','Water','Weight','Source'],rows,'No reportable daily records','Your trends will appear when the mobile app has synced records.')}
 function renderGuru(reconnect){
  const goal=profile?.goal_type||'your personal mission',why=profile?.goal_purpose||'the reason you want to make a change';setText('guru-heading',profile?.goal_type?'You are building '+goal+'.':'Your journey still matters.');setText('guru-goal',goal);setText('guru-why',why);
  const today=latestDaily(),steps=effectiveSteps(today),hasWalk=allWorkouts().some(w=>String(w.started_at||'').slice(0,10)===todayKey());let action='Choose one small action that supports your purpose. Make it easy enough to begin today.';if(hasWalk||steps>0)action='You have already recorded movement. Protect your consistency with recovery, hydration and a calm review of your day.';else if(/strength|muscle/i.test(goal))action='Try a short, comfortable mobility or strength session suited to your current ability.';else if(/fitness|weight|walk|movement/i.test(goal))action='If it suits your energy today, take a comfortable 10-minute walk. Starting gently is enough.';if(reconnect)action='Remember why you started: '+why+'. Your next small action: '+action;setText('guru-action',action);setText('guru-purpose',why);setText('guru-message',reconnect?'You do not need to solve the whole journey today. Return to your reason, then take the next small step.':'You do not have to change everything today. Just take the next meaningful step.');setText('dash-guru-line','Your purpose is '+(profile?.goal_purpose?'still worth showing up for.':'waiting to be written.'));setText('dash-guru-copy','One small action, repeated with intention, is how momentum grows.')}

@@ -62,6 +62,30 @@ assert.equal(stepContext.effectiveSteps({ log_date: "2026-12-09", steps: 5100, s
 assert.equal(stepContext.effectiveSteps({ log_date: "2026-12-09", steps: 300, steps_source: "manual" }), 4321, "Current device pedometer total must supersede a stale manual daily value");
 assert.equal(JSON.stringify(stepContext.combinedDailyRows().map(row => row.log_date)), JSON.stringify(["2026-12-09", "2026-12-08"]), "Motion-only dates must appear in the activity and reports history");
 
+const sessionHelpersStart = html.indexOf("function routeDistanceMeters(");
+const sessionHelpersEnd = html.indexOf("function renderAll(", sessionHelpersStart);
+assert.ok(sessionHelpersStart >= 0 && sessionHelpersEnd > sessionHelpersStart, "Web Hub must define GPS route merge and distance helpers");
+const sessionContext = {
+  num: value => Number.isFinite(Number(value)) ? Number(value) : null,
+  walks: [{ id: "shared-route", distance_m: 1500, route_points: [{ latitude: 0, longitude: 0 }, { latitude: 0, longitude: 0.001 }] }],
+  activities: [
+    { session_id: "shared-route", steps: 42, route_points: [{ latitude: 0, longitude: 0 }, { latitude: 0, longitude: 0.002 }] },
+    { session_id: "android-route", steps: 12, route_points: [{ latitude: 0, longitude: 0 }, { latitude: 0, longitude: 0.001 }, { latitude: 0, longitude: 0.002, breakBefore: true }, { latitude: 0, longitude: 0.003 }] },
+    { session_id: "step-only", steps: 500, route_points: [] }
+  ]
+};
+vm.runInNewContext(html.slice(sessionHelpersStart, sessionHelpersEnd), sessionContext);
+const mergedSessions = sessionContext.allWorkouts();
+const sharedRoute = mergedSessions.find(row => row.id === "shared-route");
+const androidRoute = mergedSessions.find(row => row.id === "android-route");
+const stepOnly = mergedSessions.find(row => row.id === "step-only");
+assert.equal(mergedSessions.length, 3, "Shared session IDs must deduplicate cross-table records");
+assert.equal(sharedRoute.route_points.length, 2, "The authoritative walk route must survive cross-table merge");
+assert.equal(sharedRoute.distance_m, 1500, "A stored walk distance must remain authoritative after merge");
+assert.equal(androidRoute.route_points.length, 4, "Android activity-session GPS points must not be discarded");
+assert.ok(Math.abs(sessionContext.workoutDistanceMeters(androidRoute) - 222.39) < 1, "Activity-session GPS distance must derive from real points without bridging route breaks");
+assert.equal(sessionContext.workoutDistanceLabel(stepOnly), "—", "Step-only sessions must not show fabricated zero distance");
+
 
 const inlineScripts = html.split("<script>").slice(1).map(part => part.split("</script>")[0]);
 assert.ok(inlineScripts.length >= 1, "Expected the Web Hub application script");
