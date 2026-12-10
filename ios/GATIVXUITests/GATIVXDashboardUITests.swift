@@ -494,10 +494,12 @@ final class GATIVXDashboardUITests: XCTestCase {
         // not race the welcome Form's first-responder transition.
         XCTAssertTrue(email.isHittable, "The sign-in email field must be reachable before tapping.")
         email.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(waitForKeyboardFocus(email), "The email field must become the active input before typing.")
+        let focusedEmail = app.textFields["gativx-email-field-focused"]
+        XCTAssertTrue(focusedEmail.waitForExistence(timeout: 5),
+                      "The email field must become the active input before typing.")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5),
                       "Tapping the email field must present the keyboard before typing.")
-        email.typeText("not-a-real-member@example.com")
+        focusedEmail.typeText("not-a-real-member@example.com")
 
         let password = app.secureTextFields["gativx-password-field"]
         XCTAssertTrue(password.waitForExistence(timeout: 5))

@@ -3164,7 +3164,14 @@ struct ContentView: View {
                         }
                         TextField("Email address", text: $email).textContentType(.emailAddress)
                             .focused($focusedAuthField, equals: .email)
-                            .accessibilityIdentifier("gativx-email-field")
+                            // XCTest's hasKeyboardFocus predicate is not reliable for this
+                            // SwiftUI TextField on the iOS 26 simulator. Keep its focus state
+                            // observable through the identifier without changing VoiceOver text.
+                            .accessibilityIdentifier(
+                                focusedAuthField == .email
+                                    ? "gativx-email-field-focused"
+                                    : "gativx-email-field"
+                            )
                             .textInputAutocapitalization(.never).keyboardType(.emailAddress).autocorrectionDisabled()
                             .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
                         SecureField(isCreatingAccount ? "Create password (8+ characters)" : "Password", text: $password)
