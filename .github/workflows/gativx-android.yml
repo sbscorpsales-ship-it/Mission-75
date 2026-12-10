@@ -62,6 +62,17 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 2
           # Keep this as one shell command: the runner invokes each script line separately.
           script: bash -c 'for i in $(seq 1 180); do adb wait-for-device >/dev/null 2>&1 || true; p="$(adb shell service check package 2>&1 || true)"; a="$(adb shell service check activity 2>&1 || true)"; s="$(adb shell service check settings 2>&1 || true)"; m="$(adb shell mkdir -p /sdcard/Android/media/com.paramitsolutions.gativx 2>&1 && adb shell touch /sdcard/Android/media/com.paramitsolutions.gativx/.gativx-ci-probe 2>&1 && adb shell rm /sdcard/Android/media/com.paramitsolutions.gativx/.gativx-ci-probe 2>&1 && echo ready || true)"; if echo "$p" | grep -q found && echo "$a" | grep -q found && echo "$s" | grep -q found && echo "$m" | grep -q ready && adb shell cmd package list packages >/dev/null 2>&1; then echo "Android framework services and external test storage ready"; break; fi; if [ "$i" -eq 180 ]; then echo "Android framework services or external test storage did not become ready"; adb shell service check vold 2>&1 || true; adb shell sm list-volumes all 2>&1 || true; adb shell df -h /sdcard 2>&1 || true; adb shell ls -ld /sdcard /sdcard/Android /sdcard/Android/media 2>&1 || true; adb logcat -d -t 3000 | grep -E "SystemServer|PackageManager|ActivityManager|FATAL EXCEPTION|Watchdog" | tail -n 200 || true; exit 1; fi; sleep 4; done; gradle -p android :app:connectedDebugAndroidTest --stacktrace --info; test_rc=$?; if [ "$test_rc" -ne 0 ]; then echo "=== Android instrumentation failure diagnostics ==="; adb logcat -d -v threadtime | grep -E "FATAL EXCEPTION|AndroidRuntime|Process:|Instrumentation|SecurityException|Permission Denial|am_crash|crash_dump|tombstoned" | tail -n 400 || true; echo "=== Emulator activity/package service state ==="; adb shell service check activity 2>&1 || true; adb shell service check package 2>&1 || true; adb shell dumpsys activity processes 2>&1 | tail -n 120 || true; fi; exit "$test_rc"'
+      - name: Preserve Android instrumentation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gativx-android-test-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/
+            android/app/build/outputs/connected_android_test_additional_output/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Build debug APK
         run: gradle -p android :app:assembleDebug
       - name: Record exact Android APK identity
