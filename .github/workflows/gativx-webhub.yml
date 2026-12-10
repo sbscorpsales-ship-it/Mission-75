@@ -5,12 +5,16 @@ on:
     paths:
       - "web-hub.html"
       - "scripts/check-gativx-webhub.mjs"
+      - "scripts/web-hub-account-switch-smoke.mjs"
+      - "scripts/web-hub-smoke.mjs"
       - ".github/workflows/gativx-webhub.yml"
   push:
     branches: ["main", "feat/gativx/**"]
     paths:
       - "web-hub.html"
       - "scripts/check-gativx-webhub.mjs"
+      - "scripts/web-hub-account-switch-smoke.mjs"
+      - "scripts/web-hub-smoke.mjs"
       - ".github/workflows/gativx-webhub.yml"
 
 permissions:
@@ -26,3 +30,11 @@ jobs:
           node-version: 22
       - name: Validate GATIVX Web Hub palette and script syntax
         run: node scripts/check-gativx-webhub.mjs
+      - name: Install browser test runner
+        run: npm install --no-save playwright
+      - name: Install Chromium
+        run: npx playwright install chromium
+      - name: Verify account switching and sign-out privacy
+        run: node scripts/web-hub-account-switch-smoke.mjs
+      - name: Verify sign-in gate, navigation and responsive layout
+        run: node scripts/web-hub-smoke.mjs

@@ -10,6 +10,11 @@ assert.match(html, /signInWithPassword/, "Web Hub must use the existing email/pa
 assert.match(html, /crarbbsvcczwmtvxyrxo\.supabase\.co/, "Use the existing GATIVX Supabase project");
 assert.match(html, /sb_publishable_XAGRFtrWrFqJ-SfXh2WbRQ_jCcPnr-6/, "Use the existing publishable key, never a service-role key");
 assert.match(html, /onAuthStateChange/, "Account state must be observed");
+assert.match(html, /function clearAccountData\(/, "Account-scoped data must be cleared when the signed-in member changes");
+assert.match(html, /function clearSignedOutView\(/, "Sign-out must clear rendered account data and identity fields");
+assert.match(html, /activeAccountLoads=new Set\(\)/, "Concurrent refreshes must be tracked per member so an old account request cannot block a new member's load");
+assert.match(html, /if\(!user\|\|user\.id!==uid\)return/, "A response for a previous account must not update the current account view");
+assert.match(html, /#login-screen\[hidden\],#app-shell\[hidden\]\{display:none!important\}/, "The sign-in gate and private app shell must honor their hidden state despite layout CSS");
 assert.match(html, /auth\.getSession/, "Existing sessions must be restored");
 assert.match(html, /startAutoRefresh/, "Account data must refresh automatically while the Web Hub is open");
 assert.match(html, /setInterval/, "Automatic account refresh timer must be present");
