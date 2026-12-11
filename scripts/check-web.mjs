@@ -28,6 +28,9 @@ for (const [label, ok] of [
   ["Recovery journal verifies its own persisted write", app.includes("Walk recovery journal read-back failed")],
   ["Signing out switches to an isolated device store", app.includes("localStorage.setItem(ACCOUNT_MIGRATED_KEY,'1')") && app.includes("stateStorageKey=KEY+'.device'")],
   ["Cloud backup retry is enabled when the device is online", app.includes("navigator.onLine&&cloudUser&&state.walks.some")],
+  ["Walk cloud uploads use a persisted UUID and idempotent upsert", app.includes("w.id=crypto.randomUUID()") && app.includes("upsert({id:w.id,user_id:syncAccountId") && app.includes("{onConflict:'id'}")],
+  ["New account registration collects and persists the member mobile number", app.includes('id="cloudMobile"') && app.includes("mobile_number:mobile") && app.includes("mobile_number:syncUser.user_metadata?.mobile_number")],
+  ["Web Hub hides workspace navigation until an authenticated session exists", app.includes('<body class="authLocked">') && app.includes("document.body.classList.toggle('authLocked',!signed)") && app.includes("ACCOUNT REQUIRED")],
   ["GPS walk controls and route history are present", ["gpsStart","gpsPause","gpsFinish","gpsHistory"].every(id => app.includes('id="'+id+'"'))],
   ["GURU purpose and next-action controls are present", ["guruPurpose","guruNextAction","reconnectGuru"].every(id => app.includes('id="'+id+'"'))],
   ["No privileged Supabase secret is embedded in the browser app", !/service_role|service-role|sb_secret_/.test(app)]

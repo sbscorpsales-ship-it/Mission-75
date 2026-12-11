@@ -123,7 +123,7 @@ body[data-theme="light"] .mission p,
 body[data-theme="light"] .mission .eyebrow{color:#294b30}
 @media(prefers-reduced-motion:no-preference){.themeToggle{transition:background .18s ease,color .18s ease,border-color .18s ease}.summaryTile,.card,.action,.bottom{transition:background-color .18s ease,border-color .18s ease}}
 
-</style></head><body>
+body.authLocked .panel,body.authLocked .bottom,body.authLocked [data-panel]{display:none!important}</style></head><body class="authLocked">
 <div class="app"><header class="top"><div class="brand"><img src="./gativx-master.png" alt="GATIVX"><span>GATI<em>V</em>X</span></div><div class="topActions"><button class="themeToggle" id="themeToggle" type="button" aria-label="Switch appearance" title="Switch Day/Night mode">☼</button><button class="avatar" id="profile">G</button></div></header>
 <section class="intro"><div class="eyebrow" id="dateLine"></div><h1>Move. Grow. Excel.</h1><p>Your day. Your pace. Your progress.</p></section>
 <p class="notice" style="margin:4px 0 12px">Already a member? <a href="./legacy-runtime.html" style="color:var(--lime);font-weight:800">Open your existing account & saved records</a>.</p>
@@ -134,7 +134,7 @@ body[data-theme="light"] .mission .eyebrow{color:#294b30}
  <div class="formgrid" id="cloudFields">
   <label class="wide">Email<input id="cloudEmail" type="email" autocomplete="email" placeholder="Your account email"></label>
   <label class="wide">Password<input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Password"></label>
-  <label class="wide" id="cloudNameWrap" style="display:none">Name (for new account)<input id="cloudName" type="text" autocomplete="name" placeholder="Your name"></label>
+  <label class="wide" id="cloudNameWrap" style="display:none">Name (for new account)<input id="cloudName" type="text" autocomplete="name" placeholder="Your name"><span>Mobile number (+91 or country code)</span><input id="cloudMobile" type="tel" autocomplete="tel" placeholder="+91 98765 43210"></label>
  </div>
  <div class="gpsbuttons" style="grid-template-columns:repeat(2,minmax(0,1fr))">
   <button class="primarybtn" id="cloudSignIn" type="button">Sign in</button>
@@ -315,15 +315,16 @@ function activateCloudUser(user){
  persist();
  render();renderWalk();
 }
-const cloudMsg=(message,stateLabel)=>{const e=$('cloudStatus');if(e)e.textContent=message;const s=$('cloudState');if(s)s.textContent=stateLabel||(cloudUser?'ACCOUNT CONNECTED':'DEVICE ONLY');const badge=$('cloudBackupStatus'),dot=$('cloudStatusDot');if(badge&&s)badge.textContent=s.textContent;if(dot)dot.className='statusDot '+(s&&s.textContent.includes('CURRENT')?'good':s&&s.textContent.includes('PENDING')?'pending':'')};
+const cloudMsg=(message,stateLabel)=>{const e=$('cloudStatus');if(e)e.textContent=message;const s=$('cloudState');if(s)s.textContent=stateLabel||(cloudUser?'ACCOUNT CONNECTED':'ACCOUNT REQUIRED');const badge=$('cloudBackupStatus'),dot=$('cloudStatusDot');if(badge&&s)badge.textContent=s.textContent;if(dot)dot.className='statusDot '+(s&&s.textContent.includes('CURRENT')?'good':s&&s.textContent.includes('PENDING')?'pending':'')};
 function cloudUi(){
  const signed=!!cloudUser;
+ document.body.classList.toggle('authLocked',!signed);
  $('cloudSignIn').style.display=signed?'none':'block';
  $('cloudSignUp').style.display=signed?'none':'block';
  $('cloudSyncNow').style.display=signed?'block':'none';
  $('cloudSignOut').style.display=signed?'block':'none';
  $('cloudFields').style.display=signed?'none':'grid';
- cloudMsg(signed?'Signed in. Your private cloud backup is available.':'Not signed in. New records remain safely on this device.',signed?'CONNECTED':'DEVICE ONLY');
+ cloudMsg(signed?'Signed in. Your private cloud backup is available.':'Sign in or create an account to open your GATIVX workspace.',signed?'CONNECTED':'ACCOUNT REQUIRED');
 }
 function validDay(day){return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day)&&!Number.isNaN(Date.parse(day+'T00:00:00'))}
 function cloudDailyRow(day,x,userId){
@@ -389,19 +390,25 @@ async function cloudSync(){
   const syncedKey='gativx.v2.cloud.walks.'+syncAccountId;
   let sent=[];try{sent=JSON.parse(localStorage.getItem(syncedKey)||'[]');if(!Array.isArray(sent))sent=[]}catch{}
   for(const w of localWalks.filter(x=>!x.cloudId&&!sent.includes(x.createdAt))){
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(w.id||'')){
+    if(!crypto.randomUUID)throw new Error('Secure session ID generation is unavailable. The local walk remains saved; cloud backup is pending.');
+    w.id=crypto.randomUUID();
+    state.walks=localWalks;
+    persist();
+   }
    const pts=Array.isArray(w.points)?w.points:[];
    const start=new Date(w.startedAt||((pts.length&&(pts[0].time||pts[0].timestamp))?pts[0].time||pts[0].timestamp:w.createdAt||Date.now())).toISOString();
    const end=new Date(w.finishedAt||((pts.length&&(pts[pts.length-1].time||pts[pts.length-1].timestamp))?pts[pts.length-1].time||pts[pts.length-1].timestamp:w.createdAt||Date.now())).toISOString();
    const seconds=Math.max(0,Math.min(86400,Math.round(Number(w.durationSeconds??((Date.parse(end)-Date.parse(start))/1000)))));
    const walkSteps=w.steps==null?null:(Number.isInteger(Number(w.steps))&&Number(w.steps)>=0&&Number(w.steps)<=200000?Number(w.steps):null);
-   const ins=await cloudClient.from('walk_sessions').insert({user_id:syncAccountId,started_at:start,finished_at:end,duration_seconds:seconds,distance_m:Math.max(0,Math.round(Number(w.distance||0)*1000)),steps:walkSteps,route_points:pts});
+   const ins=await cloudClient.from('walk_sessions').upsert({id:w.id,user_id:syncAccountId,started_at:start,finished_at:end,duration_seconds:seconds,distance_m:Math.max(0,Math.round(Number(w.distance||0)*1000)),steps:walkSteps,route_points:pts},{onConflict:'id'});
    if(!isCurrent())return;if(ins.error)throw ins.error;sent.push(w.createdAt);
   }
   localStorage.setItem(syncedKey,JSON.stringify(sent));
   state.walks=localWalks;
   if(state.goal){
    const goal=state.goal;
-   const profilePayload={...(remoteProfile||{}),id:syncAccountId,goal_type:goal.type,goal_duration:goal.duration||null,goal_purpose:goal.purpose||null,goal_feeling:goal.feeling||null,goal_started_at:goal.createdAt||null,goal_updated_at:goal.updatedAt||goal.createdAt||new Date().toISOString(),updated_at:new Date().toISOString()};
+   const profilePayload={...(remoteProfile||{}),id:syncAccountId,mobile_number:syncUser.user_metadata?.mobile_number||remoteProfile?.mobile_number||null,goal_type:goal.type,goal_duration:goal.duration||null,goal_purpose:goal.purpose||null,goal_feeling:goal.feeling||null,goal_started_at:goal.createdAt||null,goal_updated_at:goal.updatedAt||goal.createdAt||new Date().toISOString(),updated_at:new Date().toISOString()};
    const profileWrite=await cloudClient.from('profiles').upsert(profilePayload,{onConflict:'id'});
    if(!isCurrent())return;
    if(profileWrite.error)throw profileWrite.error;
@@ -413,18 +420,19 @@ async function cloudSync(){
 }
 async function cloudAuth(mode){
  if(!cloudClient){cloudMsg('Cloud service is still loading. Please try again shortly.','CONNECTING');return}
- const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value,name=$('cloudName').value.trim();
+ const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value,name=$('cloudName').value.trim(),mobileRaw=$('cloudMobile').value.trim(),mobileDigits=mobileRaw.replace(/\D/g,''),mobile=mobileRaw.startsWith('+')?'+'+mobileDigits:(mobileDigits.length===10?'+91'+mobileDigits:'+'+mobileDigits);
  if(!email||!password){cloudMsg('Enter your email and password first.','DETAILS NEEDED');return}
  if(password.length<6){cloudMsg('Use a password with at least 6 characters.','DETAILS NEEDED');return}
  if(mode==='signup'&&!name){cloudMsg('Enter your name before creating the account.','DETAILS NEEDED');return}
+ if(mode==='signup'&&(mobileDigits.length<10||mobileDigits.length>15)){cloudMsg('Enter a valid mobile number with country code, or a 10-digit Indian mobile number.','DETAILS NEEDED');return}
  cloudMsg(mode==='signup'?'Creating your account…':'Signing in…','AUTHENTICATING');
- const result=mode==='signup'?await cloudClient.auth.signUp({email,password,options:{data:{display_name:name}}}):await cloudClient.auth.signInWithPassword({email,password});
+ const result=mode==='signup'?await cloudClient.auth.signUp({email,password,options:{data:{display_name:name,mobile_number:mobile}}}):await cloudClient.auth.signInWithPassword({email,password});
  if(result.error){cloudMsg(result.error.message,'SIGN-IN ISSUE');return}
  if(mode==='signup'&&!result.data.session){cloudMsg('Account created. Confirm your email, then sign in here.','CONFIRM EMAIL');return}
  activateCloudUser(result.data.user);applyPendingShortcutToActiveAccount();cloudUi();await cloudSync();
 }
 $('cloudSignIn').onclick=()=>cloudAuth('signin');
-$('cloudSignUp').onclick=()=>{if(!signupReady){signupReady=true;$('cloudNameWrap').style.display='block';$('cloudSignUp').textContent='Confirm account creation';cloudMsg('Enter your name, then confirm account creation.','CREATE ACCOUNT');return}cloudAuth('signup')};
+$('cloudSignUp').onclick=()=>{if(!signupReady){signupReady=true;$('cloudNameWrap').style.display='block';$('cloudSignUp').textContent='Confirm account creation';cloudMsg('Enter your name and mobile number, then confirm account creation.','CREATE ACCOUNT');return}cloudAuth('signup')};
 $('cloudSyncNow').onclick=()=>cloudSync();
 $('cloudSignOut').onclick=async()=>{const r=await cloudClient.auth.signOut();if(r.error){cloudMsg(r.error.message,'SIGN-OUT ISSUE');return}activateCloudUser(null);cloudUi()};
 function initCloud(){
