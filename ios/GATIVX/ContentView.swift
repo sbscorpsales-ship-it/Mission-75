@@ -94,6 +94,7 @@ struct ContentView: View {
         MotionActiveMinuteStore(accountScope: motionDataAccountScope)
     }
     @State private var livePedometer = CMPedometer()
+    @State private var liveMotionMonitorDay: Date?
     @State private var selectedActivity = "Walking"
     @State private var sessionSteps: Int?
     @State private var sessionMotionDistanceMeters: Double?
@@ -148,6 +149,7 @@ struct ContentView: View {
     /// deduplicated all-source daily total; never add the two together.
     private func stopLiveMotionMonitor() {
         liveMotionMonitorRunning = false
+        liveMotionMonitorDay = nil
         livePedometer.stopUpdates()
     }
 
@@ -179,11 +181,15 @@ struct ContentView: View {
         default:
             motionStatus = "Requesting iPhone pedometer readings…"
         }
-        let start = Calendar.current.startOfDay(for: Date())
-        liveMotionActiveMinutes = motionActiveMinuteStore.count(for: Date())
+        let calendar = Calendar.current
+        let now = Date()
+        let start = calendar.startOfDay(for: now)
+        liveMotionMonitorDay = start
+        liveMotionActiveMinutes = motionActiveMinuteStore.count(for: now)
         liveMotionMonitorRunning = true
         livePedometer.startUpdates(from: start) { data, error in
             DispatchQueue.main.async {
+                guard self.liveMotionMonitorDay == start else { return }
                 guard self.motionMonitoringEnabled, self.motionTrackingMatchesCurrentContext else {
                     self.stopLiveMotionMonitor()
                     return
@@ -197,9 +203,21 @@ struct ContentView: View {
                     self.motionStatus = "Waiting for the iPhone pedometer to return today's steps."
                     return
                 }
+                let now = Date()
+                // Core Motion updates are cumulative from the requested start date.
+                // If this monitor crosses local midnight, discard its previous-day
+                // snapshot and restart from the new day's boundary before saving or
+                // syncing anything under today's date.
+                guard calendar.isDate(now, inSameDayAs: start) else {
+                    self.liveMotionSteps = nil
+                    self.liveMotionDistanceMeters = nil
+                    self.liveMotionActiveMinutes = self.motionActiveMinuteStore.count(for: now)
+                    self.stopLiveMotionMonitor()
+                    self.startLiveMotionMonitor()
+                    return
+                }
                 let steps = data.numberOfSteps.intValue
                 let distance = data.distance?.doubleValue
-                let now = Date()
                 self.liveMotionSteps = steps
                 self.liveMotionDistanceMeters = distance
                 self.motionActiveMinuteStore.saveDailySteps(steps, at: now)
@@ -632,6 +650,10 @@ struct ContentView: View {
         sessionCadenceStepsPerSecond = nil
         // GPS recording is independent of the motion sensor. A device without
         // CMPedometer must still be able to record and save a complete route.
+        guard cloud.isSignedIn || isGuestDemoMode || localModeEntered else {
+            sessionStatus = "Sign in to your GATIVX account before starting an activity."
+            return
+        }
         routeRecorder.start(activity: selectedActivity, ownerID: isGuestDemoMode ? demoSessionID : cloud.authenticatedUserID)
         activeSessionID = routeRecorder.activitySessionID
         // GPS distance is recorded independently; Core Motion supplies steps.
@@ -965,20 +987,17 @@ struct ContentView: View {
     @State private var profileHeightInput = ""
     @State private var profileWeightInput = ""
     @State private var profileTargetWeightInput = ""
-    @State private var isGuruPresented = false
-    @State private var pendingGuruDismissalTab: Int?
-    // Guru is rendered twice at once (the dedicated tab remains mounted under the sheet).
-    // Separate focus bindings prevent the hidden tab editor from stealing sheet focus.
-    @FocusState private var isGuruSheetFieldFocused: Bool
-    @FocusState private var isGuruTabFieldFocused: Bool
+    @FocusState private var isGuruFieldFocused: Bool
     @State private var isNotificationsPresented = false
     @State private var guruProfile = GATIVXGuruProfile()
+    @State private var guruGoalDraft = ""
     @State private var canImportLegacyGuruProfile = false
     @State private var guruProfileStatus = ""
 
     private func loadGuruProfile(for accountID: String?) {
         guard !cloud.isSignedIn || accountID != nil else {
             guruProfile = GATIVXGuruProfile()
+            guruGoalDraft = ""
             canImportLegacyGuruProfile = false
             guruProfileStatus = "GATIVX could not verify this account's identity. Guru data remains hidden until the account can be verified."
             return
@@ -986,6 +1005,7 @@ struct ContentView: View {
         do {
             let profile = try guruProfileStore.load(for: isGuestDemoMode ? Optional(demoSessionID) : accountID)
             guruProfile = profile
+            guruGoalDraft = profile.goal
             canImportLegacyGuruProfile = accountID != nil && profile.isEmpty && guruProfileStore.legacyProfile() != nil
             guruProfileStatus = ""
         } catch {
@@ -1017,6 +1037,7 @@ struct ContentView: View {
                 return
             }
             guruProfile = imported
+            guruGoalDraft = imported.goal
             canImportLegacyGuruProfile = false
             guruProfileStatus = "Previous Guru answers were imported into this account on this iPhone."
         } catch {
@@ -1058,11 +1079,20 @@ struct ContentView: View {
         GATIVXGuruCoach.purposeAnchor(goal: guruProfile.goal, purpose: guruProfile.purpose, emotion: guruProfile.emotion)
     }
 
+    /// Commit the isolated editor draft once editing ends. Keeping the profile
+    /// model out of the per-keystroke TextField binding avoids re-entrant view
+    /// updates while UIKit is delivering keyboard input.
+    private func commitGuruGoalDraft() {
+        let committedGoal = guruGoalDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if guruProfile.goal != committedGoal {
+            guruProfile.goal = committedGoal
+        }
+    }
+
     /// Clear SwiftUI focus and synchronously ask UIKit to resign the active editor.
     /// Repeat on the next main-loop turn to cover SwiftUI keyboard-toolbar timing.
     private func dismissGuruKeyboard() {
-        isGuruSheetFieldFocused = false
-        isGuruTabFieldFocused = false
+        isGuruFieldFocused = false
         UIApplication.shared.sendAction(
             #selector(UIResponder.resignFirstResponder),
             to: nil,
@@ -1070,8 +1100,7 @@ struct ContentView: View {
             for: nil
         )
         DispatchQueue.main.async {
-            self.isGuruSheetFieldFocused = false
-            self.isGuruTabFieldFocused = false
+            self.isGuruFieldFocused = false
             UIApplication.shared.sendAction(
                 #selector(UIResponder.resignFirstResponder),
                 to: nil,
@@ -1242,7 +1271,7 @@ struct ContentView: View {
             }
             .padding(.horizontal, horizontalInset)
             .padding(.top, 10)
-            .padding(.bottom, 80)
+            .padding(.bottom, 112)
             .frame(width: width, alignment: .leading)
         }
         
@@ -1323,14 +1352,7 @@ struct ContentView: View {
                     Text("Every step moves you closer to your purpose.")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.white.opacity(0.9))
-                    Text(cloud.isSignedIn
-                         ? "LOGIN ID · " + (cloud.authenticatedUserEmail ?? "SIGNED-IN MEMBER")
-                         : "LOCAL-ONLY MEMBER")
-                        .font(.caption2.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.72)
-                        .foregroundStyle(.white.opacity(0.86))
-                        .accessibilityIdentifier("gativx-dashboard-member-identity")
+
                 }
             }
             .foregroundStyle(.white)
@@ -1506,9 +1528,8 @@ struct ContentView: View {
 
     private var guruEntryCard: some View {
         Button {
-            isGuruTabFieldFocused = false
-            isGuruSheetFieldFocused = false
-            isGuruPresented = true
+            isGuruFieldFocused = false
+            selectedTab = 3
         } label: {
             HStack(alignment: .top, spacing: 13) {
                 Image(systemName: "sparkles").font(.system(size: 27, weight: .bold)).foregroundStyle(neon).frame(width: 38)
@@ -1921,10 +1942,16 @@ struct ContentView: View {
                             .tint(neon)
                             .accessibilityIdentifier("gativx-show-live-route-map")
                         }
-                        Text(routeRecorder.hasUnreadableDraft ? routeRecorder.status : sessionStatus).font(.caption).foregroundStyle(.secondary)
+                        Text(routeRecorder.hasUnreadableDraft
+                             ? "Your previous route needs attention. Your saved data is preserved."
+                             : (routeRecorder.isRecording ? "Recording your route…" : (sessionStarted != nil ? "Activity in progress" : "Ready when you are")))
+                            .font(.caption).foregroundStyle(.secondary)
                         if routeRecorder.isRecording { Label("Live route recording", systemImage: "record.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green) }
-                        if routeRecorder.authorization == .authorizedWhenInUse {
-                            Button("Enable background GPS (Always location)") { routeRecorder.requestBackgroundLocationAccess() }.font(.caption)
+                        if sessionStarted != nil && routeRecorder.authorization == .authorizedWhenInUse {
+                            Button("Allow route tracking while your screen is locked") {
+                                routeRecorder.requestBackgroundLocationAccess()
+                            }
+                            .font(.caption)
                         }
                         if sessionStarted == nil {
                             if routeRecorder.hasUnreadableDraft {
@@ -2012,8 +2039,7 @@ struct ContentView: View {
                             .buttonStyle(.borderedProminent).disabled(isFinishingSession)
                             .accessibilityIdentifier("gativx-session-finish")
                         }
-                        Text("GPS route recording is separate from step counting. Keep location permission enabled for route tracking.")
-                            .font(.caption2).foregroundStyle(.secondary)
+
                     }.padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
@@ -2143,7 +2169,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("TODAY · CONSISTENCY").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     Text("A little progress, every day.").font(.title2.weight(.bold))
-                    Text("Your mission progress updates from the iPhone pedometer and completed GATIVX activities.")
+                    Text("Build consistency with small, achievable steps.")
                         .font(.subheadline).foregroundStyle(.secondary)
                     Button("Begin walking mission") { selectedTab = 1 }.buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
                 }.padding(18).frame(maxWidth: .infinity, alignment: .leading).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
@@ -2223,7 +2249,7 @@ struct ContentView: View {
                         get: { sleepRoutineCompleted },
                         set: { sleepRoutineCompleted = $0; saveDailyWellness("sleep", completed: $0) }
                     ))
-                    Text("Stretch and sleep are self-reported routine check-ins. Actual sleep duration is not measured in this free-sideload build.")
+                    Text("Stretch and wind-down are self-reported check-ins.")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
@@ -2267,6 +2293,17 @@ struct ContentView: View {
         }
         waterIntakeMillilitres = updated
         waterIntakeStatus = "Saved locally for today."
+        if cloud.isSignedIn {
+            Task {
+                let synced = await cloud.syncDailyWaterIntake(date: Date(), millilitres: updated)
+                await MainActor.run {
+                    guard waterIntakeMillilitres == updated else { return }
+                    waterIntakeStatus = synced
+                        ? "Saved on this iPhone and synced to your GATIVX account."
+                        : "Saved locally. Cloud sync is pending; your local total is preserved."
+                }
+            }
+        }
     }
 
     private func planRow(_ title: String, text: String) -> some View {
@@ -2278,16 +2315,16 @@ struct ContentView: View {
         .padding(.vertical, 3)
     }
 
-    private func guruScreen(isSheet: Bool) -> some View {
+    private var guruScreen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("GATIVX GURU", systemImage: "leaf.fill")
                         .font(.caption.weight(.black)).foregroundStyle(neon)
                     Text("Reconnect with your why.")
-                        .font(.largeTitle.weight(.bold))
+                        .font(.title2.weight(.bold))
                         .accessibilityIdentifier("gativx-guru-heading")
-                    Text("When motivation gets low, return to the purpose behind your goal. Guru keeps your reason visible and helps you choose one manageable next step.")
+                    Text("Your purpose. Your next meaningful step.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 .padding(18).frame(maxWidth: .infinity, alignment: .leading)
@@ -2302,8 +2339,7 @@ struct ContentView: View {
                         }
                         .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
                     }
-                        brandSignature
-            .padding(16).background(cardBackground, in: RoundedRectangle(cornerRadius: 18))
+                    .padding(16).background(cardBackground, in: RoundedRectangle(cornerRadius: 18))
                 }
                 if !guruProfileStatus.isEmpty {
                     Text(guruProfileStatus).font(.caption).foregroundStyle(.secondary)
@@ -2313,37 +2349,37 @@ struct ContentView: View {
                     HStack {
                         Text("YOUR GOAL").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                         Spacer()
-                        Button("Done") { dismissGuruKeyboard() }
+                        Button("Done") {
+                            commitGuruGoalDraft()
+                            dismissGuruKeyboard()
+                        }
                             .font(.caption.weight(.semibold))
                             .accessibilityIdentifier("gativx-guru-inline-done")
                     }
                     // Goals are short labels. Keep this a true single-line
-                    // TextField so the sheet has a predictable first-responder frame.
-                    Group {
-                        if isSheet {
-                            TextField("What do you want to achieve?", text: $guruProfile.goal)
-                                .focused($isGuruSheetFieldFocused)
-                                .accessibilityIdentifier("gativx-guru-goal-sheet")
-                        } else {
-                            TextField("What do you want to achieve?", text: $guruProfile.goal)
-                                .focused($isGuruTabFieldFocused)
-                                .accessibilityIdentifier("gativx-guru-goal-tab")
-                        }
-                    }
+                    // TextField so the full-screen editor has a predictable first-responder frame.
+                    TextField("What do you want to achieve?", text: $guruGoalDraft)
+                        .focused($isGuruFieldFocused)
+                        .accessibilityIdentifier("gativx-guru-goal-field")
                     .submitLabel(.done)
-                    .onSubmit { dismissGuruKeyboard() }
+                    .onSubmit {
+                        commitGuruGoalDraft()
+                        dismissGuruKeyboard()
+                    }
                     .textFieldStyle(.roundedBorder)
                     Text("YOUR PURPOSE").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("Why does this matter to you?", text: $guruProfile.purpose, axis: .vertical)
                         .lineLimit(2...4).textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("gativx-guru-purpose")
                     Text("THE EMOTION BEHIND IT").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("How will achieving it make you feel?", text: $guruProfile.emotion, axis: .vertical)
                         .lineLimit(2...3).textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("gativx-guru-emotion")
                     Text("CURRENT PAIN OR RECOVERY NEED (OPTIONAL)").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("e.g. ankle pain after a sprain; knee stiffness; lower-back discomfort", text: $guruProfile.currentConcern, axis: .vertical)
                         .lineLimit(2...4).textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier("gativx-guru-current-concern")
-                    Text("Describe the problem in your own words. For rehab videos, state whether a clinician confirmed the injury and ruled out fracture. Guru checks warning signs; it does not diagnose injuries.")
+                    Text("Share relevant injury or recovery details so suggestions can stay appropriately cautious.")
                         .font(.caption2).foregroundStyle(.secondary)
                     Picker("Food preference", selection: $guruProfile.dietPreference) {
                         Text("Not set").tag("Not set")
@@ -2371,7 +2407,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Label("YOUR GOAL JOURNEY", systemImage: "calendar.badge.clock")
                         .font(.headline).foregroundStyle(neon)
-                    Text("Choose a pace you can sustain. Your journey progress is stored on this iPhone.")
+                    Text("Choose a pace you can sustain and build momentum one day at a time.")
                         .font(.subheadline).foregroundStyle(.secondary)
                     Picker("Journey duration", selection: $guruProfile.journeyDurationDays) {
                         Text("30 days").tag(30)
@@ -2434,13 +2470,8 @@ struct ContentView: View {
                         .textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier("gativx-guru-next-action")
                     Button {
-                        // Let the sheet finish dismissing before switching the underlying tab.
-                        // Changing both presentation and TabView selection in the same update
-                        // can leave the iOS accessibility/UI event loop waiting on the transition.
-                        isGuruSheetFieldFocused = false
-                        isGuruTabFieldFocused = false
-                        pendingGuruDismissalTab = 1
-                        isGuruPresented = false
+                        isGuruFieldFocused = false
+                        selectedTab = 1
                     } label: {
                         Label("Start a walk", systemImage: "figure.walk")
                             .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
@@ -2497,6 +2528,8 @@ struct ContentView: View {
                     }
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+                brandSignature
+                    .padding(16).background(cardBackground, in: RoundedRectangle(cornerRadius: 18))
             }
             .padding(16)
         }
@@ -2505,11 +2538,14 @@ struct ContentView: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") { dismissGuruKeyboard() }
-                    .accessibilityIdentifier("gativx-guru-keyboard-done")
+                Button("Done") {
+                    commitGuruGoalDraft()
+                    dismissGuruKeyboard()
+                }
+                .accessibilityIdentifier("gativx-guru-keyboard-done")
             }
         }
-        .accessibilityIdentifier(isSheet ? "gativx-guru-screen-sheet" : "gativx-guru-screen-tab")
+        .accessibilityIdentifier("gativx-guru-screen")
     }
 
     private var currentMemberProfileSnapshot: GATIVXMemberProfileSnapshot {
@@ -2797,7 +2833,7 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(profilePhotoData == nil ? "Add your member photo" : "Member photo saved")
                             .font(.subheadline.weight(.semibold))
-                        Text("Stored securely on this iPhone only. Not uploaded.")
+                        Text("Saved on this iPhone.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -2821,7 +2857,9 @@ struct ContentView: View {
             }
             if !isGuestDemoMode {
             Section("Cloud profile sync") {
-                Text(cloud.profileSyncStatus)
+                Text(cloud.isSignedIn
+                     ? cloud.profileSyncStatus
+                     : "Sign in to sync your member profile across devices.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Button {
@@ -2856,10 +2894,6 @@ struct ContentView: View {
                 Text("GATIVX requests location when you start a walk. While Using is enough for an open-app route; Always is optional for supported background GPS while your screen is locked.")
                     .font(.caption).foregroundStyle(.secondary)
                 Text(routeRecorder.status).font(.caption2).foregroundStyle(.secondary)
-            }
-            Section("Contacts") {
-                Text("Contacts access is not required for step counting, GPS, Apple Health or account sync. GATIVX does not request it.")
-                    .font(.caption).foregroundStyle(.secondary)
             }
             if health.isAvailable {
             Section("Optional Apple Health") {
@@ -2925,7 +2959,9 @@ struct ContentView: View {
                 }
             }
             Section("About GATIVX") {
-                Text("From Goals to Excellence")
+                Text("Goal · Activity · Tracking · Insight · Vitality · Xcellence")
+                    .font(.caption.weight(.semibold))
+                Text("From Goals to Xcellence")
                 Text("Fitness guidance, not medical diagnosis or treatment.").font(.caption).foregroundStyle(.secondary)
                 brandSignature
             }
@@ -3162,7 +3198,7 @@ struct ContentView: View {
                     Text("Move with purpose. Build a stronger you.").font(.system(size: 32, weight: .bold, design: .rounded))
                     Text("Track movement, understand your progress and build healthier habits with a community that keeps you moving.")
                         .font(.subheadline).foregroundStyle(.secondary)
-                    Text("Sign in or create an account to sync your progress, or explore as a guest tester without email, phone number or password. Guest information stays separate on this iPhone.")
+                    Text("Sign in or create a free account to continue. Your activities and health data remain private to your GATIVX account.")
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("gativx-account-required-note")
@@ -3178,7 +3214,14 @@ struct ContentView: View {
                         }
                         TextField("Email address", text: $email).textContentType(.emailAddress)
                             .focused($focusedAuthField, equals: .email)
-                            .accessibilityIdentifier("gativx-email-field")
+                            // XCTest's hasKeyboardFocus predicate is not reliable for this
+                            // SwiftUI TextField on the iOS 26 simulator. Keep its focus state
+                            // observable through the identifier without changing VoiceOver text.
+                            .accessibilityIdentifier(
+                                focusedAuthField == .email
+                                    ? "gativx-email-field-focused"
+                                    : "gativx-email-field"
+                            )
                             .textInputAutocapitalization(.never).keyboardType(.emailAddress).autocorrectionDisabled()
                             .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
                         SecureField(isCreatingAccount ? "Create password (8+ characters)" : "Password", text: $password)
@@ -3257,17 +3300,6 @@ struct ContentView: View {
                         }
                         Text(cloud.status).font(.caption).foregroundStyle(.secondary)
                     }.padding(17).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
-                    Button { beginGuestDemo() } label: {
-                        VStack(spacing: 5) {
-                            HStack { Spacer(); Text("Explore as Guest / Tester").fontWeight(.bold); Spacer() }
-                            Text("No email, phone number or password. Demo information stays separate on this device.")
-                                .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        }
-                        .padding(14)
-                        .background(cardBackground.opacity(0.88), in: RoundedRectangle(cornerRadius: 16))
-                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(neon.opacity(0.55), lineWidth: 1))
-                    }
-                    .accessibilityIdentifier("gativx-guest-tester-entry")
                     #if DEBUG
                     Button { localModeEntered = true } label: {
                         HStack { Spacer(); Text("Continue without account (debug)").fontWeight(.semibold); Spacer() }
@@ -3455,9 +3487,9 @@ struct ContentView: View {
 
     private var canEnterDashboard: Bool {
         #if DEBUG
-        return cloud.isSignedIn || isGuestDemoMode || localModeEntered
+        return cloud.isSignedIn || localModeEntered
         #else
-        return cloud.isSignedIn || isGuestDemoMode
+        return cloud.isSignedIn
         #endif
     }
 
@@ -3481,19 +3513,9 @@ struct ContentView: View {
             }
                 .tabItem { Label("Missions", systemImage: "target").accessibilityLabel("Missions").accessibilityIdentifier("gativx-tab-missions") }.tag(2)
             NavigationStack {
-                Group {
-                    // Do not keep a second copy of Guru's editable form mounted
-                    // behind its sheet. Both copies bind to the same profile state;
-                    // accessibilityHidden alone still leaves duplicate SwiftUI
-                    // text-input and focus machinery alive during sheet transitions.
-                    if isGuruPresented {
-                        Color.clear.accessibilityHidden(true)
-                    } else {
-                        guruScreen(isSheet: false)
-                    }
-                }
-                .navigationTitle("Guru")
-                .toolbar(.hidden, for: .navigationBar)
+                guruScreen
+                    .navigationTitle("Guru")
+                    .toolbar(.hidden, for: .navigationBar)
             }
             .tabItem { Label("Guru", systemImage: "leaf.fill").accessibilityLabel("Guru").accessibilityIdentifier("gativx-tab-guru") }.tag(3)
             NavigationStack { profileScreen.navigationTitle("Profile") }
@@ -3503,6 +3525,7 @@ struct ContentView: View {
         .toolbarBackground(.visible, for: .tabBar)
         .toolbarColorScheme(dashboardIsNight ? .dark : .light, for: .tabBar)
         .onChange(of: selectedTab) { _, newTab in
+            if newTab != 3 { isGuruFieldFocused = false }
             if newTab != 4 { previousTabBeforeProfile = newTab }
         }
         .onChange(of: cloud.authenticatedUserID) { _, _ in
@@ -3545,30 +3568,6 @@ struct ContentView: View {
                         Button("Done") { isNotificationsPresented = false }
                     }
                 }
-            }
-        }
-        .sheet(isPresented: $isGuruPresented, onDismiss: {
-            if let destinationTab = pendingGuruDismissalTab {
-                pendingGuruDismissalTab = nil
-                selectedTab = destinationTab
-            }
-        }) {
-            NavigationStack {
-                guruScreen(isSheet: true)
-                    .navigationTitle("GATIVX Guru")
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Close Guru") {
-                                // Dismissing the sheet also dismisses its keyboard.
-                                // Avoid scheduling a second responder-resign action during
-                                // the sheet's transition.
-                                isGuruSheetFieldFocused = false
-                                isGuruTabFieldFocused = false
-                                isGuruPresented = false
-                            }
-                            .accessibilityIdentifier("gativx-guru-close")
-                        }
-                    }
             }
         }
         .tint(neon)
@@ -3745,6 +3744,61 @@ struct ContentView: View {
     }
 }
 
+private struct GATIVXSplashEnergyTrails: View {
+    var body: some View {
+        GeometryReader { proxy in
+            let w = proxy.size.width
+            let h = proxy.size.height
+            ZStack {
+                // Upper-left energy sweep.
+                ForEach(0..<3, id: \.self) { index in
+                    Path { path in
+                        path.move(to: CGPoint(x: -w * 0.16, y: h * (0.19 + Double(index) * 0.025)))
+                        path.addCurve(
+                            to: CGPoint(x: w * 0.68, y: -h * 0.025),
+                            control1: CGPoint(x: w * 0.05, y: h * (0.015 + Double(index) * 0.02)),
+                            control2: CGPoint(x: w * 0.27, y: h * 0.005)
+                        )
+                    }
+                    .stroke(
+                        LinearGradient(
+                            colors: [.white.opacity(0.0), Color.yellow.opacity(0.95), .white.opacity(0.95), Color.orange.opacity(0.0)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        ),
+                        style: StrokeStyle(lineWidth: index == 1 ? 2.2 : 1.1, lineCap: .round)
+                    )
+                    .shadow(color: .yellow.opacity(0.85), radius: 7)
+                }
+
+                // Lower-right energy sweep.
+                ForEach(0..<3, id: \.self) { index in
+                    Path { path in
+                        path.move(to: CGPoint(x: w * 1.16, y: h * (0.77 + Double(index) * 0.025)))
+                        path.addCurve(
+                            to: CGPoint(x: w * 0.30, y: h * 1.025),
+                            control1: CGPoint(x: w * 0.91, y: h * 0.99),
+                            control2: CGPoint(x: w * 0.64, y: h * 1.005)
+                        )
+                    }
+                    .stroke(
+                        LinearGradient(
+                            colors: [.white.opacity(0.0), Color.yellow.opacity(0.95), .white.opacity(0.95), Color.orange.opacity(0.0)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        ),
+                        style: StrokeStyle(lineWidth: index == 1 ? 2.2 : 1.1, lineCap: .round)
+                    )
+                    .shadow(color: .yellow.opacity(0.85), radius: 7)
+                }
+            }
+            .frame(width: w, height: h)
+            .allowsHitTesting(false)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 private struct GATIVXLaunchSplashView: View {
     var body: some View {
         GeometryReader { geometry in
@@ -3752,32 +3806,40 @@ private struct GATIVXLaunchSplashView: View {
                 LinearGradient(
                     colors: [
                         Color(red: 1.0, green: 0.16, blue: 0.015),
-                        Color(red: 1.0, green: 0.34, blue: 0.005),
-                        Color(red: 0.68, green: 0.045, blue: 0.015)
+                        Color(red: 1.0, green: 0.25, blue: 0.005),
+                        Color(red: 0.78, green: 0.055, blue: 0.012)
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
                 .ignoresSafeArea()
 
-                VStack(spacing: 26) {
+                GATIVXSplashEnergyTrails()
+                    .ignoresSafeArea()
+
+                VStack(spacing: 30) {
                     Image("GATIVXLogo")
                         .resizable()
                         .scaledToFit()
                         .frame(
-                            width: min(geometry.size.width * 0.78, 320),
-                            height: min(geometry.size.width * 0.78, 320)
+                            width: min(geometry.size.width * 0.88, 420),
+                            height: min(geometry.size.width * 0.88, 420)
                         )
-                        .accessibilityLabel("Approved GATIVX logo")
+                        .accessibilityLabel("Approved GATIVX master logo")
                         .accessibilityIdentifier("gativx-splash-approved-logo")
+                        .shadow(color: .black.opacity(0.16), radius: 16, x: 0, y: 9)
 
-                    ProgressView()
-                        .tint(.white)
-                        .scaleEffect(1.15)
-                    Text("Loading GATIVX…")
-                        .accessibilityIdentifier("gativx-splash-loading-status")
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.94))
+                    VStack(spacing: 15) {
+                        ProgressView()
+                            .tint(.white)
+                            .scaleEffect(1.18)
+                        Text("Loading GATIVX…")
+                            .accessibilityIdentifier("gativx-splash-loading-status")
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .tracking(0.4)
+                            .foregroundStyle(.white.opacity(0.96))
+                    }
+                    .padding(.top, 8)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -3786,7 +3848,6 @@ private struct GATIVXLaunchSplashView: View {
         .preferredColorScheme(.dark)
     }
 }
-
 
 private struct GATIVXModuleItem: Identifiable {
     let id: Int

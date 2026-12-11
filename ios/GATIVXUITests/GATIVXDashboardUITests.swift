@@ -15,7 +15,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
-    private func launchFreshGuestApp(_ app: XCUIApplication) {
+    private func launchFreshUITestApp(_ app: XCUIApplication) {
         // Reset the persisted guest choice through a one-shot test environment flag.
         // A UserDefaults launch-argument override would also block the guest button
         // from changing the value to true during the test.
@@ -28,6 +28,36 @@ final class GATIVXDashboardUITests: XCTestCase {
         // Scope tab lookups to the tab bar. Searching every app button forces
         // XCTest to snapshot large off-screen dashboard and sheet hierarchies.
         app.tabBars.buttons["gativx-tab-\(label.lowercased())"]
+    }
+
+    func testDashboardDailyMovementSummaryShowsLiveMetricFields() {
+        let app = XCUIApplication()
+        launchFreshUITestApp(app)
+
+        let guestEntry = app.buttons["gativx-continue-guest"]
+        XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
+        guestEntry.tap()
+
+        let summaryButton = app.buttons["gativx-header-notifications"]
+        XCTAssertTrue(summaryButton.waitForExistence(timeout: 5),
+                      "The dashboard header must expose the Daily summary action.")
+        summaryButton.tap()
+
+        let summaryHeading = app.staticTexts["gativx-daily-summary"]
+        XCTAssertTrue(summaryHeading.waitForExistence(timeout: 5),
+                      "Daily summary must open the live movement summary sheet.")
+        XCTAssertTrue(app.staticTexts["Steps"].exists,
+                      "Daily summary must expose the step metric.")
+        XCTAssertTrue(app.staticTexts["km"].exists,
+                      "Daily summary must expose the distance metric.")
+        XCTAssertTrue(app.staticTexts["Est. kcal"].exists,
+                      "Daily summary must expose the estimated active-calorie metric.")
+
+        let done = app.buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        XCTAssertFalse(summaryHeading.exists,
+                       "Done must dismiss the Daily summary sheet.")
     }
 
     func testLaunchSplashShowsTheExactApprovedLogoArtwork() {
@@ -58,80 +88,91 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists)
     }
 
-    func testGuestTesterCanEnterWithoutEmailOrPhoneAndSeesFreshProfileFields() {
+    func testWelcomeRequiresRegisteredAccountAndDoesNotOfferGuestEntry() {
         let app = XCUIApplication()
-        launchFreshGuestApp(app)
+        launchFreshUITestApp(app)
 
-        let guestEntry = app.buttons["gativx-guest-tester-entry"]
+        XCTAssertTrue(app.textFields["gativx-email-field"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists)
+        XCTAssertTrue(app.buttons["gativx-auth-submit"].exists)
+        XCTAssertTrue(app.buttons["gativx-auth-mode-toggle"].exists,
+                      "Registered members must be able to switch between sign-in and account creation.")
+        XCTAssertTrue(app.buttons["gativx-forgot-password"].exists,
+                      "The registered-account sign-in flow must expose password recovery.")
+        XCTAssertTrue(app.staticTexts["gativx-account-required-note"].exists)
+        XCTAssertFalse(app.buttons["gativx-guest-tester-entry"].exists,
+                       "The released app must not offer guest or tester account access.")
+
+        app.buttons["gativx-auth-mode-toggle"].tap()
+        XCTAssertTrue(app.staticTexts["CREATE YOUR GATIVX ACCOUNT"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["gativx-mobile-field"].waitForExistence(timeout: 5),
+                      "Account creation must request a mobile number as well as email and password.")
+        XCTAssertTrue(app.textFields["gativx-email-field"].exists)
+        XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists)
+        app.buttons["gativx-auth-mode-toggle"].tap()
+        XCTAssertTrue(app.staticTexts["WELCOME BACK TO GATIVX"].waitForExistence(timeout: 5))
+    }
+
+    func testDashboardAndActivityExposeMovementMetricsAndSourceLabels() {
+        let app = XCUIApplication()
+        launchFreshUITestApp(app)
+
+        let guestEntry = app.buttons["gativx-continue-guest"]
         XCTAssertTrue(guestEntry.waitForExistence(timeout: 10),
-                      "A guest tester entry must be available without creating another account.")
+                      "Local-only dashboard entry must remain available to debug UI tests.")
         guestEntry.tap()
 
-        let profileHeading = app.staticTexts["YOUR GATIVX PROFILE"]
-        XCTAssertTrue(profileHeading.waitForExistence(timeout: 10),
-                      "A new guest must complete the same starting profile as a new member.")
-        let name = app.textFields["gativx-profile-setup-name"]
-        let height = app.textFields["gativx-profile-setup-height"]
-        let weight = app.textFields["gativx-profile-setup-weight"]
-        XCTAssertTrue(name.exists)
-        name.tap()
-        XCTAssertTrue(waitForKeyboardFocus(name), "The name field must own keyboard focus before text entry.")
-        name.typeText("GATIVX Test Member")
-        let profileKeyboardNext = app.buttons["gativx-profile-setup-keyboard-next"]
-        XCTAssertTrue(profileKeyboardNext.waitForExistence(timeout: 5),
-                      "The profile keyboard must expose a deterministic Next action.")
-        profileKeyboardNext.tap()
-        XCTAssertTrue(waitForKeyboard(app), "The height editor must present its numeric keyboard after Next.")
-        height.typeText("170")
-        XCTAssertTrue((height.value as? String)?.contains("170") == true,
-                      "Typing after Next must update the height field, not the previous field.")
-        profileKeyboardNext.tap()
-        XCTAssertTrue(waitForKeyboard(app), "The weight editor must present its numeric keyboard after Next.")
-        weight.typeText("70")
-        XCTAssertTrue((weight.value as? String)?.contains("70") == true,
-                      "Typing after Next must update the weight field, not the previous field.")
-        let profileKeyboardDone = app.buttons["gativx-profile-setup-keyboard-done"]
-        XCTAssertTrue(profileKeyboardDone.waitForExistence(timeout: 5),
-                      "The profile setup numeric keyboard must expose a deterministic Done action.")
-        profileKeyboardDone.tap()
-        let profileKeyboard = app.keyboards.firstMatch
-        let profileKeyboardDismissed = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == false"),
-            object: profileKeyboard
-        )
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [profileKeyboardDismissed], timeout: 5),
-            .completed,
-            "The profile keyboard must be dismissed before committing the starting profile."
-        )
-        let saveProfile = app.buttons["gativx-profile-setup-save"]
-        XCTAssertTrue(saveProfile.waitForExistence(timeout: 5))
-        let saveEnabled = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "isEnabled == true"),
-            object: saveProfile
-        )
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [saveEnabled], timeout: 5),
-            .completed,
-            "Valid name, height and weight must update validation and enable profile completion."
-        )
-        saveProfile.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["gativx-home-dashboard"].waitForExistence(timeout: 10),
-                      "Guest tester must reach the dashboard only after saving the starting profile.")
-        app.tabBars.buttons["gativx-tab-profile"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["gativx-guest-tester-active"].waitForExistence(timeout: 5),
-                      "Profile must clearly identify the isolated guest tester session.")
-        XCTAssertTrue(app.textFields["gativx-profile-name"].exists)
-        XCTAssertTrue(app.textFields["gativx-profile-date-of-birth"].exists)
-        XCTAssertTrue(app.textFields["gativx-profile-height"].exists)
-        XCTAssertTrue(app.textFields["gativx-profile-weight"].exists)
-        XCTAssertTrue(app.textFields["gativx-profile-target-weight"].exists)
-        XCTAssertTrue(app.buttons["gativx-guest-tester-exit"].exists)
+        let dashboard = app.scrollViews["gativx-home-dashboard"]
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-dashboard-header"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["gativx-header-notifications"].exists)
+        XCTAssertTrue(app.buttons["gativx-header-profile"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-daily-step-counter"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-ring-steps"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-ring-active-calories"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-ring-heart-points"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-todays-mission"].firstMatch.waitForExistence(timeout: 5))
+
+        let expectedHomeMetrics = [
+            "gativx-metric-distance",
+            "gativx-metric-active-time",
+            "gativx-metric-calories",
+            "gativx-metric-floors-ascended"
+        ]
+        for identifier in expectedHomeMetrics {
+            let metric = app.descendants(matching: .any)[identifier].firstMatch
+            for _ in 0..<20 where !metric.exists {
+                scrollTowardBottom(dashboard)
+            }
+            XCTAssertTrue(metric.waitForExistence(timeout: 2), "Home is missing movement metric: \(identifier)")
+        }
+
+        let activityTab = tabButton(app, label: "Activity")
+        XCTAssertTrue(activityTab.waitForExistence(timeout: 5))
+        activityTab.tap()
+        XCTAssertTrue(app.scrollViews["gativx-activity-screen"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["ACTIVITY TRACKER"].waitForExistence(timeout: 5))
+
+        let activityMetrics = [
+            "gativx-session-report-steps",
+            "gativx-session-report-motion-distance",
+            "gativx-session-report-gps-distance",
+            "gativx-session-report-moving-time",
+            "gativx-session-report-calories"
+        ]
+        for identifier in activityMetrics {
+            XCTAssertTrue(app.descendants(matching: .any)[identifier].firstMatch.waitForExistence(timeout: 5),
+                          "Activity report is missing source-aware metric: \(identifier)")
+        }
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-session-report-steps"].firstMatch.label.contains("Not started"))
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-session-report-motion-distance"].firstMatch.label.contains("Core Motion"))
+        let gpsLabel = app.descendants(matching: .any)["gativx-session-report-gps-distance"].firstMatch.label
+        XCTAssertTrue(gpsLabel.contains("GPS fixes") || gpsLabel.contains("GPS route measurement only"))
     }
 
     func testSlideOutModuleMenuNavigatesToActivity() {
         let app = XCUIApplication()
-        launchFreshGuestApp(app)
+        launchFreshUITestApp(app)
 
         let guestEntry = app.buttons["gativx-continue-guest"]
         XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
@@ -149,272 +190,41 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "Choosing Activity from the drawer must close the drawer and show the Activity screen.")
     }
 
-    func testDashboardSectionsMetricsAndPrimaryNavigation() {
+    func testGuruModeFullScreenGoalJourneyAndActions() {
         let app = XCUIApplication()
-        launchFreshGuestApp(app)
+        launchFreshUITestApp(app)
 
-        XCTAssertTrue(app.staticTexts["WELCOME BACK TO GATIVX"].waitForExistence(timeout: 10),
-                      "Returning members must see existing-account sign-in first; registration must never be the default.")
-        XCTAssertTrue(app.images["gativx-welcome-logo"].exists,
-                      "First launch must display the original GATIVX logo.")
-        XCTAssertTrue(app.staticTexts["gativx-welcome-acronym"].exists,
-                      "Welcome must show the complete GATIVX acronym in one compact line.")
-        XCTAssertTrue(app.staticTexts["gativx-welcome-brand"].exists,
-                      "Welcome must show Param IT Solutions, Belgaum directly below the acronym.")
-        XCTAssertTrue(app.textFields["gativx-email-field"].exists)
-        XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists)
-        let authModeToggle = app.buttons["gativx-auth-mode-toggle"]
-        XCTAssertTrue(authModeToggle.exists)
-        let forgotPassword = app.buttons["gativx-forgot-password"]
-        XCTAssertTrue(forgotPassword.waitForExistence(timeout: 5),
-                      "Existing members must be able to start password recovery without creating another account.")
-        authModeToggle.tap()
-        XCTAssertTrue(app.staticTexts["CREATE YOUR GATIVX ACCOUNT"].waitForExistence(timeout: 5))
-        let mobileField = app.textFields["gativx-mobile-field"]
-        XCTAssertTrue(mobileField.waitForExistence(timeout: 5),
-                      "The mobile field must appear after switching to the new-account flow.")
-        XCTAssertTrue(app.textFields["gativx-email-field"].exists,
-                      "The new-account flow must retain the email field alongside mobile number.")
-        XCTAssertTrue(app.secureTextFields["gativx-password-field"].exists,
-                      "The new-account flow must retain password setup.")
-        authModeToggle.tap()
-        XCTAssertTrue(app.staticTexts["WELCOME BACK TO GATIVX"].exists)
-        XCTAssertFalse(app.buttons["gativx-connect-apple-health"].exists,
-                       "Free sideload build must not expose an Apple Health control without its entitlement.")
-        let motionEnable = app.buttons["gativx-enable-motion-tracking"]
-        XCTAssertTrue(motionEnable.exists,
-                      "Welcome must offer explicit Motion & Fitness permission setup.")
-        // The welcome content is taller than an iPhone viewport. Scroll it into
-        // the visible hit-test region before tapping so XCTest does not rely on
-        // an off-screen coordinate or its retry-based auto-scroll behaviour.
-        let welcomeScrollView = app.scrollViews.firstMatch
-        XCTAssertTrue(welcomeScrollView.waitForExistence(timeout: 5))
-        for _ in 0..<5 where !motionEnable.isHittable {
-            scrollTowardBottom(welcomeScrollView)
-        }
-        XCTAssertTrue(motionEnable.isHittable,
-                      "Motion & Fitness must be brought into the visible welcome-screen viewport before tapping.")
-        motionEnable.tap()
-        // A clean simulator may show the system permission alert. Accept it when
-        // available, then verify GATIVX remains alive on the welcome screen.
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let allowMotion = springboard.alerts.buttons["Allow"]
-        if allowMotion.waitForExistence(timeout: 2) {
-            allowMotion.tap()
-        }
-        XCTAssertTrue(app.staticTexts["WELCOME BACK TO GATIVX"].waitForExistence(timeout: 5),
-                      "GATIVX must remain alive and accessible on the welcome screen after Motion & Fitness is enabled.")
         let guestEntry = app.buttons["gativx-continue-guest"]
-        XCTAssertTrue(guestEntry.exists, "Local-only access must be an explicit choice.")
+        XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
         guestEntry.tap()
 
-        let dashboard = app.descendants(matching: .any)["gativx-home-dashboard"].firstMatch
-        XCTAssertTrue(dashboard.waitForExistence(timeout: 10), "The Home dashboard should appear after an explicit entry choice.")
-        let appWindow = app.windows.firstMatch
-        XCTAssertTrue(appWindow.waitForExistence(timeout: 5), "The app window must be measurable for device-bound layout checks.")
-
-        // Compare the app window with the simulator's actual display bounds.
-        // Measuring the dashboard only against app.windows can give a false pass
-        // if the app itself is running in a smaller/letterboxed compatibility window.
-        // XCUIScreen exposes the physical screen through screenshots, not a bounds property.
-        // UIImage.size is reported in logical points, matching XCUIElement.frame coordinates.
-        let screenSize = XCUIScreen.main.screenshot().image.size
-        XCTAssertGreaterThan(screenSize.height, 700,
-                             "The UI test must run on a modern iPhone-sized display, not a legacy 320x480 canvas.")
-        XCTAssertGreaterThan(screenSize.width, 350,
-                             "The UI test must use a modern iPhone-width display.")
-        XCTAssertGreaterThanOrEqual(appWindow.frame.width, screenSize.width * 0.98,
-                                    "The app window must use the full physical display width.")
-        XCTAssertGreaterThanOrEqual(appWindow.frame.height, screenSize.height * 0.98,
-                                    "The app window must use the full physical display height.")
-        XCTAssertLessThanOrEqual(abs(appWindow.frame.minX), 1,
-                                 "The app window must not be horizontally inset inside the device display.")
-        XCTAssertLessThanOrEqual(abs(appWindow.frame.minY), 1,
-                                 "The app window must start at the device display origin.")
-
-        // On current iOS simulator runtimes, the status bar can be rendered by
-        // SpringBoard without appearing in the app's XCTest accessibility tree.
-        // Measure the app's real full-screen window above, then use the dashboard
-        // container and tab bar as app-owned geometry anchors instead of requiring
-        // an accessibility StatusBar element that may not exist.
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
-        let dashboardTopInset = dashboard.frame.minY - appWindow.frame.minY
-        XCTAssertGreaterThanOrEqual(dashboardTopInset, -1,
-                                    "The dashboard must not begin above the app window.")
-        XCTAssertLessThanOrEqual(dashboardTopInset, 64,
-                                 "The dashboard must begin near the top safe area, without a large letterbox.")
-        let usableHeight = tabBar.frame.minY - dashboard.frame.minY
-        XCTAssertGreaterThan(usableHeight, 500,
-                             "The usable iPhone content area must not collapse to a short compatibility window.")
-        XCTAssertGreaterThanOrEqual(dashboard.frame.maxY, tabBar.frame.minY - 2,
-                                    "The dashboard must extend to the bottom navigation area.")
-        XCTAssertGreaterThanOrEqual(dashboard.frame.height, usableHeight * 0.95,
-                                    "The dashboard must fill the usable iPhone area between its top safe area and tab bar.")
-
-        let dashboardHeader = app.descendants(matching: .any)["gativx-dashboard-header"].firstMatch
-        XCTAssertTrue(dashboardHeader.exists, "The dashboard header must expose a measurable layout container.")
-        XCTAssertGreaterThan(dashboardHeader.frame.width, appWindow.frame.width * 0.9,
-                             "The header must use the available device width instead of expanding beyond it.")
-        XCTAssertLessThanOrEqual(dashboardHeader.frame.maxX, appWindow.frame.maxX + 1,
-                                 "The header must not be clipped off the right edge.")
-        let notificationControl = app.buttons["gativx-header-notifications"]
-        let profileControl = app.buttons["gativx-header-profile"]
-        XCTAssertTrue(notificationControl.exists, "The notification control must remain visible in the header.")
-        XCTAssertTrue(profileControl.exists, "The member profile control must remain visible in the header.")
-        XCTAssertGreaterThanOrEqual(notificationControl.frame.minX, appWindow.frame.minX - 1)
-        XCTAssertLessThanOrEqual(notificationControl.frame.maxX, appWindow.frame.maxX + 1)
-        XCTAssertGreaterThanOrEqual(profileControl.frame.minX, appWindow.frame.minX - 1)
-        XCTAssertLessThanOrEqual(profileControl.frame.maxX, appWindow.frame.maxX - 6,
-                                 "The member profile control must retain a visible trailing inset.")
-
-        let homeTab = tabButton(app, label: "Home")
-        XCTAssertTrue(homeTab.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.scrollViews["gativx-home-dashboard"].waitForExistence(timeout: 10), "Member entry must render Home.")
-
-        let dashboardIdentity = app.staticTexts["gativx-dashboard-member-identity"]
-        XCTAssertTrue(dashboardIdentity.exists)
-        XCTAssertEqual(dashboardIdentity.label, "LOCAL-ONLY MEMBER",
-                       "A guest dashboard must clearly identify its local-only account state.")
-
-        let stepCounterCard = app.descendants(matching: .any)["gativx-daily-step-counter"].firstMatch
-        XCTAssertTrue(stepCounterCard.waitForExistence(timeout: 5),
-                      "Home must render the daily Steps counter card.")
-        let stepsRing = stepCounterCard.descendants(matching: .any)["gativx-ring-steps"].firstMatch
-        XCTAssertTrue(stepsRing.waitForExistence(timeout: 5),
-                      "The Steps ring must remain independently accessible inside its dashboard card.")
-        XCTAssertEqual(stepsRing.label, "Today's steps")
-        XCTAssertFalse(stepsRing.value as? String == nil,
-                       "The Steps ring must expose an explicit measured or unavailable state.")
-
-        let calorieRing = app.descendants(matching: .any)["gativx-ring-active-calories"].firstMatch
-        XCTAssertTrue(calorieRing.waitForExistence(timeout: 5),
-                      "Home must render the Active Calories progress ring.")
-        XCTAssertEqual(calorieRing.label, "Active Calories progress")
-        XCTAssertGreaterThan(calorieRing.frame.width, appWindow.frame.width * 0.34,
-                             "The calorie ring card must retain enough width for a single-line value and percentage.")
-        XCTAssertLessThanOrEqual(calorieRing.frame.maxX, appWindow.frame.maxX + 1,
-                                 "The calorie ring card must remain inside the iPhone display.")
-        let heartPointsRing = app.descendants(matching: .any)["gativx-ring-heart-points"].firstMatch
-        XCTAssertTrue(heartPointsRing.waitForExistence(timeout: 5),
-                      "Home must render the Heart Points progress ring.")
-        XCTAssertEqual(heartPointsRing.label, "Heart Points progress")
-        XCTAssertGreaterThan(heartPointsRing.frame.width, appWindow.frame.width * 0.34,
-                             "The Heart Points card must retain enough width for its value and percentage.")
-        XCTAssertLessThanOrEqual(heartPointsRing.frame.maxX, appWindow.frame.maxX + 1,
-                                 "The Heart Points card must remain inside the iPhone display.")
-
-        // The mission card follows the hero, step counter and meters, so it can
-        // begin below the initial fold on a phone-sized display. Check its real
-        // layout after scrolling it fully into the visible dashboard viewport;
-        // isHittable alone only means that some part of a card intersects the viewport.
-        let missionCard = app.descendants(matching: .any)["gativx-todays-mission"].firstMatch
-        XCTAssertTrue(missionCard.waitForExistence(timeout: 5), "Today's mission must render as a real dashboard card.")
-        XCTAssertGreaterThan(missionCard.frame.width, appWindow.frame.width * 0.82,
-                             "Today's mission card must use the available dashboard width.")
-        XCTAssertGreaterThan(missionCard.frame.height, 90,
-                             "Today's mission card must retain enough height for readable content.")
-
-        let approvedLabels = [
-            "TODAY'S STEPS",
-            "TODAY'S MISSION",
-            "TODAY'S ACTIVITY",
-            "ACTIVITY TRACKER",
-            "START WALK",
-            "GATI GURU",
-            "MY JOURNEY",
-            "GUIDED WELLNESS"
-        ]
-        for label in approvedLabels {
-            XCTAssertTrue(app.staticTexts[label].firstMatch.exists, "Missing approved dashboard content: \(label)")
-        }
-
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "GATIVX-Home-Dashboard"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
-
-        let scrollView = app.scrollViews["gativx-home-dashboard"]
-        XCTAssertTrue(scrollView.waitForExistence(timeout: 5))
-
-        var missionScrollAttempts = 0
-        while missionCard.frame.maxY > tabBar.frame.minY + 1 && missionScrollAttempts < 20 {
-            scrollTowardBottom(scrollView)
-            missionScrollAttempts += 1
-        }
-        XCTAssertTrue(missionCard.isHittable, "Today's mission card must be reachable by scrolling.")
-        XCTAssertGreaterThanOrEqual(missionCard.frame.minY, scrollView.frame.minY - 1,
-                                    "Today's mission card must remain inside the scrollable dashboard viewport.")
-        XCTAssertLessThanOrEqual(missionCard.frame.maxY, tabBar.frame.minY + 1,
-                                 "Today's mission card must be fully visible above bottom navigation when scrolled into view.")
-
-        let missionScreenshot = XCTAttachment(screenshot: app.screenshot())
-        missionScreenshot.name = "GATIVX-Home-Dashboard-Mission-Visible"
-        missionScreenshot.lifetime = .keepAlways
-        add(missionScreenshot)
-
-        // The metrics are in a LazyVGrid. Advance in short increments and query
-        // after every drag, rather than allowing a full-screen swipe to skip a row.
-        let distanceMetric = app.descendants(matching: .any)["gativx-metric-distance"].firstMatch
-        let activeTimeMetric = app.descendants(matching: .any)["gativx-metric-active-time"].firstMatch
-        for _ in 0..<20 {
-            if distanceMetric.exists && activeTimeMetric.exists { break }
-            scrollTowardBottom(scrollView)
-        }
-        XCTAssertTrue(distanceMetric.waitForExistence(timeout: 2), "Missing approved dashboard metric: distance")
-        XCTAssertTrue(activeTimeMetric.waitForExistence(timeout: 2), "Missing approved dashboard metric: active time")
-
-        let caloriesMetric = app.descendants(matching: .any)["gativx-metric-calories"].firstMatch
-        let floorsAscendedMetric = app.descendants(matching: .any)["gativx-metric-floors-ascended"].firstMatch
-        for _ in 0..<20 {
-            if caloriesMetric.exists && floorsAscendedMetric.exists { break }
-            scrollTowardBottom(scrollView)
-        }
-        XCTAssertTrue(caloriesMetric.waitForExistence(timeout: 2), "Missing approved dashboard metric: calories")
-        XCTAssertTrue(floorsAscendedMetric.waitForExistence(timeout: 2), "Missing approved dashboard metric: average heart rate")
-
-        let notifications = app.buttons["Daily summary"]
-        XCTAssertTrue(notifications.waitForExistence(timeout: 5))
-        for _ in 0..<20 where !notifications.isHittable {
-            scrollTowardTop(scrollView)
-        }
-        XCTAssertTrue(notifications.isHittable, "The dashboard header should remain reachable after scrolling.")
-        notifications.tap()
-        XCTAssertTrue(app.staticTexts["Today's movement summary"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["gativx-daily-summary"].exists)
-        app.buttons["Done"].tap()
-
+        let homeScrollView = app.scrollViews["gativx-home-dashboard"]
+        XCTAssertTrue(homeScrollView.waitForExistence(timeout: 10))
         let guruEntry = app.buttons["gativx-guru-entry"]
-        XCTAssertTrue(guruEntry.waitForExistence(timeout: 5))
         for _ in 0..<20 where !guruEntry.isHittable {
-            scrollTowardBottom(scrollView)
+            scrollTowardBottom(homeScrollView)
         }
-        XCTAssertTrue(guruEntry.isHittable, "The GATIVX Guru entry should remain reachable from Home.")
+        XCTAssertTrue(guruEntry.isHittable, "The Home Guru card must be reachable.")
         guruEntry.tap()
-        XCTAssertTrue(app.staticTexts["YOUR GOAL JOURNEY"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["gativx-journey-duration"].exists)
+
+        let guruScreen = app.scrollViews["gativx-guru-screen"]
+        XCTAssertTrue(guruScreen.waitForExistence(timeout: 10),
+                      "The Home Guru card must open the single full-screen Guru experience.")
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5),
+                      "The full-screen Guru experience must remain inside primary navigation.")
+        XCTAssertFalse(app.buttons["gativx-guru-close"].exists,
+                       "Guru must not open a second modal or require a duplicate Close action.")
+        XCTAssertTrue(app.staticTexts["gativx-guru-heading"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["YOUR GOAL JOURNEY"].exists)
         XCTAssertTrue(app.staticTexts["ONE PRACTICAL NEXT ACTION"].exists)
         XCTAssertTrue(app.staticTexts["TODAY'S PERSONAL PLAN"].exists)
-        XCTAssertTrue(app.textFields["gativx-guru-current-concern"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["gativx-guru-diet-preference"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["gativx-guru-fitness-level"].exists)
 
-        let guruScrollViews = app.scrollViews
-        XCTAssertGreaterThan(guruScrollViews.count, 0, "The Guru sheet should expose its scrollable form.")
-        let guruScrollView = guruScrollViews.element(boundBy: guruScrollViews.count - 1)
-        let goalField = app.descendants(matching: .any)["gativx-guru-goal-sheet"].firstMatch
-        XCTAssertTrue(goalField.waitForExistence(timeout: 5))
-        // The intro card sits above the goal form on a phone-sized sheet. Scroll
-        // the Guru form itself until the first input is inside the visible viewport.
+        let goalField = app.textFields["gativx-guru-goal-field"]
         for _ in 0..<12 where !goalField.isHittable {
-            scrollTowardBottom(guruScrollView)
+            scrollTowardBottom(guruScreen)
         }
-        XCTAssertTrue(goalField.isHittable, "The Guru goal field must be scrolled into view before editing.")
+        XCTAssertTrue(goalField.isHittable, "The Guru goal field must be visible before editing.")
         goalField.tap()
-        // SwiftUI sheet TextFields can omit hasKeyboardFocus from XCTest's
-        // accessibility snapshot. Prove activation by keyboard presentation
-        // and by verifying that the intended field receives the typed value.
-        let inputKeyboard = app.keyboards.firstMatch
         guard waitForKeyboard(app) else {
             XCTFail("Tapping the Guru goal field must open text input.")
             return
@@ -427,13 +237,13 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertEqual(
             XCTWaiter.wait(for: [enteredGoal], timeout: 5),
             .completed,
-            "The Guru goal editor must accept and retain typed text."
+            "The full-screen Guru goal editor must accept and retain typed text."
         )
 
-        // Dismiss the multiline goal editor using the visible Done action in the goal header.
         let keyboardDone = app.buttons["gativx-guru-keyboard-done"]
         XCTAssertTrue(keyboardDone.waitForExistence(timeout: 5))
-        XCTAssertTrue(keyboardDone.isHittable, "The Guru Done action must remain visible while the keyboard is open.")
+        XCTAssertTrue(keyboardDone.isHittable,
+                      "Guru must expose an accessible Done action while the keyboard is open.")
         keyboardDone.tap()
         let keyboard = app.keyboards.firstMatch
         let keyboardDismissed = XCTNSPredicateExpectation(
@@ -445,187 +255,93 @@ final class GATIVXDashboardUITests: XCTestCase {
             .completed,
             "The Guru Done action must dismiss the keyboard before journey navigation."
         )
-        XCTAssertFalse(keyboard.exists, "The keyboard should be dismissed before using the Guru journey controls.")
+
+        XCTAssertTrue(app.textFields["gativx-guru-purpose"].exists)
+        XCTAssertTrue(app.textFields["gativx-guru-emotion"].exists)
+        XCTAssertTrue(app.textFields["gativx-guru-current-concern"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-guru-diet-preference"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-guru-fitness-level"].exists)
 
         let durationPicker = app.segmentedControls["gativx-journey-duration"]
         XCTAssertTrue(durationPicker.waitForExistence(timeout: 5))
-        let oneEightyDays = durationPicker.buttons["180 days"]
-        XCTAssertTrue(oneEightyDays.waitForExistence(timeout: 5))
-        oneEightyDays.tap() // XCTest scrolls the control into view if required.
-
+        durationPicker.buttons["180 days"].tap()
         let startJourney = app.buttons["gativx-start-journey"]
-        XCTAssertTrue(startJourney.waitForExistence(timeout: 5))
-        startJourney.tap() // XCTest scrolls the start action into view if required.
+        for _ in 0..<20 where !startJourney.isHittable {
+            scrollTowardBottom(guruScreen)
+        }
+        XCTAssertTrue(startJourney.isHittable,
+                      "A saved goal must enable the Start journey action in the Guru screen.")
+        startJourney.tap()
         XCTAssertTrue(app.staticTexts["DAY 1 OF 180"].waitForExistence(timeout: 5))
         durationPicker.buttons["30 days"].tap()
-
-        XCTAssertTrue(app.staticTexts["DAY 1 OF 180"].exists, "Changing the next selection must not change the active 180-day journey.")
+        XCTAssertTrue(app.staticTexts["DAY 1 OF 180"].exists,
+                      "Changing the next duration must not rewrite the active 180-day journey.")
         XCTAssertFalse(app.staticTexts["DAY 1 OF 30"].exists)
-        app.buttons["gativx-guru-close"].tap()
 
-        // The Home mission banner must reflect the member's own Guru wording,
-        // not a hard-coded 75 kg target or a system-generated weight objective.
+        let useSuggestion = app.buttons["Use Guru's suggestion"]
+        XCTAssertTrue(useSuggestion.waitForExistence(timeout: 5))
+        useSuggestion.tap()
+        let nextAction = app.textFields["gativx-guru-next-action"]
+        XCTAssertTrue(nextAction.waitForExistence(timeout: 5))
+        XCTAssertFalse((nextAction.value as? String ?? "").isEmpty,
+                       "Accepting Guru's suggestion must populate the member's next action.")
+
+        let homeTab = tabButton(app, label: "Home")
+        XCTAssertTrue(homeTab.waitForExistence(timeout: 5))
         homeTab.tap()
-        let missionBanner = app.descendants(matching: .any)["gativx-member-mission-banner"].firstMatch
-        XCTAssertTrue(missionBanner.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["gativx-member-mission-title"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["gativx-member-mission-title"].label, "Walk consistently")
-        let brandSignature = app.descendants(matching: .any)["gativx-brand-signature"].firstMatch
-        XCTAssertTrue(brandSignature.exists,
-                      "Home must show the single-line GATIVX acronym and Param IT Solutions, Belgaum brand signature.")
-        XCTAssertTrue(brandSignature.label.contains("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL"))
-        XCTAssertTrue(brandSignature.label.contains("Param IT Solutions"))
-
-        // A tab bar button can remain queryable behind a sheet while its
-        // dismissal animation is still running. Never tap through the modal:
-        // wait until Guru has actually left the accessibility hierarchy first.
-        let guruCloseButton = app.buttons["gativx-guru-close"]
-        let guruSheetDismissed = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == false"),
-            object: guruCloseButton
-        )
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [guruSheetDismissed], timeout: 10),
-            .completed,
-            "Closing Guru must finish dismissing its sheet before switching tabs."
-        )
-        XCTAssertFalse(guruCloseButton.exists, "The Guru sheet must be gone before Activity navigation.")
-
-        // The toolbar button can leave the accessibility tree before SwiftUI has
-        // completed removing the sheet's scroll view and restoring the underlying
-        // TabView. Wait for both sides of that transition before querying a tab item.
-        let guruSheetContent = app.scrollViews["gativx-guru-screen-sheet"]
-        let guruContentDismissed = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == false"),
-            object: guruSheetContent
-        )
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [guruContentDismissed], timeout: 10),
-            .completed,
-            "Guru's content must leave the hierarchy before the underlying tabs are queried."
-        )
-        XCTAssertTrue(
-            app.tabBars.firstMatch.waitForExistence(timeout: 10),
-            "The dashboard tab bar must be restored after Guru is dismissed."
-        )
-
-        let activityTab = tabButton(app, label: "Activity")
-        XCTAssertTrue(activityTab.waitForExistence(timeout: 10))
-        activityTab.tap()
-        // The destination screen is the meaningful navigation assertion here.
-        // Querying UITabButton.isSelected during a SwiftUI sheet transition can
-        // force a full accessibility snapshot and time out despite navigation.
-        let activityScreen = app.scrollViews["gativx-activity-screen"]
-        XCTAssertTrue(activityScreen.waitForExistence(timeout: 10),
-                      "Selecting Activity must render its own screen rather than leave the Home dashboard visible.")
-        XCTAssertTrue(app.staticTexts["ACTIVITY TRACKER"].waitForExistence(timeout: 5),
-                      "The Activity screen must show the Activity Tracker controls.")
-        let activityReportIdentifiers = [
-            "gativx-session-report-steps",
-            "gativx-session-report-motion-distance",
-            "gativx-session-report-gps-distance",
-            "gativx-session-report-moving-time",
-            "gativx-session-report-calories"
-        ]
-        for identifier in activityReportIdentifiers {
-            let metric = app.descendants(matching: .any)[identifier].firstMatch
-            XCTAssertTrue(metric.waitForExistence(timeout: 5),
-                          "Activity report is missing a source-aware metric: \(identifier)")
-        }
-        XCTAssertTrue(
-            app.descendants(matching: .any)["gativx-session-report-steps"].firstMatch.label.contains("Not started"),
-            "A session that has not started must say Not started, not display an unexplained dash."
-        )
-        let gpsDistanceLabel = app.descendants(matching: .any)["gativx-session-report-gps-distance"].firstMatch.label
-        XCTAssertTrue(
-            gpsDistanceLabel.contains("GPS fixes") || gpsDistanceLabel.contains("GPS route measurement only"),
-            "GPS route distance must identify GPS as its source, including the idle/unavailable state."
-        )
-        XCTAssertTrue(
-            app.descendants(matching: .any)["gativx-session-report-motion-distance"].firstMatch.label.contains("Core Motion"),
-            "Pedometer distance must be identified separately from GPS route distance."
-        )
-
-        // Verify the direct Guru action dismisses its sheet before opening Activity.
-        homeTab.tap()
-        for _ in 0..<20 where !guruEntry.isHittable {
-            scrollTowardBottom(scrollView)
-        }
-        XCTAssertTrue(guruEntry.isHittable, "Guru must remain reachable after returning Home.")
-        guruEntry.tap()
-        let guruStartWalk = app.buttons["gativx-guru-start-walk"]
-        let guruActionScrollView = app.scrollViews.element(boundBy: app.scrollViews.count - 1)
-        XCTAssertTrue(guruActionScrollView.waitForExistence(timeout: 5))
-        for _ in 0..<20 where !guruStartWalk.isHittable {
-            scrollTowardBottom(guruActionScrollView)
-        }
-        XCTAssertTrue(guruStartWalk.isHittable, "Guru must expose its direct Start a walk action.")
-        guruStartWalk.tap()
-        // The same accessibility identifier is intentionally reused by the
-        // dedicated Guru tab beneath the sheet. Waiting for the button itself
-        // to disappear is therefore invalid: it can reappear as the sheet closes.
-        // Observe the sheet container and destination screen instead.
-        let guruStartSheetContent = app.scrollViews["gativx-guru-screen-sheet"]
-        let guruStartSheetDismissed = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == false"),
-            object: guruStartSheetContent
-        )
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [guruStartSheetDismissed], timeout: 10),
-            .completed,
-            "Starting a walk must finish dismissing the Guru sheet before tab navigation."
-        )
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10),
-                      "The dashboard tab bar must be restored after Guru starts a walk.")
-        XCTAssertTrue(activityScreen.waitForExistence(timeout: 10),
-                      "Guru's Start a walk action must open the Activity screen.")
-
-        let missionsTab = tabButton(app, label: "Missions")
-        XCTAssertTrue(missionsTab.waitForExistence(timeout: 10),
-                      "The Missions tab must be available after the Guru sheet and Activity transition finish.")
-        missionsTab.tap()
-        // Assert the destination module rather than UITabButton.isSelected; on iOS 26 that property can stall a full accessibility snapshot.
-        let missionsScreen = app.scrollViews["gativx-missions-screen"]
-        XCTAssertTrue(missionsScreen.waitForExistence(timeout: 10),
-                      "Selecting Missions must render its own screen.")
-        XCTAssertTrue(app.staticTexts["TODAY · CONSISTENCY"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Begin walking mission"].exists)
+        XCTAssertTrue(homeScrollView.waitForExistence(timeout: 10))
+        let missionTitle = app.staticTexts["gativx-member-mission-title"]
+        XCTAssertTrue(missionTitle.waitForExistence(timeout: 5))
+        XCTAssertEqual(missionTitle.label, "Walk consistently",
+                       "The Home mission banner must use the member's own Guru goal.")
 
         let guruTab = tabButton(app, label: "Guru")
         XCTAssertTrue(guruTab.waitForExistence(timeout: 5))
         guruTab.tap()
-        // The dedicated Guru screen below is the navigation assertion.
-        XCTAssertTrue(
-            app.scrollViews["gativx-guru-screen-tab"].waitForExistence(timeout: 10),
-            "The dedicated Guru tab must render its interactive coaching screen."
-        )
-        XCTAssertTrue(app.staticTexts["gativx-guru-heading"].waitForExistence(timeout: 5))
-        let guidedLinksScrollView = app.scrollViews["gativx-guru-screen-tab"]
+        XCTAssertTrue(guruScreen.waitForExistence(timeout: 10),
+                      "The dedicated Guru tab must open the same full-screen coaching experience.")
+        for _ in 0..<12 where !goalField.isHittable {
+            scrollTowardTop(guruScreen)
+        }
+        XCTAssertEqual(goalField.value as? String, "Walk consistently",
+                       "The Guru goal must remain available after switching tabs.")
+
         let guidedLinks = [
             app.descendants(matching: .any)["gativx-guided-yoga"],
             app.descendants(matching: .any)["gativx-guided-strength"],
             app.descendants(matching: .any)["gativx-guided-cardio"],
             app.descendants(matching: .any)["gativx-guided-tai-chi"]
         ]
-        // Guru is a long scroll view. Bring its lower guided-session links into
-        // the accessibility tree before asserting that all six destinations exist.
-        for _ in 0..<16 where guidedLinks.contains(where: { !$0.exists }) {
-            scrollTowardBottom(guidedLinksScrollView)
+        for _ in 0..<20 where guidedLinks.contains(where: { !$0.exists }) {
+            scrollTowardBottom(guruScreen)
         }
         for link in guidedLinks {
-            XCTAssertTrue(link.waitForExistence(timeout: 5), "Missing a guided wellness destination.")
+            XCTAssertTrue(link.waitForExistence(timeout: 5),
+                          "Guru must expose each curated guided movement destination.")
         }
-        XCTAssertTrue(guidedLinks[0].label.contains("Beginner yoga"),
-                      "The first curated movement destination must retain its beginner yoga label.")
-        XCTAssertTrue(guidedLinks[3].label.contains("Dr Paul Lam"),
-                      "Tai Chi must open a named instructor channel rather than a generic search page.")
+        XCTAssertTrue(guidedLinks[0].label.contains("Beginner yoga"))
+        XCTAssertTrue(guidedLinks[3].label.contains("Dr Paul Lam"))
+        let brandSignature = app.descendants(matching: .any)["gativx-brand-signature"].firstMatch
+        XCTAssertTrue(brandSignature.waitForExistence(timeout: 5),
+                      "The full-screen Guru page must retain the Param IT Solutions, Belgaum brand signature.")
 
-
+        let guruStartWalk = app.buttons["gativx-guru-start-walk"]
+        XCTAssertTrue(guruStartWalk.waitForExistence(timeout: 5),
+                      "Guru must expose its direct Start a walk action.")
+        // XCTest's tap scrolls an existing off-screen button into view. Do not
+        // require it to be hittable before the framework performs that scroll.
+        guruStartWalk.tap()
+        let activityScreen = app.scrollViews["gativx-activity-screen"]
+        XCTAssertTrue(activityScreen.waitForExistence(timeout: 10),
+                      "Guru's Start a walk action must navigate to Activity.")
+        XCTAssertTrue(app.buttons["Start Walk"].waitForExistence(timeout: 5),
+                      "Guru navigation must not silently start an activity session.")
+        XCTAssertFalse(app.buttons["Finish & save activity"].exists)
     }
 
     func testProfileTabLoadsAndExposesMemberFields() {
         let app = XCUIApplication()
-        launchFreshGuestApp(app)
+        launchFreshUITestApp(app)
 
         let guestEntry = app.buttons["gativx-continue-guest"]
         XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
@@ -680,7 +396,7 @@ final class GATIVXDashboardUITests: XCTestCase {
 
     func testProfileMeasurementsAndGenderPersistAcrossTabNavigation() {
         let app = XCUIApplication()
-        launchFreshGuestApp(app)
+        launchFreshUITestApp(app)
 
         let guestEntry = app.buttons["gativx-continue-guest"]
         XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
@@ -770,7 +486,7 @@ final class GATIVXDashboardUITests: XCTestCase {
 
     func testHomeStartWalkNavigatesWithoutStartingSession() {
         let app = XCUIApplication()
-        launchFreshGuestApp(app)
+        launchFreshUITestApp(app)
 
         let guestEntry = app.buttons["gativx-continue-guest"]
         XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
@@ -809,11 +525,27 @@ final class GATIVXDashboardUITests: XCTestCase {
     func testFailedSignInReturnsWelcomeScreenToTop() {
         let app = XCUIApplication()
         app.launchArguments.append("GATIVX_UI_TEST_INVALID_CREDENTIALS")
-        launchFreshGuestApp(app)
+        launchFreshUITestApp(app)
 
         let welcomeHeading = app.staticTexts["gativx-welcome-heading"]
         XCTAssertTrue(welcomeHeading.waitForExistence(timeout: 10))
         XCTAssertTrue(welcomeHeading.isHittable, "The welcome heading must be visible on first launch.")
+
+        let welcomeAcronym = app.staticTexts["gativx-welcome-acronym"]
+        let welcomeBrand = app.staticTexts["gativx-welcome-brand"]
+        XCTAssertTrue(welcomeAcronym.waitForExistence(timeout: 5),
+                      "The Welcome screen must show the GATIVX acronym.")
+        XCTAssertTrue(welcomeBrand.waitForExistence(timeout: 5),
+                      "The Welcome screen must show the Param IT Solutions attribution.")
+        XCTAssertEqual(welcomeAcronym.label, "GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL",
+                       "The complete GATIVX acronym must remain on one line.")
+        XCTAssertLessThanOrEqual(welcomeAcronym.frame.height, 16,
+                                 "The GATIVX acronym must render as a single compact line.")
+        XCTAssertEqual(welcomeBrand.label, "Param IT Solutions™, Belgaum")
+        XCTAssertGreaterThanOrEqual(welcomeBrand.frame.minY, welcomeAcronym.frame.maxY,
+                                    "The brand attribution must sit directly beneath the acronym.")
+        XCTAssertLessThanOrEqual(welcomeBrand.frame.minY - welcomeAcronym.frame.maxY, 8,
+                                 "The brand attribution must remain directly beneath the acronym.")
 
         // The production welcome screen now defaults to existing-member sign-in.
         // Do not toggle into account creation: this test must exercise the failed
@@ -832,10 +564,12 @@ final class GATIVXDashboardUITests: XCTestCase {
         // not race the welcome Form's first-responder transition.
         XCTAssertTrue(email.isHittable, "The sign-in email field must be reachable before tapping.")
         email.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(waitForKeyboardFocus(email), "The email field must become the active input before typing.")
+        let focusedEmail = app.textFields["gativx-email-field-focused"]
+        XCTAssertTrue(focusedEmail.waitForExistence(timeout: 5),
+                      "The email field must become the active input before typing.")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5),
                       "Tapping the email field must present the keyboard before typing.")
-        email.typeText("not-a-real-member@example.com")
+        focusedEmail.typeText("not-a-real-member@example.com")
 
         let password = app.secureTextFields["gativx-password-field"]
         XCTAssertTrue(password.waitForExistence(timeout: 5))

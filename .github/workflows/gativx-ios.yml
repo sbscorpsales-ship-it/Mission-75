@@ -100,11 +100,11 @@ jobs:
           assert 'accessibilityIdentifier("gativx-mobile-field")' in view and '"data": ["mobile_number": mobileNumber]' in cloud, "Mobile number must be collected at signup and attached to the Auth account metadata"
           assert "await cloud.signIn(email: cleanEmail, password: password)" in view, "Optional account sign-in action is not connected"
           assert 'Section("Account")' in view and 'Button("Sign out", role: .destructive)' in view, "Account management must remain available in Profile"
-          assert "Explore as Guest / Tester" in view and "without email, phone number or password" in view and "An account is optional." not in view, "Account sign-in must remain available while guest tester access is explicit and isolated"
+          assert "Sign in or create a free account to continue" in view and "Your activities and health data remain private" in view and "Explore as Guest / Tester" not in view, "Release welcome screen must require a registered GATIVX account"
           root_start = view.index("    private var canEnterDashboard: Bool {")
           root_end = view.index("    var body: some View {", root_start)
           auth_gate = view[root_start:root_end]
-          assert "#if DEBUG" in auth_gate and "return cloud.isSignedIn || isGuestDemoMode || localModeEntered" in auth_gate and "#else" in auth_gate and "return cloud.isSignedIn || isGuestDemoMode" in auth_gate, "Release must allow only authenticated members or the explicitly isolated guest tester session"
+          assert "#if DEBUG" in auth_gate and "return cloud.isSignedIn || localModeEntered" in auth_gate and "#else" in auth_gate and "return cloud.isSignedIn" in auth_gate, "Release dashboard must require an authenticated member; local test access is debug-only"
           launch_root_start = view.index("    var body: some View {", view.index("private var welcomeScreen"))
           launch_root_end = view.index(".sheet(isPresented:", launch_root_start)
           launch_root = view[launch_root_start:launch_root_end]
@@ -115,7 +115,7 @@ jobs:
           guest_guard_start = view.rfind("#if DEBUG", welcome_start, guest_entry)
           guest_guard_end = view.find("#endif", guest_entry)
           assert guest_guard_start >= welcome_start and guest_guard_end > guest_entry, "Debug-only legacy test route must remain available for deterministic UI tests"
-          assert 'accessibilityIdentifier("gativx-guest-tester-entry")' in view and "beginGuestDemo()" in view and "testGuestTesterCanEnterWithoutEmailOrPhoneAndSeesFreshProfileFields" in ui_tests, "Release guest tester entry must work without email or mobile and expose fresh profile fields"
+          assert 'accessibilityIdentifier("gativx-guest-tester-entry")' not in view and "testWelcomeRequiresRegisteredAccountAndDoesNotOfferGuestEntry" in ui_tests, "Release app must not expose guest tester entry and must test registered-only welcome"
           assert "demoProfileBackupKey" in view and "restoreProfileAfterInterruptedDemoIfNeeded" in view and "GATIVX-Demo-" in view, "Guest tester must preserve the member profile and isolate demo activity data"
           assert 'if isGuestDemoMode { return "demo-' in view and "guard !isGuestDemoMode, cloud.isSignedIn" in view, "Guest tester data must use isolated scopes and must never sync as an authenticated member"
           assert "gativx-auth-submit" in view and "gativx-auth-mode-toggle" in view, "Registration and sign-in controls must remain available"
@@ -133,9 +133,9 @@ jobs:
                   assert (logo_asset.parent / filename).is_file(), f"GATIVX logo asset manifest references missing file: {filename}"
           assert 'accessibilityIdentifier("gativx-welcome-acronym")' in view and 'accessibilityIdentifier("gativx-welcome-brand")' in view and 'gativx-welcome-acronym' in ui_tests and 'gativx-welcome-brand' in ui_tests, "Welcome must show and test the single-line GATIVX acronym with Param IT Solutions, Belgaum directly beneath it"
           assert "GATIVX_UI_TEST_INVALID_CREDENTIALS" in view and "simulateInvalidCredentialsForUITest" in cloud, "Failed sign-in UI test must use a deterministic local auth response"
-          assert "authenticatedUserEmail" in cloud and "gativx-dashboard-member-identity" in view and "gativx-member-login-id" in view, "Authenticated login ID must be visible in the dashboard and Profile"
+          assert "authenticatedUserEmail" in cloud and "gativx-member-login-id" in view and "gativx-dashboard-member-identity" not in view, "Authenticated login ID must remain available in Profile without reintroducing it into the approved dashboard"
           assert 'accessibilityIdentifier("gativx-home-dashboard")' in view, "Dashboard needs a stable test identifier"
-          assert "GATIVX GURU" in view and "GATIVX Guru" in view, "GATIVX Guru branding must remain available in dashboard and navigation"
+          assert "GATIVX GURU" in view and 'Label("Guru", systemImage: "leaf.fill")' in view, "GATIVX Guru branding must remain available in dashboard and primary navigation"
           dashboard = view.split("private var homeDashboard: some View", 1)[1].split("private func wellnessSnapshotCard", 1)[0]
           assert 'Text("GATI GURU")' in dashboard, "Approved home dashboard must show the Gati Guru section"
           assert 'Image(systemName: "bell.badge")' in dashboard, "Approved dashboard header must include the notification bell"
@@ -152,14 +152,14 @@ jobs:
           assert "stepRing.frame(width: ringDiameter, height: ringDiameter)" in view, "Step ring must use the responsive dashboard size"
           wellness_rings = view.split("private func progressMeterCard", 1)[1].split("private var wellnessMeters", 1)[0]
           assert '.frame(width: 48, height: 48)' in wellness_rings and '.lineLimit(1)' in wellness_rings and 'String(format: "%.1f%% of goal"' in wellness_rings, "Wellness ring values and one-decimal percentages must stay readable on narrow iPhone cards"
-          guru_screen = view.split("private func guruScreen(isSheet: Bool)", 1)[1].split("private var currentMemberProfileSnapshot", 1)[0]
+          guru_screen = view.split("private var guruScreen: some View", 1)[1].split("private var currentMemberProfileSnapshot", 1)[0]
           assert "ToolbarItemGroup(placement: .keyboard)" in guru_screen and 'accessibilityIdentifier("gativx-guru-keyboard-done")' in guru_screen, "Guru must expose an accessible Done control in the keyboard accessory, not only inside scroll content"
-          assert ".padding(.bottom, 80)" in view, "Dashboard scroll content must leave clearance below the last card for translucent bottom navigation"
+          assert ".padding(.bottom, 112)" in view, "Dashboard scroll content must retain the approved clearance below the last card for translucent bottom navigation"
           assert "GeometryReader { geometry in" in view and "homeDashboardContent(width: geometry.size.width, height: geometry.size.height)" in view and ".frame(height: heroHeight)" in view, "Dashboard hero and spacing must adapt to available screen dimensions"
           assert "motionMonitoringEnabled" in view and "if motionMonitoringEnabled { startLiveMotionMonitor() }" in view, "Daily motion tracking must be opt-in, not prompted at launch"
           assert "struct DailyWaterIntakeStore" in motion_metrics and all(test in motion_tests for test in ("testDailyWaterIntakeStartsUnloggedAndAccumulatesByLocalDay", "testDailyWaterIntakeAllowsCorrectionsWithoutGoingNegative", "testDailyWaterIntakeRejectsInvalidPortionsAndUnreasonableTotals", "testDailyWaterIntakeAndTargetAreIsolatedByMember")), "Water intake must be locally persisted by member/day, validated, correctable and unit-tested"
           assert 'Label("Water intake"' in view and "dailyWaterIntakeStore.adjust(by: amount, on: Date())" in view and 'Toggle("Hydration check-in"' not in view, "Missions must log water volume rather than a boolean hydration checkbox"
-          assert "Actual sleep duration is not measured in this free-sideload build." in view, "Sleep routine check-ins must not be represented as measured sleep duration"
+          assert "Stretch and wind-down are self-reported check-ins." in view and 'Toggle("Wind-down / sleep routine"' in view, "Sleep routine must remain a self-reported check-in, not a measured sleep duration or sleep-stage claim"
           assert (
               "struct MotionActiveMinuteStore" in motion_metrics
               and "accountScope" in motion_metrics
@@ -191,7 +191,7 @@ jobs:
           assert all(f'Text("{days} days").tag({days})' in view for days in (30, 90, 180, 365)), "30/90/180/365-day journey choices are required"
           assert "testJourneyCalculatesElapsedDaysRemainingAndProgress" in guru_tests and "testGuruAdaptsNextActionToRemainingDailySteps" in guru_tests and "testAllSupportedJourneyDurationsCalculateProgressAndCompletion" in guru_tests, "Guru and all four journey durations must have unit coverage"
           assert "gativx-journey-duration" in view and "gativx-start-journey" in view, "Journey controls need stable UI test targets"
-          assert "gativx-guru-goal" in view and "gativx-guru-goal" in ui_tests and "@FocusState private var isGuruSheetFieldFocused: Bool" in view and "@FocusState private var isGuruTabFieldFocused: Bool" in view and (".focused(isSheet ? $isGuruSheetFieldFocused : $isGuruTabFieldFocused)" in view or (".focused($isGuruSheetFieldFocused)" in view and ".focused($isGuruTabFieldFocused)" in view)) and 'accessibilityIdentifier("gativx-guru-keyboard-done")' in view and "keyboardDone.isHittable" in ui_tests, "Guru goal editor must expose a visible, tested keyboard-dismiss action"
+          assert 'accessibilityIdentifier("gativx-guru-goal-field")' in guru_screen and "gativx-guru-goal-field" in ui_tests and "@FocusState private var isGuruFieldFocused: Bool" in view and ".focused($isGuruFieldFocused)" in guru_screen and 'accessibilityIdentifier("gativx-guru-keyboard-done")' in guru_screen and "keyboardDone.isHittable" in ui_tests and 'accessibilityIdentifier("gativx-guru-screen")' in guru_screen and "selectedTab = 3" in view and "selectedTab = 1" in guru_screen, "Guru must use one full-screen screen, one goal editor, and tested keyboard/navigation actions"
           assert 'Label("Guru", systemImage: "leaf.fill")' in view and "gativx-guru-screen" in view, "Guru must be a dedicated primary tab"
           assert "TODAY'S PERSONAL PLAN" in view and all(token in view for token in ("guruDailyPlan.nutrition", "guruDailyPlan.protein", "guruDailyPlan.hydration", "guruDailyPlan.movement", "guruDailyPlan.recovery")), "Guru must provide goal-aware nutrition, protein, hydration, movement and recovery guidance"
           assert "currentConcern" in guru_store and "gativx-guru-current-concern" in view, "Guru must collect and persist the member's specific pain or recovery concern"
@@ -253,7 +253,7 @@ jobs:
           xcrun simctl status_bar "$SIMULATOR_ID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
           echo "GATIVX_SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
 
-      - name: Run only the two previously failing iOS UI tests (serial simulator)
+      - name: Run the GATIVX Guru Mode full-screen acceptance test (serial simulator)
         id: xctest
         continue-on-error: true
         timeout-minutes: 60
@@ -275,15 +275,14 @@ jobs:
             -parallel-testing-enabled NO \
             -jobs 2 \
             CODE_SIGNING_ALLOWED=NO \
-            -only-testing:GATIVXUITests/GATIVXDashboardUITests/testGuestTesterCanEnterWithoutEmailOrPhoneAndSeesFreshProfileFields \
-            -only-testing:GATIVXUITests/GATIVXDashboardUITests/testDashboardSectionsMetricsAndPrimaryNavigation \
+            -only-testing:GATIVXUITests/GATIVXDashboardUITests/testGuruModeFullScreenGoalJourneyAndActions \
             test 2>&1 | tee build/GATIVX-xctest.log
           TEST_STATUS=${PIPESTATUS[0]}
           set -e
 
           # Retry only the known simulator Accessibility startup timeout.
           # Assertion failures and all other XCTest failures remain blocking.
-          if [ "$TEST_STATUS" -ne 0 ] && grep -Fq "Timed out waiting for AX loaded notification" build/GATIVX-xctest.log; then
+          if [ "$TEST_STATUS" -ne 0 ] && { grep -Fq "Timed out waiting for AX loaded notification" build/GATIVX-xctest.log || grep -Fq "Timed out while loading Accessibility" build/GATIVX-xctest.log; }; then
             echo "Detected XCTest Accessibility startup timeout; retrying once on a freshly erased simulator."
             xcrun simctl shutdown "$SIMULATOR_ID" 2>/dev/null || true
             xcrun simctl erase "$SIMULATOR_ID"
@@ -298,14 +297,13 @@ jobs:
               -resultBundlePath build/GATIVX-retry.xcresult \
               -parallel-testing-enabled NO \
               CODE_SIGNING_ALLOWED=NO \
-              -only-testing:GATIVXUITests/GATIVXDashboardUITests/testGuestTesterCanEnterWithoutEmailOrPhoneAndSeesFreshProfileFields \
-              -only-testing:GATIVXUITests/GATIVXDashboardUITests/testDashboardSectionsMetricsAndPrimaryNavigation \
+              -only-testing:GATIVXUITests/GATIVXDashboardUITests/testGuruModeFullScreenGoalJourneyAndActions \
               test
           else
             exit "$TEST_STATUS"
           fi
 
-      - name: Upload XCTest result bundle and dashboard screenshot evidence
+      - name: Upload Guru Mode XCTest result bundle and screenshot evidence
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -327,6 +325,22 @@ jobs:
             echo "No XCTest result bundle was produced."
           fi
 
+      - name: Reset simulator state before complete XCTest suite
+        if: steps.xctest.outcome == 'success'
+        run: |
+          SIMULATOR_ID="${GATIVX_SIMULATOR_ID:-}"
+          if [ -z "$SIMULATOR_ID" ]; then
+            echo "Prepared iPhone simulator ID is missing; cannot isolate the complete XCTest suite."
+            exit 1
+          fi
+          # The focused Guru acceptance test intentionally starts a journey.
+          # Erase the simulator before the full suite so that persisted guest
+          # state from that focused run cannot hide the Start journey action.
+          xcrun simctl shutdown "$SIMULATOR_ID" 2>/dev/null || true
+          xcrun simctl erase "$SIMULATOR_ID"
+          xcrun simctl boot "$SIMULATOR_ID"
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+
       - name: Run complete iOS unit and UI XCTest suite
         id: full_xctest
         if: steps.xctest.outcome == 'success'
@@ -339,6 +353,7 @@ jobs:
             exit 1
           fi
           mkdir -p build
+          set +e
           set -o pipefail
           xcodebuild \
             -project ios/GATIVX.xcodeproj \
@@ -350,6 +365,31 @@ jobs:
             -jobs 2 \
             CODE_SIGNING_ALLOWED=NO \
             test 2>&1 | tee build/GATIVX-Full-xctest.log
+          TEST_STATUS=${PIPESTATUS[0]}
+          set -e
+
+          # Retry once only when XCTest cannot initialize Accessibility on the simulator.
+          # Test assertion failures and unrelated build/test errors remain blocking.
+          if [ "$TEST_STATUS" -ne 0 ] && { grep -Fq "Timed out while loading Accessibility" build/GATIVX-Full-xctest.log || grep -Fq "Timed out waiting for AX loaded notification" build/GATIVX-Full-xctest.log; }; then
+            echo "Detected XCTest Accessibility startup timeout; retrying complete suite once on a freshly erased simulator."
+            xcrun simctl shutdown "$SIMULATOR_ID" 2>/dev/null || true
+            xcrun simctl erase "$SIMULATOR_ID"
+            xcrun simctl boot "$SIMULATOR_ID"
+            xcrun simctl bootstatus "$SIMULATOR_ID" -b
+            rm -rf build/GATIVX-Full-retry.xcresult
+            xcodebuild \
+              -project ios/GATIVX.xcodeproj \
+              -scheme GATIVX \
+              -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+              -derivedDataPath build/GATIVX-Full-Tests-Retry \
+              -resultBundlePath build/GATIVX-Full-retry.xcresult \
+              -parallel-testing-enabled NO \
+              -jobs 2 \
+              CODE_SIGNING_ALLOWED=NO \
+              test
+          else
+            exit "$TEST_STATUS"
+          fi
 
       - name: Upload complete iOS XCTest evidence
         if: always()
@@ -489,7 +529,7 @@ jobs:
               "GPS route persistence failure is not overwritten by recording success": "if persistDraft() {" in gps and gps.index("if persistDraft() {") < gps.index("Recording GPS route ·") and "GPS is recording, but the route draft is not safely stored" in gps,
               "Legacy UserDefaults GPS drafts migrate only after file write succeeds": "if fileData == nil, let legacyData, let url" in gps and "userDefaults.removeObject(forKey: draftKey)" in gps,
               "Unreadable iPhone GPS draft is preserved rather than silently discarded": "original data was preserved for recovery" in gps,
-              "Unreadable GPS draft blocks new walks and remains preserved": "hasUnreadableDraft = true" in gps and "guard !isRecording, activeStartedAt == nil, !hasUnreadableDraft" in gps and "routeRecorder.hasUnreadableDraft" in start_activity and "RECOVERY NEEDED" in view and "routeRecorder.hasUnreadableDraft ? routeRecorder.status" in view,
+              "Unreadable GPS draft blocks new walks and remains preserved": "hasUnreadableDraft = true" in gps and "guard !isRecording, activeStartedAt == nil, !hasUnreadableDraft" in gps and "routeRecorder.hasUnreadableDraft" in start_activity and "RECOVERY NEEDED" in view and "routeRecorder.hasUnreadableDraft" in view and "Your previous route needs attention. Your saved data is preserved." in view,
               "Route distance skips segment breaks": "!pair.1.breakBefore" in gps,
               "Cloud distance skips segment breaks": "if cloudPoints[index].breakBefore { continue }" in cloud,
               "Dashboard constrains content to the actual iPhone width": "GeometryReader { geometry in" in view and "homeDashboardContent(width: geometry.size.width, height: geometry.size.height)" in view and "let horizontalInset = min(max(width * 0.035, 12), 18)" in view and ".frame(width: width, alignment: .leading)" in view,

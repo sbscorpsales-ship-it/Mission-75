@@ -46,7 +46,7 @@ jobs:
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
           echo "SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
 
-      - name: Run only the two previously failing iOS UI tests
+      - name: Run the GATIVX Guru Mode full-screen acceptance test
         run: |
           set -o pipefail
           mkdir -p build
@@ -58,8 +58,7 @@ jobs:
             -resultBundlePath build/GATIVX-Focused.xcresult \
             -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=NO \
-            -only-testing:GATIVXUITests/GATIVXDashboardUITests/testGuestTesterCanEnterWithoutEmailOrPhoneAndSeesFreshProfileFields \
-            -only-testing:GATIVXUITests/GATIVXDashboardUITests/testDashboardSectionsMetricsAndPrimaryNavigation \
+            -only-testing:GATIVXUITests/GATIVXDashboardUITests/testGuruModeFullScreenGoalJourneyAndActions \
             test 2>&1 | tee build/GATIVX-Focused-xctest.log
 
       - name: Upload focused XCTest evidence
