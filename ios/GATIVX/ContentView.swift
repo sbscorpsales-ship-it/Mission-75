@@ -2275,6 +2275,17 @@ struct ContentView: View {
         }
         waterIntakeMillilitres = updated
         waterIntakeStatus = "Saved locally for today."
+        if cloud.isSignedIn {
+            Task {
+                let synced = await cloud.syncDailyWaterIntake(date: Date(), millilitres: updated)
+                await MainActor.run {
+                    guard waterIntakeMillilitres == updated else { return }
+                    waterIntakeStatus = synced
+                        ? "Saved on this iPhone and synced to your GATIVX account."
+                        : "Saved locally. Cloud sync is pending; your local total is preserved."
+                }
+            }
+        }
     }
 
     private func planRow(_ title: String, text: String) -> some View {
