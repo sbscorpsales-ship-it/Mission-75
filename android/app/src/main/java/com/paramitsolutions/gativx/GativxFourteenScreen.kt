@@ -26,7 +26,7 @@ private val GxMuted = Color(0xFFB8C5D8)
 @Composable
 internal fun GativxFourteenScreen(
     selectedPage: String, onSelectPage: (String) -> Unit,
-    memberName: String, signedIn: Boolean, steps: Long?, activeKcal: Double?,
+    memberName: String, memberScope: String, signedIn: Boolean, steps: Long?, activeKcal: Double?,
     healthStatus: String, onConnectHealth: () -> Unit,
     activeWalk: WalkOnSession?, latestWalk: WalkOnSession?, walkStatus: String,
     onStartWalk: () -> Unit, onStopWalk: () -> Unit, onSyncWalks: () -> Unit,
@@ -40,7 +40,8 @@ internal fun GativxFourteenScreen(
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("gativx_screen_logs", Context.MODE_PRIVATE) }
-    var waterMl by remember { mutableStateOf(prefs.getString("water_ml", "").orEmpty()) }
+    val waterStorageKey = "water_ml_$memberScope"
+    var waterMl by remember(memberScope) { mutableStateOf(prefs.getString(waterStorageKey, "").orEmpty()) }
     var meal by remember { mutableStateOf(prefs.getString("meal", "").orEmpty()) }
     var mealKcal by remember { mutableStateOf(prefs.getString("meal_kcal", "").orEmpty()) }
     var sleepHours by remember { mutableStateOf(prefs.getString("sleep_hours", "").orEmpty()) }
@@ -167,7 +168,7 @@ internal fun GativxFourteenScreen(
                         GxAction("Save hydration entry") {
                             val amount = waterMl.toIntOrNull()
                             if (amount != null && amount in 0..20_000) {
-                                prefs.edit().putString("water_ml", waterMl).apply()
+                                prefs.edit().putString(waterStorageKey, waterMl).apply()
                                 if (signedIn) {
                                     onSaveWater(amount)
                                     localMessage = "Saved locally. Cloud sync requested for your signed-in account."
