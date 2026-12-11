@@ -7,7 +7,7 @@ const errors=[];
 page.on("pageerror",e=>errors.push(e.message));
 try{
  await page.goto(pathToFileURL(path.resolve("index.html")).href,{waitUntil:"domcontentloaded"});
- await page.waitForURL(/web-hub\\.html/,{timeout:5000});
+ await page.waitForURL(/web-hub\.html/,{timeout:5000});
  const assert=(ok,message)=>{if(!ok)throw new Error(message)};
  assert(await page.locator("#appShell").isHidden(),"Private app shell must remain hidden before sign-in");
  assert(await page.locator("#authModal.open").isVisible(),"Registered-member sign-in modal must appear");
