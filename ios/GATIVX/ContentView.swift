@@ -1061,6 +1061,16 @@ struct ContentView: View {
         GATIVXGuruCoach.purposeAnchor(goal: guruProfile.goal, purpose: guruProfile.purpose, emotion: guruProfile.emotion)
     }
 
+    /// Commit the isolated editor draft once editing ends. Keeping the profile
+    /// model out of the per-keystroke TextField binding avoids re-entrant view
+    /// updates while UIKit is delivering keyboard input.
+    private func commitGuruGoalDraft() {
+        let committedGoal = guruGoalDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if guruProfile.goal != committedGoal {
+            guruProfile.goal = committedGoal
+        }
+    }
+
     /// Clear SwiftUI focus and synchronously ask UIKit to resign the active editor.
     /// Repeat on the next main-loop turn to cover SwiftUI keyboard-toolbar timing.
     private func dismissGuruKeyboard() {
@@ -2310,7 +2320,10 @@ struct ContentView: View {
                     HStack {
                         Text("YOUR GOAL").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                         Spacer()
-                        Button("Done") { dismissGuruKeyboard() }
+                        Button("Done") {
+                            commitGuruGoalDraft()
+                            dismissGuruKeyboard()
+                        }
                             .font(.caption.weight(.semibold))
                             .accessibilityIdentifier("gativx-guru-inline-done")
                     }
@@ -2318,12 +2331,12 @@ struct ContentView: View {
                     // TextField so the full-screen editor has a predictable first-responder frame.
                     TextField("What do you want to achieve?", text: $guruGoalDraft)
                         .focused($isGuruFieldFocused)
-                        .onChange(of: guruGoalDraft) { _, draft in
-                            if guruProfile.goal != draft { guruProfile.goal = draft }
-                        }
                         .accessibilityIdentifier("gativx-guru-goal-field")
                     .submitLabel(.done)
-                    .onSubmit { dismissGuruKeyboard() }
+                    .onSubmit {
+                        commitGuruGoalDraft()
+                        dismissGuruKeyboard()
+                    }
                     .textFieldStyle(.roundedBorder)
                     Text("YOUR PURPOSE").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("Why does this matter to you?", text: $guruProfile.purpose, axis: .vertical)
