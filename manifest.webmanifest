@@ -1,8 +1,8 @@
 {
-  "name": "GativX Web Hub",
-  "short_name": "GativX",
-  "id": "./web-hub.html",
-  "start_url": "./web-hub.html",
+  "name": "GATIVX — From Goals to Xcellence",
+  "short_name": "GATIVX",
+  "id": "./",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "display_override": [
@@ -10,9 +10,9 @@
     "minimal-ui"
   ],
   "orientation": "portrait",
-  "background_color": "#f4f5f7",
-  "theme_color": "#f36b32",
-  "description": "GativX goals, activity and personal progress across devices.",
+  "background_color": "#062D24",
+  "theme_color": "#062D24",
+  "description": "GATIVX — Goal. Ambition. Transform. Inspire. Vitality. Xcellence.",
   "icons": [
     {
       "src": "./gativx-master.png?v=20261107",
