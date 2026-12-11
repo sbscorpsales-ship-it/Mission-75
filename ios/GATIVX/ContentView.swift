@@ -3715,6 +3715,61 @@ struct ContentView: View {
     }
 }
 
+private struct GATIVXSplashEnergyTrails: View {
+    var body: some View {
+        GeometryReader { proxy in
+            let w = proxy.size.width
+            let h = proxy.size.height
+            ZStack {
+                // Upper-left energy sweep.
+                ForEach(0..<3, id: \\.self) { index in
+                    Path { path in
+                        path.move(to: CGPoint(x: -w * 0.16, y: h * (0.19 + Double(index) * 0.025)))
+                        path.addCurve(
+                            to: CGPoint(x: w * 0.68, y: -h * 0.025),
+                            control1: CGPoint(x: w * 0.05, y: h * (0.015 + Double(index) * 0.02)),
+                            control2: CGPoint(x: w * 0.27, y: h * 0.005)
+                        )
+                    }
+                    .stroke(
+                        LinearGradient(
+                            colors: [.white.opacity(0.0), Color.yellow.opacity(0.95), .white.opacity(0.95), Color.orange.opacity(0.0)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        ),
+                        style: StrokeStyle(lineWidth: index == 1 ? 2.2 : 1.1, lineCap: .round)
+                    )
+                    .shadow(color: .yellow.opacity(0.85), radius: 7)
+                }
+
+                // Lower-right energy sweep.
+                ForEach(0..<3, id: \\.self) { index in
+                    Path { path in
+                        path.move(to: CGPoint(x: w * 1.16, y: h * (0.77 + Double(index) * 0.025)))
+                        path.addCurve(
+                            to: CGPoint(x: w * 0.30, y: h * 1.025),
+                            control1: CGPoint(x: w * 0.91, y: h * 0.99),
+                            control2: CGPoint(x: w * 0.64, y: h * 1.005)
+                        )
+                    }
+                    .stroke(
+                        LinearGradient(
+                            colors: [.white.opacity(0.0), Color.yellow.opacity(0.95), .white.opacity(0.95), Color.orange.opacity(0.0)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        ),
+                        style: StrokeStyle(lineWidth: index == 1 ? 2.2 : 1.1, lineCap: .round)
+                    )
+                    .shadow(color: .yellow.opacity(0.85), radius: 7)
+                }
+            }
+            .frame(width: w, height: h)
+            .allowsHitTesting(false)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 private struct GATIVXLaunchSplashView: View {
     var body: some View {
         GeometryReader { geometry in
@@ -3722,32 +3777,40 @@ private struct GATIVXLaunchSplashView: View {
                 LinearGradient(
                     colors: [
                         Color(red: 1.0, green: 0.16, blue: 0.015),
-                        Color(red: 1.0, green: 0.34, blue: 0.005),
-                        Color(red: 0.68, green: 0.045, blue: 0.015)
+                        Color(red: 1.0, green: 0.25, blue: 0.005),
+                        Color(red: 0.78, green: 0.055, blue: 0.012)
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
                 .ignoresSafeArea()
 
-                VStack(spacing: 26) {
+                GATIVXSplashEnergyTrails()
+                    .ignoresSafeArea()
+
+                VStack(spacing: 30) {
                     Image("GATIVXLogo")
                         .resizable()
                         .scaledToFit()
                         .frame(
-                            width: min(geometry.size.width * 0.78, 320),
-                            height: min(geometry.size.width * 0.78, 320)
+                            width: min(geometry.size.width * 0.88, 420),
+                            height: min(geometry.size.width * 0.88, 420)
                         )
-                        .accessibilityLabel("Approved GATIVX logo")
+                        .accessibilityLabel("Approved GATIVX master logo")
                         .accessibilityIdentifier("gativx-splash-approved-logo")
+                        .shadow(color: .black.opacity(0.16), radius: 16, x: 0, y: 9)
 
-                    ProgressView()
-                        .tint(.white)
-                        .scaleEffect(1.15)
-                    Text("Loading GATIVX…")
-                        .accessibilityIdentifier("gativx-splash-loading-status")
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.94))
+                    VStack(spacing: 15) {
+                        ProgressView()
+                            .tint(.white)
+                            .scaleEffect(1.18)
+                        Text("Loading GATIVX…")
+                            .accessibilityIdentifier("gativx-splash-loading-status")
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .tracking(0.4)
+                            .foregroundStyle(.white.opacity(0.96))
+                    }
+                    .padding(.top, 8)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -3756,7 +3819,6 @@ private struct GATIVXLaunchSplashView: View {
         .preferredColorScheme(.dark)
     }
 }
-
 
 private struct GATIVXModuleItem: Identifiable {
     let id: Int
