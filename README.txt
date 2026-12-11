@@ -1,38 +1,45 @@
-GativX Web Hub
+GATIVX Web Hub
 ==============
 
-The GativX Web Hub is the browser-based, account-aware companion for the iOS
-and Android apps. `index.html` is the public entry point and opens
-`web-hub.html`, the responsive 15-destination Web Hub.
+The GATIVX Web Hub is the browser-based, account-aware companion for the iOS
+and Android apps. It preserves the user-approved 15-page HTML layout and is
+served as a separate route at `/web-hub.html`.
 
 Current Web Hub scope
 ---------------------
-- Existing GativX email/password sign-in through the configured Supabase project.
-- Authenticated, account-scoped reads from the shared profile and activity tables.
-- Day/Night appearance, desktop and mobile-browser layouts, activity history,
-  reports and goal/context summaries where shared data is available.
-- Missing or unsupported data is presented as unavailable. The Web Hub does
-  not read phone sensors directly and does not write to mobile activity records.
-- Sleep, nutrition, community and challenge records require verified shared
-  data contracts before their screens can be presented as live features.
+- Existing GATIVX email/password sign-in through the shared Supabase project.
+- Authenticated, user-scoped, read-only reads from `mission75-cloud`.
+- Activity and walk sessions are combined by session ID so step-only sessions
+  appear without duplicating GPS-route sessions.
+- Dashboard, journey, goals, activity, health, nutrition, sleep, hydration,
+  media, Guru, reports, community, challenges, settings and about pages remain
+  in the supplied visual design.
+- Refreshes account data every 60 seconds while visible and on tab visibility.
+- Missing or unsupported values are shown as unavailable, never fabricated.
+- The Web Hub does not access phone sensors directly or write mobile activity.
+- Direct Apple Health access remains unavailable in the current free-sideload
+  iOS configuration. Core Motion records are labelled separately.
+- Sleep stages, food diary/calorie intake, Guru AI conversations, community and
+  challenge records remain pending until shared data contracts are verified.
 
 Entry points and checks
 -----------------------
-- `index.html`: browser and home-screen entry point.
-- `web-hub.html`: authenticated 15-destination Web Hub.
-- `manifest.webmanifest`: GativX Web Hub home-screen metadata.
-- `apple-health-shortcut.html`: setup guide for a user-run Apple Health import.
-- `app-v2.html`: separate existing mobile-browser journal/import flow. It is
-  retained for its direct Shortcut URL and is not the Web Hub entry point.
-- `scripts/check-gativx-webhub.mjs`: static structure and contract checks.
-- `scripts/web-hub-smoke.mjs`: browser navigation, theme and responsive smoke.
-- `scripts/web-hub-account-switch-smoke.mjs`: sign-in, account-switch race and
-  sign-out privacy smoke using mocked authentication responses.
+- `index.html`: unchanged existing GATIVX root entry point; it continues to
+  open `app-v2.html`.
+- `web-hub.html`: separate authenticated 15-page Web Hub route.
+- `manifest.webmanifest`: unchanged existing root-app PWA metadata.
+- `app-v2.html`: retained existing mobile-browser journal/import flow.
+- `scripts/check-gativx-webhub.mjs`: static structure, security and contract checks.
+- `scripts/web-hub-smoke.mjs`: Web Hub sign-in gate, navigation and responsive checks.
+- `scripts/web-hub-account-switch-smoke.mjs`: account-switch and sign-out privacy test.
 
 Hosting
 -------
-Host the repository on an HTTPS static host to use browser location features.
-The live deployment URL, Supabase email-confirmation redirect configuration,
-physical-device behavior and cross-platform sync still require separate
-verification. A successful source check or browser mock is not deployment or
-real-account acceptance evidence.
+The repository already has a GitHub Pages deployment workflow on `main`.
+After the existing Web Hub PR is approved and merged, the Web Hub will be
+available at:
+
+`https://sbscorpsales-ship-it.github.io/Mission-75/web-hub.html`
+
+The root app remains separate. A passing browser mock does not replace a
+real registered-account sign-in, mobile sync or physical-device acceptance.
