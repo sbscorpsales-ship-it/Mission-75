@@ -129,7 +129,7 @@ private fun GativxAndroidScreen() {
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var isRegistering by remember { mutableStateOf(false) }
-    var selectedFeature by remember { mutableStateOf("Home") }
+    var selectedFeature by remember { mutableStateOf("Home / Dashboard") }
     var session by remember { mutableStateOf(SessionVault.load(context)) }
     val missionPreferences = remember { context.getSharedPreferences("gativx_member_missions", Context.MODE_PRIVATE) }
     val missionScope = session?.userId ?: "guest"
@@ -631,6 +631,97 @@ private fun GativxAndroidScreen() {
             } finally { busy = false }
         }
     }
+
+    GativxFourteenScreen(
+        selectedPage = selectedFeature,
+        onSelectPage = { selectedFeature = it },
+        memberName = profileName,
+        memberScope = session?.userId ?: "signed-out",
+        signedIn = session != null,
+        steps = steps,
+        activeKcal = activeEnergy,
+        healthStatus = status,
+        onConnectHealth = { connectHealthConnect() },
+        activeWalk = activeWalk,
+        latestWalk = latestWalk,
+        walkStatus = walkStatus,
+        onStartWalk = { startWalkOn() },
+        onStopWalk = { stopWalkOn() },
+        onSyncWalks = { syncWalkOnRoutes() },
+        walkSyncBusy = walkSyncBusy,
+        profileStatus = profileSyncStatus,
+        onRefreshProfile = { session?.userId?.let { id -> scope.launch { refreshMemberProfile(id) } } },
+        onSaveProfile = { saveMemberProfile() },
+        profileName = profileName,
+        onProfileName = { profileName = it },
+        profileWeight = profileCurrentWeightKg,
+        onProfileWeight = { profileCurrentWeightKg = it },
+        profileTarget = profileTargetWeightKg,
+        onProfileTarget = { profileTargetWeightKg = it },
+        accountStatus = if (session != null) "Signed in · account session active" else "Not signed in · sign in or create your GATIVX account",
+        isBusy = busy,
+        isRegistering = isRegistering,
+        onToggleRegistration = { isRegistering = !isRegistering; password = ""; confirmPassword = ""; status = if (isRegistering) "Enter your details to create your account." else "Sign in with your existing account." },
+        onSignInOut = {
+            val activeSession = session
+            if (activeSession != null) {
+                scope.launch {
+                    busy = true
+                    try { SupabaseApi.signOut(activeSession) }
+                    catch (_: Exception) { status = "Signed out locally; server revocation could not be confirmed." }
+                    finally { SessionVault.clear(context); session = null; busy = false }
+                }
+            } else {
+                status = "Sign-in is available in the account access panel below."
+            }
+        },
+        onRegister = { registerEmail, registerMobile, registerPassword, registerConfirmation ->
+            email = registerEmail
+            mobileNumber = registerMobile
+            password = registerPassword
+            confirmPassword = registerConfirmation
+            register()
+        },
+        onSaveWater = { amount ->
+            val activeSession = session
+            if (activeSession == null) {
+                status = "Hydration saved locally. Sign in to sync."
+            } else {
+                scope.launch {
+                    busy = true
+                    try {
+                        val refreshed = SupabaseApi.syncDailyWater(context, activeSession, amount)
+                        SessionVault.save(context, refreshed)
+                        session = refreshed
+                        status = "Hydration synced to your GATIVX account."
+                    } catch (error: Exception) {
+                        session = SessionVault.load(context) ?: activeSession
+                        status = "Hydration remains saved locally; cloud sync pending. " +
+                            (error.message ?: "Please retry when connected.")
+                    } finally { busy = false }
+                }
+            }
+        },
+        onSignIn = { loginEmail, loginPassword ->
+            if (loginEmail.isBlank() || loginPassword.isBlank()) {
+                status = "Enter your email and password."
+            } else {
+                scope.launch {
+                    busy = true
+                    try {
+                        val signedIn = SupabaseApi.signIn(loginEmail, loginPassword)
+                        SessionVault.save(context, signedIn)
+                        session = signedIn
+                        status = "Signed in securely."
+                        password = ""
+                    } catch (error: Exception) {
+                        status = error.message ?: "Sign-in failed. Check your credentials."
+                    } finally { busy = false }
+                }
+            }
+        }
+    )
+    return
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -1325,6 +1416,28 @@ internal object SupabaseApi {
         val withSteps = postActivityRpc(context, session, "sync_activity_session_steps", stepsBody)
         val routeBody = JSONObject().put("p_session_id", walk.id).put("p_route_points", route)
         return postActivityRpc(context, withSteps, "sync_activity_session_route", routeBody)
+    }
+
+
+    suspend fun syncDailyWater(context: Context, session: GativxSession, waterMl: Int): GativxSession = withContext(Dispatchers.IO) {
+        require(waterMl in 0..20_000) { "Water intake must be between 0 and 20,000 ml." }
+        var activeSession = session
+        val row = JSONObject()
+            .put("user_id", session.userId)
+            .put("log_date", java.time.LocalDate.now().toString())
+            .put("water_ml", waterMl)
+            .put("updated_at", Instant.now().toString())
+        val payload = JSONArray().put(row).toString()
+        var response = request("POST", "/rest/v1/daily_logs?on_conflict=user_id,log_date", activeSession.accessToken, payload, true)
+        if (response.first == 401) {
+            activeSession = refresh(activeSession)
+            SessionVault.save(context, activeSession)
+            response = request("POST", "/rest/v1/daily_logs?on_conflict=user_id,log_date", activeSession.accessToken, payload, true)
+        }
+        if (response.first !in 200..299) {
+            throw IllegalStateException(parseError(response.second, "Hydration cloud sync failed."))
+        }
+        activeSession
     }
 
     suspend fun syncDaily(context: Context, session: GativxSession, snapshot: DailyHealthSnapshot): GativxSession = withContext(Dispatchers.IO) {
