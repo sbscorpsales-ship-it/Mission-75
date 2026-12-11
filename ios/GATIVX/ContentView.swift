@@ -3722,7 +3722,7 @@ private struct GATIVXSplashEnergyTrails: View {
             let h = proxy.size.height
             ZStack {
                 // Upper-left energy sweep.
-                ForEach(0..<3, id: \\.self) { index in
+                ForEach(0..<3, id: \.self) { index in
                     Path { path in
                         path.move(to: CGPoint(x: -w * 0.16, y: h * (0.19 + Double(index) * 0.025)))
                         path.addCurve(
@@ -3743,7 +3743,7 @@ private struct GATIVXSplashEnergyTrails: View {
                 }
 
                 // Lower-right energy sweep.
-                ForEach(0..<3, id: \\.self) { index in
+                ForEach(0..<3, id: \.self) { index in
                     Path { path in
                         path.move(to: CGPoint(x: w * 1.16, y: h * (0.77 + Double(index) * 0.025)))
                         path.addCurve(
