@@ -661,6 +661,51 @@ final class SupabaseRESTClient: ObservableObject {
         }
     }
 
+
+    /// Sync the member's daily water total using the existing owner-scoped
+    /// daily_logs row. The local water store remains authoritative for offline
+    /// recovery; this operation only uploads a verified signed-in member total.
+    @discardableResult
+    func syncDailyWaterIntake(date: Date, millilitres: Int) async -> Bool {
+        guard (0...20_000).contains(millilitres),
+              isSignedIn, let ownerID = authenticatedUserID,
+              let token = accessToken else { return false }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone.current
+        formatter.dateFormat = "yyyy-MM-dd"
+        let row: [String: Any] = [
+            "user_id": ownerID,
+            "log_date": formatter.string(from: date),
+            "water_ml": millilitres,
+            "updated_at": ISO8601DateFormatter().string(from: Date())
+        ]
+        do {
+            var request = URLRequest(url: baseURL.appendingPathComponent("rest/v1/daily_logs")
+                .appending(queryItems: [URLQueryItem(name: "on_conflict", value: "user_id,log_date")]))
+            request.httpMethod = "POST"
+            request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("resolution=merge-duplicates,return=minimal", forHTTPHeaderField: "Prefer")
+            request.httpBody = try JSONSerialization.data(withJSONObject: row)
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { return false }
+            if http.statusCode == 401 {
+                try await refreshSession()
+                guard authenticatedUserID == ownerID, let refreshedToken = accessToken else { return false }
+                var retry = request
+                retry.setValue("Bearer " + refreshedToken, forHTTPHeaderField: "Authorization")
+                let (_, retryResponse) = try await URLSession.shared.data(for: retry)
+                guard let retryHTTP = retryResponse as? HTTPURLResponse else { return false }
+                return (200..<300).contains(retryHTTP.statusCode) && authenticatedUserID == ownerID
+            }
+            return (200..<300).contains(http.statusCode) && authenticatedUserID == ownerID
+        } catch {
+            return false
+        }
+    }
+
     /// Store the iPhone-only CoreMotion total separately from Apple's
     /// aggregated HealthKit total. These two sources must never overwrite or
     /// be added together in daily_logs.
