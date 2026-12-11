@@ -35,7 +35,7 @@ internal fun GativxFourteenScreen(
     profileWeight: String, onProfileWeight: (String) -> Unit,
     profileTarget: String, onProfileTarget: (String) -> Unit,
     accountStatus: String, isBusy: Boolean, isRegistering: Boolean, onToggleRegistration: () -> Unit,
-    onSignInOut: () -> Unit, onSignIn: (String, String) -> Unit,
+    onSignInOut: () -> Unit, onSignIn: (String, String) -> Unit, onSaveWater: (Int) -> Unit,
     onRegister: (String, String, String, String) -> Unit
 ) {
     val context = LocalContext.current
@@ -164,7 +164,18 @@ internal fun GativxFourteenScreen(
                     } }
                     "Hydration" -> item { GxPanel("Hydration log", "Water intake is manually recorded; no unverified target is shown.") {
                         GxField("Water consumed today (ml)", waterMl, KeyboardType.Number) { waterMl=it; prefs.edit().putString("water_ml",it).apply() }
-                        GxAction("Save hydration entry") { if ((waterMl.toIntOrNull() ?: -1) >= 0) { prefs.edit().putString("water_ml",waterMl).apply(); localMessage="Hydration entry saved locally." } else localMessage="Enter water in millilitres." }; GxStatus(localMessage)
+                        GxAction("Save hydration entry") {
+                            val amount = waterMl.toIntOrNull()
+                            if (amount != null && amount in 0..20_000) {
+                                prefs.edit().putString("water_ml", waterMl).apply()
+                                if (signedIn) {
+                                    onSaveWater(amount)
+                                    localMessage = "Saved locally. Cloud sync requested for your signed-in account."
+                                } else {
+                                    localMessage = "Saved locally. Sign in to sync this entry to your account."
+                                }
+                            } else localMessage = "Enter a whole number from 0 to 20,000 ml."
+                        }; GxStatus(localMessage)
                     } }
                     "Media", "Media & Motivation" -> item { GxPanel("Media & motivation", "Streaming and licensed content are not connected. No fake playlists or audio controls.") {
                         Text("Your saved purpose: ${goalWhy.ifBlank { "Not entered yet" }}", color = Color.White)
