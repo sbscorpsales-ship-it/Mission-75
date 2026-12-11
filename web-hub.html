@@ -689,7 +689,7 @@
 <div class="card">
 <div class="card-header"><span class="card-title">👣 Today's Steps</span><span class="status-badge status-awaiting" data-bind-status="steps">Awaiting Sync</span></div>
 <div class="vital-val" data-bind="steps" style="font-size:28px;">--</div>
-<div class="vital-lbl" style="margin-top:6px;">Goal: <span data-bind="stepsGoal">10,000</span> steps</div>
+<div class="vital-lbl" style="margin-top:6px;">Reference target (not saved goal): 10,000 steps</div>
 </div>
 <div class="card">
 <div class="card-header"><span class="card-title">🔥 Active Calories</span><span class="status-badge status-awaiting" data-bind-status="calories">Awaiting Sync</span></div>
@@ -751,12 +751,12 @@
 </ul>
 </div>
 <div class="card">
-<div class="card-header"><span class="card-title">📈 Cumulative Lifetime Totals</span><span class="card-meta">Auto-Calculated from App Sync</span></div>
+<div class="card-header"><span class="card-title">Cumulative Synced Totals (loaded history)</span><span class="card-meta">Auto-Calculated from App Sync</span></div>
 <div class="vital-grid">
-<div class="vital-box blue"><div><div class="vital-val" data-bind="totalSteps">--</div><div class="vital-lbl">Total Verified Steps</div></div></div>
-<div class="vital-box pink"><div><div class="vital-val" data-bind="totalDistance">-- km</div><div class="vital-lbl">Total GPS Distance</div></div></div>
-<div class="vital-box purple"><div><div class="vital-val" data-bind="totalWorkouts">--</div><div class="vital-lbl">Completed Sessions</div></div></div>
-<div class="vital-box teal"><div><div class="vital-val" data-bind="streakDays">-- days</div><div class="vital-lbl">Active Streak</div></div></div>
+<div class="vital-box blue"><div><div class="vital-val" data-bind="totalSteps">--</div><div class="vital-lbl">Total Synced Steps (loaded history)</div></div></div>
+<div class="vital-box pink"><div><div class="vital-val" data-bind="totalDistance">-- km</div><div class="vital-lbl">GPS Distance (loaded sessions)</div></div></div>
+<div class="vital-box purple"><div><div class="vital-val" data-bind="totalWorkouts">--</div><div class="vital-lbl">Loaded Sessions</div></div></div>
+<div class="vital-box teal"><div><div class="vital-val" data-bind="streakDays">-- days</div><div class="vital-lbl">Active Streak (loaded history)</div></div></div>
 </div>
 </div>
 </div>
@@ -786,9 +786,9 @@
 </div>
 </div>
 <div class="card">
-<div class="card-header"><span class="card-title">🚶 Daily Step Target</span><span class="card-meta">Core Motion (app-synced when available)</span></div>
+<div class="card-header"><span class="card-title">Reference Step Target</span><span class="card-meta">Core Motion (app-synced when available)</span></div>
 <div class="vital-val"><span data-bind="steps">--</span> / 10,000</div>
-<p style="font-size:12.5px; color:var(--muted); margin-top:8px;">Updates only when a supported mobile-app record is saved to your GATIVX account.</p>
+<p style="font-size:12.5px; color:var(--muted); margin-top:8px;">10,000 steps is a reference baseline, not a synced personal target.</p>
 </div>
 <div class="card">
 <div class="card-header"><span class="card-title">⚖️ Weight Tracking</span><span class="card-meta">Smart Scale / Health App</span></div>
@@ -889,7 +889,7 @@
 </svg>
 <div class="ring-center"><span class="big" data-bind="heartPoints">--</span><span class="small">Not available</span></div>
 </div>
-<ul class="clean-list"><li>Heart Points are unavailable because no verified Heart Points field is present in the shared account data.</li></ul>
+<ul class="clean-list"><li>Heart Points are unavailable because no verified Heart Points field is present in shared account data.</li></ul>
 </div>
 </div>
 <div class="card">
@@ -1338,11 +1338,11 @@
 </div>
 </div>
 <div class="grid-6">
-<div class="card"><div class="vital-lbl">Avg. Steps / day</div><div class="vital-val" data-bind="steps">--</div></div>
-<div class="card"><div class="vital-lbl">Active kcal / day</div><div class="vital-val" data-bind="calories">--</div></div>
+<div class="card"><div class="vital-lbl">Avg. Steps / day</div><div class="vital-val" data-bind="avgSteps">--</div></div>
+<div class="card"><div class="vital-lbl">Active kcal / day</div><div class="vital-val" data-bind="avgCalories">--</div></div>
 <div class="card"><div class="vital-lbl">Heart Points / day</div><div class="vital-val" data-bind="heartPoints">--</div></div>
-<div class="card"><div class="vital-lbl">Avg. Sleep / night</div><div class="vital-val" data-bind="sleepDuration">--</div></div>
-<div class="card"><div class="vital-lbl">Avg. Hydration / day</div><div class="vital-val" data-bind="hydration">--</div></div>
+<div class="card"><div class="vital-lbl">Avg. Sleep / night</div><div class="vital-val" data-bind="sleepAvg">--</div></div>
+<div class="card"><div class="vital-lbl">Avg. Hydration / day</div><div class="vital-val" data-bind="avgHydration">--</div></div>
 <div class="card"><div class="vital-lbl">Current Weight</div><div class="vital-val" data-bind="weight">-- kg</div></div>
 </div>
 <div class="grid-3">
@@ -1650,7 +1650,7 @@ function showApp(){
 }
 function showLogin(message){stopAutoRefresh();$('appShell').hidden=true;$('authModal')?.classList.add('open');if(message)showMessage(message);const b=$('authButton');if(b)b.textContent='Sign in to sync'}
 function clearAccountData(){profile=null;daily=[];motion=[];walks=[];activities=[];sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING'};lastRefresh=null}
-function defaultValue(key){const m={steps:'—',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',heartPoints:'—',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationRem:'— L',hydrationTime:'—',stepsGoal:'10,000'};return m[key]??'—'}
+function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',heartPoints:'—',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationRem:'— L',hydrationTime:'—',stepsGoal:'10,000'};return m[key]??'—'}
 function clearSignedOutView(){
   clearAccountData();
   document.querySelectorAll('[data-bind]').forEach(el=>el.textContent=defaultValue(el.dataset.bind));
@@ -1707,10 +1707,18 @@ function updateData(){
   const totalSteps=stepValues.length?stepValues.reduce((a,b)=>a+b,0):null;
   const bmi=profile?.height_cm!=null&&weight!=null?weight/((Number(profile.height_cm)/100)**2):null;
   const sleepRows=daily.filter(r=>r.sleep_hours!=null).slice(0,7),sleepAvg=sleepRows.length?sleepRows.reduce((a,r)=>a+Number(r.sleep_hours),0)/sleepRows.length:null;
+  const stepRows=combinedDailyRows().map(r=>effectiveSteps(r)).filter(v=>v!=null);
+  const avgSteps=stepRows.length?stepRows.reduce((a,b)=>a+b,0)/stepRows.length:null;
+  const energyRows=daily.filter(r=>r.active_energy_kcal!=null).map(r=>Number(r.active_energy_kcal));
+  const avgEnergy=energyRows.length?energyRows.reduce((a,b)=>a+b,0)/energyRows.length:null;
+  const waterRows=daily.filter(r=>r.water_ml!=null).map(r=>Number(r.water_ml));
+  const avgWater=waterRows.length?waterRows.reduce((a,b)=>a+b,0)/waterRows.length:null;
   const waistRow=daily.find(r=>r.waist_cm!=null);
   const sleepRow=daily.find(r=>r.sleep_hours!=null);
   const values={
-    steps:steps==null?null:fmt(steps),calories:energy==null?null:fmt(energy)+' kcal',heartRate:null,
+    steps:steps==null?null:fmt(steps),avgSteps:avgSteps==null?null:fmt(avgSteps),
+    avgCalories:avgEnergy==null?null:fmt(avgEnergy)+' kcal',avgHydration:avgWater==null?null:(avgWater/1000).toFixed(2)+' L',
+    calories:energy==null?null:fmt(energy)+' kcal',heartRate:null,
     hydration:water==null?null:(water/1000).toFixed(2)+' L',goalStatus:profile?.goal_type?'Active mission':'Goal not set',
     weight:weight==null?null:weight.toFixed(1)+' kg',totalSteps:totalSteps==null?null:fmt(totalSteps),totalDistance:totalDistance==null?null:totalDistance.toFixed(2)+' km',
     totalWorkouts:(sourceStatus.walks==='UNAVAILABLE'&&sourceStatus.activities==='UNAVAILABLE')?null:sessions.length,
