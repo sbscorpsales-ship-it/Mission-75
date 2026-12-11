@@ -636,6 +636,7 @@ private fun GativxAndroidScreen() {
         selectedPage = selectedFeature,
         onSelectPage = { selectedFeature = it },
         memberName = profileName,
+        memberScope = session?.userId ?: "signed-out",
         signedIn = session != null,
         steps = steps,
         activeKcal = activeEnergy,
