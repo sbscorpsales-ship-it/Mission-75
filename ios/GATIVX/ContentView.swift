@@ -2509,8 +2509,11 @@ struct ContentView: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") { dismissGuruKeyboard() }
-                    .accessibilityIdentifier("gativx-guru-keyboard-done")
+                Button("Done") {
+                    commitGuruGoalDraft()
+                    dismissGuruKeyboard()
+                }
+                .accessibilityIdentifier("gativx-guru-keyboard-done")
             }
         }
         .accessibilityIdentifier("gativx-guru-screen")
