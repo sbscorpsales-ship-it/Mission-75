@@ -681,6 +681,26 @@ private fun GativxAndroidScreen() {
             confirmPassword = registerConfirmation
             register()
         },
+        onSaveWater = { amount ->
+            val activeSession = session
+            if (activeSession == null) {
+                status = "Hydration saved locally. Sign in to sync."
+            } else {
+                scope.launch {
+                    busy = true
+                    try {
+                        val refreshed = SupabaseApi.syncDailyWater(context, activeSession, amount)
+                        SessionVault.save(context, refreshed)
+                        session = refreshed
+                        status = "Hydration synced to your GATIVX account."
+                    } catch (error: Exception) {
+                        session = SessionVault.load(context) ?: activeSession
+                        status = "Hydration remains saved locally; cloud sync pending. " +
+                            (error.message ?: "Please retry when connected.")
+                    } finally { busy = false }
+                }
+            }
+        },
         onSignIn = { loginEmail, loginPassword ->
             if (loginEmail.isBlank() || loginPassword.isBlank()) {
                 status = "Enter your email and password."
@@ -1395,6 +1415,28 @@ internal object SupabaseApi {
         val withSteps = postActivityRpc(context, session, "sync_activity_session_steps", stepsBody)
         val routeBody = JSONObject().put("p_session_id", walk.id).put("p_route_points", route)
         return postActivityRpc(context, withSteps, "sync_activity_session_route", routeBody)
+    }
+
+
+    suspend fun syncDailyWater(context: Context, session: GativxSession, waterMl: Int): GativxSession = withContext(Dispatchers.IO) {
+        require(waterMl in 0..20_000) { "Water intake must be between 0 and 20,000 ml." }
+        var activeSession = session
+        val row = JSONObject()
+            .put("user_id", session.userId)
+            .put("log_date", java.time.LocalDate.now().toString())
+            .put("water_ml", waterMl)
+            .put("updated_at", Instant.now().toString())
+        val payload = JSONArray().put(row).toString()
+        var response = request("POST", "/rest/v1/daily_logs?on_conflict=user_id,log_date", activeSession.accessToken, payload, true)
+        if (response.first == 401) {
+            activeSession = refresh(activeSession)
+            SessionVault.save(context, activeSession)
+            response = request("POST", "/rest/v1/daily_logs?on_conflict=user_id,log_date", activeSession.accessToken, payload, true)
+        }
+        if (response.first !in 200..299) {
+            throw IllegalStateException(parseError(response.second, "Hydration cloud sync failed."))
+        }
+        activeSession
     }
 
     suspend fun syncDaily(context: Context, session: GativxSession, snapshot: DailyHealthSnapshot): GativxSession = withContext(Dispatchers.IO) {
