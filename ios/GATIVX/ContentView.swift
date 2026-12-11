@@ -94,6 +94,7 @@ struct ContentView: View {
         MotionActiveMinuteStore(accountScope: motionDataAccountScope)
     }
     @State private var livePedometer = CMPedometer()
+    @State private var liveMotionMonitorDay: Date?
     @State private var selectedActivity = "Walking"
     @State private var sessionSteps: Int?
     @State private var sessionMotionDistanceMeters: Double?
@@ -148,6 +149,7 @@ struct ContentView: View {
     /// deduplicated all-source daily total; never add the two together.
     private func stopLiveMotionMonitor() {
         liveMotionMonitorRunning = false
+        liveMotionMonitorDay = nil
         livePedometer.stopUpdates()
     }
 
@@ -179,11 +181,15 @@ struct ContentView: View {
         default:
             motionStatus = "Requesting iPhone pedometer readings…"
         }
-        let start = Calendar.current.startOfDay(for: Date())
-        liveMotionActiveMinutes = motionActiveMinuteStore.count(for: Date())
+        let calendar = Calendar.current
+        let now = Date()
+        let start = calendar.startOfDay(for: now)
+        liveMotionMonitorDay = start
+        liveMotionActiveMinutes = motionActiveMinuteStore.count(for: now)
         liveMotionMonitorRunning = true
         livePedometer.startUpdates(from: start) { data, error in
             DispatchQueue.main.async {
+                guard self.liveMotionMonitorDay == start else { return }
                 guard self.motionMonitoringEnabled, self.motionTrackingMatchesCurrentContext else {
                     self.stopLiveMotionMonitor()
                     return
@@ -197,9 +203,21 @@ struct ContentView: View {
                     self.motionStatus = "Waiting for the iPhone pedometer to return today's steps."
                     return
                 }
+                let now = Date()
+                // Core Motion updates are cumulative from the requested start date.
+                // If this monitor crosses local midnight, discard its previous-day
+                // snapshot and restart from the new day's boundary before saving or
+                // syncing anything under today's date.
+                guard calendar.isDate(now, inSameDayAs: start) else {
+                    self.liveMotionSteps = nil
+                    self.liveMotionDistanceMeters = nil
+                    self.liveMotionActiveMinutes = self.motionActiveMinuteStore.count(for: now)
+                    self.stopLiveMotionMonitor()
+                    self.startLiveMotionMonitor()
+                    return
+                }
                 let steps = data.numberOfSteps.intValue
                 let distance = data.distance?.doubleValue
-                let now = Date()
                 self.liveMotionSteps = steps
                 self.liveMotionDistanceMeters = distance
                 self.motionActiveMinuteStore.saveDailySteps(steps, at: now)
