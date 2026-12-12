@@ -555,6 +555,14 @@
   }
 
   button:disabled,input:disabled { opacity:.58; cursor:not-allowed; }
+
+  /* Prevent the shared legacy hero photo from stacking over each page's own hero image.
+     All 15 Web Hub sections define their own background; one image layer keeps them crisp. */
+  .view-section .hero-banner::after {
+    content: none !important;
+    display: none !important;
+    background-image: none !important;
+  }
 </style>
 </head>
 <body>
