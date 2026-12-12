@@ -238,3 +238,54 @@ When a handset implementation differs from the Web Hub's verified behaviour, do 
 
 ### 10.5 Non-negotiable release principle
 **One member. One canonical record set. One definition per metric. One set of calculations. One consistent experience across Web, Android and iPhone.** The Web Hub is the acceptance reference; mobile is a sensor-enabled companion that synchronises into it.
+
+
+## 11. Canonical 16-destination navigation registry
+
+The following destination IDs and product scope are the canonical GATIVX information architecture for Web Hub, iOS and Android. A platform may use tabs, a drawer, cards or nested navigation, but it must expose the same destinations and functional subheads. A visual placeholder is not implementation parity.
+
+| ID | Canonical destination | Required subheads / functions |
+|---|---|---|
+| `dashboard` | Dashboard | Daily summary; steps, active energy and goal rings; hydration/sleep/heart-rate snapshots when available; quick actions; data freshness and source state. |
+| `my_activity` | My Activity | All-day activity timeline; steps and movement bouts; daily/weekly activity history; records and personal bests. |
+| `my_journey` | My Journey | Personal journey; milestones; achievements/trophies; streaks; historical progress. |
+| `goals_missions` | My Goals & Missions | Goal selection; baseline; target and duration; mission plan; prescribed versus measured progress; edit/pause history. |
+| `activity_workout` | Activity & Workout | Walk, run, cycle and supported workouts; automatic detection; manual start; pause/resume; GPS route; moving/elapsed time; distance, pace and calories; finish/save/recovery/history. |
+| `health_vitals` | Health & Vitals | Steps; active/resting/total energy; heart rate; blood pressure; SpO2; respiratory rate; weight/body metrics; vitality; source, timestamp and availability for each supported metric. |
+| `nutrition_diet` | Nutrition & Diet | Meal diary; food search; portions; calories and macros when sourced; vegetarian/preferences; meal plans and recipes. |
+| `sleep` | Sleep | Sleep duration; stages only when supplied by a supported source; schedule; sleep trend; source and freshness. |
+| `hydration` | Hydration | Water/fluid entries; daily total; personal target; reminders; history and trends. |
+| `media_motivation` | Media & Motivation | Yoga; meditation; Zumba/dance; mobility/gymnastics; walking music; YouTube/learning library; content attribution and safety notes. |
+| `guru` | Guru Mode | Daily briefing; Ask Guru; goal/purpose context; actionable recommendations; voice; English/Hindi/Marathi/Kannada; detailed report; unavailable-data handling. |
+| `reports_insights` | Reports & Insights | Day/week/month/year ranges; trends; averages; source-aware comparisons; export; calculation explanations. |
+| `community` | Community | Member feed; groups; member profiles; posting and reactions; moderation and privacy controls. |
+| `challenges_events` | Challenges & Events | Challenges; events/calendar; joining and progress; leaderboards; completion and rewards. |
+| `settings` | Settings | Profile; connected devices; permissions; notifications; units; privacy/data export; account security; deletion and recovery. |
+| `about` | About | Product and company identity; version/build; support/contact; help; privacy policy; terms; acknowledgements. |
+
+### 11.1 Shared page contract
+
+Every destination must use the same canonical ID, title, metric names, units, source semantics and account scope on all three platforms. Subheads may be presented differently to respect native design, but no destination or function may silently disappear on iOS or Android.
+
+Each subhead must declare: data source; whether it is measured, manually entered, estimated or unavailable; unit and time window; refresh/sync behaviour; empty/error state; and the same member-scoped backend record contract.
+
+### 11.2 Verified navigation gap snapshot
+
+Read-only inspection of the current implementation branches found:
+- Web Hub has the main wellness destinations, but My Activity is not clearly separated from Activity & Workouts and About is not yet an equivalent full destination.
+- The Android 14-screen branch exposes 14 destinations. My Activity is not a separate destination and About is absent.
+- The inspected iOS premium branch exposes five primary tabs (Home, Activity, Missions, Guru, Profile); its module drawer repeats those same five entries rather than exposing the complete 16-destination registry.
+
+This is a navigation and feature-parity gap, not a reason to duplicate business logic. The next implementation should create one shared destination registry and wire each platform's native navigation to it. Keep the approved visual design; do not rebuild the screens merely to change their navigation labels.
+
+### 11.3 Parity release gate
+
+A page is counted as present only when:
+1. Its canonical destination is reachable by a signed-in member.
+2. Its required subheads are reachable.
+3. Controls perform their advertised action.
+4. Data comes from the canonical account-scoped source or is clearly marked local-only.
+5. Empty, denied-permission, offline and error states are handled.
+6. A platform navigation test verifies the destination and its primary action.
+
+The 16 destinations must be checked on Web Hub, iPhone and Android in one release matrix. A page title or decorative card alone does not count as functional parity.
