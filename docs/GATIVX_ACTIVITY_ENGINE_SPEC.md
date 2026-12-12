@@ -8,8 +8,35 @@ Every metric carries provenance: measured, estimated, or unavailable.
 ## Inputs
 Required for a walking calorie estimate: member weight (kg), moving duration (minutes), and either average moving speed (km/h) or walking cadence (steps/min). Optional: average grade (decimal), heart rate (bpm), and activity type. Cadence-only walking estimates are available without GPS. This version supports walking only; running, hiking and other activities must return unavailable until validated activity-specific equations and golden fixtures are added. Never apply walking MET anchors to another activity type.
 GPS distance is preferred for outdoor speed. Pedometer distance is fallback
-using a member-calibrated stride length. Do not add GPS and pedometer distances.
-Moving time excludes pauses/stops; keep elapsed time separately.
+only when a matching member/device/pace-band stride profile has been calibrated.
+Do not add GPS and pedometer distances. Moving time excludes pauses/stops; keep
+elapsed time separately.
+
+## Speed-specific stride calibration
+
+Height is an initial anthropometric input, not a measured stride length. A fixed
+height multiplier must never be presented as the member's actual distance.
+Calibrate stride separately for each movement class and cadence band using
+high-quality GPS sessions where both GPS distance and a trusted step count are
+available.
+
+For each eligible calibration session:
+- stride sample = accepted GPS distance / accepted steps;
+- retain activity type, cadence band, device/source identity, GPS quality,
+  sample step count, timestamp and algorithm version;
+- reject sessions with GPS gaps, implausible speed, insufficient steps,
+  mismatched step-source/device identity or uncertain session boundaries.
+
+Build a usable personal stride profile only after multiple consistent eligible
+sessions in the same pace band. Use a robust median/weighted-median estimate and
+retain sample count and dispersion. Do not apply a profile outside its calibrated
+cadence band, to a different device/source, or to a different activity type.
+Recalibrate as new eligible GPS sessions arrive.
+
+When GPS is unavailable, calculate distance from steps only if a matching
+calibrated profile exists. Otherwise return unavailable; do not fall back to a
+generic height coefficient. Keep GPS, pedometer-provided distance and
+stride-derived distance separately labelled.
 
 ## Calorie method
 For walking at 3–6 km/h, use the ACSM walking VO2 equation:
