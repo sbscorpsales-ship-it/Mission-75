@@ -55,7 +55,7 @@ internal object GativxActivityCalculationEngine {
 
             val distance = distanceMeters(previous.latitude, previous.longitude, current.latitude, current.longitude)
             val speed = distance / intervalSeconds
-            if (speed in 0.5..8.0) movingSeconds += intervalSeconds
+            if (speed in 0.2..8.0) movingSeconds += intervalSeconds
         }
         if (movingSeconds <= 0.0) return null
         return movingSeconds.roundToLong().coerceIn(1L, 86_400L)
@@ -74,7 +74,7 @@ internal object GativxActivityCalculationEngine {
         val validMovingSeconds = movingSeconds?.takeIf { it in 1L..86_400L }
         val speedKmh = if (validDistance != null && validMovingSeconds != null) {
             val metersPerSecond = validDistance / validMovingSeconds.toDouble()
-            metersPerSecond.takeIf { it.isFinite() && it in 0.5..8.0 }?.times(3.6)
+            metersPerSecond.takeIf { it.isFinite() && it in (1.0 / 3.6)..(12.0 / 3.6) }?.times(3.6)
         } else null
         return estimate(
             weightKg = weightKg,
@@ -138,7 +138,7 @@ internal object GativxActivityCalculationEngine {
     }
 
     fun estimateMET(speedKmh: Double, grade: Double = 0.0): Double? {
-        if (!speedKmh.isFinite() || speedKmh <= 0.0) return null
+        if (!speedKmh.isFinite() || speedKmh !in 1.0..12.0) return null
         val boundedGrade = clamp(if (grade.isFinite()) grade else 0.0, -0.10, 0.15)
         val metersPerMinute = speedKmh * 1_000.0 / 60.0
         val met = if (speedKmh in 3.0..6.0) {
