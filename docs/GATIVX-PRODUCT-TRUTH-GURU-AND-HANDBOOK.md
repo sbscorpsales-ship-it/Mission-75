@@ -299,11 +299,11 @@ Read-only GitHub inspection on 13 December 2026 found 84 open pull requests. The
 
 | Workstream | Current PR chain / dependency | Handling |
 |---|---|---|
-| iOS session metrics | #159 → #160 → #162 → #163 | Review bottom-up. #162 now has GPS session-boundary and no-uncalibrated-stride corrections; #163 is its UI integration. |
-| Android saved activity safeguards | #129 → #137 → #165 | Keep the old local-only calorie draft parked until it is reconciled with the current Android 14-screen branch and canonical cloud profile inputs. |
-| Android 14-screen experience | #173 → #181 → #189 → #191 | Treat #191 as the current runtime/navigation release gate on top of the screen and refinement branches. |
-| iOS premium navigation / health baseline | #173 → #185; #173 → #177 | Consolidate the approved Home, rings and navigation changes on one iOS release branch. |
-| GPS map and premium navigation | #173 → #179 → #180 | Review map/route changes with the navigation parent; do not merge the GPS child in isolation. |
+| iOS session metrics | #114 → #117 → #159 → #160 → #162 → #163 | Review bottom-up. #162 now has GPS session-boundary and no-uncalibrated-stride corrections; #163 is its UI integration. |
+| Android saved activity safeguards | #127 → #129 → #137 → #165 | Keep the old local-only calorie draft parked until it is reconciled with the current Android 14-screen branch and canonical cloud profile inputs. |
+| Android 14-screen experience | #106 → #107 → #173 → #181 → #189 → #191 | Treat #191 as the current runtime/navigation release gate on top of the screen and refinement branches. |
+| iOS premium navigation / health baseline | #106 → #107 → #173 → #185; #106 → #107 → #173 → #177 | Consolidate the approved Home, rings and navigation changes on one iOS release branch. |
+| GPS map and premium navigation | #106 → #107 → #173 → #179 → #180 | Review map/route changes with the navigation parent; do not merge the GPS child in isolation. |
 
 ### 12.2 Main-based candidates requiring independent review
 
