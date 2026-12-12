@@ -699,6 +699,11 @@ final class GATIVXActivitySessionTests: XCTestCase {
         XCTAssertEqual(atBoundary, 13.5 / 3.5, accuracy: 0.001)
         XCTAssertEqual(belowBoundary, atBoundary, accuracy: 0.001)
         XCTAssertEqual(aboveBoundary, atBoundary, accuracy: 0.002)
+        XCTAssertNil(GATIVXActivityCalculationEngine.estimateMET(speedKmh: 0.99))
+        XCTAssertNotNil(GATIVXActivityCalculationEngine.estimateMET(speedKmh: 1.0))
+        XCTAssertNotNil(GATIVXActivityCalculationEngine.estimateMET(speedKmh: 12.0))
+        XCTAssertNil(GATIVXActivityCalculationEngine.estimateMET(speedKmh: 12.01),
+                     "Walking calorie model must not extrapolate into running speeds")
 
         let unsupported = GATIVXActivityCalculationEngine.estimate(
             weightKg: 70,
