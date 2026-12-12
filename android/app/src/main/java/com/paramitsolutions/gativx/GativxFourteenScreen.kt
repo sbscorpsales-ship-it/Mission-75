@@ -164,7 +164,7 @@ internal fun GativxFourteenScreen(
                         GxAction("Save sleep entry") { if ((sleepHours.toDoubleOrNull() ?: 0.0) > 0) { prefs.edit().putString("sleep_hours",sleepHours).putString("sleep_quality",sleepQuality).apply(); localMessage="Sleep entry saved locally." } else localMessage="Enter a valid duration." }; GxStatus(localMessage)
                     } }
                     "Hydration" -> item { GxPanel("Hydration log", "Water intake is manually recorded; no unverified target is shown.") {
-                        GxField("Water consumed today (ml)", waterMl, KeyboardType.Number) { waterMl=it; prefs.edit().putString("water_ml",it).apply() }
+                        GxField("Water consumed today (ml)", waterMl, KeyboardType.Number) { waterMl=it; prefs.edit().putString(waterStorageKey,it).apply() }
                         GxAction("Save hydration entry") {
                             val amount = waterMl.toIntOrNull()
                             if (amount != null && amount in 0..20_000) {
