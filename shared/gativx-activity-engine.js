@@ -31,7 +31,7 @@
     // This version has validated walking equations only. Never reuse walking
     // MET anchors for running, hiking or an unmodelled activity type.
     if (activityType !== "walking") return null;
-    if (!finite(speedKmh)||speedKmh<=0) return null;
+    if (!finite(speedKmh)||speedKmh<1||speedKmh>12) return null;
     const g=clamp(finite(grade)?grade:0,-0.10,0.15);
     const v=speedKmh*1000/60;
     const met=speedKmh>=3&&speedKmh<=6
