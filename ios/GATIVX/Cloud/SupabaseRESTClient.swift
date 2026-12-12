@@ -662,6 +662,51 @@ final class SupabaseRESTClient: ObservableObject {
     }
 
 
+    /// Read the authenticated member's water total for one local calendar day.
+    /// A nil result means no shared value exists; it never implies zero intake.
+    func fetchDailyWaterIntake(date: Date, retryAfterRefresh: Bool = true) async -> Int? {
+        guard isSignedIn, let ownerID = authenticatedUserID,
+              let token = accessToken else { return nil }
+        let generation = sessionGeneration
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone.current
+        formatter.dateFormat = "yyyy-MM-dd"
+        do {
+            var components = URLComponents(url: baseURL.appendingPathComponent("rest/v1/daily_logs"), resolvingAgainstBaseURL: false)!
+            components.queryItems = [
+                URLQueryItem(name: "select", value: "water_ml"),
+                URLQueryItem(name: "user_id", value: "eq.\\(ownerID)"),
+                URLQueryItem(name: "log_date", value: "eq.\\(formatter.string(from: date))"),
+                URLQueryItem(name: "limit", value: "1")
+            ]
+            guard let url = components.url else { return nil }
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 20
+            request.httpMethod = "GET"
+            request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { return nil }
+            if http.statusCode == 401 && retryAfterRefresh {
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return nil }
+                try await refreshSession()
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return nil }
+                return await fetchDailyWaterIntake(date: date, retryAfterRefresh: false)
+            }
+            guard (200..<300).contains(http.statusCode),
+                  isCurrentSyncSession(generation, ownerID: ownerID),
+                  let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+                  let rawValue = rows.first?["water_ml"],
+                  !(rawValue is NSNull),
+                  let value = rawValue as? Int,
+                  (0...20_000).contains(value) else { return nil }
+            return value
+        } catch {
+            return nil
+        }
+    }
+
     /// Sync the member's daily water total using the existing owner-scoped
     /// daily_logs row. The local water store remains authoritative for offline
     /// recovery; this operation only uploads a verified signed-in member total.
