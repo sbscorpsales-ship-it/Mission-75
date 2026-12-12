@@ -201,6 +201,16 @@ struct DailyWaterIntakeStore {
         return defaults.integer(forKey: goalKey) == value
     }
 
+    @discardableResult
+    func restoreIntakeMillilitres(_ value: Int, on date: Date) -> Bool {
+        guard (0...20_000).contains(value) else { return false }
+        let key = storageKey(for: date)
+        // A delayed cloud response must never overwrite a locally recorded total.
+        guard defaults.object(forKey: key) == nil else { return false }
+        defaults.set(value, forKey: key)
+        return defaults.integer(forKey: key) == value
+    }
+
     /// Adds or corrects a logged amount in 50 ml increments. Invalid changes and
     /// totals outside 0...20,000 ml are rejected without replacing the saved value.
     @discardableResult
