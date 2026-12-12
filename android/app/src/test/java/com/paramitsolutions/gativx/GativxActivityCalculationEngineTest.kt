@@ -142,6 +142,18 @@ class GativxActivityCalculationEngineTest {
     }
 
     @Test
+    fun slowStrollCountsAsMovingAndWalkingModelRejectsRunningSpeed() {
+        val slowStroll = listOf(
+            point(15.8500, 0, breakBefore = true),
+            point(15.8500 + (12.0 / 111_195.0), 30_000)
+        )
+        assertEquals(30L, GativxActivityCalculationEngine.movingDurationSeconds(slowStroll))
+        assertNull(GativxActivityCalculationEngine.estimateMET(12.01))
+        assertNull(GativxActivityCalculationEngine.estimateMET(0.99))
+        assertNotNull(GativxActivityCalculationEngine.estimateMET(1.0))
+    }
+
+    @Test
     fun noValidMovingIntervalsAreUnavailableRatherThanZero() {
         val points = listOf(
             point(15.8500, 0, breakBefore = true),
