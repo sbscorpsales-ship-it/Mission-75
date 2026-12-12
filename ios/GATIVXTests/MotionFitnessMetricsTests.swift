@@ -147,6 +147,24 @@ final class MotionFitnessMetricsTests: XCTestCase {
         XCTAssertNil(store.intakeMillilitres(on: tomorrow), "A new local day must start without yesterday's intake.")
     }
 
+    func testCloudWaterRestoreOnlyFillsMissingMemberDayAndPreservesLocalEdits() {
+        let suite = "DailyWaterRestoreTests.\\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let memberA = DailyWaterIntakeStore(defaults: defaults, keyPrefix: "restore-water", accountScope: "account-A")
+        let memberB = DailyWaterIntakeStore(defaults: defaults, keyPrefix: "restore-water", accountScope: "account-B")
+        let today = Date(timeIntervalSince1970: 1_800_000_000)
+
+        XCTAssertTrue(memberA.restoreIntakeMillilitres(1_000, on: today))
+        XCTAssertEqual(memberA.intakeMillilitres(on: today), 1_000)
+        XCTAssertFalse(memberA.restoreIntakeMillilitres(1_500, on: today), "A delayed cloud response must not replace an existing local value.")
+        XCTAssertNil(memberB.intakeMillilitres(on: today), "Cloud restoration must remain account scoped.")
+        XCTAssertFalse(memberB.restoreIntakeMillilitres(-1, on: today))
+        XCTAssertFalse(memberB.restoreIntakeMillilitres(20_001, on: today))
+        XCTAssertTrue(memberB.restoreIntakeMillilitres(0, on: today), "A real cloud zero remains distinct from no row.")
+        XCTAssertEqual(memberB.intakeMillilitres(on: today), 0)
+    }
+
     func testDailyWaterIntakeAllowsCorrectionsWithoutGoingNegative() {
         let suite = "DailyWaterCorrectionTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
