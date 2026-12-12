@@ -613,7 +613,7 @@ final class GATIVXActivitySessionTests: XCTestCase {
         XCTAssertNil(try store.load())
     }
 
-    func testDistanceUsesGPSThenPedometerThenStrideFallback() {
+    func testDistanceUsesGPSThenPedometerAndNeverInventsStrideFromHeight() {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         let gpsPoints = [
             GATIVXRoutePoint(latitude: 15.8500, longitude: 74.5000, timestamp: start, horizontalAccuracy: 4, breakBefore: true),
@@ -624,10 +624,11 @@ final class GATIVXActivitySessionTests: XCTestCase {
         let motion = ActivitySessionRecord(id: UUID(), activity: "Walking", startedAt: start, finishedAt: start.addingTimeInterval(60), steps: 100, routePoints: nil, motionDistanceMeters: 50)
         XCTAssertEqual(motion.distance(heightCm: 176).meters, 50)
         XCTAssertEqual(motion.distance(heightCm: 176).source, .pedometer)
-        let stride = ActivitySessionRecord(id: UUID(), activity: "Walking", startedAt: start, finishedAt: start.addingTimeInterval(60), steps: 100, routePoints: nil, motionDistanceMeters: nil)
-        XCTAssertEqual(stride.distance(heightCm: 176).meters!, 73.04, accuracy: 0.001)
-        XCTAssertEqual(stride.distance(heightCm: 176).source, .strideEstimate)
-        XCTAssertNil(stride.distance(heightCm: nil).meters)
+        let noMeasuredDistance = ActivitySessionRecord(id: UUID(), activity: "Walking", startedAt: start, finishedAt: start.addingTimeInterval(60), steps: 100, routePoints: nil, motionDistanceMeters: nil)
+        XCTAssertNil(noMeasuredDistance.distance(heightCm: 176).meters,
+                     "Height alone must not be converted into an uncalibrated distance")
+        XCTAssertEqual(noMeasuredDistance.distance(heightCm: 176).source, .unavailable)
+        XCTAssertNil(noMeasuredDistance.distance(heightCm: nil).meters)
     }
 
     func testActiveTimeCountsMovingGPSIntervalsOnly() {
