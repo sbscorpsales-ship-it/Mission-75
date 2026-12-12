@@ -1246,14 +1246,23 @@
 <div>
 <span class="hero-pill">GATIVX™ AI COACH</span>
 <h2>Guru Mode</h2>
-<p class="sub">Your Personal AI Coach for Fitness, Habits, Mindset, Nutrition and Life Goals.</p>
+<p class="sub">Your Super Hero. Your Guide. Your Mentor. Your Coach. One goal, one journey, one companion.</p>
 </div>
 <div class="hero-checklist">
-<div><span class="check-orange">✓</span> Clarify Your Purpose</div>
-<div><span class="check-orange">✓</span> Stay Consistent</div>
-<div><span class="check-orange">✓</span> Build Lasting Habits</div>
-<div><span class="check-orange">✓</span> Achieve Your Goals</div>
+<div><span class="check-orange">✓</span> Remember your WHY</div>
+<div><span class="check-orange">✓</span> Guide your daily journey</div>
+<div><span class="check-orange">✓</span> Celebrate real progress</div>
+<div><span class="check-orange">✓</span> Grow at your own pace</div>
 </div>
+</div>
+<div class="card" style="border:1px solid rgba(242,140,40,.35);background:linear-gradient(120deg,rgba(255,247,237,.95),rgba(255,255,255,.98));">
+<div class="card-header"><span class="card-title">🦸 Your WHY — the reason you started</span><span class="card-meta">Member-specific • account data</span></div>
+<p id="guruPurposeText" style="font-size:15px;font-weight:700;color:var(--navy);margin:4px 0 12px;">Your personal reason will appear here when it is saved to your GATIVX profile.</p>
+<div class="grid-2" style="margin-bottom:0;">
+<div class="vital-box amber"><div><div class="vital-lbl">Your long-term goal</div><strong id="guruGoalText">Not set in profile</strong></div></div>
+<div class="vital-box purple"><div><div class="vital-lbl">How you want to feel</div><strong id="guruFeelingText">Not set in profile</strong></div></div>
+</div>
+<p id="guruAnchorStatus" style="font-size:11px;color:var(--muted);margin:10px 0 0;">Waiting for your member profile.</p>
 </div>
 <div class="grid-main-aside">
 <div style="display:flex; flex-direction:column; gap:16px;">
@@ -1276,19 +1285,23 @@
 </div>
 <div style="display:flex; flex-direction:column; gap:16px;">
 <div class="card">
-<div class="card-header"><span class="card-title">🎯 My Goal Focus</span></div>
-<p style="font-size:13px; color:var(--muted); margin-bottom:8px;">Choose a personal goal and track your progress here.</p>
-<div style="font-size:12px; font-weight:700; color:var(--navy);">Your goals are personal to you.</div>
+<div class="card-header"><span class="card-title">🎯 Guru's daily guidance</span></div>
+<p style="font-size:13px;color:var(--muted);margin-bottom:8px;">Guru will prescribe daily activity after a member-approved plan is connected. A fixed generic step target is not used as your personal prescription.</p>
+<div class="grid-2" style="margin-bottom:0;">
+<div class="vital-box blue"><div><div class="vital-lbl">Today's recorded steps</div><strong id="guruTodaySteps">Awaiting account data</strong></div></div>
+<div class="vital-box teal"><div><div class="vital-lbl">Today's recorded active energy</div><strong id="guruTodayEnergy">Awaiting account data</strong></div></div>
+</div>
+<p id="guruMissionStatus" style="font-size:11px;color:var(--muted);margin:10px 0 0;">Measured activity is shown separately from a future Guru prescription.</p>
 </div>
 <div class="card">
-<div class="card-header"><span class="card-title">General Habit Ideas (not synced)</span></div>
+<div class="card-header"><span class="card-title">🎙️ Guru's next capabilities</span></div>
 <ul class="clean-list">
-<li><label><input disabled="" type="checkbox"/> Use the movement goal saved in your GATIVX account (suggestion only)</label></li>
-<li><label><input disabled="" type="checkbox"/> Use the hydration goal saved in your GATIVX account (suggestion only)</label></li>
-<li><label><input disabled="" type="checkbox"/> Eat a high-protein, low-oil veg dinner (suggestion only)</label></li>
-<li><label><input disabled="" type="checkbox"/> Use your personal sleep routine (suggestion only)</label></li>
-<li><label><input disabled="" type="checkbox"/> Spend 10 minutes on mindfulness (suggestion only)</label></li>
+<li>Personal AI conversation connected to your own account and goals.</li>
+<li>Two-way voice mentoring and multilingual responses.</li>
+<li>Goal-relevant video lessons and guided learning.</li>
+<li>Morning mission, progress encouragement and evening reflection.</li>
 </ul>
+<p style="font-size:11px;color:var(--muted);margin-top:8px;">These capabilities are planned, not yet connected in this Web Hub build. No simulated AI replies or voice sessions are shown as live.</p>
 </div>
 </div>
 </div>
@@ -1707,6 +1720,19 @@ function allWorkouts(){
   return [...byId.values()].sort((a,b)=>new Date(b.started_at||0)-new Date(a.started_at||0));
 }
 function activeStreak(){const days=new Set(combinedDailyRows().filter(r=>effectiveSteps(r)>0).map(r=>String(r.log_date)));if(!days.size)return null;let d=new Date(),count=0;if(!days.has(todayKey()))d.setDate(d.getDate()-1);while(days.has(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))){count++;d.setDate(d.getDate()-1)}return count}
+function renderGuruPersonalAnchor(){
+  const purpose=profile?.goal_purpose||'Your personal reason will appear here when you save it to your GATIVX member profile.';
+  const goal=profile?.primary_wellness_goal||profile?.goal_type||'No long-term goal saved yet';
+  const feeling=profile?.goal_feeling||'Not set in profile';
+  setText('guruPurposeText',purpose);
+  setText('guruGoalText',goal);
+  setText('guruFeelingText',feeling);
+  setText('guruAnchorStatus',sourceStatus.profile==='UNAVAILABLE'?'Member profile could not be read. Your private goal details are unavailable.':profile?'Personal context loaded from your signed-in member profile.':'No saved member profile details were returned.');
+  const today=latestDaily(),steps=effectiveSteps(today),energy=today?.active_energy_kcal==null?null:num(today.active_energy_kcal);
+  setText('guruTodaySteps',steps==null?'No verified record today':fmt(steps)+' steps');
+  setText('guruTodayEnergy',energy==null?'No recorded value':fmt(energy)+' kcal');
+  setText('guruMissionStatus',profile?'Measured records are shown as evidence; Guru prescriptions will be separate and require an approved plan.':'Sign in with your registered member account to load personal context and measured activity.');
+}
 function updateData(){
   const today=latestDaily(),steps=effectiveSteps(today),energy=today?.active_energy_kcal==null?null:num(today.active_energy_kcal),water=latestWater(),weight=latestWeight();
   const sessions=allWorkouts(),todaySessions=sessions.filter(w=>String(w.started_at||'').slice(0,10)===todayKey());
@@ -1740,7 +1766,7 @@ function updateData(){
     fatsPct:null,fatsG:null,fibreG:null,sleepScore:null,
     sleepDuration:sleepRow?Number(sleepRow.sleep_hours).toFixed(1)+' h':null,
     sleepDeep:null,sleepLight:null,sleepRem:null,sleepAwake:null,sleepAvg:sleepAvg==null?null:sleepAvg.toFixed(1)+' h',readiness:null,
-    hydrationRem:null,hydrationTime:null,stepsGoal:'10,000'
+    hydrationRem:null,hydrationTime:null,stepsGoal:'Awaiting Guru plan'
   };
   applyBindings(values);
   const calorieRecord=today?.active_energy_kcal!=null;
@@ -1775,6 +1801,7 @@ function updateData(){
   if(settingsLists[0]){const st=settingsLists[0].querySelectorAll('strong');if(st[1])st[1].textContent=(profile?.height_cm!=null?profile.height_cm+' cm':'Height not set')+' / '+(profile?.target_weight_kg!=null?profile.target_weight_kg+' kg':'Goal weight not set')}
   if(settingsLists[1]){const st=settingsLists[1].querySelectorAll('strong');if(st[0])st[0].textContent=profile?.primary_wellness_goal||profile?.goal_type||'Not set';if(st[1])st[1].textContent=profile?.activity_level||'Not set';if(st[2])st[2].textContent='Not available in shared profile';if(st[3])st[3].textContent='Not set';if(st[4])st[4].textContent='Not set'}
   const insights=$('healthInsightsList');if(insights)insights.innerHTML='<li>Only measurements saved to your GATIVX account are displayed.</li><li>Heart rate, SpO₂, blood pressure and sleep stages are not in the current shared data contract.</li><li>Core Motion records are distinct from Apple Health data.</li>';
+  renderGuruPersonalAnchor();
   renderActivityHistory();renderJourney();renderNutrition();renderSleep();renderHydration();renderReports();
 }
 function renderActivityHistory(){
