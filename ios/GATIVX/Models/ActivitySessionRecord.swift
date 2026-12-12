@@ -82,10 +82,9 @@ struct ActivitySessionRecord: Codable, Identifiable, Equatable {
         if let motionDistanceMeters, motionDistanceMeters.isFinite, motionDistanceMeters > 0 {
             return DistanceResult(meters: motionDistanceMeters, source: .pedometer)
         }
-        if let steps, steps > 0, let heightCm, heightCm.isFinite, heightCm > 0 {
-            return DistanceResult(meters: Double(steps) * (heightCm / 100.0) * 0.415,
-                                  source: .strideEstimate)
-        }
+        // Height alone is not a calibrated stride measurement. Stride varies
+        // by walking speed and gait; do not invent distance from a fixed coefficient.
+        // A speed-specific stride estimate can be added only after personal calibration.
         return DistanceResult(meters: nil, source: .unavailable)
     }
 
