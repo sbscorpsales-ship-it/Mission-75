@@ -676,8 +676,8 @@ final class SupabaseRESTClient: ObservableObject {
             var components = URLComponents(url: baseURL.appendingPathComponent("rest/v1/daily_logs"), resolvingAgainstBaseURL: false)!
             components.queryItems = [
                 URLQueryItem(name: "select", value: "water_ml"),
-                URLQueryItem(name: "user_id", value: "eq.\\(ownerID)"),
-                URLQueryItem(name: "log_date", value: "eq.\\(formatter.string(from: date))"),
+                URLQueryItem(name: "user_id", value: "eq.\(ownerID)"),
+                URLQueryItem(name: "log_date", value: "eq.\(formatter.string(from: date))"),
                 URLQueryItem(name: "limit", value: "1")
             ]
             guard let url = components.url else { return nil }
