@@ -740,9 +740,31 @@ final class GATIVXActivitySessionTests: XCTestCase {
             routePoints: points,
             motionDistanceMeters: nil
         )
-        XCTAssertEqual(record.activeDurationSeconds, 720)
+        XCTAssertEqual(record.gpsDistanceMeters, 1_000, accuracy: 0.1,
+                       "GPS distance must ignore points recorded after the workout finished")
+        XCTAssertEqual(record.activeDurationSeconds, 720,
+                       "Moving time must be bounded by the saved workout interval")
         XCTAssertEqual(record.estimatedCaloriesKcal(weightKg: 80, heightCm: nil)!, 40, accuracy: 0.5)
         XCTAssertEqual(record.estimatedActivityPoints(weightKg: 80, heightCm: nil), 12)
+
+        let slowStart = start.addingTimeInterval(100)
+        let slowStroll = ActivitySessionRecord(
+            id: UUID(),
+            activity: "Walking",
+            startedAt: slowStart,
+            finishedAt: slowStart.addingTimeInterval(60),
+            steps: 40,
+            routePoints: [
+                GATIVXRoutePoint(latitude: 15.8500, longitude: 74.5000,
+                                 timestamp: slowStart, horizontalAccuracy: 4, breakBefore: true),
+                GATIVXRoutePoint(latitude: 15.8500 + (24.0 / 111_195.0), longitude: 74.5000,
+                                 timestamp: slowStart.addingTimeInterval(60), horizontalAccuracy: 4,
+                                 breakBefore: false)
+            ],
+            motionDistanceMeters: nil
+        )
+        XCTAssertEqual(slowStroll.activeDurationSeconds, 60,
+                       "Very slow strolling must not be discarded as stationary GPS noise")
 
         let pedometerOnly = ActivitySessionRecord(
             id: UUID(),
