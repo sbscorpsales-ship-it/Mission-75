@@ -289,3 +289,33 @@ A page is counted as present only when:
 6. A platform navigation test verifies the destination and its primary action.
 
 The 16 destinations must be checked on Web Hub, iPhone and Android in one release matrix. A page title or decorative card alone does not count as functional parity.
+
+
+## 12. Open engineering backlog and branch-dependency control
+
+Read-only GitHub inspection on 13 December 2026 found 84 open pull requests. They are not 84 independent deliverables: several are stacked branches, overlapping drafts or alternative implementations. Do not merge a child branch directly into `main` before reviewing the parent changes it depends on.
+
+### 12.1 Known dependency chains
+
+| Workstream | Current PR chain / dependency | Handling |
+|---|---|---|
+| iOS session metrics | #159 → #160 → #162 → #163 | Review bottom-up. #162 now has GPS session-boundary and no-uncalibrated-stride corrections; #163 is its UI integration. |
+| Android saved activity safeguards | #129 → #137 → #165 | Keep the old local-only calorie draft parked until it is reconciled with the current Android 14-screen branch and canonical cloud profile inputs. |
+| Android 14-screen experience | #173 → #181 → #189 → #191 | Treat #191 as the current runtime/navigation release gate on top of the screen and refinement branches. |
+| iOS premium navigation / health baseline | #173 → #185; #173 → #177 | Consolidate the approved Home, rings and navigation changes on one iOS release branch. |
+| GPS map and premium navigation | #173 → #179 → #180 | Review map/route changes with the navigation parent; do not merge the GPS child in isolation. |
+
+### 12.2 Main-based candidates requiring independent review
+
+The following were directly based on `main` at inspection time: #131 (shared activity engine), #90 (measured sleep sync), #92 (Apple Health validation specification), #106 (iOS HealthKit/workout acceptance), #158 (native Supabase key/auth contract) and this handbook PR #193.
+
+A `main` base does not automatically mean merge-ready. Each candidate still requires current diff review, migration/RLS review where applicable, passing checks, and confirmation that it does not conflict with newer work.
+
+### 12.3 Consolidation rules
+
+1. Select one current release branch per platform; do not keep multiple competing implementations active.
+2. Rebase or port only reviewed changes onto that release branch; preserve existing member data and session history.
+3. Keep one shared calculation specification and golden test vectors for JavaScript, Swift and Kotlin.
+4. Keep the 16-destination registry as the navigation acceptance contract.
+5. Close or archive superseded drafts only after their useful commits have been preserved or explicitly determined redundant.
+6. Do not merge a PR solely because its CI passes: CI proves the tested branch builds, not that its data contract, product behaviour or cross-platform integration is complete.
