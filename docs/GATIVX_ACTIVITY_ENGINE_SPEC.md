@@ -74,6 +74,13 @@ Deduplicate overlapping sessions/imports. Store raw inputs, engine version, outp
 source and timestamp. Never silently rewrite historical estimates. Preserve UTC
 timestamps and local-day boundaries.
 
+Profile inputs used by calculations (especially current weight, height and age)
+must come from the same authenticated member profile and effective-date snapshot
+across Web Hub, iOS and Android. Device-local copies may be cached but cannot be
+independent sources of truth. If a current valid profile value is unavailable,
+return unavailable rather than asking repeatedly or silently using a stale
+device-specific value. Retain the profile snapshot/version used for each estimate.
+
 ## Validation gates
 1. Golden unit tests pass on web, Swift and Kotlin ports.
 2. Compare identical sessions against Apple, Google Fit/Health Connect and Strava.
