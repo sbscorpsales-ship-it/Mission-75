@@ -59,12 +59,9 @@
     gap: 10px;
   }
   .brand-g-icon {
-    width: 36px; height: 36px;
-    border-radius: 10px;
-    background: var(--orange-grad);
-    display: flex; align-items: center; justify-content: center;
-    font-weight: 900; font-size: 22px; color: #fff;
-    box-shadow: 0 3px 10px rgba(243,107,22,0.4);
+    width: 36px; height: 36px; object-fit: contain; flex: 0 0 36px;
+    border-radius: 8px; background: transparent; display: block;
+    box-shadow: 0 3px 10px rgba(243,107,22,0.22);
   }
   .brand-wordmark {
     font-size: 26px; font-weight: 900; letter-spacing: 0.5px; line-height: 1;
@@ -571,7 +568,7 @@
 <aside class="sidebar">
 <div class="brand-header">
 <div class="brand-logo-row">
-<div class="brand-g-icon">G</div>
+<img class="brand-g-icon" src="gativx-logo.svg" alt="GATIVX logo"/>
 <div class="brand-wordmark"><span class="gati">GATI</span><span class="vx">VX</span><sup>™</sup></div>
 </div>
 <div class="brand-tagline">Move • Track • Transform</div>
@@ -682,9 +679,9 @@
 <section class="view-section active" id="view-dashboard">
 <div class="hero-banner">
 <div>
-<span class="hero-pill">GATIVX™ WEB HUB</span>
-<h2>Welcome to GATIVX</h2>
-<p class="sub">Move • Track • Transform — Your wellness dashboard across web and mobile</p>
+<span class="hero-pill">YOUR PERSONAL MISSION</span>
+<h2>Mission 75</h2>
+<p class="sub" id="dashboardMissionSubtitle">Move • Track • Transform — Your journey, your purpose, your progress.</p>
 <div class="hero-underline"></div>
 </div>
 <div class="hero-checklist">
@@ -697,7 +694,7 @@
 <div class="card">
 <div class="card-header"><span class="card-title">👣 Today's Steps</span><span class="status-badge status-awaiting" data-bind-status="steps">Awaiting Sync</span></div>
 <div class="vital-val" data-bind="steps" style="font-size:28px;">--</div>
-<div class="vital-lbl" style="margin-top:6px;">Reference target (not saved goal): 10,000 steps</div>
+<div class="vital-lbl" style="margin-top:6px;">Personal step target: Not set</div>
 </div>
 <div class="card">
 <div class="card-header"><span class="card-title">🔥 Active Calories</span><span class="status-badge status-awaiting" data-bind-status="calories">Awaiting Sync</span></div>
@@ -712,14 +709,17 @@
 <div class="card">
 <div class="card-header"><span class="card-title">💧 Hydration Today</span><span class="status-badge status-awaiting" data-bind-status="hydration">Awaiting Sync</span></div>
 <div class="vital-val" data-bind="hydration" style="font-size:28px;">-- L</div>
-<div class="vital-lbl" style="margin-top:6px;">Target: 2.5 – 3.0 L / day</div>
+<div class="vital-lbl" style="margin-top:6px;">Daily hydration target: Not set</div>
 </div>
 </div>
 <div class="grid-3">
 <div class="card">
 <div class="card-header"><span class="card-title">🎯 Personal Goal Tracking</span><span class="card-meta" data-bind="goalStatus">Ready when you are</span></div>
-<p style="font-size:13px; color:var(--muted); margin-bottom:12px;">Current saved weight: <strong data-bind="weight">-- kg</strong></p>
-<p style="font-size:13px; color:var(--muted);">Connect your health source or set a personal goal to start tracking progress.</p>
+<p style="font-size:13px; color:var(--muted); margin-bottom:8px;">Starting weight: <strong id="goalStartingWeight">— kg</strong></p>
+<p style="font-size:13px; color:var(--muted); margin-bottom:8px;">Current weight: <strong data-bind="weight">— kg</strong></p>
+<p style="font-size:13px; color:var(--muted); margin-bottom:8px;">Target weight: <strong id="goalTargetWeight">— kg</strong></p>
+<div class="prog-track" aria-label="Weight goal progress"><div class="prog-fill" id="goalWeightProgress" style="width:0%"></div></div>
+<p class="vital-lbl" id="goalProgressText" style="margin-top:7px;">Progress appears when starting, current and target weights are saved.</p>
 <button class="q-btn orange" onclick="switchView('goals')" style="margin-top:10px; width:100%; justify-content:center;">Open My Goals →</button>
 </div>
 <div class="card">
@@ -1658,7 +1658,7 @@ function showApp(){
 }
 function showLogin(message){stopAutoRefresh();$('appShell').hidden=true;$('authModal')?.classList.add('open');if(message)showMessage(message);const b=$('authButton');if(b)b.textContent='Sign in to sync'}
 function clearAccountData(){profile=null;daily=[];motion=[];walks=[];activities=[];sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING'};lastRefresh=null}
-function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',heartPoints:'—',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationRem:'— L',hydrationTime:'—',stepsGoal:'10,000'};return m[key]??'—'}
+function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',heartPoints:'—',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationRem:'— L',hydrationTime:'—',stepsGoal:null};return m[key]??'—'}
 function clearSignedOutView(){
   clearAccountData();
   document.querySelectorAll('[data-bind]').forEach(el=>el.textContent=defaultValue(el.dataset.bind));
@@ -1670,7 +1670,10 @@ function clearSignedOutView(){
 }
 function applyBindings(values){
   document.querySelectorAll('[data-bind]').forEach(el=>{const k=el.dataset.bind,v=values[k];el.textContent=v===undefined||v===null||v===''?defaultValue(k):String(v)});
-  document.querySelectorAll('[data-bind-status]').forEach(el=>{const k=el.dataset.bindStatus,ok=values[k]!==undefined&&values[k]!==null&&values[k]!=='';el.textContent=ok?'Synced':'Unavailable';el.className='status-badge '+(ok?'status-live':'status-awaiting')});
+  document.querySelectorAll('[data-bind-status]').forEach(el=>{const k=el.dataset.bindStatus,ok=values[k]!==undefined&&values[k]!==null&&values[k]!=='';el.textContent=ok?'Synced':'No record today';el.className='status-badge '+(ok?'status-live':'status-awaiting')});
+}
+function setMetricStatus(key,label,tone='awaiting'){
+  document.querySelectorAll('[data-bind-status="'+key+'"]').forEach(el=>{el.textContent=label;el.className='status-badge '+(tone==='live'?'status-live':tone==='warn'?'status-warn':'status-awaiting')});
 }
 function sourceLabel(v){
   if(!v)return 'No measured source reading';const k=String(v).toLowerCase();
@@ -1740,10 +1743,31 @@ function updateData(){
     hydrationRem:null,hydrationTime:null,stepsGoal:'10,000'
   };
   applyBindings(values);
+  const calorieRecord=today?.active_energy_kcal!=null;
+  setMetricStatus('calories',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':calorieRecord?'Synced':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':calorieRecord?'live':'awaiting');
+  setMetricStatus('hydration',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':water!=null?'Recorded today':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':water!=null?'live':'awaiting');
+  setMetricStatus('heartRate','Not in shared data','awaiting');
+  setMetricStatus('steps',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'Sources unavailable':steps!=null?'Recorded today':'No record today',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'warn':steps!=null?'live':'awaiting');
+  const goalStart=num(profile?.starting_weight_kg),goalTarget=num(profile?.target_weight_kg),goalCurrent=weight;
+  setText('goalStartingWeight',goalStart==null?'— kg':goalStart.toFixed(1)+' kg');
+  setText('goalTargetWeight',goalTarget==null?'— kg':goalTarget.toFixed(1)+' kg');
+  const goalBar=$('goalWeightProgress'),goalText=$('goalProgressText');
+  if(goalBar&&goalText&&goalStart!=null&&goalTarget!=null&&goalCurrent!=null&&goalStart!==goalTarget){
+    const raw=(goalCurrent-goalStart)/(goalTarget-goalStart)*100,progress=Math.max(0,Math.min(100,raw));
+    goalBar.style.width=progress.toFixed(1)+'%';
+    const delta=Math.abs(goalCurrent-goalStart);
+    goalText.textContent=progress>=100?'Target weight reached.':delta.toFixed(1)+' kg change from starting weight • '+Math.round(progress)+'% of target journey';
+  }else if(goalBar&&goalText){goalBar.style.width='0%';goalText.textContent='Progress appears when starting, current and target weights are saved.'}
+  const missionText=profile?.goal_purpose||profile?.goal_feeling||profile?.goal_type||profile?.primary_wellness_goal;
+  setText('dashboardMissionSubtitle',missionText?'Your mission: '+missionText:'Move • Track • Transform — Your journey, your purpose, your progress.');
   setText('vitalsUpdated','Last Updated: '+(lastRefresh?fmtTime(lastRefresh):'Awaiting Sync'));
-  const iosFound=motion.length>0||activities.some(a=>String(a.source||'').toLowerCase().includes('core_motion'));
-  const androidFound=activities.some(a=>/android|health_connect/i.test(String(a.source||'')));
-  setText('statusIos',iosFound?'App records synced':'Awaiting app sync');setText('statusAndroid',androidFound?'App records synced':'Awaiting app sync');setText('statusWearable','Not verified');setText('statusWebSensor','Not connected to account sync');
+  const cutoff=Date.now()-30*86400000;
+  const recent=(items,dateField)=>items.filter(x=>{const d=new Date(x?.[dateField]||0).getTime();return Number.isFinite(d)&&d>=cutoff});
+  const iosFound=recent(motion,'measured_at').length>0||recent(activities,'started_at').some(a=>/core_motion|ios|apple/i.test(String(a.source||'')));
+  const androidFound=recent(activities,'started_at').some(a=>/android|health_connect/i.test(String(a.source||'')));
+  const iosStatus=sourceStatus.motion==='UNAVAILABLE'&&sourceStatus.activities==='UNAVAILABLE'?'Source unavailable':iosFound?'Records found (30 days)':'No recent records';
+  const androidStatus=sourceStatus.activities==='UNAVAILABLE'?'Source unavailable':androidFound?'Records found (30 days)':'No recent records';
+  setText('statusIos',iosStatus);setText('statusAndroid',androidStatus);setText('statusWearable','Not verified');setText('statusWebSensor','Not connected to account sync');
   setText('syncStatusText',lastRefresh?'Account refreshed: '+fmtTime(lastRefresh):'Awaiting App Sync (iOS / Android)');
   setText('syncAccountStatus',user?.email||'Not signed in');setText('syncIosStatus',iosFound?'Core Motion/app records found':'No verified app records');setText('syncAndroidStatus',androidFound?'Android-labelled records found':'No verified Android records');setText('syncLastRefresh',lastRefresh?fmtTime(lastRefresh):'—');
   const name=profile?.display_name||user?.user_metadata?.display_name||user?.user_metadata?.full_name||user?.email?.split('@')[0]||'GATIVX Member';setText('settingsProfileName',name);setText('profileName',name);
