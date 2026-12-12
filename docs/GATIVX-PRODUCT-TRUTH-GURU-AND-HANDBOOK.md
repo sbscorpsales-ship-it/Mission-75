@@ -247,11 +247,11 @@ The following destination IDs and product scope are the canonical GATIVX informa
 | ID | Canonical destination | Required subheads / functions |
 |---|---|---|
 | `dashboard` | Dashboard | Daily summary; steps, active energy and goal rings; hydration/sleep/heart-rate snapshots when available; quick actions; data freshness and source state. |
-| `my_activity` | My Activity | All-day activity timeline; steps and movement bouts; daily/weekly activity history; records and personal bests. |
+| `my_activity` | My Activity | All-day activity timeline; steps and movement bouts; sensor-supported inactivity/sedentary periods; daily/weekly activity history; records and personal bests. |
 | `my_journey` | My Journey | Personal journey; milestones; achievements/trophies; streaks; historical progress. |
 | `goals_missions` | My Goals & Missions | Goal selection; baseline; target and duration; mission plan; prescribed versus measured progress; edit/pause history. |
 | `activity_workout` | Activity & Workout | Walk, run, cycle and supported workouts; automatic detection; manual start; pause/resume; GPS route; moving/elapsed time; distance, pace and calories; finish/save/recovery/history. |
-| `health_vitals` | Health & Vitals | Steps; active/resting/total energy; heart rate; blood pressure; SpO2; respiratory rate; weight/body metrics; vitality; source, timestamp and availability for each supported metric. |
+| `health_vitals` | Health & Vitals | Steps; active/resting/total energy; heart rate; blood pressure; SpO2; respiratory rate; weight/body metrics; sedentary/inactivity summary; vitality; source, timestamp and availability for each supported metric. |
 | `nutrition_diet` | Nutrition & Diet | Meal diary; food search; portions; calories and macros when sourced; vegetarian/preferences; meal plans and recipes. |
 | `sleep` | Sleep | Sleep duration; stages only when supplied by a supported source; schedule; sleep trend; source and freshness. |
 | `hydration` | Hydration | Water/fluid entries; daily total; personal target; reminders; history and trends. |
