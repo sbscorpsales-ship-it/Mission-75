@@ -114,7 +114,7 @@ enum GATIVXActivityCalculationEngine {
     }
 
     static func estimateMET(speedKmh: Double, grade: Double = 0) -> Double? {
-        guard speedKmh.isFinite, speedKmh > 0 else { return nil }
+        guard speedKmh.isFinite, (1.0...12.0).contains(speedKmh) else { return nil }
         let boundedGrade = clamp(grade.isFinite ? grade : 0, lower: -0.10, upper: 0.15)
         let metersPerMinute = speedKmh * 1_000 / 60
         let met: Double
