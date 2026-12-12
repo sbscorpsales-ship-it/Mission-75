@@ -170,7 +170,7 @@ struct ContentView: View {
         case .pedometer:
             return "iPhone pedometer · measured"
         case .strideEstimate:
-            return "Stride estimate · current profile height"
+            return "Distance unavailable until a calibrated stride source is available"
         case .unavailable:
             return "Awaiting GPS or pedometer distance"
         }
@@ -192,7 +192,7 @@ struct ContentView: View {
         guard validProfileWeightKg != nil else { return "Add a valid weight in Profile" }
         guard record.activeDurationSeconds != nil else { return "Needs valid GPS moving-time evidence" }
         guard record.distance(heightCm: validProfileHeightCm).meters != nil else {
-            return "Needs measured distance or profile height"
+            return "Needs GPS or pedometer distance"
         }
         return "Estimated · GATIVX \(GATIVXActivityCalculationEngine.version) · not HealthKit"
     }
@@ -1950,7 +1950,7 @@ struct ContentView: View {
                 TextField("Height (cm)", text: $profileHeightCmText)
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier("gativx-profile-height-cm")
-                Text("Optional. Weight enables estimated walking calories; height enables the clearly labelled step/stride distance fallback. These values stay on this iPhone, are not uploaded, and are not added to measured Apple Health energy.")
+                Text("Optional. Weight enables estimated walking calories. Height is retained for future speed-specific stride calibration; it is not used to invent distance. These values stay on this iPhone and are not added to measured Apple Health energy.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("gativx-profile-metrics-local-only")
