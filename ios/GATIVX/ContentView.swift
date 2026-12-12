@@ -2271,9 +2271,23 @@ struct ContentView: View {
     private func loadDailyWellnessChecklist() {
         let defaults = UserDefaults.standard
         // The legacy boolean hydration flag is deliberately not converted into a water volume.
-        waterIntakeMillilitres = dailyWaterIntakeStore.intakeMillilitres(on: Date())
+        let localWaterTotal = dailyWaterIntakeStore.intakeMillilitres(on: Date())
+        waterIntakeMillilitres = localWaterTotal
         waterGoalMillilitres = dailyWaterIntakeStore.dailyGoalMillilitres()
-        waterIntakeStatus = waterIntakeMillilitres == nil ? "No water logged yet." : "Saved locally for today."
+        waterIntakeStatus = localWaterTotal == nil ? "No water logged yet." : "Saved locally for today."
+        if localWaterTotal == nil, cloud.isSignedIn, let ownerID = cloud.authenticatedUserID {
+            let restoreDate = Date()
+            Task {
+                let remoteWaterTotal = await cloud.fetchDailyWaterIntake(date: restoreDate)
+                await MainActor.run {
+                    guard cloud.authenticatedUserID == ownerID,
+                          let remoteWaterTotal,
+                          dailyWaterIntakeStore.restoreIntakeMillilitres(remoteWaterTotal, on: restoreDate) else { return }
+                    waterIntakeMillilitres = remoteWaterTotal
+                    waterIntakeStatus = "Restored from your GATIVX account."
+                }
+            }
+        }
         stretchCompleted = defaults.bool(forKey: "gativx.wellness.\(dailyWellnessDateKey).stretch")
         sleepRoutineCompleted = defaults.bool(forKey: "gativx.wellness.\(dailyWellnessDateKey).sleep")
     }
