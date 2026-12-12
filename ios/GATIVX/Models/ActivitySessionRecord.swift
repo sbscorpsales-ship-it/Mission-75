@@ -38,10 +38,25 @@ struct ActivitySessionRecord: Codable, Identifiable, Equatable {
     var gpsDistanceMeters: Double {
         guard let routePoints, routePoints.count > 1 else { return 0 }
         return zip(routePoints, routePoints.dropFirst()).reduce(0.0) { total, pair in
-            guard !pair.1.breakBefore else { return total }
-            let previous = CLLocation(latitude: pair.0.latitude, longitude: pair.0.longitude)
-            let current = CLLocation(latitude: pair.1.latitude, longitude: pair.1.longitude)
-            return total + current.distance(from: previous)
+            let (previous, current) = pair
+            guard !current.breakBefore,
+                  previous.timestamp >= startedAt, previous.timestamp <= finishedAt,
+                  current.timestamp >= startedAt, current.timestamp <= finishedAt,
+                  previous.horizontalAccuracy >= 0, previous.horizontalAccuracy <= 50,
+                  current.horizontalAccuracy >= 0, current.horizontalAccuracy <= 50,
+                  previous.latitude.isFinite, previous.longitude.isFinite,
+                  current.latitude.isFinite, current.longitude.isFinite,
+                  (-90...90).contains(previous.latitude), (-180...180).contains(previous.longitude),
+                  (-90...90).contains(current.latitude), (-180...180).contains(current.longitude) else { return total }
+            let interval = current.timestamp.timeIntervalSince(previous.timestamp)
+            guard interval > 0, interval <= 30 else { return total }
+            let a = CLLocation(latitude: previous.latitude, longitude: previous.longitude)
+            let b = CLLocation(latitude: current.latitude, longitude: current.longitude)
+            let distance = b.distance(from: a)
+            let speed = distance / interval
+            // Reject impossible GPS jumps without excluding a genuinely slow stroll.
+            guard distance.isFinite, speed.isFinite, speed <= 8 else { return total }
+            return total + distance
         }
     }
 
@@ -83,14 +98,21 @@ struct ActivitySessionRecord: Codable, Identifiable, Equatable {
         let movingSeconds = zip(routePoints, routePoints.dropFirst()).reduce(0.0) { total, pair in
             let (previous, current) = pair
             guard !current.breakBefore,
+                  previous.timestamp >= startedAt, previous.timestamp <= finishedAt,
+                  current.timestamp >= startedAt, current.timestamp <= finishedAt,
                   current.horizontalAccuracy >= 0, current.horizontalAccuracy <= 50,
-                  previous.horizontalAccuracy >= 0, previous.horizontalAccuracy <= 50 else { return total }
+                  previous.horizontalAccuracy >= 0, previous.horizontalAccuracy <= 50,
+                  previous.latitude.isFinite, previous.longitude.isFinite,
+                  current.latitude.isFinite, current.longitude.isFinite,
+                  (-90...90).contains(previous.latitude), (-180...180).contains(previous.longitude),
+                  (-90...90).contains(current.latitude), (-180...180).contains(current.longitude) else { return total }
             let interval = current.timestamp.timeIntervalSince(previous.timestamp)
             guard interval > 0, interval <= 30 else { return total }
             let a = CLLocation(latitude: previous.latitude, longitude: previous.longitude)
             let b = CLLocation(latitude: current.latitude, longitude: current.longitude)
             let speed = b.distance(from: a) / interval
-            guard speed >= 0.5, speed <= 8 else { return total }
+            // 0.2 m/s retains very slow walking; higher-speed GPS jumps are rejected.
+            guard speed >= 0.2, speed <= 8 else { return total }
             return total + interval
         }
         // No qualifying movement is not a measured zero-minute workout.
