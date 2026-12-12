@@ -719,8 +719,10 @@ final class GATIVXActivitySessionTests: XCTestCase {
 
     func testCaloriesUseCanonicalFormulaAndRequireMovingTime() {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
-        let latitudeStep = 25.0 / 111_195.0
-        let points = (0...40).map { index in
+        // 1 km in 12 minutes: 24 accepted 30-second intervals at 5 km/h.
+        // The final extra point is deliberately beyond finishedAt and must be ignored.
+        let latitudeStep = (1_000.0 / 24.0) / 111_195.0
+        let points = (0...25).map { index in
             GATIVXRoutePoint(
                 latitude: 15.8500 + Double(index) * latitudeStep,
                 longitude: 74.5000,
