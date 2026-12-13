@@ -7,6 +7,7 @@ on:
       - "scripts/check-gativx-webhub.mjs"
       - "scripts/web-hub-account-switch-smoke.mjs"
       - "scripts/web-hub-smoke.mjs"
+      - "voice-service/**"
       - ".github/workflows/gativx-webhub.yml"
   push:
     branches: ["main", "feat/gativx/**"]
@@ -15,6 +16,7 @@ on:
       - "scripts/check-gativx-webhub.mjs"
       - "scripts/web-hub-account-switch-smoke.mjs"
       - "scripts/web-hub-smoke.mjs"
+      - "voice-service/**"
       - ".github/workflows/gativx-webhub.yml"
 
 permissions:
@@ -28,6 +30,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test local cloned-voice API authentication and language gate
+        run: |
+          python -m pip install -r voice-service/requirements.txt
+          python -m unittest -v test_voice_service.py
+        working-directory: voice-service
       - name: Validate GATIVX Web Hub palette and script syntax
         run: node scripts/check-gativx-webhub.mjs
       - name: Install browser test runner
