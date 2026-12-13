@@ -162,7 +162,7 @@ internal fun GativxFourteenScreen(
                         GxMetric("Steps", steps?.toString() ?: "Not available")
                         GxMetric("Active calories", activeKcal?.let { "${it.toInt()} kcal" } ?: "Not available")
                         GxAction("Connect / refresh Health Connect", onConnectHealth); GxStatus(healthStatus)
-                        GxStatus("Heart rate, SpO₂, blood pressure and body measurements need a compatible connected source. Not connected in this build.")
+                        GxStatus("Heart rate, SpO₂, blood pressure and sleep readings are not in this build’s connected health data. Record body measurements and review their estimates in Profile.")
                     } }
                     "Nutrition", "Nutrition & Diet" -> item { GxPanel("Nutrition log", "Entries are stored locally. A nutrition database is not connected.") {
                         GxField("Meal / food description", meal) { meal=it; prefs.edit().putString("meal",it).apply() }
