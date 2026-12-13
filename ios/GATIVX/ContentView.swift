@@ -988,6 +988,7 @@ struct ContentView: View {
     @State private var profileWeightInput = ""
     @State private var profileTargetWeightInput = ""
     @State private var bodyWaistInput = ""
+    @State private var bodyWeightInput = ""
     @State private var bodyNeckInput = ""
     @State private var bodyHipInput = ""
     @State private var bodyMeasurementDate = Date()
@@ -2267,6 +2268,7 @@ struct ContentView: View {
         .onAppear { loadDailyWellnessChecklist() }
         .onChange(of: cloud.authenticatedUserID) { _, accountID in
             bodyMeasurements = []
+            bodyWeightInput = ""
             bodyWaistInput = ""
             bodyNeckInput = ""
             bodyHipInput = ""
@@ -2734,7 +2736,7 @@ struct ContentView: View {
         formatter.timeZone = Calendar.current.timeZone
         formatter.dateFormat = "yyyy-MM-dd"
         let measuredOn = formatter.string(from: bodyMeasurementDate)
-        let weight = profileWeightKilograms > 0 ? profileWeightKilograms : nil
+        let weight = number(bodyWeightInput)
         let waist = number(bodyWaistInput), neck = number(bodyNeckInput), hip = number(bodyHipInput)
         guard [weight, waist, neck, hip].contains(where: { $0 != nil }) else { return }
         isSavingBodyMeasurement = true
@@ -2846,6 +2848,8 @@ struct ContentView: View {
                     .font(.caption2).foregroundStyle(.secondary)
                 DatePicker("Measurement date", selection: $bodyMeasurementDate, in: ...Date(), displayedComponents: .date)
                     .accessibilityIdentifier("gativx-body-measurement-date")
+                TextField("Weight on this date (kg)", text: $bodyWeightInput).keyboardType(.decimalPad)
+                    .accessibilityIdentifier("gativx-body-weight")
                 TextField("Waist at navel (cm)", text: $bodyWaistInput).keyboardType(.decimalPad)
                     .accessibilityIdentifier("gativx-body-waist")
                 TextField("Neck circumference (cm)", text: $bodyNeckInput).keyboardType(.decimalPad)
