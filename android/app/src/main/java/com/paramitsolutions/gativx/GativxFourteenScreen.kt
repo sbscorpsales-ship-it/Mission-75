@@ -296,7 +296,7 @@ private fun GxMemberHeroBanner(memberName: String, mission: String, gender: Stri
         Text(if (memberName.isBlank()) "YOUR PERSONAL MISSION" else "$memberName’s Mission", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(displayMission.ifBlank { "Set your personal mission in Guru", color = Color(0xFF101A2B), fontSize = 25.sp, fontWeight = FontWeight.Black, lineHeight = 29.sp)
+                Text(displayMission.ifBlank { "Set your personal mission in Guru" }, color = Color(0xFF101A2B), fontSize = 25.sp, fontWeight = FontWeight.Black, lineHeight = 29.sp)
                 Text("My journey to a fitter, stronger & healthier me", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
             Text(figure, fontSize = 52.sp)
