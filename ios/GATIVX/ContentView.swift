@@ -987,6 +987,12 @@ struct ContentView: View {
     @State private var profileHeightInput = ""
     @State private var profileWeightInput = ""
     @State private var profileTargetWeightInput = ""
+    @State private var bodyWaistInput = ""
+    @State private var bodyNeckInput = ""
+    @State private var bodyHipInput = ""
+    @State private var bodyMeasurementDate = Date()
+    @State private var bodyMeasurements: [GATIVXBodyMeasurement] = []
+    @State private var isSavingBodyMeasurement = false
     @FocusState private var isGuruFieldFocused: Bool
     @State private var isNotificationsPresented = false
     @State private var guruProfile = GATIVXGuruProfile()
@@ -2259,7 +2265,11 @@ struct ContentView: View {
         }
         .background(pageBackground.ignoresSafeArea())
         .onAppear { loadDailyWellnessChecklist() }
-        .onChange(of: cloud.authenticatedUserID) { _, _ in loadDailyWellnessChecklist() }
+        .onChange(of: cloud.authenticatedUserID) { _, accountID in
+            bodyMeasurements = []
+            loadDailyWellnessChecklist()
+            if let accountID { refreshMemberProfileFromCloud(for: accountID) }
+        }
         .accessibilityIdentifier("gativx-missions-screen")
     }
 
@@ -2658,6 +2668,10 @@ struct ContentView: View {
     private func refreshMemberProfileFromCloud(for accountID: String) {
         Task {
             guard cloud.isSignedIn, cloud.authenticatedUserID == accountID else { return }
+            if let remoteMeasurements = await cloud.fetchBodyMeasurements(),
+               cloud.isSignedIn, cloud.authenticatedUserID == accountID {
+                bodyMeasurements = remoteMeasurements
+            }
             guard let remote = await cloud.fetchMemberProfile(),
                   cloud.isSignedIn, cloud.authenticatedUserID == accountID else { return }
             var snapshot = memberProfileLocalStore.load(scope: accountID) ?? currentMemberProfileSnapshot
@@ -2676,6 +2690,59 @@ struct ContentView: View {
             }
             applyMemberProfileSnapshot(snapshot)
             _ = memberProfileLocalStore.save(snapshot, scope: accountID)
+        }
+    }
+
+    private func bodyMetrics(for record: GATIVXBodyMeasurement) -> GATIVXBodyCompositionMetrics {
+        GATIVXBodyCompositionMetrics.calculate(
+            heightCm: profileHeightCentimetres > 0 ? profileHeightCentimetres : nil,
+            weightKg: record.weightKg,
+            waistCm: record.waistCm,
+            neckCm: record.neckCm,
+            hipCm: record.hipCm,
+            sex: GATIVXMemberProfile.databaseGender(from: profileGender)
+        )
+    }
+
+    private func bodyMeasurementSummary(
+        _ record: GATIVXBodyMeasurement, metrics: GATIVXBodyCompositionMetrics
+    ) -> String {
+        var parts: [String] = []
+        if let weight = record.weightKg { parts.append(String(format: "%.1f kg", weight)) }
+        if let bmi = metrics.bmi { parts.append(String(format: "BMI %.1f", bmi)) }
+        if let bodyFat = metrics.bodyFatPercent { parts.append(String(format: "%.1f%% fat", bodyFat)) }
+        if let fat = metrics.fatMassKg { parts.append(String(format: "%.1f kg fat mass", fat)) }
+        if let lean = metrics.leanMassKg { parts.append(String(format: "%.1f kg lean", lean)) }
+        if let ratio = metrics.waistToHeightRatio { parts.append(String(format: "WHtR %.2f", ratio)) }
+        if let ratio = metrics.waistToHipRatio { parts.append(String(format: "WHR %.2f", ratio)) }
+        return parts.isEmpty ? "Estimates unavailable — add required measurements and profile height/sex." : parts.joined(separator: " · ")
+    }
+
+    private func saveBodyMeasurementToCloud() {
+        guard !isGuestDemoMode, let accountID = cloud.authenticatedUserID else { return }
+        func number(_ text: String) -> Double? {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : Double(trimmed)
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        let measuredOn = formatter.string(from: bodyMeasurementDate)
+        let weight = profileWeightKilograms > 0 ? profileWeightKilograms : nil
+        let waist = number(bodyWaistInput), neck = number(bodyNeckInput), hip = number(bodyHipInput)
+        guard [weight, waist, neck, hip].contains(where: { $0 != nil }) else { return }
+        isSavingBodyMeasurement = true
+        Task {
+            let saved = await cloud.saveBodyMeasurement(
+                measuredOn: measuredOn, weightKg: weight, waistCm: waist, neckCm: neck, hipCm: hip
+            )
+            guard cloud.authenticatedUserID == accountID else { isSavingBodyMeasurement = false; return }
+            if saved, let records = await cloud.fetchBodyMeasurements(), cloud.authenticatedUserID == accountID {
+                bodyMeasurements = records
+            }
+            isSavingBodyMeasurement = false
         }
     }
 
@@ -2772,6 +2839,31 @@ struct ContentView: View {
                     }
                     .accessibilityIdentifier("gativx-profile-target-weight")
                 Text("Current measurements save automatically on this iPhone. Target weight is separate from current weight.")
+                    .font(.caption2).foregroundStyle(.secondary)
+                DatePicker("Measurement date", selection: $bodyMeasurementDate, in: ...Date(), displayedComponents: .date)
+                    .accessibilityIdentifier("gativx-body-measurement-date")
+                TextField("Waist at navel (cm)", text: $bodyWaistInput).keyboardType(.decimalPad)
+                    .accessibilityIdentifier("gativx-body-waist")
+                TextField("Neck circumference (cm)", text: $bodyNeckInput).keyboardType(.decimalPad)
+                    .accessibilityIdentifier("gativx-body-neck")
+                TextField("Hip circumference (cm, female method)", text: $bodyHipInput).keyboardType(.decimalPad)
+                    .accessibilityIdentifier("gativx-body-hip")
+                Button(isSavingBodyMeasurement ? "Saving measurement…" : "Save body measurements to GATIVX") {
+                    saveBodyMeasurementToCloud()
+                }
+                .disabled(!cloud.isSignedIn || isSavingBodyMeasurement)
+                .accessibilityIdentifier("gativx-body-measurement-save")
+                Text(cloud.bodyMeasurementsSyncStatus).font(.caption).foregroundStyle(.secondary)
+                ForEach(bodyMeasurements.prefix(12)) { measurement in
+                    let metrics = bodyMetrics(for: measurement)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(measurement.measuredOn).font(.subheadline.weight(.semibold))
+                        Text(bodyMeasurementSummary(measurement, metrics: metrics))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .accessibilityIdentifier("gativx-body-measurement-\(measurement.measuredOn)")
+                }
+                Text("Body-fat values use the US Navy circumference estimate and are not clinical measurements. Results remain blank until the selected formula’s sex-specific measurements are available.")
                     .font(.caption2).foregroundStyle(.secondary)
                 if let bmi = MotionFitnessMetrics.bmi(heightCentimetres: profileHeightCentimetres, weightKilograms: profileWeightKilograms) {
                     Text("BMI · " + String(format: "%.1f", bmi)).font(.headline)

@@ -80,6 +80,7 @@ final class SupabaseRESTClient: ObservableObject {
     @Published private(set) var pendingActivitySyncCount = 0
     @Published private(set) var isActivityOutboxReadable = true
     @Published private(set) var profileSyncStatus = "Sign in to sync your member profile across devices."
+    @Published private(set) var bodyMeasurementsSyncStatus = "Sign in to sync body measurements across GATIVX."
 
     private let baseURL = URL(string: "https://crarbbsvcczwmtvxyrxo.supabase.co")!
     // Supabase publishable key is a client-side key. Never place a service-role key in the app.
@@ -448,6 +449,117 @@ final class SupabaseRESTClient: ObservableObject {
                 profileSyncStatus = "Profile download pending: " + error.localizedDescription
             }
             return nil
+        }
+    }
+
+    func fetchBodyMeasurements(retryAfterRefresh: Bool = true) async -> [GATIVXBodyMeasurement]? {
+        guard let ownerID = authenticatedUserID else {
+            bodyMeasurementsSyncStatus = "Sign in to load shared body measurements."
+            return nil
+        }
+        let generation = sessionGeneration
+        do {
+            guard let token = accessToken else { throw ClientError.notSignedIn }
+            var components = URLComponents(url: baseURL.appendingPathComponent("rest/v1/body_measurements"), resolvingAgainstBaseURL: false)!
+            components.queryItems = [
+                URLQueryItem(name: "user_id", value: "eq.\(ownerID)"),
+                URLQueryItem(name: "select", value: "id,measured_on,weight_kg,waist_cm,neck_cm,hip_cm"),
+                URLQueryItem(name: "order", value: "measured_on.desc"),
+                URLQueryItem(name: "limit", value: "365")
+            ]
+            guard let url = components.url else { throw ClientError.invalidResponse }
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 20
+            request.httpMethod = "GET"
+            request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
+            if http.statusCode == 401 && retryAfterRefresh {
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return nil }
+                try await refreshSession()
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return nil }
+                return await fetchBodyMeasurements(retryAfterRefresh: false)
+            }
+            guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
+            guard isCurrentSyncSession(generation, ownerID: ownerID) else { return nil }
+            let records = try JSONDecoder().decode([GATIVXBodyMeasurement].self, from: data)
+            bodyMeasurementsSyncStatus = records.isEmpty ? "No shared body measurements are recorded yet." : "Body measurement history loaded from your GATIVX account."
+            return records
+        } catch {
+            if isCurrentSyncSession(generation, ownerID: ownerID) {
+                bodyMeasurementsSyncStatus = "Body measurement history unavailable: " + error.localizedDescription
+            }
+            return nil
+        }
+    }
+
+    @discardableResult
+    func saveBodyMeasurement(
+        measuredOn: String, weightKg: Double?, waistCm: Double?, neckCm: Double?, hipCm: Double?,
+        retryAfterRefresh: Bool = true
+    ) async -> Bool {
+        guard let ownerID = authenticatedUserID else {
+            bodyMeasurementsSyncStatus = "Sign in before saving body measurements."
+            return false
+        }
+        let dateFormatter = DateFormatter()
+        dateFormatter.locale = Locale(identifier: "en_US_POSIX")
+        dateFormatter.calendar = Calendar(identifier: .gregorian)
+        dateFormatter.timeZone = TimeZone(secondsFromGMT: 0)
+        dateFormatter.dateFormat = "yyyy-MM-dd"
+        dateFormatter.isLenient = false
+        guard let day = dateFormatter.date(from: measuredOn), dateFormatter.string(from: day) == measuredOn,
+              measuredOn <= dateFormatter.string(from: Date()) else {
+            bodyMeasurementsSyncStatus = "Choose a valid measurement date that is today or earlier."
+            return false
+        }
+        func valid(_ value: Double?, _ range: ClosedRange<Double>) -> Bool {
+            guard let value else { return true }
+            return value.isFinite && range.contains(value)
+        }
+        guard [weightKg, waistCm, neckCm, hipCm].contains(where: { $0 != nil }),
+              valid(weightKg, 25...400), valid(waistCm, 30...250),
+              valid(neckCm, 20...100), valid(hipCm, 40...250) else {
+            bodyMeasurementsSyncStatus = "Enter at least one valid measurement; check the accepted ranges."
+            return false
+        }
+        let generation = sessionGeneration
+        do {
+            guard let token = accessToken else { throw ClientError.notSignedIn }
+            var payload: [String: Any] = ["user_id": ownerID, "measured_on": measuredOn, "source": "manual"]
+            if let weightKg { payload["weight_kg"] = weightKg }
+            if let waistCm { payload["waist_cm"] = waistCm }
+            if let neckCm { payload["neck_cm"] = neckCm }
+            if let hipCm { payload["hip_cm"] = hipCm }
+            var request = URLRequest(url: baseURL.appendingPathComponent("rest/v1/body_measurements"))
+            request.timeoutInterval = 20
+            request.httpMethod = "POST"
+            request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+            request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
+            if http.statusCode == 401 && retryAfterRefresh {
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+                try await refreshSession()
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+                return await saveBodyMeasurement(measuredOn: measuredOn, weightKg: weightKg, waistCm: waistCm, neckCm: neckCm, hipCm: hipCm, retryAfterRefresh: false)
+            }
+            guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
+            guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+            bodyMeasurementsSyncStatus = "Measurement saved to your GATIVX account."
+            return true
+        } catch {
+            if isCurrentSyncSession(generation, ownerID: ownerID) {
+                let detail = error.localizedDescription
+                bodyMeasurementsSyncStatus = detail.localizedCaseInsensitiveContains("duplicate") || detail.localizedCaseInsensitiveContains("unique")
+                    ? "A measurement already exists for that date. Use a different date."
+                    : "Measurement sync failed; your entered values remain available to retry. " + detail
+            }
+            return false
         }
     }
 
