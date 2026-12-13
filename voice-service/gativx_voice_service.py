@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import threading
+import tempfile
 import time
 import uuid
 import wave
@@ -11,7 +12,7 @@ from pathlib import Path
 os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -23,6 +24,7 @@ SUPABASE_URL = os.environ.get("GATIVX_SUPABASE_URL", "https://crarbbsvcczwmtvxyr
 JWT_ISSUER = SUPABASE_URL + "/auth/v1"
 JWT_SECRET = os.environ.get("GATIVX_SUPABASE_JWT_SECRET", "")
 ORIGINS = [v.strip() for v in os.environ.get("GATIVX_VOICE_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",") if v.strip()]
+ASR_LANGUAGES = {"auto", "en", "hi", "mr", "kn"}
 bearer = HTTPBearer(auto_error=False)
 app = FastAPI(title="GATIVX Local Voice", version="0.1.0", docs_url=None, redoc_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
@@ -120,6 +122,18 @@ class LocalClone:
 
 
 voice = LocalClone()
+asr_model = None
+asr_lock = threading.RLock()
+
+
+def transcriber():
+    global asr_model
+    if asr_model is None:
+        from faster_whisper import WhisperModel
+        with asr_lock:
+            if asr_model is None:
+                asr_model = WhisperModel("base", device="cpu", compute_type="int8")
+    return asr_model
 
 
 @app.on_event("startup")
@@ -134,7 +148,7 @@ def health():
 
 @app.get("/v1/capabilities")
 def capabilities(_user: str = Depends(require_user)):
-    return {"voice": "GATIVX owner reference clone", "output_language": {"en-IN": "available"}, "not_available": {"hi-IN": "no verified MeloTTS base model in this installation", "mr-IN": "no verified MeloTTS base model in this installation", "kn-IN": "no verified MeloTTS base model in this installation"}, "speech_input": "client transcript; no recording stored by this service", "text_fallback": True}
+    return {"voice": "GATIVX owner reference clone", "output_language": {"en-IN": "available"}, "not_available": {"hi-IN": "no verified cloned TTS model in this installation", "mr-IN": "no verified cloned TTS model in this installation", "kn-IN": "no verified cloned TTS model in this installation"}, "speech_input": {"engine": "local Whisper base", "language_tags": ["en", "hi", "mr", "kn", "auto"], "only_tested_language": "en"}, "text_fallback": True}
 
 
 @app.post("/v1/tts")
@@ -144,4 +158,35 @@ def synthesize(request: SpeechRequest, _user: str = Depends(require_user)):
     except Exception as exc:
         raise HTTPException(503, "Local cloned voice unavailable; continue with text-only Guru") from exc
     return FileResponse(out, media_type="audio/wav", filename="gativx-guru-en-in.wav", background=BackgroundTask(out.unlink, missing_ok=True))
+
+
+@app.post("/v1/stt")
+def transcribe(audio: UploadFile = File(...), language: str = "auto", _user: str = Depends(require_user)):
+    if language not in ASR_LANGUAGES:
+        raise HTTPException(422, "Choose auto, en, hi, mr or kn")
+    suffix = Path(audio.filename or "").suffix.lower()
+    if suffix not in {".wav", ".m4a", ".mp3", ".ogg", ".webm", ".mp4", ".aac"}:
+        suffix = ".audio"
+    payload = audio.file.read(15 * 1024 * 1024 + 1)
+    if not payload or len(payload) > 15 * 1024 * 1024:
+        raise HTTPException(413, "Recording must be between 1 byte and 15 MiB")
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(prefix="gativx-stt-", suffix=suffix, delete=False) as handle:
+            temp_path = Path(handle.name)
+            handle.write(payload)
+        with asr_lock:
+            model = transcriber()
+            segments, info = model.transcribe(str(temp_path), language=None if language == "auto" else language, vad_filter=True)
+            text = " ".join(segment.text.strip() for segment in segments).strip()
+        if not text:
+            raise HTTPException(422, "No speech was recognized; try again or use text input")
+        return {"text": text[:2000], "language": info.language, "language_probability": round(float(info.language_probability), 3), "audio_retained": False}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(503, "Local speech recognition failed; use text input") from exc
+    finally:
+        if temp_path:
+            temp_path.unlink(missing_ok=True)
 

@@ -1,2 +1,4 @@
 fastapi==0.112.2
+faster-whisper==1.1.0
 PyJWT[crypto]==2.10.1
+python-multipart==0.0.20

@@ -4,6 +4,8 @@ from unittest.mock import patch
 
 import jwt
 from fastapi import HTTPException
+from starlette.datastructures import UploadFile
+from io import BytesIO
 
 import gativx_voice_service as service
 
@@ -41,6 +43,13 @@ class VoiceServiceAuthTests(unittest.TestCase):
         for language in ("hi-IN", "mr-IN", "kn-IN"):
             with self.assertRaises(Exception):
                 service.SpeechRequest(text="test", language=language)
+
+    def test_speech_input_only_advertises_requested_indic_languages(self):
+        self.assertEqual(service.ASR_LANGUAGES, {"auto", "en", "hi", "mr", "kn"})
+        audio = UploadFile(file=BytesIO(b"ignored"), filename="test.wav")
+        with self.assertRaises(HTTPException) as caught:
+            service.transcribe(audio=audio, language="fr", _user="unit-test-user")
+        self.assertEqual(caught.exception.status_code, 422)
 
 
 if __name__ == "__main__":
