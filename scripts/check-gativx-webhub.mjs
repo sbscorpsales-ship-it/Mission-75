@@ -42,6 +42,12 @@ assert.doesNotMatch(script,/client\.from\([^)]*\)\.(insert|upsert|update|delete)
 assert.doesNotMatch(script,/auth\.signUp/,"Web Hub signs in existing registered accounts only");
 assert.doesNotMatch(html,/8420|465 kcal|6\.1 km|118 \/ 76|spo2: 98/i,"Illustrative health payload values must not be present");
 
+// Enforce the single owner-approved GATIVX acronym.
+for (const [letter,word] of [["G","Goal"],["A","Activity"],["T","Tracking"],["I","Insight"],["V","Vitality"],["X","Xcellence"]]) {
+  assert.match(html,new RegExp('<span class="letter-badge">'+letter+'</span><span><strong>'+word+'</strong>'),"Official GATIVX acronym mismatch for "+letter);
+}
+assert.doesNotMatch(html,/<strong>(Values|Transform|Action|Transformation|Improvement|Excellence)<\/strong>/i,"Conflicting GATIVX acronym remains in About page");
+
 const stepStart=script.indexOf("function motionForDay(");
 const stepEnd=script.indexOf("function latestDaily()",stepStart);
 assert.ok(stepStart>=0&&stepEnd>stepStart,"Core Motion/day-step helpers must exist");
