@@ -537,7 +537,7 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "The Welcome screen must show the GATIVX acronym.")
         XCTAssertTrue(welcomeBrand.waitForExistence(timeout: 5),
                       "The Welcome screen must show the Param IT Solutions attribution.")
-        XCTAssertEqual(welcomeAcronym.label, "GOAL | ACTIVITY | TRACKING | INSIGHT | VALUES | TRANSFORM",
+        XCTAssertEqual(welcomeAcronym.label, "GOAL | ACTIVITY | TRACKING | INSIGHT | VALUES | X-TRANSFORM",
                        "The complete GATIVX acronym must remain on one line.")
         XCTAssertLessThanOrEqual(welcomeAcronym.frame.height, 16,
                                  "The GATIVX acronym must render as a single compact line.")
