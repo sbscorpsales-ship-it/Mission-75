@@ -21,7 +21,7 @@ assert.match(script,/https:\/\/crarbbsvcczwmtvxyrxo\.supabase\.co/,"Use mission7
 assert.match(script,/sb_publishable_XAGRFtrWrFqJ-SfXh2WbRQ_jCcPnr-6/,"Use the existing publishable key only");
 assert.match(html,/@supabase\/supabase-js@2\.120\.0/,"Pin the browser SDK");
 for(const table of ["profiles","daily_logs","motion_daily_steps","walk_sessions","activity_sessions"])assert.ok(script.includes(".from('"+table+"')"),"Missing query for "+table);
-assert.equal((script.match(/\.eq\('user_id',uid\)/g)||[]).length,4,"All user-owned reads must be user-scoped");
+assert.equal((script.match(/\.eq\('user_id',uid\)/g)||[]).length,6,"All account reads and hydration writes using uid must be user-scoped");
 assert.match(script,/\.eq\('id',uid\)/,"Profile read must be user-scoped");
 assert.match(script,/if\(!user\|\|user\.id!==uid\)return/,"Late responses must not overwrite a different signed-in account");
 assert.match(script,/setInterval/,"60-second refresh timer must exist");
@@ -71,4 +71,4 @@ assert.match(script,/const todayRow=daily\.find\(r=>String\(r\.log_date\)===key\
 assert.match(script,/\.eq\('water_ml',previous\)/,"Existing hydration totals must use a compare-and-set update");
 assert.match(script,/if\(saved\)input\.value=''/,"Custom amount is cleared only after confirmed save");
 new vm.Script(script,{filename:"gativx-webhub-inline.js"});
-console.log("PASS: finalized 15-page design, registered-only sign-in, user-scoped mission75-cloud reads, 60-second refresh, step-only/GPS session merge, no fake health data, read-only access.");
+console.log("PASS: finalized 15-page design, registered-only sign-in, user-scoped mission75-cloud reads, 60-second refresh, step-only/GPS session merge, no fake health data, restricted hydration writes and read-only activity access.");
