@@ -1610,7 +1610,7 @@
 <!-- GLOBAL ATTRIBUTION FOOTER -->
 <footer class="hub-footer">
 <div><strong>GATIVX™</strong> — Move • Track • Transform | Developed by <strong>Param IT Solutions™, Belgaum</strong></div>
-<div>Authenticated, read-only account data from mission75-cloud</div>
+<div>Authenticated account data from mission75-cloud; hydration entries are saved to your account</div>
 </footer>
 </main>
 </div>
@@ -1620,7 +1620,7 @@
 <div aria-labelledby="syncModalTitle" aria-modal="true" class="modal-backdrop" id="syncModal" role="dialog">
 <div class="modal-card">
 <h3 id="syncModalTitle">📡 GATIVX Account Sync Status</h3>
-<p style="font-size:13px;color:var(--muted);line-height:1.5;">This Web Hub reads records from your authenticated GATIVX account in mission75-cloud. It does not directly access phone sensors or write activity records.</p>
+<p style="font-size:13px;color:var(--muted);line-height:1.5;">This Web Hub reads records from your authenticated GATIVX account in mission75-cloud and saves water-intake totals only. It does not directly access phone sensors or create activity sessions.</p>
 <ul class="clean-list" style="margin:14px 0;">
 <li><span>GATIVX account</span><strong id="syncAccountStatus">Not signed in</strong></li>
 <li><span>iOS Core Motion / app records</span><strong id="syncIosStatus">Not verified</strong></li>
@@ -1629,7 +1629,7 @@
 <li><span>Heart rate / SpO₂ / BP / sleep stages</span><strong>Not in current shared data contract</strong></li>
 <li><span>Last account refresh</span><strong id="syncLastRefresh">—</strong></li>
 </ul>
-<p style="font-size:12px;color:var(--muted);line-height:1.5;">Only authenticated records are displayed. Missing values remain unavailable. The Web Hub is read-only; activity creation and device permissions remain in the mobile apps.</p>
+<p style="font-size:12px;color:var(--muted);line-height:1.5;">Only authenticated records are displayed. Water-intake totals are saved to your account; activity sessions and device permissions remain in the mobile apps.</p>
 <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;"><button class="q-btn" onclick="closeSyncModal()">Close</button></div>
 </div>
 </div>
@@ -1829,74 +1829,107 @@ function renderActivityHistory(){
   if(!sessions.length){const li=document.createElement('li');li.textContent='No saved activity sessions are available for this account.';target.append(li);return;}
   return;
   /* Legacy daily-history target intentionally omitted. */
-  const legacyTarget=$('#view-activity .grid-2 .card:nth-child(2) .clean-list');if(!legacyTarget)return;
+  const legacyTarget=document.querySelector('#view-activity .grid-2 .card:nth-child(2) .clean-list');if(!legacyTarget)return;
   const rows=combinedDailyRows(60);rows.slice(0,14).forEach(r=>{const li=document.createElement('li'),label=document.createElement('span'),value=document.createElement('strong');label.textContent=fmtDate(r.log_date);value.textContent=effectiveSteps(r)==null?'—':fmt(effectiveSteps(r))+' steps';li.append(label,value);target.append(li)});
   if(!rows.length){const li=document.createElement('li');li.textContent='No daily activity records';target.append(li)}
 }
 function renderJourney(){
-  const root=$('#view-journey');if(!root)return;const card=root.querySelector('.card');const list=card?.querySelector('.clean-list');if(!list)return;
+  const root=$('view-journey');if(!root)return;const card=root.querySelector('.card');const list=card?.querySelector('.clean-list');if(!list)return;
   list.replaceChildren();[['Account',user?.email||'Authenticated account'],['Personal goal',profile?.goal_type||'Not set'],['Mobile activity sync',sourceStatus.motion==='CONNECTED'||sourceStatus.activities==='CONNECTED'?'Records found':'Awaiting records']].forEach(([a,b])=>{const li=document.createElement('li'),span=document.createElement('span'),strong=document.createElement('strong');span.textContent=a;strong.textContent=b;li.append(span,strong);list.append(li)});
 }
 function renderNutrition(){
-  const root=$('#view-nutrition');if(!root)return;const insight=root.querySelector('.card:last-child .clean-list');if(insight)insight.innerHTML='<li>Protein is displayed only when a saved daily_logs.protein_g value exists.</li><li>Calories, carbohydrates, fats, fibre and meal diary are not in the current shared data contract.</li>';
+  const root=$('view-nutrition');if(!root)return;const insight=root.querySelector('.card:last-child .clean-list');if(insight)insight.innerHTML='<li>Protein is displayed only when a saved daily_logs.protein_g value exists.</li><li>Calories, carbohydrates, fats, fibre and meal diary are not in the current shared data contract.</li>';
 }
 function renderSleep(){
-  const root=$('#view-sleep');if(!root)return;const cards=root.querySelectorAll('.card'),row=daily.find(r=>r.sleep_hours!=null);
+  const root=$('view-sleep');if(!root)return;const cards=root.querySelectorAll('.card'),row=daily.find(r=>r.sleep_hours!=null);
   if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=row?'Logged sleep duration: '+Number(row.sleep_hours).toFixed(1)+' hours on '+fmtDate(row.log_date):'No sleep_hours value has been saved in the account.'}
   if(cards[2]){const p=cards[2].querySelector('p');if(p)p.textContent='Sleep stages (deep, light, REM and awake) are not part of the current shared data contract.'}
   if(cards[3]){const p=cards[3].querySelector('p');if(p)p.textContent='Sleep trend history is limited to logged sleep_hours values returned for this account.'}
 }
 let hydrationSaving=false;
 function renderHydration(){
-  const root=$('#view-hydration');if(!root)return;
+  const root=$('view-hydration');if(!root)return;
+  const key=todayKey();
   const rows=daily.filter(r=>r.water_ml!=null).sort((a,b)=>String(b.log_date).localeCompare(String(a.log_date)));
-  const today=latestDaily(),water=today?.water_ml==null?0:Number(today.water_ml);
+  const todayRow=daily.find(r=>String(r.log_date)===key);
+  const hasToday=!!todayRow&&todayRow.water_ml!=null;
+  const water=hasToday?Number(todayRow.water_ml):null;
   const cards=root.querySelectorAll('.grid-3 .card');
-  if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=water>0?'Today\'s saved total: '+(water/1000).toFixed(2)+' L. Individual drink timestamps are not stored in the current data contract.':'No water has been recorded today.'}
-  if(cards[2]){const p=cards[2].querySelector('p');if(p)p.textContent=rows.length?'Saved daily totals are available for '+Math.min(rows.length,7)+' day(s).':'Hydration trends will appear when real water records exist.'}
+  if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=hasToday
+    ?'Today\'s saved total: '+(water/1000).toFixed(2)+' L. Individual drink timestamps are not stored in the current data contract.'
+    :'No water intake has been saved for today.'}
+  if(cards[2]){const p=cards[2].querySelector('p');if(p)p.textContent=rows.length
+    ?'Saved daily totals are available for '+Math.min(rows.length,7)+' day(s).'
+    :'Hydration trends will appear when real water records exist.'}
   const status=$('hydrationSaveStatus');
-  if(status&&user&&today?.water_ml!=null&&status.textContent.startsWith('Saved'))status.textContent='Saved. Today\'s total: '+Math.round(water)+' ml.';
+  if(status&&user&&hasToday&&status.textContent.startsWith('Saved'))status.textContent='Saved. Today\'s total: '+Math.round(water)+' ml.';
 }
 async function addWater(amount){
-  const ml=Number(amount);
-  const status=$('hydrationSaveStatus');
-  if(!user||!client){if(status)status.textContent='Please sign in before recording water intake.';return}
-  if(!Number.isInteger(ml)||ml<1||ml>5000){if(status)status.textContent='Enter a whole-number amount between 1 and 5,000 ml.';return}
-  if(hydrationSaving)return;
+  const ml=Number(amount),status=$('hydrationSaveStatus');
+  const say=t=>{if(status)status.textContent=t};
+  if(!user||!client){say('Please sign in before recording water intake.');return false}
+  if(!Number.isInteger(ml)||ml<1||ml>5000){say('Enter a whole-number amount between 1 and 5,000 ml.');return false}
+  if(hydrationSaving){say('A save is already in progress. Please wait for it to finish.');return false}
   hydrationSaving=true;
-  if(status)status.textContent='Saving water intake…';
+  say('Saving water intake…');
+  const uid=user.id;
   try{
     const date=todayKey();
-    const existing=await client.from('daily_logs').select('water_ml').eq('user_id',user.id).eq('log_date',date).maybeSingle();
-    if(existing.error)throw existing.error;
-    const total=Math.max(0,Number(existing.data?.water_ml)||0)+ml;
-    let saved;
-    if(existing.data){
-      saved=await client.from('daily_logs').update({water_ml:total}).eq('user_id',user.id).eq('log_date',date).select('log_date,water_ml').maybeSingle();
-    }else{
-      saved=await client.from('daily_logs').insert({user_id:user.id,log_date:date,water_ml:total}).select('log_date,water_ml').maybeSingle();
+    let row=null;
+    for(let attempt=0;attempt<4&&!row;attempt++){
+      const current=await client.from('daily_logs').select('water_ml')
+        .eq('user_id',uid).eq('log_date',date).maybeSingle();
+      if(current.error)throw current.error;
+      if(current.data){
+        const previous=current.data.water_ml;
+        let update=client.from('daily_logs')
+          .update({water_ml:(Number(previous)||0)+ml})
+          .eq('user_id',uid).eq('log_date',date);
+        update=previous==null?update.is('water_ml',null):update.eq('water_ml',previous);
+        const saved=await update.select('log_date,water_ml').maybeSingle();
+        if(saved.error)throw saved.error;
+        if(saved.data)row=saved.data;
+        // A zero-row conditional update means another writer changed the total; re-read.
+      }else{
+        const inserted=await client.from('daily_logs')
+          .insert({user_id:uid,log_date:date,water_ml:ml})
+          .select('log_date,water_ml').maybeSingle();
+        if(inserted.error){
+          if(inserted.error.code==='23505')continue;
+          throw inserted.error;
+        }
+        if(inserted.data)row=inserted.data;
+      }
     }
-    if(saved.error)throw saved.error;
-    if(!saved.data)throw new Error('The database did not confirm the saved water total.');
-    const idx=daily.findIndex(r=>String(r.log_date)===date);
-    const row=idx>=0?{...daily[idx],water_ml:Number(saved.data.water_ml)}:{log_date:date,water_ml:Number(saved.data.water_ml)};
-    if(idx>=0)daily[idx]=row;else daily.unshift(row);
+    if(!row)throw new Error('save_not_confirmed');
+    if(!user||user.id!==uid)return false;
+    const total=Number(row.water_ml);
+    const index=daily.findIndex(r=>String(r.log_date)===date);
+    if(index>=0)daily[index]={...daily[index],water_ml:total};
+    else daily.unshift({log_date:date,water_ml:total});
     lastRefresh=new Date();
     updateData();
-    if(status)status.textContent='Saved '+ml+' ml. Today\'s total is '+Math.round(Number(saved.data.water_ml))+' ml.';
+    say('Saved '+ml+' ml. Today\'s total is '+Math.round(total)+' ml.');
+    return true;
   }catch(error){
-    console.error('GATIVX hydration save failed',error);
-    if(status)status.textContent='Could not save water intake: '+(error.message||'Please retry. No success was recorded.');
+    console.error('GATIVX hydration save failed',error&&error.code?{code:error.code}: {name:error?.name||'Error'});
+    say('Save could not be confirmed. Refresh your hydration total before trying again; the entry may already have been saved.');
+    return false;
   }finally{hydrationSaving=false}
 }
-function addCustomWater(){
-  const input=$('customWaterMl');if(!input)return;
-  const value=Number(input.value);
-  if(!Number.isInteger(value)||value<1||value>5000){const status=$('hydrationSaveStatus');if(status)status.textContent='Enter a whole-number amount between 1 and 5,000 ml.';return}
-  addWater(value).then(()=>{if(input)input.value=''});
+async function addCustomWater(){
+  const input=$('customWaterMl');if(!input)return false;
+  const value=Number(input.value),status=$('hydrationSaveStatus');
+  if(!Number.isInteger(value)||value<1||value>5000){
+    if(status)status.textContent='Enter a whole-number amount between 1 and 5,000 ml.';
+    return false;
+  }
+  const saved=await addWater(value);
+  if(saved)input.value='';
+  return saved;
 }
 function renderReports(){
-  const root=$('#view-reports');if(!root)return;const cards=root.querySelectorAll('.card');
+  const root=$('view-reports');if(!root)return;const cards=root.querySelectorAll('.card');
   if(cards[1]){const list=cards[1].querySelector('.clean-list');if(list)list.innerHTML='<li>Reports use authenticated activity and daily-log records only.</li><li>Unavailable health metrics are not estimated or fabricated.</li>'}
   if(cards[2]){const list=cards[2].querySelector('.clean-list');if(list)list.innerHTML='<li>Recommendations are not generated from unsupported measurements.</li><li>Use synced records to review your progress.</li>'}
 }
