@@ -488,6 +488,7 @@ private fun GativxAndroidScreen() {
         val currentSession = session
         val ownerId = currentSession?.userId ?: "device-only"
         val key = hydrationStorageKey(ownerId, day)
+        val pendingKey = "$key:pending"
         val revision = if (currentSession != null) UUID.randomUUID().toString() else null
         if (!persistHydrationRecord(key, total.toString(), pendingRevision = revision)) {
             hydrationSyncStatus = "The water total could not be saved and verified on this device; no cloud write was sent."
