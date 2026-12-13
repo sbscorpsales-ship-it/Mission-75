@@ -1153,7 +1153,8 @@ struct ContentView: View {
     }
 
     private var memberMissionBanner: some View {
-        let mission = guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines)
+        let savedMission = guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines)
+        let mission = savedMission.replacingOccurrences(of: "loose 10 kg", with: "Lose 10 kg", options: .caseInsensitive)
         let member = profileName.trimmingCharacters(in: .whitespacesAndNewlines)
         let variant = GATIVXHeroBannerVariant.fromProfileGender(profileGender)
         let heroSymbol: String = {
@@ -1267,10 +1268,21 @@ struct ContentView: View {
 
     private func dashboardHeader(width: CGFloat, titleWidth: CGFloat, heroHeight: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
-            GATIVXMountainBackdrop(isNight: dashboardIsNight)
-                .frame(maxWidth: .infinity)
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(red: 0.04, green: 0.10, blue: 0.22), Color(red: 0.18, green: 0.25, blue: 0.38), Color(red: 0.82, green: 0.29, blue: 0.08)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
                 .frame(height: heroHeight)
-                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "waveform.path.ecg")
+                        .font(.system(size: 82, weight: .light))
+                        .foregroundStyle(.white.opacity(0.10))
+                        .padding(18)
+                }
             VStack(alignment: .leading, spacing: 17) {
                 HStack(alignment: .center, spacing: 8) {
                     Button {
@@ -1338,6 +1350,14 @@ struct ContentView: View {
                     Text("Every step moves you closer to your purpose.")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.white.opacity(0.9))
+                    Text("LIVE ACTIVITY UPDATE")
+                        .font(.system(size: 9, weight: .black))
+                        .tracking(1.1)
+                        .foregroundStyle(Color(red: 1.0, green: 0.72, blue: 0.28))
+                    Text(displayedDailySteps.map { "Today: \\($0.formatted()) steps recorded" } ?? "Your live movement update will appear when your device records activity.")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.94))
+                        .lineLimit(2)
                     Text(cloud.isSignedIn
                          ? "LOGIN ID · " + (cloud.authenticatedUserEmail ?? "SIGNED-IN MEMBER")
                          : "LOCAL-ONLY MEMBER")
