@@ -159,6 +159,13 @@
     width: 16px; height: 16px; stroke: var(--muted); fill: none; stroke-width: 2;
   }
 
+  .topbar-brand { display:flex; align-items:center; gap:8px; flex:0 0 auto; color:var(--navy); font-weight:900; letter-spacing:-0.4px; white-space:nowrap; }
+  .topbar-brand-mark { width:30px; height:30px; border-radius:8px; display:flex; align-items:center; justify-content:center; background:var(--orange-grad); color:#fff; font-size:17px; font-weight:900; box-shadow:0 3px 10px rgba(243,107,22,.22); }
+  .topbar-brand-word { font-size:17px; }
+  .topbar-brand-word span { color:var(--orange); }
+  .avatar-circle { overflow:hidden; padding:0; }
+  .avatar-circle img { width:100%; height:100%; object-fit:cover; display:none; border-radius:50%; }
+  .avatar-circle .avatar-initials { display:block; }
   .topbar-right { display: flex; align-items: center; gap: 14px; }
   .sync-pill {
     display: flex; align-items: center; gap: 6px;
@@ -500,7 +507,10 @@
     .sidebar { width: 58px; }
     .main-wrapper { margin-left: 58px; }
     .brand-g-icon { width: 34px; height: 34px; }
-    .topbar { align-items: flex-start; }
+    .topbar { align-items: center; flex-wrap: wrap; }
+    .topbar-brand { order: 0; }
+    .page-title-block { order: 1; flex: 1 1 auto; min-width: 0; }
+    .topbar-right { order: 2; margin-left: auto; }
     .page-title-icon { width: 34px; height: 34px; }
     .page-title-text h1 { font-size: 16px; }
     .page-title-text p { display: none; }
@@ -634,6 +644,9 @@
 <!-- MAIN AREA -->
 <div class="main-wrapper">
 <header class="topbar">
+<div class="topbar-brand" aria-label="GATIVX">
+  <span class="topbar-brand-mark">G</span><span class="topbar-brand-word">GATI<span>VX</span>™</span>
+</div>
 <div class="page-title-block">
 <div class="page-title-icon">
 <svg viewbox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4l3 3"></path></svg>
@@ -661,7 +674,7 @@
 <svg fill="none" height="18" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="18"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" x2="12.01" y1="17" y2="17"></line></svg>
 </button>
 <div class="profile-chip" onclick="switchView('settings')">
-<div class="avatar-circle">RR</div>
+<div class="avatar-circle"><img id="profileAvatarImage" alt="Member profile photo"><span class="avatar-initials" id="profileAvatarInitials">G</span></div>
 <div class="profile-meta">
 <div class="name" id="profileName">GATIVX Member</div>
 <div class="role">GATIVX Member</div>
@@ -1645,7 +1658,13 @@ function showApp(){
   const display=user?.user_metadata?.display_name||user?.user_metadata?.full_name||user?.email?.split('@')[0]||'GATIVX Member';
   setText('profileName',display);setText('settingsProfileName',display);
   const initials=display.split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
-  document.querySelectorAll('.avatar-circle').forEach(el=>{el.textContent=initials});
+  const avatarInitials=$('profileAvatarInitials'),avatarImage=$('profileAvatarImage');
+  if(avatarInitials)avatarInitials.textContent=initials;
+  const photoUrl=user?.user_metadata?.avatar_url||user?.user_metadata?.picture||user?.user_metadata?.photo_url||'';
+  if(avatarImage&&photoUrl){
+    try { const parsed=new URL(photoUrl); if(parsed.protocol==='https:'){avatarImage.src=parsed.href;avatarImage.style.display='block';if(avatarInitials)avatarInitials.style.display='none';}else throw new Error('Unsupported photo URL'); }
+    catch(_){avatarImage.removeAttribute('src');avatarImage.style.display='none';if(avatarInitials)avatarInitials.style.display='block';}
+  } else if(avatarImage){avatarImage.removeAttribute('src');avatarImage.style.display='none';if(avatarInitials)avatarInitials.style.display='block';}
   const b=$('authButton');if(b)b.textContent='Sign out';
 }
 function showLogin(message){stopAutoRefresh();$('appShell').hidden=true;$('authModal')?.classList.add('open');if(message)showMessage(message);const b=$('authButton');if(b)b.textContent='Sign in to sync'}
