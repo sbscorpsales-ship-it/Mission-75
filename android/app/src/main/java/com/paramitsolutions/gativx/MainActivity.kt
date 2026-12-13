@@ -5,6 +5,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -87,6 +91,7 @@ import java.net.URL
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.UUID
 
 private const val SUPABASE_URL = "https://crarbbsvcczwmtvxyrxo.supabase.co"
 private const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_XAGRFtrWrFqJ-SfXh2WbRQ_jCcPnr-6"
@@ -133,6 +138,24 @@ private fun GativxAndroidScreen() {
     var session by remember { mutableStateOf(SessionVault.load(context)) }
     val missionPreferences = remember { context.getSharedPreferences("gativx_member_missions", Context.MODE_PRIVATE) }
     val missionScope = session?.userId ?: "guest"
+    val hydrationPreferences = remember { context.getSharedPreferences("gativx_daily_hydration", Context.MODE_PRIVATE) }
+    val hydrationDay = LocalDate.now().toString()
+    fun hydrationStorageKey(ownerId: String, day: String) = GativxHydrationRules.storageKey(ownerId, day)!!
+    fun persistHydrationRecord(key: String, value: String, pendingRevision: String?): Boolean {
+        val pendingKey = "$key:pending"
+        val editor = hydrationPreferences.edit().putString(key, value)
+        if (pendingRevision == null) editor.remove(pendingKey) else editor.putString(pendingKey, pendingRevision)
+        return editor.commit() &&
+            hydrationPreferences.getString(key, null) == value &&
+            hydrationPreferences.getString(pendingKey, null) == pendingRevision
+    }
+    var hydrationMl by remember(missionScope, hydrationDay) {
+        mutableStateOf(hydrationPreferences.getString(hydrationStorageKey(session?.userId ?: "device-only", hydrationDay), "").orEmpty())
+    }
+    var hydrationSyncStatus by remember(missionScope) {
+        mutableStateOf(if (session == null) "Sign in to sync water intake across GATIVX." else "Loading today's water total…")
+    }
+    var hydrationRefreshInProgress by remember { mutableStateOf(false) }
     var memberMission by remember(missionScope) { mutableStateOf(missionPreferences.getString("mission_$missionScope", "").orEmpty()) }
     val guruPreferences = remember { context.getSharedPreferences("gativx_guru_plans", Context.MODE_PRIVATE) }
     var guruWhy by remember(missionScope) { mutableStateOf(guruPreferences.getString("why_$missionScope", "").orEmpty()) }
@@ -369,6 +392,171 @@ private fun GativxAndroidScreen() {
         }
     }
 
+    suspend fun refreshDailyHydration(userId: String) {
+        if (hydrationRefreshInProgress) return
+        val currentSession = session?.takeIf { it.userId == userId } ?: return
+        hydrationRefreshInProgress = true
+        val day = LocalDate.now().toString()
+        val key = hydrationStorageKey(userId, day)
+        val pendingKey = "$key:pending"
+        val localValue = hydrationPreferences.getString(key, null)
+        val pendingRevision = hydrationPreferences.getString(pendingKey, null)
+        try {
+            val (activeSession, remoteValue) = SupabaseApi.fetchDailyWaterIntake(context, currentSession, day)
+            if (session?.userId != userId) return
+            SessionVault.save(context, activeSession)
+            session = activeSession
+            if (pendingRevision != null && localValue != null) {
+                val localTotal = GativxHydrationRules.parseDailyMillilitres(localValue)
+                    ?: throw IllegalStateException("The queued water total is invalid and was preserved for review.")
+                val syncedSession = SupabaseApi.syncDailyWaterIntake(context, activeSession, day, localTotal)
+                if (session?.userId != userId) return
+                SessionVault.save(context, syncedSession)
+                session = syncedSession
+                val currentValue = hydrationPreferences.getString(key, null)
+                val currentRevision = hydrationPreferences.getString(pendingKey, null)
+                if (GativxHydrationRules.mayAcknowledge(pendingRevision, currentRevision) && currentValue == localValue &&
+                    !persistHydrationRecord(key, localTotal.toString(), pendingRevision = null)) {
+                    throw IllegalStateException("The cloud value was saved, but the local retry queue could not be verified.")
+                }
+                if (currentValue == localValue && GativxHydrationRules.mayAcknowledge(pendingRevision, currentRevision)) {
+                    hydrationMl = localTotal.toString()
+                    hydrationSyncStatus = "Queued water total synced to your GATIVX account."
+                } else {
+                    hydrationSyncStatus = "An earlier total synced; your newer water total remains queued."
+                }
+            } else if (remoteValue != null) {
+                if (hydrationPreferences.getString(key, null) == localValue &&
+                    hydrationPreferences.getString(pendingKey, null) == null) {
+                    persistHydrationRecord(key, remoteValue.toString(), pendingRevision = null)
+                    hydrationMl = remoteValue.toString()
+                    hydrationSyncStatus = "Today's water total loaded from your GATIVX account."
+                } else {
+                    hydrationSyncStatus = "A newer water total is saved on this phone and is waiting to sync."
+                }
+            } else if (localValue != null) {
+                val localTotal = GativxHydrationRules.parseDailyMillilitres(localValue)
+                    ?: throw IllegalStateException("The saved water total is invalid and was preserved for review.")
+                if (hydrationPreferences.getString(key, null) != localValue ||
+                    hydrationPreferences.getString(pendingKey, null) != null) {
+                    hydrationSyncStatus = "A newer water total is saved on this phone and is waiting to sync."
+                    return
+                }
+                val revision = UUID.randomUUID().toString()
+                if (!persistHydrationRecord(key, localValue, pendingRevision = revision)) {
+                    throw IllegalStateException("The local retry copy could not be verified; no cloud write was attempted.")
+                }
+                val syncedSession = SupabaseApi.syncDailyWaterIntake(context, activeSession, day, localTotal)
+                if (session?.userId != userId) return
+                SessionVault.save(context, syncedSession)
+                session = syncedSession
+                if (!GativxHydrationRules.mayAcknowledge(revision, hydrationPreferences.getString(pendingKey, null)) ||
+                    hydrationPreferences.getString(key, null) != localValue) {
+                    hydrationSyncStatus = "An earlier total synced; your newer water total remains queued."
+                    return
+                }
+                if (!persistHydrationRecord(key, localTotal.toString(), pendingRevision = null)) {
+                    throw IllegalStateException("The cloud value was saved, but the local retry queue could not be verified.")
+                }
+                hydrationMl = localTotal.toString()
+                hydrationSyncStatus = "Saved water total synced to your GATIVX account."
+            } else {
+                hydrationMl = ""
+                hydrationSyncStatus = "No water total has been recorded today."
+            }
+        } catch (error: Exception) {
+            if (session?.userId == userId) {
+                hydrationMl = localValue.orEmpty()
+                hydrationSyncStatus = if (localValue != null) {
+                    "Water total is saved on this phone; cloud sync is pending. Tap Save & sync to retry."
+                } else {
+                    error.message ?: "Could not load water intake. Retry when connected."
+                }
+            }
+        } finally {
+            hydrationRefreshInProgress = false
+        }
+    }
+
+    fun saveDailyHydration(text: String) {
+        val total = GativxHydrationRules.parseDailyMillilitres(text)
+        if (total == null) {
+            hydrationSyncStatus = "Enter a whole-number total between 0 and 20,000 ml."
+            return
+        }
+        val day = LocalDate.now().toString()
+        val currentSession = session
+        val ownerId = currentSession?.userId ?: "device-only"
+        val key = hydrationStorageKey(ownerId, day)
+        val revision = if (currentSession != null) UUID.randomUUID().toString() else null
+        if (!persistHydrationRecord(key, total.toString(), pendingRevision = revision)) {
+            hydrationSyncStatus = "The water total could not be saved and verified on this device; no cloud write was sent."
+            return
+        }
+        hydrationMl = total.toString()
+        if (currentSession == null) {
+            hydrationSyncStatus = "Saved on this device. Sign in to sync it across GATIVX."
+            return
+        }
+        hydrationSyncStatus = "Saved locally; syncing to your GATIVX account…"
+        scope.launch {
+            try {
+                val activeSession = SupabaseApi.syncDailyWaterIntake(context, currentSession, day, total)
+                if (session?.userId != currentSession.userId) return@launch
+                SessionVault.save(context, activeSession)
+                session = activeSession
+                val currentRevision = hydrationPreferences.getString(pendingKey, null)
+                val currentValue = hydrationPreferences.getString(key, null)
+                if (!GativxHydrationRules.mayAcknowledge(revision, currentRevision) || currentValue != total.toString()) {
+                    hydrationSyncStatus = "An earlier total synced; your newer water total remains queued."
+                    return@launch
+                }
+                if (!persistHydrationRecord(key, total.toString(), pendingRevision = null)) {
+                    hydrationSyncStatus = "The cloud total was saved, but local sync status could not be verified. A safe retry remains queued."
+                    return@launch
+                }
+                hydrationSyncStatus = "Water total saved and synced with your GATIVX account."
+            } catch (_: Exception) {
+                if (session?.userId == currentSession.userId) {
+                    hydrationSyncStatus = "Water total is saved on this phone; cloud sync is pending. Tap Save & sync to retry."
+                }
+            }
+        }
+    }
+
+    DisposableEffect(session?.userId) {
+        val ownerId = session?.userId
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        var observedOffline = connectivity?.activeNetwork == null
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onLost(network: Network) {
+                observedOffline = true
+            }
+
+            override fun onAvailable(network: Network) {
+                if (observedOffline && ownerId != null) {
+                    observedOffline = false
+                    scope.launch {
+                        if (session?.userId == ownerId) refreshDailyHydration(ownerId)
+                    }
+                }
+            }
+        }
+        if (connectivity != null && ownerId != null) {
+            runCatching {
+                connectivity.registerNetworkCallback(
+                    NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),
+                    callback
+                )
+            }
+        }
+        onDispose {
+            if (connectivity != null && ownerId != null) {
+                runCatching { connectivity.unregisterNetworkCallback(callback) }
+            }
+        }
+    }
+
     fun saveMemberProfile() {
         val currentSession = session ?: run {
             profileSyncStatus = "Sign in before saving your shared member profile."
@@ -466,6 +654,8 @@ private fun GativxAndroidScreen() {
         bodyMeasurementDate = LocalDate.now().toString()
         bodyMeasurementStatus = if (userId == null) "Sign in to load body measurements." else "Loading body measurements…"
         if (userId == null) {
+            hydrationMl = hydrationPreferences.getString(hydrationStorageKey("device-only", LocalDate.now().toString()), "").orEmpty()
+            hydrationSyncStatus = "Sign in to sync water intake across GATIVX."
             profileName = ""
             profileGender = "Prefer not to say"
             profileDateOfBirth = ""
@@ -476,6 +666,8 @@ private fun GativxAndroidScreen() {
             profileSyncStatus = "Sign in to load your shared member profile."
             return@LaunchedEffect
         }
+        hydrationSyncStatus = "Loading today's water total…"
+        refreshDailyHydration(userId)
         refreshMemberProfile(userId)
         if (WalkOnStore.pendingFor(context, userId).isNotEmpty()) {
             syncWalkOnRoutes()
@@ -715,6 +907,10 @@ private fun GativxAndroidScreen() {
         signedIn = session != null,
         steps = steps,
         activeKcal = activeEnergy,
+        hydrationMl = hydrationMl,
+        hydrationStatus = hydrationSyncStatus,
+        onHydrationChange = { hydrationMl = it },
+        onSaveHydration = { saveDailyHydration(it) },
         healthStatus = status,
         onConnectHealth = { connectHealthConnect() },
         activeWalk = activeWalk,
@@ -1381,6 +1577,56 @@ internal object SupabaseApi {
         if (response.first !in 200..299 && response.first != 401) {
             throw IllegalStateException(parseError(response.second, "Could not revoke the server session."))
         }
+    }
+
+    suspend fun fetchDailyWaterIntake(
+        context: Context,
+        session: GativxSession,
+        localDay: String
+    ): Pair<GativxSession, Int?> = withContext(Dispatchers.IO) {
+        require(GativxHydrationRules.storageKey(session.userId, localDay) != null) { "Choose a valid local calendar date." }
+        var activeSession = session
+        val path = "/rest/v1/daily_logs?select=water_ml&user_id=eq.${session.userId}&log_date=eq.$localDay&limit=1"
+        var response = request("GET", path, activeSession.accessToken, "")
+        if (response.first == 401) {
+            activeSession = refresh(activeSession)
+            response = request("GET", path, activeSession.accessToken, "")
+        }
+        if (response.first !in 200..299) {
+            throw IllegalStateException(parseError(response.second, "Could not load today's water total."))
+        }
+        val row = JSONArray(response.second).optJSONObject(0)
+        val raw = row?.takeUnless { it.isNull("water_ml") }?.opt("water_ml")
+        val total = when (raw) {
+            is Number -> raw.toInt().takeIf { it in 0..GativxHydrationRules.MAX_DAILY_MILLILITRES }
+            else -> null
+        }
+        activeSession to total
+    }
+
+    suspend fun syncDailyWaterIntake(
+        context: Context,
+        session: GativxSession,
+        localDay: String,
+        millilitres: Int
+    ): GativxSession = withContext(Dispatchers.IO) {
+        require(GativxHydrationRules.storageKey(session.userId, localDay) != null) { "Choose a valid local calendar date." }
+        require(millilitres in 0..GativxHydrationRules.MAX_DAILY_MILLILITRES) { "Water intake must be between 0 and 20,000 ml." }
+        val body = JSONObject()
+            .put("user_id", session.userId)
+            .put("log_date", localDay)
+            .put("water_ml", millilitres)
+            .put("updated_at", Instant.now().toString())
+        var activeSession = session
+        var response = request("POST", "/rest/v1/daily_logs?on_conflict=user_id,log_date", activeSession.accessToken, body.toString(), true)
+        if (response.first == 401) {
+            activeSession = refresh(activeSession)
+            response = request("POST", "/rest/v1/daily_logs?on_conflict=user_id,log_date", activeSession.accessToken, body.toString(), true)
+        }
+        if (response.first !in 200..299) {
+            throw IllegalStateException(parseError(response.second, "Water total could not be synced; its local retry copy was preserved."))
+        }
+        activeSession
     }
 
     suspend fun fetchMemberProfile(context: Context, session: GativxSession): Pair<GativxSession, GativxMemberProfile?> = withContext(Dispatchers.IO) {
