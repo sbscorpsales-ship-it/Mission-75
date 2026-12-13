@@ -154,6 +154,7 @@ private fun GativxAndroidScreen() {
     var profileStartingWeightKg by remember { mutableStateOf("") }
     var profileSyncStatus by remember { mutableStateOf("Sign in to load your shared member profile.") }
     var bodyMeasurementDate by remember { mutableStateOf(LocalDate.now().toString()) }
+    var bodyWeightKg by remember { mutableStateOf("") }
     var bodyWaistCm by remember { mutableStateOf("") }
     var bodyNeckCm by remember { mutableStateOf("") }
     var bodyHipCm by remember { mutableStateOf("") }
@@ -424,7 +425,7 @@ private fun GativxAndroidScreen() {
                 return null
             }
         }
-        val weight = profileCurrentWeightKg.toDoubleOrNull()
+        val weight = parseOptional(bodyWeightKg, "weight") ?: if (bodyWeightKg.isBlank()) null else return
         val waist = parseOptional(bodyWaistCm, "waist") ?: if (bodyWaistCm.isBlank()) null else return
         val neck = parseOptional(bodyNeckCm, "neck") ?: if (bodyNeckCm.isBlank()) null else return
         val hip = parseOptional(bodyHipCm, "hip") ?: if (bodyHipCm.isBlank()) null else return
@@ -458,6 +459,7 @@ private fun GativxAndroidScreen() {
     LaunchedEffect(session?.userId) {
         val userId = session?.userId
         bodyMeasurements = emptyList()
+        bodyWeightKg = ""
         bodyWaistCm = ""
         bodyNeckCm = ""
         bodyHipCm = ""
@@ -1137,6 +1139,9 @@ private fun GativxAndroidScreen() {
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
                                 value = bodyMeasurementDate, onValueChange = { bodyMeasurementDate = it }, label = { Text("Measurement date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(
+                                colors = gativxOutlinedTextFieldColors(),
+                                value = bodyWeightKg, onValueChange = { bodyWeightKg = it }, label = { Text("Weight on this date (kg)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
                                 value = bodyWaistCm, onValueChange = { bodyWaistCm = it }, label = { Text("Waist at navel (cm)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
