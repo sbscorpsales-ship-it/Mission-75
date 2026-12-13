@@ -1971,6 +1971,7 @@ function init(){
   client.auth.getSession().then(({data,error})=>{if(error){showLogin(error.message||'Could not restore your GATIVX session.');return}if(data.session?.user)activateAccount(data.session.user);else showLogin()}).catch(error=>showLogin(error.message||'Could not restore your GATIVX session.'));
 }
 window.GATIVX_Cloud={handleAuthButton,closeAuthModal:closeAuth,openSyncModal,closeSyncModal};
+window.addWater=addWater;window.addCustomWater=addCustomWater;
 window.switchView=switchView;window.selectSubTab=selectSubTab;window.requestLiveGPS=requestLiveGPS;window.exportTelemetryJSON=exportTelemetryJSON;window.sendGuruPrompt=sendGuruPrompt;window.sendGuruMessage=sendGuruMessage;window.publishPost=publishPost;window.openSyncModal=openSyncModal;window.closeSyncModal=closeSyncModal;
 init();
 })();
