@@ -5,6 +5,9 @@ on:
     paths:
       - "web-hub.html"
       - "scripts/check-gativx-webhub.mjs"
+      - "scripts/body-composition.js"
+      - "scripts/test-body-composition.cjs"
+      - "supabase/migrations/**"
       - "scripts/web-hub-account-switch-smoke.mjs"
       - "scripts/web-hub-smoke.mjs"
       - "voice-service/**"
@@ -14,6 +17,9 @@ on:
     paths:
       - "web-hub.html"
       - "scripts/check-gativx-webhub.mjs"
+      - "scripts/body-composition.js"
+      - "scripts/test-body-composition.cjs"
+      - "supabase/migrations/**"
       - "scripts/web-hub-account-switch-smoke.mjs"
       - "scripts/web-hub-smoke.mjs"
       - "voice-service/**"
@@ -40,6 +46,8 @@ jobs:
         working-directory: voice-service
       - name: Validate GATIVX Web Hub palette and script syntax
         run: node scripts/check-gativx-webhub.mjs
+      - name: Verify body composition calculations and missing-data behavior
+        run: node scripts/test-body-composition.cjs
       - name: Install browser test runner
         run: npm install --no-save playwright
       - name: Install Chromium

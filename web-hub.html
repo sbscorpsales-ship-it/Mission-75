@@ -254,6 +254,8 @@
   .vital-val { letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
   .vital-lbl,.card-meta,.status-badge { letter-spacing: .01em; }
   .q-btn,.sub-tab { letter-spacing: -.005em; }
+  .body-measure-field { display:flex; flex-direction:column; gap:6px; font-size:12px; font-weight:700; color:var(--navy); }
+  .body-measure-field input { min-width:0; width:100%; border:1px solid var(--border); border-radius:9px; padding:10px 11px; color:var(--text); background:var(--surface); font:inherit; }
 
 
   .hero-banner { isolation: isolate; }
@@ -989,6 +991,21 @@
 </ul>
 </div>
 </div>
+<div class="card" style="margin-top:16px;">
+<div class="card-header"><span class="card-title">📐 Body measurements &amp; history</span><span class="card-meta" id="bodyMeasurementsStatus">Sign in to load measurements</span></div>
+<p style="font-size:12.5px;color:var(--muted);margin:0 0 12px;">Record one set per date. Waist is measured at the navel. Body-fat and related values are estimates using the US Navy circumference method; they are not clinical measurements.</p>
+<div class="grid-3">
+<label class="body-measure-field">Measurement date<input id="bodyMeasuredOn" type="date" /></label>
+<label class="body-measure-field">Weight (kg)<input id="bodyWeightKg" type="number" inputmode="decimal" min="25" max="400" step="0.1" placeholder="e.g. 72.5" /></label>
+<label class="body-measure-field">Waist at navel (cm)<input id="bodyWaistCm" type="number" inputmode="decimal" min="30" max="250" step="0.1" placeholder="e.g. 84" /></label>
+<label class="body-measure-field">Neck (cm)<input id="bodyNeckCm" type="number" inputmode="decimal" min="20" max="100" step="0.1" placeholder="e.g. 38" /></label>
+<label class="body-measure-field">Hip (cm), required for female formula<input id="bodyHipCm" type="number" inputmode="decimal" min="40" max="250" step="0.1" placeholder="e.g. 98" /></label>
+</div>
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;">
+<button class="q-btn orange" id="saveBodyMeasurement" type="button">Save measurement</button><span id="bodyMeasurementMessage" role="status" aria-live="polite" style="font-size:12px;color:var(--muted);"></span>
+</div>
+<ul class="clean-list" id="bodyMeasurementResults" style="margin-top:14px;"><li>Sign in to view body measurements.</li></ul>
+</div>
 <div class="quick-strip">
 <span class="quick-label">⚡ Quick Actions</span>
 <button class="q-btn soft-pink" onclick="openSyncModal()">❤️ Sync Vitals</button>
@@ -1674,6 +1691,7 @@
 </form>
 </div>
 </div>
+<script src="./scripts/body-composition.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <script>
 
@@ -1687,8 +1705,8 @@ const fmt=v=>v==null?'—':Math.round(v).toLocaleString('en-IN');
 const todayKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtDate=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})};
 const fmtTime=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})};
-let client=null,user=null,profile=null,daily=[],motion=[],walks=[],activities=[];
-let sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING'};
+let client=null,user=null,profile=null,daily=[],motion=[],walks=[],activities=[],bodyMeasurements=[];
+let sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',bodyMeasurements:'WAITING'};
 let lastRefresh=null,activeAccountLoads=new Set(),autoRefreshTimer=null;
 const pages=['dashboard','my-activity','journey','goals','activity','vitals','nutrition','sleep','hydration','media','guru','reports','community','challenges','settings','about'];
 function setText(id,value){const el=$(id);if(el)el.textContent=value==null?'—':String(value)}
@@ -1704,7 +1722,7 @@ function showApp(){
   const b=$('authButton');if(b)b.textContent='Sign out';
 }
 function showLogin(message){stopAutoRefresh();$('appShell').hidden=true;$('authModal')?.classList.add('open');if(message)showMessage(message);const b=$('authButton');if(b)b.textContent='Sign in to sync'}
-function clearAccountData(){profile=null;daily=[];motion=[];walks=[];activities=[];sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING'};lastRefresh=null}
+function clearAccountData(){profile=null;daily=[];motion=[];walks=[];activities=[];bodyMeasurements=[];sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',bodyMeasurements:'WAITING'};lastRefresh=null;renderBodyMeasurements()}
 function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',heartPoints:'—',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationRem:'— L',hydrationTime:'—',stepsGoal:null};return m[key]??'—'}
 function clearSignedOutView(){
   clearAccountData();
@@ -1735,7 +1753,28 @@ function effectiveSteps(row){const day=String(row?.log_date||todayKey()),m=motio
 function effectiveStepSource(row){const day=String(row?.log_date||todayKey()),m=motionForDay(day);if(row?.steps!=null&&['apple_health','apple_health_shortcuts'].includes(row.steps_source))return sourceLabel(row.steps_source);if(m?.steps!=null)return 'Core Motion (app-synced)';return row?.steps_source?sourceLabel(row.steps_source):'No measured source reading'}
 function combinedDailyRows(limit=365){const byDate=new Map(daily.map(r=>[String(r.log_date),{...r}]));for(const r of motion){const d=String(r.log_date);if(!byDate.has(d))byDate.set(d,{log_date:d})}return [...byDate.values()].sort((a,b)=>String(b.log_date).localeCompare(String(a.log_date))).slice(0,limit)}
 function latestDaily(){return daily.find(r=>String(r.log_date)===todayKey())||null}
-function latestWeight(){if(profile?.current_weight_kg!=null)return num(profile.current_weight_kg);for(const r of daily){if(r.weight_kg!=null)return num(r.weight_kg)}return null}
+function latestWeight(){if(bodyMeasurements[0]?.weight_kg!=null)return num(bodyMeasurements[0].weight_kg);if(profile?.current_weight_kg!=null)return num(profile.current_weight_kg);for(const r of daily){if(r.weight_kg!=null)return num(r.weight_kg)}return null}
+function bodyEstimate(record){return window.GativxBodyComposition.calculate({heightCm:profile?.height_cm,weightKg:record?.weight_kg,waistCm:record?.waist_cm,neckCm:record?.neck_cm,hipCm:record?.hip_cm,sex:profile?.gender})}
+function renderBodyMeasurements(){
+  const status=$('bodyMeasurementsStatus'),list=$('bodyMeasurementResults');
+  if(status)status.textContent=sourceStatus.bodyMeasurements==='UNAVAILABLE'?'Measurements unavailable — apply the pending database migration':user?'Synced to your GATIVX account':'Sign in to load measurements';
+  if(!list)return;list.replaceChildren();
+  if(!user){const li=document.createElement('li');li.textContent='Sign in to view body measurements.';list.append(li);return}
+  if(sourceStatus.bodyMeasurements==='UNAVAILABLE'){const li=document.createElement('li');li.textContent='Body measurement history is not available yet. The account-scoped Supabase migration must be applied before saving.';list.append(li);return}
+  if(!bodyMeasurements.length){const li=document.createElement('li');li.textContent='No body measurements have been recorded for this account.';list.append(li);return}
+  bodyMeasurements.slice(0,12).forEach(row=>{const li=document.createElement('li'),label=document.createElement('span'),value=document.createElement('strong'),e=bodyEstimate(row);label.textContent=fmtDate(row.measured_on)+' · '+[row.weight_kg!=null?Number(row.weight_kg).toFixed(1)+' kg':null,row.waist_cm!=null?'waist '+Number(row.waist_cm).toFixed(1)+' cm':null].filter(Boolean).join(' · ');value.textContent=[e.bmi==null?null:'BMI '+e.bmi.toFixed(1),e.bodyFatPercent==null?null:e.bodyFatPercent.toFixed(1)+'% fat',e.fatMassKg==null?null:e.fatMassKg.toFixed(1)+' kg fat mass',e.leanMassKg==null?null:e.leanMassKg.toFixed(1)+' kg lean',e.waistToHeightRatio==null?null:'WHtR '+e.waistToHeightRatio.toFixed(2),e.waistToHipRatio==null?null:'WHR '+e.waistToHipRatio.toFixed(2)].filter(Boolean).join(' · ')||'Estimates unavailable — enter required measurements and set profile height/sex';li.append(label,value);list.append(li)});
+}
+async function saveBodyMeasurement(){
+  const msg=$('bodyMeasurementMessage');if(msg)msg.textContent='';if(!client||!user){if(msg)msg.textContent='Sign in with your registered member account first.';return}
+  const measuredOn=$('bodyMeasuredOn').value||todayKey(),values={weight_kg:num($('bodyWeightKg').value),waist_cm:num($('bodyWaistCm').value),neck_cm:num($('bodyNeckCm').value),hip_cm:num($('bodyHipCm').value)};
+  if(Object.values(values).every(v=>v==null)){if(msg)msg.textContent='Enter at least one measurement.';return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(measuredOn)||measuredOn>todayKey()){if(msg)msg.textContent='Choose a valid date that is today or earlier.';return}
+  const button=$('saveBodyMeasurement');button.disabled=true;button.textContent='Saving…';
+  try{const {error}=await client.from('body_measurements').insert({user_id:user.id,measured_on:measuredOn,...values,source:'manual'});if(error)throw error;
+    if(msg)msg.textContent='Saved to your account.';await loadAccountData(false);
+  }catch(error){console.warn('GATIVX body measurement save failed',error);if(msg)msg.textContent=/duplicate|unique/i.test(error.message||'')?'A measurement set already exists for that date. Choose another date.':'Could not save. Confirm the GATIVX body-measurements migration is installed and try again.'}
+  finally{button.disabled=false;button.textContent='Save measurement'}
+}
 function latestWater(){const r=latestDaily();return r?.water_ml==null?null:num(r.water_ml)}
 function latestProtein(){const r=latestDaily();return r?.protein_g==null?null:num(r.protein_g)}
 function routeDistanceMeters(points){
@@ -1777,6 +1816,7 @@ function updateData(){
   const stepValues=combinedDailyRows().map(effectiveSteps).filter(x=>x!=null);
   const totalSteps=stepValues.length?stepValues.reduce((a,b)=>a+b,0):null;
   const bmi=profile?.height_cm!=null&&weight!=null?weight/((Number(profile.height_cm)/100)**2):null;
+  const latestBody=bodyMeasurements[0]||null,bodyMetrics=latestBody?bodyEstimate(latestBody):null;
   const sleepRows=daily.filter(r=>r.sleep_hours!=null).slice(0,7),sleepAvg=sleepRows.length?sleepRows.reduce((a,r)=>a+Number(r.sleep_hours),0)/sleepRows.length:null;
   const stepRows=combinedDailyRows().map(r=>effectiveSteps(r)).filter(v=>v!=null);
   const avgSteps=stepRows.length?stepRows.reduce((a,b)=>a+b,0)/stepRows.length:null;
@@ -1795,7 +1835,7 @@ function updateData(){
     totalWorkouts:(sourceStatus.walks==='UNAVAILABLE'&&sourceStatus.activities==='UNAVAILABLE')?null:sessions.length,
     streakDays:activeStreak()==null?null:activeStreak()+' days',distance:distance==null?null:distance.toFixed(2)+' km',
     activeMinutes:activeMinutes>0?Math.round(activeMinutes)+' min':null,spo2:null,bp:null,respRate:null,heartPoints:null,healthScore:null,
-    bodyFat:null,bmi:bmi==null?null:bmi.toFixed(1),waist:waistRow?Number(waistRow.waist_cm).toFixed(1)+' cm':null,
+    bodyFat:bodyMetrics?.bodyFatPercent==null?null:bodyMetrics.bodyFatPercent.toFixed(1)+'% (est.)',bmi:bmi==null?null:bmi.toFixed(1),waist:latestBody?.waist_cm!=null?Number(latestBody.waist_cm).toFixed(1)+' cm':waistRow?Number(waistRow.waist_cm).toFixed(1)+' cm':null,
     kcalIntake:null,kcalRemaining:null,carbsPct:null,carbsG:null,proteinPct:null,proteinG:latestProtein()==null?null:Number(latestProtein()).toFixed(1)+' g',
     fatsPct:null,fatsG:null,fibreG:null,sleepScore:null,
     sleepDuration:sleepRow?Number(sleepRow.sleep_hours).toFixed(1)+' h':null,
@@ -1803,6 +1843,7 @@ function updateData(){
     hydrationRem:null,hydrationTime:null,stepsGoal:'Awaiting Guru plan'
   };
   applyBindings(values);
+  renderBodyMeasurements();
   const calorieRecord=today?.active_energy_kcal!=null;
   setMetricStatus('calories',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':calorieRecord?'Synced':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':calorieRecord?'live':'awaiting');
   setMetricStatus('hydration',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':water!=null?'Recorded today':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':water!=null?'live':'awaiting');
@@ -1885,18 +1926,19 @@ function renderReports(){
 }
 async function queryAccountData(uid){
   const specs=[
-    ['profile',()=>client.from('profiles').select('id,display_name,target_weight_kg,starting_weight_kg,goal_type,goal_duration,goal_purpose,goal_feeling,goal_started_at,goal_updated_at,height_cm,current_weight_kg,activity_level,primary_wellness_goal').eq('id',uid).maybeSingle()],
+    ['profile',()=>client.from('profiles').select('id,display_name,date_of_birth,gender,target_weight_kg,starting_weight_kg,goal_type,goal_duration,goal_purpose,goal_feeling,goal_started_at,goal_updated_at,height_cm,current_weight_kg,activity_level,primary_wellness_goal').eq('id',uid).maybeSingle()],
     ['daily',()=>client.from('daily_logs').select('log_date,steps,steps_source,steps_updated_at,active_energy_kcal,active_energy_source,active_energy_updated_at,walking_km,water_ml,protein_g,weight_kg,waist_cm,sleep_hours').eq('user_id',uid).order('log_date',{ascending:false}).limit(365)],
     ['motion',()=>client.from('motion_daily_steps').select('log_date,steps,distance_m,source,measured_at').eq('user_id',uid).order('log_date',{ascending:false}).limit(365)],
     ['walks',()=>client.from('walk_sessions').select('id,started_at,finished_at,duration_seconds,distance_m,route_points,steps').eq('user_id',uid).order('started_at',{ascending:false}).limit(100)],
-    ['activities',()=>client.from('activity_sessions').select('session_id,activity,started_at,finished_at,duration_seconds,steps,source,route_points').eq('user_id',uid).order('started_at',{ascending:false}).limit(100)]
+    ['activities',()=>client.from('activity_sessions').select('session_id,activity,started_at,finished_at,duration_seconds,steps,source,route_points').eq('user_id',uid).order('started_at',{ascending:false}).limit(100)],
+    ['bodyMeasurements',()=>client.from('body_measurements').select('id,measured_on,weight_kg,waist_cm,neck_cm,hip_cm,source').eq('user_id',uid).order('measured_on',{ascending:false}).limit(365)]
   ];
   return Promise.all(specs.map(async item=>{try{return [item[0],await item[1](),null]}catch(error){return [item[0],null,error]}}));
 }
 async function loadAccountData(showNotice){
   if(!client||!user)return;const uid=user.id;if(activeAccountLoads.has(uid))return;activeAccountLoads.add(uid);
   try{const results=await queryAccountData(uid);if(!user||user.id!==uid)return;
-    for(const [key,result,thrown] of results){const error=thrown||result?.error||null;sourceStatus[key]=error?'UNAVAILABLE':'CONNECTED';if(key==='profile')profile=error?null:(result.data||null);if(key==='daily')daily=error?[]:(result.data||[]);if(key==='motion')motion=error?[]:(result.data||[]);if(key==='walks')walks=error?[]:(result.data||[]);if(key==='activities')activities=error?[]:(result.data||[]);if(error)console.warn('GATIVX '+key+' read unavailable',error.message||error)}
+    for(const [key,result,thrown] of results){const error=thrown||result?.error||null;sourceStatus[key]=error?'UNAVAILABLE':'CONNECTED';if(key==='profile')profile=error?null:(result.data||null);if(key==='daily')daily=error?[]:(result.data||[]);if(key==='motion')motion=error?[]:(result.data||[]);if(key==='walks')walks=error?[]:(result.data||[]);if(key==='activities')activities=error?[]:(result.data||[]);if(key==='bodyMeasurements')bodyMeasurements=error?[]:(result.data||[]);if(error)console.warn('GATIVX '+key+' read unavailable',error.message||'Unknown error')}
     lastRefresh=new Date();updateData();if(showNotice)showMessage('Account data refreshed at '+fmtTime(lastRefresh));
   }catch(error){console.error('GATIVX account refresh failed',error);if(showNotice)showMessage('Could not refresh account data: '+(error.message||'Unknown error'))}
   finally{activeAccountLoads.delete(uid)}
@@ -1933,7 +1975,7 @@ function requestLiveGPS(){
   navigator.geolocation.getCurrentPosition(pos=>{label.textContent='Browser GPS fix (not synced): '+pos.coords.latitude.toFixed(5)+', '+pos.coords.longitude.toFixed(5)+' (±'+Math.round(pos.coords.accuracy)+'m)'},err=>{label.textContent='GPS permission unavailable: '+err.message},{enableHighAccuracy:true,timeout:10000});
 }
 function exportTelemetryJSON(){
-  const data={exportedAt:new Date().toISOString(),account:user?.email||null,profile,daily,motion,walkSessions:walks,activitySessions:activities,notice:'Read-only export of records returned for the authenticated account. Unsupported metrics are excluded.'};
+  const data={exportedAt:new Date().toISOString(),account:user?.email||null,profile,daily,motion,walkSessions:walks,activitySessions:activities,bodyMeasurements,notice:'Read-only export of records returned for the authenticated account. Unsupported metrics are excluded.'};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='gativx-account-data-export.json';a.click();URL.revokeObjectURL(url);
 }
 function sendGuruPrompt(){showMessage('Web Hub Guru chat is not connected to a live AI service. Use the GATIVX mobile Guru experience for conversations.')}
@@ -1942,6 +1984,7 @@ function publishPost(){showMessage('Community posting is not connected to a shar
 function init(){
   document.querySelectorAll('#sidebarNav .nav-item').forEach(item=>item.addEventListener('click',()=>switchView(item.dataset.view)));
   document.querySelectorAll('.sub-tab').forEach(btn=>btn.addEventListener('click',()=>selectSubTab(btn)));
+  $('bodyMeasuredOn').value=todayKey();$('saveBodyMeasurement')?.addEventListener('click',saveBodyMeasurement);
   $('globalSearch')?.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=e.target.value.trim().toLowerCase();const item=[...document.querySelectorAll('#sidebarNav .nav-item')].find(x=>(x.dataset.title||'').toLowerCase().includes(q)||(x.dataset.view||'').includes(q));if(item)switchView(item.dataset.view)});
   $('authForm')?.addEventListener('submit',signIn);$('createAccountButton')?.addEventListener('click',createAccount);$('authButton')?.addEventListener('click',handleAuthButton);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&client&&user)loadAccountData(false)});

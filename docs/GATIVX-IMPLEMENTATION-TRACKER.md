@@ -9,7 +9,7 @@ Status date: 2026-12-13. This tracker records observed state, not release claims
 | Android | In progress / CI failure | PR #191 unit tests passed. Emulator instrumentation process crashed before executing any test (reported 0 tests), so navigation acceptance failed and no fresh APK was produced. Diagnose/retry, then Health Connect and POCO C65 tests. |
 | Shared backend and sync | Partial | GATIVX Supabase auth, member-scoped daily records, motion steps and GPS route RPCs exist. Account-wide authoritative profile, goals, nutrition, sleep and hydration contracts, offline conflict handling, and cross-platform change verification remain incomplete. No production migrations were applied. |
 | Ikigai and purpose | Partial | GURU can use a saved goal/purpose and provide rule-based next actions. Progressive four-dimension discovery, answer review/approval, resume behavior and resulting 30/90/180/365-day plan are not implemented across platforms. |
-| Body composition | Not verified | Do not present BMI/body-fat/lean-mass calculations as complete until validated formulas, sex-specific requirements, history storage and platform tests exist. |
+| Body composition | In progress | Web PR adds a member-scoped historical `body_measurements` contract, manual measurement form/history, BMI, waist ratios and sex-specific US Navy estimates with explicit missing-input handling. Local calculation and Web structural checks pass. Migration is not applied to Supabase; actual authenticated account save/read remains pending migration and live-account verification. iOS/Android UI and shared-record parity remain pending. |
 | Activity and workouts | Partial | Native GPS/motion and platform-health pathways exist; web release checks cover GPS session and sync safeguards. Step-only, moving metrics, elevation/calories, offline retry and cross-platform deduplication still need feature evidence. |
 | Guru and cloned voice | In progress | Existing local OpenVoice V2/MeloTTS produced a 10.5-second Indian-English clone; voice was generated, not subjectively approved. Local bridge passed authenticated TTS synthesis (56.3 seconds for 7.1 seconds of speech) and authenticated local Whisper STT (English tested on the supplied recording; recording temp removed). IndicF5 dependencies are installed in a separate local environment, but its model is gated; no model access token is configured. Hindi/Marathi/Kannada STT quality, their TTS voice similarity, AI/personality/context/history integration, and actual Web/iOS/Android playback tests remain outstanding. |
 | Security | In progress | Local voice endpoints require signed GATIVX access tokens; the service is loopback-only by design. No production deployment, secrets, or account changes. Review CORS/local-origin handling before any app integration. |
@@ -28,6 +28,10 @@ Use these states separately: not started, in progress, implemented, automated te
 ## Specification note
 
 The owner confirmed the master command expansion: Goal · Action · Transformation · Improvement · Vitality · Excellence. Web, iOS and Android branding updates now follow that decision.
+
+## Body composition implementation evidence
+
+The Web PR migration `20261213090000_add_member_body_measurements.sql` adds one row per account per measurement date and authenticated-member RLS. The Web UI reads and writes only with the signed-in user's Supabase session, shows saved history, and does not invent body-fat values when required profile or measurements are absent. US Navy estimate tests cover male/female equations, BMI, ratios and invalid/missing values. The migration has not been applied to the production Supabase project, so cloud persistence is not yet verified. The implementation currently exists only in the Web PR; native platform parity is pending.
 
 ## Multilingual clone investigation
 
