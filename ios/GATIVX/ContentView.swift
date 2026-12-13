@@ -2348,16 +2348,25 @@ struct ContentView: View {
     private var guruScreen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("GATIVX GURU", systemImage: "leaf.fill")
-                        .font(.caption.weight(.black)).foregroundStyle(neon)
-                    Text("Reconnect with your why.")
-                        .font(.title2.weight(.bold))
-                        .accessibilityIdentifier("gativx-guru-heading")
-                    Text("Your purpose. Your next meaningful step.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                HStack(alignment: .center, spacing: 16) {
+                    GuruGatiAvatar(state: .idle)
+                        .scaleEffect(0.78)
+                        .frame(width: 128, height: 128)
+                        .accessibilityIdentifier("gativx-guru-avatar")
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("GURU GATI", systemImage: "leaf.fill")
+                            .font(.caption.weight(.black)).foregroundStyle(neon)
+                        Text("Reconnect with your why.")
+                            .font(.title2.weight(.bold))
+                            .accessibilityIdentifier("gativx-guru-heading")
+                        Text("Your personal guide to meaningful progress.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        Text(greeting)
+                            .font(.caption.weight(.semibold)).foregroundStyle(neon)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 .background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
 
                 if canImportLegacyGuruProfile {

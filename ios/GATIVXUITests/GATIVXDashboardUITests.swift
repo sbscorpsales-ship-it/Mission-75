@@ -215,6 +215,8 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertFalse(app.buttons["gativx-guru-close"].exists,
                        "Guru must not open a second modal or require a duplicate Close action.")
         XCTAssertTrue(app.staticTexts["gativx-guru-heading"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-guru-avatar"].waitForExistence(timeout: 5),
+                       "Guru Gati must be the visible hero of the coaching experience.")
         XCTAssertTrue(app.staticTexts["YOUR GOAL JOURNEY"].exists)
         XCTAssertTrue(app.staticTexts["ONE PRACTICAL NEXT ACTION"].exists)
         XCTAssertTrue(app.staticTexts["TODAY'S PERSONAL PLAN"].exists)
