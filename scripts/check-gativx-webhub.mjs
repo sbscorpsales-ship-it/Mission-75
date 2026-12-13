@@ -38,7 +38,7 @@ assert.match(html,/data-bind="avgCalories"/,"Reports must show average active en
 assert.match(html,/data-bind="avgHydration"/,"Reports must show average saved hydration");
 assert.match(html,/Cumulative Synced Totals \(loaded history\)/,"History labels must not claim lifetime totals when reads are bounded");
 assert.doesNotMatch(script,/window\.GATIVX_Telemetry|gativx_live_telemetry|ev\.data\.type/,"Remove the untrusted telemetry/localStorage bridge");
-const writes=[...script.matchAll(/client\\.from\\('([^']+)'\\)\\.(insert|upsert|update|delete)\\(/g)].map(m=>[m[1],m[2]]);
+const writes=[...script.matchAll(/client\.from\('([^']+)'\)\.(insert|upsert|update|delete)\(/g)].map(m=>[m[1],m[2]]);
 assert.deepEqual(writes,[["daily_logs","update"],["daily_logs","insert"]],"Only the explicit hydration daily_logs water_ml write path is permitted; all other account/mobile records remain read-only");
 assert.match(script,/\.from\('daily_logs'\)\.update\(\{water_ml:total\}\)\.eq\('user_id',user\.id\)/,"Hydration update must be restricted to the authenticated member and water_ml field");
 assert.match(script,/\.from\('daily_logs'\)\.insert\(\{user_id:user\.id,log_date:date,water_ml:total\}\)/,"Hydration insert must contain only the authenticated member, date and water_ml total");
