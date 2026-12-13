@@ -20,7 +20,7 @@ if (entry.includes("./app-v2.html") && entry.includes("window.location.search") 
 
 for (const [label, ok] of [
   ["Day/Night themes use the approved warm-white, forest-green and orange palette", app.includes('--bg:#0B1712') && app.includes('--bg:#F6F3EF') && app.includes('--orange:#F36B32') && app.includes('linear-gradient(130deg,#F36B32,#C84A1E)')],
-  ["PWA manifest uses the approved GATIVX orange and acronym", manifest.theme_color === "#F36B32" && manifest.background_color === "#F6F3EF" && manifest.description === "GATIVX — Goal. Activity. Tracking. Insight. Values. X-Transform."],
+  ["PWA manifest uses the approved GATIVX orange and acronym", manifest.theme_color === "#F36B32" && manifest.background_color === "#F6F3EF" && manifest.description === "GATIVX — Goal. Action. Transformation. Improvement. Vitality. Excellence."],
   ["Mobile web-app metadata and install icon are present", entry.includes('name="apple-mobile-web-app-capable"') && entry.includes('rel="apple-touch-icon"')],
   ["Three daily progress rings are present", ["stepsRing","caloriesRing","heartRing"].every(id => app.includes('id="'+id+'"'))],
   ["Primary mission ring is tied to saved journey progress", app.includes('id="missionRingValue"') && app.includes("mission.percent*3.6")],
