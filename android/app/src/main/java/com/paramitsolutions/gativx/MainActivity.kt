@@ -1089,7 +1089,7 @@ private fun GativxAndroidScreen() {
                 }
 
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VALUES | TRANSFORM", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VALUES | X-TRANSFORM", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text("Param IT Solutions™, Belgaum", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
 
