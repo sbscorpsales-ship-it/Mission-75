@@ -794,9 +794,9 @@
 </div>
 </div>
 <div class="card">
-<div class="card-header"><span class="card-title">Personal Step Goal</span><span class="card-meta">Member profile</span></div>
-<div class="vital-val" data-bind="stepsGoal">Not available</div>
-<p style="font-size:12.5px; color:var(--muted); margin-top:8px;">A personal step-goal field is not currently exposed to the Web Hub. No default target is assumed.</p>
+<div class="card-header"><span class="card-title">Personal Step Goal</span><span class="card-meta">Mobile app only</span></div>
+<div class="vital-val" data-bind="stepsGoal">Not synced to Web Hub</div>
+<p style="font-size:12.5px; color:var(--muted); margin-top:8px;">Your step-goal setting is not currently synced to the Web Hub. No target or progress is shown here, and no default is assumed.</p>
 </div>
 <div class="card">
 <div class="card-header"><span class="card-title">⚖️ Weight Tracking</span><span class="card-meta">Smart Scale / Health App</span></div>
@@ -1766,7 +1766,7 @@ function updateData(){
     fatsPct:null,fatsG:null,fibreG:null,sleepScore:null,
     sleepDuration:sleepRow?Number(sleepRow.sleep_hours).toFixed(1)+' h':null,
     sleepDeep:null,sleepLight:null,sleepRem:null,sleepAwake:null,sleepAvg:sleepAvg==null?null:sleepAvg.toFixed(1)+' h',readiness:null,
-    hydrationRem:null,hydrationTime:null,stepsGoal:'Awaiting Guru plan'
+    hydrationRem:null,hydrationTime:null,stepsGoal:'Not synced to Web Hub'
   };
   applyBindings(values);
   const calorieRecord=today?.active_energy_kcal!=null;
