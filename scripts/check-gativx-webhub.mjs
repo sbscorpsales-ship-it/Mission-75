@@ -66,6 +66,32 @@ const hydrationWrite=script.slice(hydrationStart,hydrationEnd);
 assert.match(hydrationWrite,/\.eq\('user_id',uid\)[\s\S]*\.eq\('log_date',date\)/,"Hydration writes must be scoped to the current account and day");
 assert.match(hydrationWrite,/\.eq\('water_ml',previous\)|\.is\('water_ml',null\)/,"Hydration updates must use compare-and-set against the value read");
 assert.match(hydrationWrite,/attempt<4/,"Hydration conflicts must retry a bounded number of times");
+async function verifyConcurrentHydration(initialWaterMl, amounts, expectedWaterMl) {
+  let row=initialWaterMl==null?null:{user_id:"member-a",log_date:"2026-12-13",water_ml:initialWaterMl};
+  let readCount=0,releaseReads;
+  const firstReads=new Promise(resolve=>{releaseReads=resolve});
+  const scopes=[];
+  const client={from(table){assert.equal(table,"daily_logs");let action="select",body=null,filters=[];const query={
+    select(){return query},eq(column,value){filters.push([column,value]);return query},is(column,value){filters.push([column,value]);return query},
+    update(value){action="update";body=value;return query},insert(value){action="insert";body=value;return query},
+    async maybeSingle(){
+      const owner=filters.find(([key])=>key==="user_id")?.[1]??body?.user_id,day=filters.find(([key])=>key==="log_date")?.[1]??body?.log_date;
+      scopes.push([owner,day]);if(owner!=="member-a"||day!=="2026-12-13")throw new Error(`unexpected scope action=${action} filters=${JSON.stringify(filters)}`);
+      if(action==="select") {const snapshot=row&&{...row};readCount++;if(readCount<=2){if(readCount===2)releaseReads();await firstReads}return {data:snapshot,error:null}}
+      if(action==="insert"){if(row)return {data:null,error:{code:"23505"}};row={...body};return {data:{...row},error:null}}
+      if(action==="update") {const matches=filters.every(([key,value])=>key==="water_ml"?(value===null?row?.water_ml==null:row?.water_ml===value):row?.[key]===value);if(!matches)return {data:null,error:null};row={...row,...body};return {data:{log_date:row.log_date,water_ml:row.water_ml},error:null}}
+      throw new Error("unexpected hydration operation: "+action)
+    }
+  };return query}};
+  function makeContext(){const status={textContent:""},context={client,user:{id:"member-a"},daily:[],todayKey:()=>"2026-12-13",num:value=>Number.isFinite(Number(value))?Number(value):null,lastRefresh:null,updateData(){},$:()=>status,fmtTime:()=>"now",console};vm.runInNewContext(hydrationWrite,context);return {context,status}}
+  const clients=amounts.map(()=>makeContext());
+  const saved=await Promise.all(clients.map(({context},index)=>context.addWater(amounts[index])));
+  assert.ok(saved.every(Boolean),"Concurrent hydration additions must each receive confirmed success");
+  assert.equal(row?.water_ml,expectedWaterMl,"Concurrent hydration additions must preserve every distinct drink");
+  assert.ok(scopes.length>=amounts.length*2,"Each hydration operation must read and write under an account/day scope");
+}
+await verifyConcurrentHydration(1000,[250,500],1750);
+await verifyConcurrentHydration(null,[250,500],750);
 assert.doesNotMatch(script,/auth\.signUp/,"Web Hub signs in existing registered accounts only");
 assert.doesNotMatch(html,/8420|465 kcal|6\.1 km|118 \/ 76|spo2: 98/i,"Illustrative health payload values must not be present");
 
