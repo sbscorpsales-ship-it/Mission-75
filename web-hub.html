@@ -358,6 +358,26 @@
   /* LIST ITEMS */
   .clean-list { list-style: none; display: flex; flex-direction: column; gap: 9px; font-size: 13px; }
   .clean-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .activity-primary { margin-top: 16px; }
+  .activity-history-list { list-style: none; display: grid; gap: 8px; }
+  .activity-history-item { display: block; border: 1px solid var(--border); border-radius: 12px; background: var(--card); overflow: hidden; }
+  .activity-history-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+  .activity-history-toggle:hover,.activity-history-toggle:focus-visible { background: var(--orange-light); outline-color: var(--orange); }
+  .activity-history-copy { min-width: 0; display: grid; gap: 3px; }
+  .activity-history-copy strong { font-size: 13px; }
+  .activity-history-copy small,.activity-history-summary { color: var(--muted); font-size: 11px; }
+  .activity-history-chevron { color: var(--orange); font-weight: 800; flex: 0 0 auto; }
+  .activity-detail-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); gap: 9px; padding: 0 12px 12px; }
+  .activity-metric-card { min-width: 0; padding: 10px; border-radius: 10px; background: var(--bg); }
+  .activity-metric-label { display: block; color: var(--muted); font-size: 10px; font-weight: 700; }
+  .activity-metric-value { display: block; margin-top: 4px; color: var(--navy); font-size: 14px; font-weight: 800; overflow-wrap: anywhere; }
+  .activity-primary .activity-detail-grid { padding: 4px 0 0; }
+  .activity-empty { color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .activity-tracker-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .hydration-entry-controls { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+  .hydration-entry-controls input { width: 140px; min-height: 40px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 9px; color: var(--text); background: var(--card); }
+  .hydration-save-status { min-height: 1.4em; margin-top: 10px; color: var(--muted); font-size: 12px; }
+  .mobile-destinations-button,.mobile-destinations-sheet,.mobile-bottom-nav { display: none; }
   .check-green {
     width: 18px; height: 18px; border-radius: 50%; background: var(--green);
     color: #fff; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
@@ -496,8 +516,8 @@
     .grid-2, .grid-4 { grid-template-columns: repeat(2,minmax(0,1fr)); }
   }
   @media (max-width: 600px) {
-    .sidebar { width: 58px; }
-    .main-wrapper { margin-left: 58px; }
+    .sidebar { display: none; }
+    .main-wrapper { margin-left: 0; }
     .brand-g-icon { width: 34px; height: 34px; }
     .topbar { align-items: flex-start; }
     .page-title-icon { width: 34px; height: 34px; }
@@ -505,7 +525,7 @@
     .page-title-text p { display: none; }
     .topbar-right .sync-pill { display: none; }
     .profile-meta { display: none; }
-    .content-area { padding: 12px 10px 24px; }
+    .content-area { padding: 12px 10px calc(92px + env(safe-area-inset-bottom)); }
     .hero-banner { padding: 19px 17px; align-items: flex-start; flex-direction: column; gap: 14px; }
     .hero-banner h2 { font-size: 24px; }
     .hero-quote { text-align: left; max-width: none; font-size: 14px; }
@@ -514,6 +534,19 @@
     .sub-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); }
     .ring-wrap { flex-wrap: wrap; }
     .hub-footer { font-size: 11px; }
+    .activity-history-toggle { padding: 11px 10px; }
+    .activity-detail-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .mobile-destinations-button { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; margin: 0 0 0 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text); font-weight: 800; }
+    .page-title-block { min-width: 0; }
+    .mobile-destinations-sheet.open { display: block; position: fixed; inset: 0; z-index: 180; background: rgba(5,15,35,.58); padding: 16px; }
+    .mobile-destinations-panel { position: absolute; right: 12px; top: 12px; bottom: calc(78px + env(safe-area-inset-bottom)); width: min(360px,calc(100vw - 24px)); overflow: auto; border-radius: 18px; background: var(--card); color: var(--text); padding: 18px; box-shadow: 0 20px 55px rgba(0,0,0,.28); }
+    .mobile-destinations-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+    .mobile-destinations-list { list-style:none; display:grid; gap:6px; }
+    .mobile-destinations-list button { width:100%; border:1px solid var(--border); border-radius:10px; padding:12px; background:var(--bg); color:var(--text); text-align:left; font-weight:700; }
+    .mobile-bottom-nav { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); position:fixed; z-index:120; left:0; right:0; bottom:0; padding:7px 5px calc(7px + env(safe-area-inset-bottom)); background:var(--card); border-top:1px solid var(--border); box-shadow:0 -5px 20px rgba(10,26,58,.1); }
+    .mobile-bottom-nav button { min-width:0; border:0; border-radius:10px; padding:6px 2px; display:grid; justify-items:center; gap:3px; color:var(--muted); background:transparent; font-size:10px; font-weight:700; }
+    .mobile-bottom-nav button[aria-current="page"] { color:var(--orange); background:var(--orange-light); }
+    .mobile-bottom-nav .dock-icon { font-size:17px; line-height:1.1; }
   }
 
   /* GATIVX photographic hero treatment: photographs sit inside the original banner frames. */
@@ -649,6 +682,7 @@
 <div class="page-title-icon">
 <svg viewbox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4l3 3"></path></svg>
 </div>
+<button aria-controls="mobileDestinations" aria-expanded="false" aria-label="Open all GATIVX destinations" class="mobile-destinations-button" id="mobileDestinationsButton" type="button">☰</button>
 <div class="page-title-text">
 <h1 id="topPageTitle">Home / Dashboard</h1>
 <p id="topPageSub">Your Live Daily Command Center • Hardware &amp; Health Sync</p>
@@ -750,28 +784,24 @@
 <div>
 <span class="hero-pill">YOUR MEASURED HISTORY</span>
 <h2>My Activity</h2>
-<p class="sub">A personal view of the daily totals and completed sessions saved to your GATIVX account.</p>
+<p class="sub">Today's latest saved session, with older activity details available when you open them.</p>
 <div class="hero-underline"></div>
 </div>
-<div class="hero-checklist">
-<div><span class="check-orange">✓</span> Account-backed records</div>
-<div><span class="check-orange">✓</span> No estimated or invented readings</div>
-<div><span class="check-orange">✓</span> Refresh to load the latest sync</div>
 </div>
+<div class="card activity-primary">
+<div class="card-header"><span class="card-title">Latest activity today</span><span class="card-meta" id="latestActivityStatus">Account sync required</span></div>
+<p class="activity-empty" id="latestActivityMessage" aria-live="polite">Sign in to load today's saved activity.</p>
+<div class="activity-detail-grid" id="latestActivityMetrics"></div>
 </div>
-<div class="grid-4">
-<div class="card"><div class="card-title">👣 Today's steps</div><div class="vital-val" data-bind="steps" style="margin-top:8px;">—</div><div class="vital-lbl">Measured source when available</div></div>
-<div class="card"><div class="card-title">📍 Today's distance</div><div class="vital-val" data-bind="distance" style="margin-top:8px;">— km</div><div class="vital-lbl">Saved daily or activity total</div></div>
-<div class="card"><div class="card-title">🔥 Active calories</div><div class="vital-val" data-bind="calories" style="margin-top:8px;">— kcal</div><div class="vital-lbl">Saved health reading</div></div>
-<div class="card"><div class="card-title">🏃 Completed sessions</div><div class="vital-val" data-bind="totalWorkouts" style="margin-top:8px;">—</div><div class="vital-lbl">Saved activity history</div></div>
+<div class="grid-2 activity-primary">
+<div class="card">
+<div class="card-header"><span class="card-title">Recent daily totals</span><span class="card-meta">Saved records · 7 days</span></div>
+<div class="clean-list" id="myActivityDailyHistory"><li>Sign in to load daily activity totals.</li></div>
 </div>
-<div class="card" style="margin-top:16px;">
-<div class="card-header"><span class="card-title">📅 Recent daily activity</span><span class="card-meta">Saved account records</span></div>
-<div class="clean-list" id="myActivityDailyHistory"><li>Sign in to load your daily activity history.</li></div>
+<div class="card">
+<div class="card-header"><span class="card-title">Previous sessions</span><span class="card-meta">Collapsed until opened</span></div>
+<ul class="activity-history-list" id="activitySessionsList"><li class="activity-empty">Sign in to view saved sessions.</li></ul>
 </div>
-<div class="card" style="margin-top:16px;">
-<div class="card-header"><span class="card-title">📋 Completed sessions</span><span class="card-meta">GPS and step-only workouts</span></div>
-<div class="clean-list" id="myActivitySessionsList"><li>Sign in to view saved sessions.</li></div>
 </div>
 </section>
 <!-- 3. MY JOURNEY -->
@@ -846,26 +876,17 @@
 <div class="hero-banner sunrise">
 <div>
 <span class="hero-pill">GATIVX™</span>
-<h2>Activity &amp; Workouts</h2>
-<p class="sub">Morning Walks • GPS Route Tracking • Yoga • Zumba • Strength • Tai Chi</p>
+<h2>Activity tracker</h2>
+<p class="sub">Record walks in the GATIVX mobile app. Review saved sessions here.</p>
 <div class="hero-underline"></div>
 </div>
-<div class="hero-quote">“Every step outdoors strengthens body, mind, and confidence.”</div>
 </div>
-<div class="grid-4">
-<div class="card"><div class="card-title">👣 Live Steps</div><div class="vital-val" data-bind="steps" style="margin-top:8px;">--</div><div class="vital-lbl">Core Motion (app-synced when available)</div></div>
-<div class="card"><div class="card-title">📍 GPS Distance</div><div class="vital-val" data-bind="distance" style="margin-top:8px;">-- km</div><div class="vital-lbl">Outdoor Walk / Run</div></div>
-<div class="card"><div class="card-title">🔥 Active Energy</div><div class="vital-val" data-bind="calories" style="margin-top:8px;">-- kcal</div><div class="vital-lbl">Saved mobile-app record</div></div>
-<div class="card"><div class="card-title">⏱️ Active Minutes</div><div class="vital-val" data-bind="activeMinutes" style="margin-top:8px;">-- min</div><div class="vital-lbl">Move Minutes</div></div>
+<div class="card activity-primary">
+<div class="card-header"><span class="card-title">Phone activity status</span><span class="status-badge status-awaiting">Mobile app</span></div>
+<div class="activity-tracker-note">
+<p class="activity-empty">The Web Hub cannot read an in-progress phone session or access browser sensors. Start and finish a walk in GATIVX on your phone; synced sessions appear in My Activity.</p>
+<button class="q-btn orange" type="button" onclick="switchView('my-activity')">View My Activity</button>
 </div>
-<div class="card">
-<div class="card-header"><span class="card-title">🛰️ Live Browser location test (not activity sync) Check</span><span class="card-meta" id="gpsCoords">GPS Standby</span></div>
-<p style="font-size:13px; color:var(--muted); margin-bottom:12px;">Start a live hardware GPS check right from your browser, or sync completed morning walks from your iOS / Android app.</p>
-<button class="q-btn orange" onclick="requestLiveGPS()">📍 Test Live Hardware GPS Fix</button>
-</div>
-<div class="card" style="margin-top:16px;">
-<div class="card-header"><span class="card-title">📋 Saved Activity Sessions</span><span class="card-meta">Authenticated account history</span></div>
-<div class="clean-list" id="activitySessionsList"><li>Sign in to view saved sessions.</li></div>
 </div>
 </section>
 <!-- 6. HEALTH & VITALS (EXACT MATCH TO UPLOADED SCREEN 1) -->
@@ -1193,6 +1214,17 @@
 <button class="sub-tab" onclick="selectSubTab(this)">🎯 Hydration Goal</button>
 <button class="sub-tab" onclick="selectSubTab(this)">🔔 Reminders</button>
 </div>
+<div class="card" style="margin-bottom:16px;">
+<div class="card-header"><span class="card-title">Record water intake</span><span class="card-meta">Adds to your signed-in account’s daily total</span></div>
+<div class="hydration-entry-controls">
+<button class="q-btn orange hydration-add" data-water-ml="250" type="button">+250 ml</button>
+<button class="q-btn orange hydration-add" data-water-ml="500" type="button">+500 ml</button>
+<label for="customWaterMl" style="font-size:13px;font-weight:700;">Other amount (ml)</label>
+<input autocomplete="off" id="customWaterMl" inputmode="numeric" max="5000" min="1" placeholder="1–5,000" step="1" type="number"/>
+<button class="q-btn soft-blue" id="saveCustomWater" type="button">Add custom amount</button>
+</div>
+<p aria-live="polite" class="hydration-save-status" id="hydrationSaveStatus" role="status">Sign in to record water intake.</p>
+</div>
 <div class="grid-3">
 <div class="card">
 <div class="card-header"><span class="card-title">💧 Today's Hydration</span></div>
@@ -1213,8 +1245,8 @@
 </div>
 </div>
 <div class="card">
-<div class="card-header"><span class="card-title">🥤 Today's Intake (Timeline)</span></div>
-<p style="font-size:13px; color:var(--muted); padding:32px 0; text-align:center;">Water intake appears here when it has been saved to your GATIVX account.</p>
+<div class="card-header"><span class="card-title">Recent saved daily totals</span><span class="card-meta">Account records · up to 7 days</span></div>
+<ul class="clean-list" id="hydrationDailyHistory"><li>Sign in to load saved hydration totals.</li></ul>
 </div>
 <div class="card">
 <div class="card-header"><span class="card-title">📅 7-Day Hydration Trend</span></div>
@@ -1241,7 +1273,7 @@
 </div>
 <div class="quick-strip">
 <span class="quick-label">⚡ Quick Actions</span>
-<button class="q-btn orange" onclick="openSyncModal()">➕ Sync Water Intake</button>
+<button class="q-btn orange" onclick="switchView('hydration')">➕ Record Water Intake</button>
 <button class="q-btn soft-blue" disabled="" title="This data contract is not yet connected" type="button">🎯 Set Daily Goal</button>
 <button class="q-btn soft-green" disabled="" title="This data contract is not yet connected" type="button">🔔 Water Reminder</button>
 <button class="q-btn soft-pink" onclick="switchView('reports')">📊 Hydration Report</button>
@@ -1652,7 +1684,32 @@
 <div><strong>GATIVX™</strong> — Move • Track • Transform | Developed by <strong>Param IT Solutions™, Belgaum</strong></div>
 <div>Authenticated, read-only data from your GATIVX account</div>
 </footer>
+<nav aria-label="Primary destinations" class="mobile-bottom-nav" id="mobileBottomNav">
+<button aria-current="page" data-mobile-view="dashboard" type="button"><span aria-hidden="true" class="dock-icon">⌂</span><span>Home</span></button>
+<button data-mobile-view="my-activity" type="button"><span aria-hidden="true" class="dock-icon">⌁</span><span>Activity</span></button>
+<button data-mobile-view="goals" type="button"><span aria-hidden="true" class="dock-icon">◎</span><span>Missions</span></button>
+<button data-mobile-view="guru" type="button"><span aria-hidden="true" class="dock-icon">✦</span><span>Guru</span></button>
+<button data-mobile-view="settings" type="button"><span aria-hidden="true" class="dock-icon">◉</span><span>Profile</span></button>
+</nav>
 </main>
+</div>
+</div>
+<div aria-label="All GATIVX destinations" aria-modal="true" class="mobile-destinations-sheet" id="mobileDestinations" role="dialog">
+<div class="mobile-destinations-panel">
+<div class="mobile-destinations-heading"><strong>All destinations</strong><button aria-label="Close destinations" class="q-btn soft-blue" id="closeMobileDestinations" type="button">Close</button></div>
+<ul class="mobile-destinations-list">
+<li><button data-mobile-view="journey" type="button">My Journey</button></li>
+<li><button data-mobile-view="activity" type="button">Activity &amp; Workout</button></li>
+<li><button data-mobile-view="vitals" type="button">Health &amp; Vitals</button></li>
+<li><button data-mobile-view="nutrition" type="button">Nutrition &amp; Diet</button></li>
+<li><button data-mobile-view="sleep" type="button">Sleep</button></li>
+<li><button data-mobile-view="hydration" type="button">Hydration</button></li>
+<li><button data-mobile-view="media" type="button">Media, Motivation &amp; Songs</button></li>
+<li><button data-mobile-view="reports" type="button">Reports &amp; Insights</button></li>
+<li><button data-mobile-view="community" type="button">Community</button></li>
+<li><button data-mobile-view="challenges" type="button">Challenges &amp; Events</button></li>
+<li><button data-mobile-view="about" type="button">About GATIVX</button></li>
+</ul>
 </div>
 </div>
 <!-- AUTHENTICATED ACCOUNT DATA STATUS -->
@@ -1705,7 +1762,7 @@ const fmt=v=>v==null?'—':Math.round(v).toLocaleString('en-IN');
 const todayKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtDate=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})};
 const fmtTime=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})};
-let client=null,user=null,profile=null,daily=[],motion=[],walks=[],activities=[],bodyMeasurements=[];
+let client=null,user=null,profile=null,daily=[],motion=[],walks=[],activities=[],bodyMeasurements=[],expandedActivityId=null;
 let sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',bodyMeasurements:'WAITING'};
 let lastRefresh=null,activeAccountLoads=new Set(),autoRefreshTimer=null;
 const pages=['dashboard','my-activity','journey','goals','activity','vitals','nutrition','sleep','hydration','media','guru','reports','community','challenges','settings','about'];
@@ -1722,7 +1779,7 @@ function showApp(){
   const b=$('authButton');if(b)b.textContent='Sign out';
 }
 function showLogin(message){stopAutoRefresh();$('appShell').hidden=true;$('authModal')?.classList.add('open');if(message)showMessage(message);const b=$('authButton');if(b)b.textContent='Sign in to sync'}
-function clearAccountData(){profile=null;daily=[];motion=[];walks=[];activities=[];bodyMeasurements=[];sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',bodyMeasurements:'WAITING'};lastRefresh=null;renderBodyMeasurements()}
+function clearAccountData(){profile=null;daily=[];motion=[];walks=[];activities=[];bodyMeasurements=[];expandedActivityId=null;sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',bodyMeasurements:'WAITING'};lastRefresh=null;renderBodyMeasurements()}
 function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',heartPoints:'—',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationRem:'— L',hydrationTime:'—',stepsGoal:null};return m[key]??'—'}
 function clearSignedOutView(){
   clearAccountData();
@@ -1784,6 +1841,9 @@ function routeDistanceMeters(points){
   return pairs?distance:null;
 }
 function workoutDistanceMeters(w){if(w?.distance_m!=null){const n=num(w.distance_m);if(n!=null&&n>=0)return n}return routeDistanceMeters(w?.route_points)}
+function activityGpsDistanceMeters(w){const points=Array.isArray(w?.route_points)?w.route_points:[];if(points.length<2)return null;return routeDistanceMeters(points)}
+function activityElapsedSeconds(w){const duration=num(w?.duration_seconds);if(duration!=null&&duration>0&&duration<=86400)return duration;const start=Date.parse(w?.started_at||''),end=Date.parse(w?.finished_at||'');if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||end-start>86400000)return null;return Math.round((end-start)/1000)}
+function activityType(w){const value=String(w?.activity||'').trim();return value||((Array.isArray(w?.route_points)&&w.route_points.length>1)?'Walk':'Activity')}
 function allWorkouts(){
   const byId=new Map(walks.map(w=>[String(w.id),{...w}]));
   for(const a of activities){const id=String(a.session_id||'');if(!id)continue;const ar=Array.isArray(a.route_points)?a.route_points:[],prior=byId.get(id);
@@ -1880,27 +1940,28 @@ function updateData(){
   renderActivityHistory();renderJourney();renderNutrition();renderSleep();renderHydration();renderReports();
 }
 function renderActivityHistory(){
-  const sessions=allWorkouts();
-  [$('activitySessionsList'),$('myActivitySessionsList')].filter(Boolean).forEach(target=>{
-    target.replaceChildren();
-    sessions.slice(0,30).forEach(w=>{
-      const li=document.createElement('li'),left=document.createElement('span'),right=document.createElement('strong');
-      const kind=Array.isArray(w.route_points)&&w.route_points.length?'GPS route':'Step-only / no route';
-      left.textContent=fmtDate(w.started_at)+' · '+kind;
-      const distance=workoutDistanceMeters(w),duration=num(w.duration_seconds),steps=num(w.steps);
-      right.textContent=(distance==null?'—':(distance/1000).toFixed(2)+' km')+' · '+(duration==null?'—':Math.round(duration/60)+' min')+' · '+(steps==null?'—':fmt(steps)+' steps');
-      li.append(left,right);target.append(li);
+  const sessions=allWorkouts(),todaySessions=sessions.filter(w=>String(w.started_at||'').slice(0,10)===todayKey()),latest=todaySessions[0]||null;
+  const status=$('latestActivityStatus'),message=$('latestActivityMessage'),metrics=$('latestActivityMetrics');
+  if(status)status.textContent=user?'Saved account record':'Account sync required';
+  if(message)message.textContent=latest?activityType(latest)+' · '+fmtDate(latest.started_at)+' at '+fmtTime(latest.started_at):user?'No saved activity session is available for today. Daily totals below are shown separately.':'Sign in to load today’s saved activity.';
+  if(metrics){metrics.replaceChildren();if(latest)activityMetricCards(latest).forEach(item=>metrics.append(activityMetricCard(item[0],item[1])))}
+  const target=$('activitySessionsList');
+  if(target){target.replaceChildren();const older=sessions.filter(w=>w!==latest).slice(0,30);
+    older.forEach(w=>{const id=String(w.id||w.session_id||'');if(!id)return;const li=document.createElement('li');li.className='activity-history-item';
+      const button=document.createElement('button'),copy=document.createElement('span'),title=document.createElement('strong'),date=document.createElement('small'),summary=document.createElement('span'),chevron=document.createElement('span');
+      const steps=num(w.steps),distance=activityGpsDistanceMeters(w),elapsed=activityElapsedSeconds(w),pieces=[];if(steps!=null&&steps>=0)pieces.push(fmt(steps)+' steps');if(distance!=null)pieces.push((distance/1000).toFixed(2)+' km GPS');if(!pieces.length&&elapsed!=null)pieces.push(Math.round(elapsed/60)+' min elapsed');
+      button.type='button';button.className='activity-history-toggle';button.setAttribute('aria-expanded',String(expandedActivityId===id));button.setAttribute('aria-controls','activity-details-'+encodeURIComponent(id));
+      copy.className='activity-history-copy';title.textContent=activityType(w);date.textContent=fmtDate(w.started_at)+' · '+fmtTime(w.started_at);copy.append(title,date);
+      summary.className='activity-history-summary';summary.textContent=pieces.join(' · ')||'Details unavailable';chevron.className='activity-history-chevron';chevron.setAttribute('aria-hidden','true');chevron.textContent=expandedActivityId===id?'−':'+';button.append(copy,summary,chevron);button.addEventListener('click',()=>{expandedActivityId=expandedActivityId===id?null:id;renderActivityHistory()});li.append(button);
+      const detail=document.createElement('div');detail.className='activity-detail-grid';detail.id='activity-details-'+encodeURIComponent(id);detail.setAttribute('role','region');detail.setAttribute('aria-label',activityType(w)+' details');detail.hidden=expandedActivityId!==id;if(!detail.hidden)activityMetricCards(w).forEach(item=>detail.append(activityMetricCard(item[0],item[1])));li.append(detail);target.append(li);
     });
-    if(!sessions.length){const li=document.createElement('li');li.textContent='No saved activity sessions are available for this account.';target.append(li);}
-  });
+    if(!older.length){const li=document.createElement('li');li.className='activity-empty';li.textContent=user?'No previous saved sessions are available.':'Sign in to view saved sessions.';target.append(li)}
+  }
   const dailyTarget=$('myActivityDailyHistory');
-  if(dailyTarget){dailyTarget.replaceChildren();const rows=combinedDailyRows(30).slice(0,14);rows.forEach(r=>{const li=document.createElement('li'),label=document.createElement('span'),value=document.createElement('strong');label.textContent=fmtDate(r.log_date);const parts=[];const steps=effectiveSteps(r);if(steps!=null)parts.push(fmt(steps)+' steps');if(num(r.walking_km)!=null)parts.push(Number(r.walking_km).toFixed(2)+' km');if(num(r.active_energy_kcal)!=null)parts.push(fmt(r.active_energy_kcal)+' kcal');value.textContent=parts.length?parts.join(' · '):'No measured totals';li.append(label,value);dailyTarget.append(li)});if(!rows.length){const li=document.createElement('li');li.textContent=user?'No daily activity records are available for this account.':'Sign in to load your daily activity history.';dailyTarget.append(li);}}
-  return;
-  /* Legacy daily-history target intentionally omitted. */
-  const legacyTarget=$('#view-activity .grid-2 .card:nth-child(2) .clean-list');if(!legacyTarget)return;
-  const rows=combinedDailyRows(60);rows.slice(0,14).forEach(r=>{const li=document.createElement('li'),label=document.createElement('span'),value=document.createElement('strong');label.textContent=fmtDate(r.log_date);value.textContent=effectiveSteps(r)==null?'—':fmt(effectiveSteps(r))+' steps';li.append(label,value);target.append(li)});
-  if(!rows.length){const li=document.createElement('li');li.textContent='No daily activity records';target.append(li)}
+  if(dailyTarget){dailyTarget.replaceChildren();const rows=combinedDailyRows(7).slice(0,7);rows.forEach(r=>{const li=document.createElement('li'),label=document.createElement('span'),value=document.createElement('strong');label.textContent=fmtDate(r.log_date);const parts=[];const steps=effectiveSteps(r);if(steps!=null)parts.push(fmt(steps)+' steps');if(num(r.walking_km)!=null)parts.push(Number(r.walking_km).toFixed(2)+' km');if(num(r.active_energy_kcal)!=null)parts.push(fmt(r.active_energy_kcal)+' kcal');value.textContent=parts.length?parts.join(' · '):'No measured totals';li.append(label,value);dailyTarget.append(li)});if(!rows.length){const li=document.createElement('li');li.textContent=user?'No daily activity records are available for this account.':'Sign in to load daily activity totals.';dailyTarget.append(li);}}
 }
+function activityMetricCards(w){const out=[],steps=num(w?.steps),gps=activityGpsDistanceMeters(w),elapsed=activityElapsedSeconds(w);if(steps!=null&&steps>=0)out.push(['Steps',fmt(steps)+' · saved session']);if(gps!=null)out.push(['GPS route distance',(gps/1000).toFixed(2)+' km · GPS route']);if(elapsed!=null)out.push(['Session duration',Math.floor(elapsed/60)+' min']);if(w?.activity)out.push(['Activity type',String(w.activity)]);if(w?.source)out.push(['Recorded by',String(w.source)]);return out}
+function activityMetricCard(label,value){const card=document.createElement('div'),heading=document.createElement('span'),detail=document.createElement('strong');card.className='activity-metric-card';heading.className='activity-metric-label';heading.textContent=label;detail.className='activity-metric-value';detail.textContent=value;card.append(heading,detail);return card}
 function renderJourney(){
   const root=$('#view-journey');if(!root)return;const card=root.querySelector('.card');const list=card?.querySelector('.clean-list');if(!list)return;
   list.replaceChildren();[['Account',user?.email||'Authenticated account'],['Personal goal',profile?.goal_type||'Not set'],['Mobile activity sync',sourceStatus.motion==='CONNECTED'||sourceStatus.activities==='CONNECTED'?'Records found':'Awaiting records']].forEach(([a,b])=>{const li=document.createElement('li'),span=document.createElement('span'),strong=document.createElement('strong');span.textContent=a;strong.textContent=b;li.append(span,strong);list.append(li)});
@@ -1915,10 +1976,57 @@ function renderSleep(){
   if(cards[3]){const p=cards[3].querySelector('p');if(p)p.textContent='Sleep trend history is limited to logged sleep_hours values returned for this account.'}
 }
 function renderHydration(){
-  const root=$('#view-hydration');if(!root)return;const rows=daily.filter(r=>r.water_ml!=null),cards=root.querySelectorAll('.card');
-  if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=rows.length?'Saved water-intake records are available in your account.':'No water-intake records have been saved for this account.'}
-  if(cards[2]){const p=cards[2].querySelector('p');if(p)p.textContent=rows.length?'Trend values are based on saved daily_logs.water_ml records.':'Hydration trends will appear when real water records exist.'}
+  const root=$('#view-hydration');if(!root)return;
+  const rows=daily.filter(r=>r.water_ml!=null).sort((a,b)=>String(b.log_date).localeCompare(String(a.log_date)));
+  const today=daily.find(r=>String(r.log_date)===todayKey()&&r.water_ml!=null);
+  const cards=root.querySelectorAll('.grid-3 .card');
+  if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=today?'Today\'s saved total: '+(Number(today.water_ml)/1000).toFixed(2)+' L. The shared daily_logs contract stores a daily total, not per-drink times.':'No water intake has been saved for today.'}
+  if(cards[2]){const p=cards[2].querySelector('p');if(p)p.textContent=rows.length?'Trend values use saved daily_logs.water_ml totals.':'Hydration trends appear after genuine daily water records are saved.'}
+  const history=$('hydrationDailyHistory');if(history){history.replaceChildren();rows.slice(0,7).forEach(r=>{const li=document.createElement('li'),label=document.createElement('span'),value=document.createElement('strong');label.textContent=fmtDate(r.log_date);value.textContent=Number(r.water_ml).toLocaleString('en-IN')+' ml';li.append(label,value);history.append(li)});if(!rows.length){const li=document.createElement('li');li.textContent=user?'No saved hydration totals are available.':'Sign in to load saved hydration totals.';history.append(li)}}
 }
+let hydrationSaving=false;
+async function addWater(amount){
+  const status=$('hydrationSaveStatus'),say=value=>{if(status)status.textContent=value};
+  const ml=Number(amount);
+  if(!client||!user){say('Sign in to record water intake.');return false}
+  if(!Number.isInteger(ml)||ml<1||ml>5000){say('Enter a whole-number amount between 1 and 5,000 ml.');return false}
+  if(hydrationSaving){say('A water entry is already being saved. Please wait.');return false}
+  hydrationSaving=true;say('Saving water intake…');
+  const uid=user.id,date=todayKey();let savedRow=null;
+  try{
+    for(let attempt=0;attempt<4&&!savedRow;attempt++){
+      if(!user||user.id!==uid){say('Account changed before the water entry was saved.');return false}
+      const read=await client.from('daily_logs').select('water_ml').eq('user_id',uid).eq('log_date',date).maybeSingle();
+      if(read.error)throw read.error;
+      if(!user||user.id!==uid){say('Account changed before the water entry was saved.');return false}
+      if(read.data){
+        const raw=read.data.water_ml,previous=raw==null?0:num(raw);
+        if(previous==null||!Number.isInteger(previous)||previous<0||previous>20000){say('The saved water total is invalid. No change was written.');return false}
+        const next=previous+ml;
+        if(next>20000){say('This entry exceeds the 20,000 ml daily recording limit. No change was written.');return false}
+        let query=client.from('daily_logs').update({water_ml:next,updated_at:new Date().toISOString()}).eq('user_id',uid).eq('log_date',date);
+        query=raw==null?query.is('water_ml',null):query.eq('water_ml',previous);
+        const write=await query.select('log_date,water_ml').maybeSingle();
+        if(write.error)throw write.error;
+        if(write.data)savedRow=write.data;
+      }else{
+        const write=await client.from('daily_logs').insert({user_id:uid,log_date:date,water_ml:ml,updated_at:new Date().toISOString()}).select('log_date,water_ml').maybeSingle();
+        if(write.error){if(write.error.code==='23505'||write.error.code==='409')continue;throw write.error}
+        if(write.data)savedRow=write.data;
+      }
+    }
+    if(!savedRow)throw new Error('The account total changed repeatedly; no save could be confirmed.');
+    if(!user||user.id!==uid){say('Account changed after the save. Sign in again to refresh its total.');return false}
+    const index=daily.findIndex(row=>String(row.log_date)===date);
+    if(index>=0)daily[index]={...daily[index],water_ml:Number(savedRow.water_ml)};
+    else daily.unshift({log_date:date,water_ml:Number(savedRow.water_ml)});
+    lastRefresh=new Date();updateData();say('Saved '+ml+' ml. Today\'s total: '+Number(savedRow.water_ml).toLocaleString('en-IN')+' ml · '+fmtTime(lastRefresh)+'.');return true;
+  }catch(error){
+    console.warn('GATIVX hydration save was not confirmed',error?.code||error?.message||'unknown error');
+    say('Save was not confirmed. Refresh the account total before retrying; the request may have reached the server.');return false;
+  }finally{hydrationSaving=false}
+}
+async function addCustomWater(){const input=$('customWaterMl'),status=$('hydrationSaveStatus');if(!input)return false;const amount=Number(input.value);if(!Number.isInteger(amount)||amount<1||amount>5000){if(status)status.textContent='Enter a whole-number amount between 1 and 5,000 ml.';return false}const saved=await addWater(amount);if(saved)input.value='';return saved}
 function renderReports(){
   const root=$('#view-reports');if(!root)return;const cards=root.querySelectorAll('.card');
   if(cards[1]){const list=cards[1].querySelector('.clean-list');if(list)list.innerHTML='<li>Reports use authenticated activity and daily-log records only.</li><li>Unavailable health metrics are not estimated or fabricated.</li>'}
@@ -1963,9 +2071,13 @@ async function signOut(){if(!client)return;const r=await client.auth.signOut();i
 function handleAuthButton(){if(user)signOut();else openAuth()}
 function openSyncModal(){$('syncModal')?.classList.add('open');if(user)loadAccountData(false)}
 function closeSyncModal(){$('syncModal')?.classList.remove('open')}
+function openMobileDestinations(){$('mobileDestinations')?.classList.add('open');$('mobileDestinationsButton')?.setAttribute('aria-expanded','true');$('closeMobileDestinations')?.focus()}
+function closeMobileDestinations(){$('mobileDestinations')?.classList.remove('open');$('mobileDestinationsButton')?.setAttribute('aria-expanded','false')}
 function switchView(viewKey){
   if(!pages.includes(viewKey))return;
   document.querySelectorAll('#sidebarNav .nav-item').forEach(item=>{const active=item.dataset.view===viewKey;item.classList.toggle('active',active);if(active){setText('topPageTitle',item.dataset.title);setText('topPageSub',item.dataset.sub)}});
+  document.querySelectorAll('#mobileBottomNav [data-mobile-view]').forEach(item=>{const active=item.dataset.mobileView===viewKey;item.toggleAttribute('aria-current',active);if(active)item.setAttribute('aria-current','page')});
+  closeMobileDestinations();
   document.querySelectorAll('.view-section').forEach(sec=>sec.classList.toggle('active',sec.id==='view-'+viewKey));window.scrollTo({top:0,behavior:'smooth'});
 }
 function selectSubTab(btn){const group=btn.parentElement;group.querySelectorAll('.sub-tab').forEach(t=>t.classList.remove('active'));btn.classList.add('active')}
@@ -1983,12 +2095,17 @@ function sendGuruMessage(){sendGuruPrompt()}
 function publishPost(){showMessage('Community posting is not connected to a shared data contract yet. No post was saved.')}
 function init(){
   document.querySelectorAll('#sidebarNav .nav-item').forEach(item=>item.addEventListener('click',()=>switchView(item.dataset.view)));
+  document.querySelectorAll('.hydration-add').forEach(button=>button.addEventListener('click',()=>addWater(button.dataset.waterMl)));
+  $('saveCustomWater')?.addEventListener('click',addCustomWater);
+  document.querySelectorAll('[data-mobile-view]').forEach(item=>item.addEventListener('click',()=>switchView(item.dataset.mobileView)));
+  $('mobileDestinationsButton')?.addEventListener('click',openMobileDestinations);$('closeMobileDestinations')?.addEventListener('click',closeMobileDestinations);
+  $('mobileDestinations')?.addEventListener('click',e=>{if(e.target===$('mobileDestinations'))closeMobileDestinations()});
   document.querySelectorAll('.sub-tab').forEach(btn=>btn.addEventListener('click',()=>selectSubTab(btn)));
   $('bodyMeasuredOn').value=todayKey();$('saveBodyMeasurement')?.addEventListener('click',saveBodyMeasurement);
   $('globalSearch')?.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=e.target.value.trim().toLowerCase();const item=[...document.querySelectorAll('#sidebarNav .nav-item')].find(x=>(x.dataset.title||'').toLowerCase().includes(q)||(x.dataset.view||'').includes(q));if(item)switchView(item.dataset.view)});
   $('authForm')?.addEventListener('submit',signIn);$('createAccountButton')?.addEventListener('click',createAccount);$('authButton')?.addEventListener('click',handleAuthButton);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&client&&user)loadAccountData(false)});
-  window.addEventListener('keydown',e=>{if(e.key==='Escape'){closeAuth();closeSyncModal()}});
+  window.addEventListener('keydown',e=>{if(e.key==='Escape'){closeAuth();closeSyncModal();closeMobileDestinations()}});
   $('authModal')?.classList.add('open');
   if(location.protocol==='file:'){showLogin('For secure sign-in, open the hosted HTTPS GATIVX Web Hub. This local HTML preview cannot establish a live account session.');return}
   if(!window.supabase?.createClient){showLogin('Secure sign-in library did not load. Check your connection and refresh.');return}
@@ -1997,6 +2114,7 @@ function init(){
   client.auth.getSession().then(({data,error})=>{if(error){showLogin(error.message||'Could not restore your GATIVX session.');return}if(data.session?.user)activateAccount(data.session.user);else showLogin()}).catch(error=>showLogin(error.message||'Could not restore your GATIVX session.'));
 }
 window.GATIVX_Cloud={handleAuthButton,closeAuthModal:closeAuth,openSyncModal,closeSyncModal};
+window.addWater=addWater;window.addCustomWater=addCustomWater;
 window.switchView=switchView;window.selectSubTab=selectSubTab;window.requestLiveGPS=requestLiveGPS;window.exportTelemetryJSON=exportTelemetryJSON;window.sendGuruPrompt=sendGuruPrompt;window.sendGuruMessage=sendGuruMessage;window.publishPost=publishPost;window.openSyncModal=openSyncModal;window.closeSyncModal=closeSyncModal;
 init();
 })();
