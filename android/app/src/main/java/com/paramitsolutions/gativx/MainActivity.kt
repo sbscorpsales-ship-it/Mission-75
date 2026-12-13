@@ -153,6 +153,13 @@ private fun GativxAndroidScreen() {
     var profileTargetWeightKg by remember { mutableStateOf("") }
     var profileStartingWeightKg by remember { mutableStateOf("") }
     var profileSyncStatus by remember { mutableStateOf("Sign in to load your shared member profile.") }
+    var bodyMeasurementDate by remember { mutableStateOf(LocalDate.now().toString()) }
+    var bodyWeightKg by remember { mutableStateOf("") }
+    var bodyWaistCm by remember { mutableStateOf("") }
+    var bodyNeckCm by remember { mutableStateOf("") }
+    var bodyHipCm by remember { mutableStateOf("") }
+    var bodyMeasurements by remember { mutableStateOf<List<GativxBodyMeasurement>>(emptyList()) }
+    var bodyMeasurementStatus by remember { mutableStateOf("Sign in to load body measurements.") }
     val profilePhotoPreferences = remember { context.getSharedPreferences("gativx_member_profile_photo", Context.MODE_PRIVATE) }
     var profilePhotoPath by remember(missionScope) { mutableStateOf(profilePhotoPreferences.getString(memberProfilePhotoPreferenceKey(session?.userId), null)) }
     var profilePhotoBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -199,9 +206,9 @@ private fun GativxAndroidScreen() {
         if (locationGranted || activityGranted) {
             startWalkOnService(context)
             walkStatus = if (locationGranted) {
-                "Starting WalkOn GPS and hardware step tracking…"
+                "Starting GPS and hardware step tracking…"
             } else {
-                "Starting WalkOn hardware step-only tracking. GPS permission was not granted."
+                "Starting hardware step-only tracking. GPS permission was not granted."
             }
         } else {
             walkStatus = "Grant precise location for GPS tracking or Activity Recognition for hardware step-only tracking."
@@ -209,9 +216,14 @@ private fun GativxAndroidScreen() {
     }
 
     fun startWalkOn() {
+        val currentSession = session ?: run {
+            walkStatus = "Sign in to your GATIVX account before starting an activity."
+            status = "Sign in to GATIVX before recording an activity."
+            return
+        }
         val existingWalk = WalkOnStore.active(context)
-        if (existingWalk != null && existingWalk.ownerUserId != session?.userId) {
-            walkStatus = "A WalkOn activity belongs to another account or was recorded offline. Finish or explicitly assign it before starting another activity."
+        if (existingWalk != null && existingWalk.ownerUserId != currentSession.userId) {
+            walkStatus = "An activity belongs to another account or was recorded offline. Finish it or explicitly assign it before starting another activity."
             return
         }
         val requested = buildList {
@@ -230,7 +242,7 @@ private fun GativxAndroidScreen() {
         }
         if (requested.isEmpty()) {
             startWalkOnService(context)
-            walkStatus = "Starting WalkOn GPS and measured hardware step tracking…"
+            walkStatus = "Starting GPS and measured hardware step tracking…"
         } else {
             locationPermissionLauncher.launch(requested.toTypedArray())
         }
@@ -240,12 +252,12 @@ private fun GativxAndroidScreen() {
         context.startService(
             Intent(context, WalkOnLocationService::class.java).setAction(WalkOnLocationService.ACTION_STOP)
         )
-        walkStatus = "Finishing and saving your WalkOn activity…"
+        walkStatus = "Finishing and saving your activity…"
     }
 
     fun syncWalkOnRoutes() {
         val currentSession = session ?: run {
-            walkStatus = "Sign in to back up saved WalkOn activities."
+            walkStatus = "Sign in to back up saved activities."
             return
         }
         val pending = WalkOnStore.pendingFor(context, currentSession.userId)
@@ -253,7 +265,7 @@ private fun GativxAndroidScreen() {
             walkStatus = if (WalkOnStore.unassigned(context).isNotEmpty()) {
                 "Some activities were recorded while signed out. Assign them to this account explicitly before upload."
             } else {
-                "All saved WalkOn activities for this account are already backed up."
+                "All saved activities for this account are already backed up."
             }
             return
         }
@@ -270,11 +282,11 @@ private fun GativxAndroidScreen() {
                     }
                 }
                 session = activeSession
-                walkStatus = "WalkOn activity backup complete. Your GPS routes and step-only activities are in your GATIVX account."
+                walkStatus = "Activity backup complete. Your GPS routes and step-only activities are in your GATIVX account."
                 WalkOnStore.setStatus(context, walkStatus)
             } catch (error: Exception) {
                 session = SessionVault.load(context) ?: currentSession
-                walkStatus = error.message ?: "WalkOn cloud backup failed. Your encrypted local activity remains saved."
+                walkStatus = error.message ?: "Cloud backup failed. Your encrypted local activity remains saved."
                 WalkOnStore.setStatus(context, walkStatus)
             } finally {
                 latestWalk = WalkOnStore.completedFor(context, currentSession.userId).firstOrNull()
@@ -337,6 +349,19 @@ private fun GativxAndroidScreen() {
                 profileStartingWeightKg = remote.startingWeightKg?.toString().orEmpty()
                 profileSyncStatus = "Shared member profile loaded from your GATIVX account."
             }
+            try {
+                val (measurementSession, records) = SupabaseApi.fetchBodyMeasurements(context, activeSession)
+                if (session?.userId != userId) return
+                SessionVault.save(context, measurementSession)
+                session = measurementSession
+                bodyMeasurements = records
+                bodyMeasurementStatus = if (records.isEmpty()) "No body measurements recorded yet." else "History loaded from your GATIVX account."
+            } catch (measurementError: Exception) {
+                if (session?.userId == userId) {
+                    bodyMeasurements = emptyList()
+                    bodyMeasurementStatus = measurementError.message ?: "Body measurement history is unavailable."
+                }
+            }
         } catch (error: Exception) {
             if (session?.userId == userId) {
                 profileSyncStatus = error.message ?: "Could not load the shared member profile. Retry when connected."
@@ -391,8 +416,55 @@ private fun GativxAndroidScreen() {
         }
     }
 
+    fun saveBodyMeasurement() {
+        val currentSession = session ?: run { bodyMeasurementStatus = "Sign in before saving body measurements."; return }
+        fun parseOptional(value: String, label: String): Double? {
+            if (value.isBlank()) return null
+            return value.trim().toDoubleOrNull()?.takeIf { it.isFinite() } ?: run {
+                bodyMeasurementStatus = "Enter a valid number for $label."
+                return null
+            }
+        }
+        val weight = parseOptional(bodyWeightKg, "weight") ?: if (bodyWeightKg.isBlank()) null else return
+        val waist = parseOptional(bodyWaistCm, "waist") ?: if (bodyWaistCm.isBlank()) null else return
+        val neck = parseOptional(bodyNeckCm, "neck") ?: if (bodyNeckCm.isBlank()) null else return
+        val hip = parseOptional(bodyHipCm, "hip") ?: if (bodyHipCm.isBlank()) null else return
+        if (listOf(weight, waist, neck, hip).all { it == null }) {
+            bodyMeasurementStatus = "Enter at least one measurement."
+            return
+        }
+        val record = GativxBodyMeasurement("", bodyMeasurementDate, weight, waist, neck, hip)
+        scope.launch {
+            busy = true
+            bodyMeasurementStatus = "Saving body measurements to your shared GATIVX account…"
+            try {
+                var activeSession = SupabaseApi.saveBodyMeasurement(context, currentSession, record)
+                SessionVault.save(context, activeSession)
+                if (session?.userId != currentSession.userId) return@launch
+                session = activeSession
+                val refreshed = SupabaseApi.fetchBodyMeasurements(context, activeSession)
+                activeSession = refreshed.first
+                SessionVault.save(context, activeSession)
+                session = activeSession
+                bodyMeasurements = refreshed.second
+                bodyMeasurementStatus = "Saved and synced with your GATIVX account."
+            } catch (error: Exception) {
+                if (session?.userId == currentSession.userId) bodyMeasurementStatus = error.message ?: "Body measurement sync failed. Retry when online."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     LaunchedEffect(session?.userId) {
         val userId = session?.userId
+        bodyMeasurements = emptyList()
+        bodyWeightKg = ""
+        bodyWaistCm = ""
+        bodyNeckCm = ""
+        bodyHipCm = ""
+        bodyMeasurementDate = LocalDate.now().toString()
+        bodyMeasurementStatus = if (userId == null) "Sign in to load body measurements." else "Loading body measurements…"
         if (userId == null) {
             profileName = ""
             profileGender = "Prefer not to say"
@@ -882,10 +954,10 @@ private fun GativxAndroidScreen() {
                 if (selectedFeature == "Activity") {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("WalkOn · GPS + STEP ACTIVITY TRACKING", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("GPS + STEP ACTIVITY TRACKING", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         val foreignActiveWalk = WalkOnStore.active(context) != null && activeWalk == null
                         if (foreignActiveWalk) {
-                            Text("A WalkOn route from another account or an offline session is active. Its route details are hidden here.", color = Color(0xFFFFC66D), fontSize = 12.sp)
+                            Text("An activity from another account or an offline session is active. Its route details are hidden here.", color = Color(0xFFFFC66D), fontSize = 12.sp)
                             Button(onClick = { stopWalkOn() }, enabled = !busy && !walkSyncBusy, modifier = Modifier.fillMaxWidth()) {
                                 Text("Finish active device route")
                             }
@@ -893,22 +965,22 @@ private fun GativxAndroidScreen() {
                             Text("ACTIVE WALK · %.2f km · %d GPS points · %d measured steps".format(activeWalk!!.distanceMeters / 1000.0, activeWalk!!.points.size, activeWalk!!.sessionSteps), color = Color.White, fontWeight = FontWeight.Bold)
                             OutlinedButton(
                                 onClick = { startWalkOn() },
-                                enabled = !busy && !walkSyncBusy,
+                                enabled = session != null && !busy && !walkSyncBusy,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Resume GPS tracking")
+                                Text(if (session != null) "Resume GPS tracking" else "Sign in to resume GPS tracking")
                             }
                             Button(onClick = { stopWalkOn() }, enabled = !busy && !walkSyncBusy, modifier = Modifier.fillMaxWidth()) {
-                                Text("Finish & save WalkOn")
+                                Text("Finish & save activity")
                             }
                         } else {
                             Text("Record a GPS route or a hardware step-only activity while your screen is locked. Precise location is used for route points; Activity Recognition enables measured steps.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                             Button(
                                 onClick = { startWalkOn() },
-                                enabled = !busy && !walkSyncBusy,
+                                enabled = session != null && !busy && !walkSyncBusy,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(GativxAndroidPalette.BRAND_LIME_ARGB), contentColor = Color(0xFF111820))
-                            ) { Text("Start WalkOn", fontWeight = FontWeight.Bold) }
+                            ) { Text(if (session != null) "Start activity" else "Sign in to start an activity", fontWeight = FontWeight.Bold) }
                         }
                         val routePreviewPoints = activeWalk?.points?.takeIf { it.isNotEmpty() }
                             ?: latestWalk?.points?.takeIf { it.isNotEmpty() }
@@ -1063,6 +1135,42 @@ private fun GativxAndroidScreen() {
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
                                 value = profileCurrentWeightKg, onValueChange = { profileCurrentWeightKg = it }, label = { Text("Current weight (kg)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Text("BODY MEASUREMENTS & HISTORY", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            OutlinedTextField(
+                                colors = gativxOutlinedTextFieldColors(),
+                                value = bodyMeasurementDate, onValueChange = { bodyMeasurementDate = it }, label = { Text("Measurement date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(
+                                colors = gativxOutlinedTextFieldColors(),
+                                value = bodyWeightKg, onValueChange = { bodyWeightKg = it }, label = { Text("Weight on this date (kg)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(
+                                colors = gativxOutlinedTextFieldColors(),
+                                value = bodyWaistCm, onValueChange = { bodyWaistCm = it }, label = { Text("Waist at navel (cm)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(
+                                colors = gativxOutlinedTextFieldColors(),
+                                value = bodyNeckCm, onValueChange = { bodyNeckCm = it }, label = { Text("Neck (cm)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(
+                                colors = gativxOutlinedTextFieldColors(),
+                                value = bodyHipCm, onValueChange = { bodyHipCm = it }, label = { Text("Hip (cm; female formula)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Button(onClick = { saveBodyMeasurement() }, enabled = !busy && session != null, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (busy) "Saving…" else "Save body measurements")
+                            }
+                            Text(bodyMeasurementStatus, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
+                            bodyMeasurements.take(12).forEach { record ->
+                                val metrics = GativxBodyComposition.calculate(
+                                    profileHeightCm.toDoubleOrNull(), record.weightKg, record.waistCm,
+                                    record.neckCm, record.hipCm, profileGender
+                                )
+                                val values = listOfNotNull(
+                                    metrics.bmi?.let { "BMI %.1f".format(it) },
+                                    metrics.bodyFatPercent?.let { "%.1f%% fat".format(it) },
+                                    metrics.fatMassKg?.let { "%.1f kg fat mass".format(it) },
+                                    metrics.leanMassKg?.let { "%.1f kg lean".format(it) },
+                                    metrics.waistToHeightRatio?.let { "WHtR %.2f".format(it) },
+                                    metrics.waistToHipRatio?.let { "WHR %.2f".format(it) }
+                                )
+                                Text("${record.measuredOn} · ${values.ifEmpty { listOf("Estimates unavailable; add profile height/sex and required measurements") }.joinToString(" · ")}", color = Color.White, fontSize = 11.sp)
+                            }
+                            Text("Body-fat values use the US Navy circumference estimate and are not clinical measurements.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
                                 value = profileTargetWeightKg, onValueChange = { profileTargetWeightKg = it }, label = { Text("Target weight (kg)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -1084,7 +1192,7 @@ private fun GativxAndroidScreen() {
                 }
 
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("GOAL | ACTION | TRACK | IMPROVE | VITALITY | eXCEL", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("GOAL | ACTION | TRANSFORMATION | IMPROVEMENT | VITALITY | EXCELLENCE", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text("Param IT Solutions™, Belgaum", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
 
@@ -1305,6 +1413,52 @@ internal object SupabaseApi {
             )
         }
         activeSession to profile
+    }
+
+    suspend fun fetchBodyMeasurements(context: Context, session: GativxSession): Pair<GativxSession, List<GativxBodyMeasurement>> = withContext(Dispatchers.IO) {
+        val path = "/rest/v1/body_measurements?select=id,measured_on,weight_kg,waist_cm,neck_cm,hip_cm&user_id=eq.${session.userId}&order=measured_on.desc&limit=365"
+        var activeSession = session
+        var response = request("GET", path, activeSession.accessToken, "")
+        if (response.first == 401) {
+            activeSession = refresh(activeSession)
+            SessionVault.save(context, activeSession)
+            response = request("GET", path, activeSession.accessToken, "")
+        }
+        if (response.first !in 200..299) {
+            throw IllegalStateException(parseError(response.second, "Could not load your body measurement history."))
+        }
+        val rows = JSONArray(response.second)
+        val records = (0 until rows.length()).mapNotNull { index ->
+            val row = rows.optJSONObject(index) ?: return@mapNotNull null
+            fun optionalNumber(key: String): Double? = if (row.isNull(key)) null else row.optDouble(key).takeIf { it.isFinite() }
+            val date = row.optString("measured_on").takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) } ?: return@mapNotNull null
+            GativxBodyMeasurement(row.optString("id"), date, optionalNumber("weight_kg"), optionalNumber("waist_cm"), optionalNumber("neck_cm"), optionalNumber("hip_cm"))
+        }
+        activeSession to records
+    }
+
+    suspend fun saveBodyMeasurement(context: Context, session: GativxSession, record: GativxBodyMeasurement): GativxSession = withContext(Dispatchers.IO) {
+        require(record.measuredOn.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && record.measuredOn <= LocalDate.now().toString()) { "Choose a valid measurement date that is today or earlier." }
+        fun valid(value: Double?, low: Double, high: Double) = value == null || (value.isFinite() && value in low..high)
+        require(listOf(record.weightKg, record.waistCm, record.neckCm, record.hipCm).any { it != null }) { "Enter at least one body measurement." }
+        require(valid(record.weightKg,25.0,400.0) && valid(record.waistCm,30.0,250.0) && valid(record.neckCm,20.0,100.0) && valid(record.hipCm,40.0,250.0)) { "Check measurement values and accepted ranges." }
+        val body = JSONObject().put("user_id", session.userId).put("measured_on", record.measuredOn).put("source", "manual")
+        record.weightKg?.let { body.put("weight_kg", it) }
+        record.waistCm?.let { body.put("waist_cm", it) }
+        record.neckCm?.let { body.put("neck_cm", it) }
+        record.hipCm?.let { body.put("hip_cm", it) }
+        var activeSession = session
+        var response = request("POST", "/rest/v1/body_measurements", activeSession.accessToken, body.toString())
+        if (response.first == 401) {
+            activeSession = refresh(activeSession)
+            SessionVault.save(context, activeSession)
+            response = request("POST", "/rest/v1/body_measurements", activeSession.accessToken, body.toString())
+        }
+        if (response.first !in 200..299) {
+            val fallback = if (response.second.contains("duplicate", true) || response.second.contains("unique", true)) "A measurement already exists for that date. Choose another date." else "Could not save your body measurements."
+            throw IllegalStateException(parseError(response.second, fallback))
+        }
+        activeSession
     }
 
     suspend fun saveMemberProfile(

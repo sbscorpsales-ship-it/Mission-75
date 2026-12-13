@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -79,7 +80,7 @@ internal fun GativxFourteenScreen(
                         Spacer(Modifier.width(10.dp))
                         Text("MOVE · GROW · EXCEL", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
-                        Text(if (signedIn) "● ACCOUNT" else "GUEST", color = if (signedIn) Color(0xFF77D99A) else GxMuted, fontSize = 9.sp)
+                        Text(if (signedIn) "● ACCOUNT" else "SIGN IN REQUIRED", color = if (signedIn) Color(0xFF77D99A) else Color(0xFFFFC66D), fontSize = 9.sp)
                     }
                     Text("Hello, ${memberName.ifBlank { "there" }}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -89,6 +90,7 @@ internal fun GativxFourteenScreen(
                     listOf("Home / Dashboard", "Activity & Workouts", "My Goals & Missions", "Guru Mode", "Settings").forEach { page ->
                         NavigationBarItem(
                             selected = selectedPage == page, onClick = { onSelectPage(page) },
+                            modifier = Modifier.testTag(if (page == "Activity & Workouts") "gativx-nav-activity" else "gativx-nav-${page.substringBefore(' ').lowercase()}"),
                             icon = { Text(when(page) { "Home / Dashboard" -> "⌂"; "Activity & Workouts" -> "↗"; "My Goals & Missions" -> "◎"; "Guru Mode" -> "✦"; else -> "⚙" }, fontSize = 18.sp) },
                             label = { Text(when(page) { "Home / Dashboard" -> "Home"; "Activity & Workouts" -> "Activity"; "My Goals & Missions" -> "Goals"; else -> page.substringBefore(" ") }, fontSize = 9.sp) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = gxAccent, selectedTextColor = gxAccent, indicatorColor = Color(0xFF3A2B20), unselectedIconColor = GxMuted, unselectedTextColor = GxMuted)
@@ -98,7 +100,7 @@ internal fun GativxFourteenScreen(
             }
         ) { padding ->
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
+                modifier = Modifier.fillMaxSize().padding(padding).testTag("gativx-screen-content"),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -151,8 +153,8 @@ internal fun GativxFourteenScreen(
                         GxMetric("Activity", if (activeWalk == null) "Not recording" else activeWalk.activity)
                         GxMetric("Measured steps", activeWalk?.sessionSteps?.toString() ?: "—")
                         GxMetric("Recorded distance", activeWalk?.let { "%.2f km".format(it.distanceMeters/1000.0) } ?: "—")
-                        GxAction(if (activeWalk == null) "Start walk" else "Finish and save walk") { if (activeWalk == null) onStartWalk() else onStopWalk() }
-                        GxAction("Sync saved activities", enabled = !walkSyncBusy, onClick = onSyncWalks)
+                        GxAction(if (activeWalk == null) if (signedIn) "Start walk" else "Sign in to start walk" else "Finish and save walk", enabled = signedIn || activeWalk != null) { if (activeWalk == null) onStartWalk() else onStopWalk() }
+                        GxAction("Sync saved activities", enabled = signedIn && !walkSyncBusy, onClick = onSyncWalks)
                         latestWalk?.let { GxMetric("Latest saved activity", "${it.activity} · ${it.sessionSteps} steps") }
                         GxStatus(walkStatus)
                     } }
@@ -160,7 +162,7 @@ internal fun GativxFourteenScreen(
                         GxMetric("Steps", steps?.toString() ?: "Not available")
                         GxMetric("Active calories", activeKcal?.let { "${it.toInt()} kcal" } ?: "Not available")
                         GxAction("Connect / refresh Health Connect", onConnectHealth); GxStatus(healthStatus)
-                        GxStatus("Heart rate, SpO₂, blood pressure and body measurements need a compatible connected source. Not connected in this build.")
+                        GxStatus("Heart rate, SpO₂, blood pressure and sleep readings are not in this build’s connected health data. Record body measurements and review their estimates in Profile.")
                     } }
                     "Nutrition", "Nutrition & Diet" -> item { GxPanel("Nutrition log", "Entries are stored locally. A nutrition database is not connected.") {
                         GxField("Meal / food description", meal) { meal=it; prefs.edit().putString("meal",it).apply() }
@@ -198,6 +200,7 @@ internal fun GativxFourteenScreen(
                         GxAction("Save challenge note") { prefs.edit().putString("challenge",challenge).apply(); localMessage="Challenge note saved locally." }; GxStatus(localMessage)
                     } }
                     "Settings" -> item { GxPanel("Settings & account", "Manage your GATIVX account and connected data.") {
+                        Text("Goal · Action · Transformation · Improvement · Vitality · Excellence", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Text("Accent colour", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("Peach" to "peach", "Apricot" to "apricot", "Orange" to "orange", "Deep Orange" to "deepOrange").forEach { (label, value) ->

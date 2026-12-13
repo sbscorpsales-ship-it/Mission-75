@@ -75,7 +75,7 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         try {
             startAsForeground()
         } catch (_: SecurityException) {
-            WalkOnStore.setStatus(this, "Android denied the location foreground service. Re-enable precise location and start WalkOn again.")
+            WalkOnStore.setStatus(this, "Android denied the location foreground service. Re-enable precise location and start your activity again.")
             broadcastUpdate()
             stopSelf()
             return START_NOT_STICKY
@@ -144,7 +144,7 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
                 )
             )
             if (!initialDraftSaved) {
-                WalkOnStore.setStatus(this, "WalkOn could not verify encrypted draft storage. GPS was not started, so no route can be lost.")
+                WalkOnStore.setStatus(this, "Encrypted draft storage could not be verified. GPS was not started, so no route can be lost.")
                 broadcastUpdate()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -204,9 +204,9 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
             }
             recording = true
             WalkOnStore.setStatus(this, when {
-                providers.isEmpty() && canMeasureSteps -> "WalkOn is recording genuine hardware steps only. No GPS route points will be created."
-                canMeasureSteps -> "WalkOn is recording GPS and measured hardware steps. You can lock your screen."
-                else -> "WalkOn GPS is recording. Measured session steps are unavailable: this device needs a step counter and Activity Recognition permission."
+                providers.isEmpty() && canMeasureSteps -> "Recording genuine hardware steps only. No GPS route points will be created."
+                canMeasureSteps -> "Recording GPS and measured hardware steps. You can lock your screen."
+                else -> "GPS is recording. Measured session steps are unavailable: this device needs a step counter and Activity Recognition permission."
             })
             updateNotification(if (providers.isEmpty()) "Hardware step-only activity recording · screen may be locked" else "GPS route recording · screen may be locked")
             broadcastUpdate()
@@ -231,7 +231,7 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         if (!location.latitude.isFinite() || !location.longitude.isFinite()) return
         if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return
         if (points.size >= MAX_LOCAL_POINTS) {
-            WalkOnStore.setStatus(this, "WalkOn reached the 20,000-point route limit. Finish this walk to save it safely.")
+            WalkOnStore.setStatus(this, "The 20,000-point route limit was reached. Finish this walk to save it safely.")
             updateNotification("Route point limit reached · finish this walk")
             broadcastUpdate()
             return
@@ -270,7 +270,7 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         if (points.size == 1 || points.size - lastPersistedPointCount >= 5) persistDraft()
         val now = System.currentTimeMillis()
         if (now - lastUiUpdateMillis >= 10_000L) {
-            WalkOnStore.setStatus(this, "WalkOn recording · %.2f km · %d GPS points".format(distanceMeters / 1000.0, points.size))
+            WalkOnStore.setStatus(this, "Recording · %.2f km · %d GPS points".format(distanceMeters / 1000.0, points.size))
             updateNotification("Recording · %.2f km".format(distanceMeters / 1000.0))
             lastUiUpdateMillis = now
             broadcastUpdate()
@@ -292,14 +292,14 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
             ownerUserId = ownerUserId
         )
         val saved = runCatching { WalkOnStore.saveActive(this, session) }.getOrElse {
-            WalkOnStore.setStatus(this, "WalkOn encrypted activity storage failed. The previous verified draft remains preserved.")
+            WalkOnStore.setStatus(this, "Encrypted activity storage failed. The previous verified draft remains preserved.")
             false
         }
         if (saved) {
             lastPersistedPointCount = points.size
             return true
         }
-        WalkOnStore.setStatus(this, "WalkOn could not verify the latest encrypted activity draft. Keep GATIVX open and retry Finish & Save; the previous verified draft remains preserved.")
+        WalkOnStore.setStatus(this, "The latest encrypted activity draft could not be verified. Keep GATIVX open and retry Finish & Save; the previous verified draft remains preserved.")
         return false
     }
 
@@ -353,11 +353,11 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         WalkOnStore.setStatus(
             this,
             when {
-                finished != null && finished.points.isEmpty() -> "WalkOn step activity saved · %d measured steps · %d seconds. Sync it to your GATIVX account when signed in.".format(finished.sessionSteps, finished.durationSeconds)
-                finished != null -> "WalkOn GPS route saved · %.2f km · %d GPS points. Sync it to your GATIVX account when signed in.".format(distanceMeters / 1000.0, points.size)
-                points.isEmpty() && sessionSteps > 0 -> "WalkOn could not verify the completed step-only activity write. Your encrypted active draft and measured hardware steps are retained; reopen GATIVX and retry saving."
-                points.isNotEmpty() -> "WalkOn could not verify the completed GPS route history write. Your active GPS draft has been retained; reopen GATIVX and retry saving."
-                else -> "WalkOn finished without reliable GPS fixes or measured hardware steps. Your encrypted active draft is retained; retry when a real measurement is available."
+                finished != null && finished.points.isEmpty() -> "Step activity saved · %d measured steps · %d seconds. Sync it to your GATIVX account when signed in.".format(finished.sessionSteps, finished.durationSeconds)
+                finished != null -> "GPS route saved · %.2f km · %d GPS points. Sync it to your GATIVX account when signed in.".format(distanceMeters / 1000.0, points.size)
+                points.isEmpty() && sessionSteps > 0 -> "Could not verify the completed step-only activity write. Your encrypted draft and measured hardware steps are retained; reopen GATIVX and retry saving."
+                points.isNotEmpty() -> "Could not verify the completed GPS route history write. Your active GPS draft has been retained; reopen GATIVX and retry saving."
+                else -> "Activity finished without reliable GPS fixes or measured hardware steps. Your encrypted draft is retained; retry when a real measurement is available."
             }
         )
         broadcastUpdate()
@@ -383,7 +383,7 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
     override fun onProviderEnabled(provider: String) {
-        WalkOnStore.setStatus(this, "Location provider enabled. WalkOn is recording when a reliable GPS fix arrives.")
+        WalkOnStore.setStatus(this, "Location provider enabled. Recording will begin when a reliable GPS fix arrives.")
         broadcastUpdate()
     }
 
@@ -412,8 +412,8 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "WalkOn GPS tracking", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Visible while GATIVX records a WalkOn route."
+                NotificationChannel(CHANNEL_ID, "GATIVX activity tracking", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Visible while GATIVX records an activity route."
                     setShowBadge(false)
                 }
             )
@@ -436,7 +436,7 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("GATIVX · WalkOn")
+            .setContentTitle("GATIVX · Activity")
             .setContentText(message)
             .setContentIntent(openPending)
             .setOngoing(true)
