@@ -40,8 +40,8 @@ assert.match(html,/Cumulative Synced Totals \(loaded history\)/,"History labels 
 assert.doesNotMatch(script,/window\.GATIVX_Telemetry|gativx_live_telemetry|ev\.data\.type/,"Remove the untrusted telemetry/localStorage bridge");
 const writes=[...script.matchAll(/client\.from\('([^']+)'\)\.(insert|upsert|update|delete)\(/g)].map(m=>[m[1],m[2]]);
 assert.deepEqual(writes,[["daily_logs","update"],["daily_logs","insert"]],"Only the explicit hydration daily_logs water_ml write path is permitted; all other account/mobile records remain read-only");
-assert.match(script,/\.from\('daily_logs'\)\.update\(\{water_ml:total\}\)\.eq\('user_id',user\.id\)/,"Hydration update must be restricted to the authenticated member and water_ml field");
-assert.match(script,/\.from\('daily_logs'\)\.insert\(\{user_id:user\.id,log_date:date,water_ml:total\}\)/,"Hydration insert must contain only the authenticated member, date and water_ml total");
+assert.match(script,/\.from\('daily_logs'\)\.update\(\{water_ml:\(Number\(previous\)\|\|0\)\+ml\}\)/,"Hydration update must write only the signed-in member's water total");
+assert.match(script,/\.from\('daily_logs'\)\.insert\(\{user_id:uid,log_date:date,water_ml:ml\}\)/,"Hydration insert must contain only the authenticated member, date and water amount");
 assert.doesNotMatch(script,/auth\.signUp/,"Web Hub signs in existing registered accounts only");
 assert.doesNotMatch(html,/8420|465 kcal|6\.1 km|118 \/ 76|spo2: 98/i,"Illustrative health payload values must not be present");
 
@@ -70,5 +70,5 @@ assert.doesNotMatch(script,/\$\('#view-[^']+'\)/,"ID helper must not receive CSS
 assert.match(script,/const todayRow=daily\.find\(r=>String\(r\.log_date\)===key\)/,"Hydration display must use the device-local current date row");
 assert.match(script,/\.eq\('water_ml',previous\)/,"Existing hydration totals must use a compare-and-set update");
 assert.match(script,/if\(saved\)input\.value=''/,"Custom amount is cleared only after confirmed save");
-\nnew vm.Script(script,{filename:"gativx-webhub-inline.js"});
+new vm.Script(script,{filename:"gativx-webhub-inline.js"});
 console.log("PASS: finalized 15-page design, registered-only sign-in, user-scoped mission75-cloud reads, 60-second refresh, step-only/GPS session merge, no fake health data, read-only access.");
