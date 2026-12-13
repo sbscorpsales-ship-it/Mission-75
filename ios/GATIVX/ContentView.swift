@@ -1354,7 +1354,7 @@ struct ContentView: View {
                         .font(.system(size: 9, weight: .black))
                         .tracking(1.1)
                         .foregroundStyle(Color(red: 1.0, green: 0.72, blue: 0.28))
-                    Text(displayedDailySteps.map { "Today: \\($0.formatted()) steps recorded" } ?? "Your live movement update will appear when your device records activity.")
+                    Text(displayedDailySteps.map { "Today: \($0.formatted()) steps recorded" } ?? "Your live movement update will appear when your device records activity.")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.white.opacity(0.94))
                         .lineLimit(2)
