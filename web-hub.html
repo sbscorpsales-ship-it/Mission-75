@@ -1142,6 +1142,17 @@
 <button class="sub-tab" onclick="selectSubTab(this)">🎯 Hydration Goal</button>
 <button class="sub-tab" onclick="selectSubTab(this)">🔔 Reminders</button>
 </div>
+<div class="card" style="margin-bottom:16px;">
+<div class="card-header"><span class="card-title">➕ Record Water Intake</span><span class="card-meta">Saved to your signed-in account</span></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+<button class="q-btn orange" type="button" onclick="addWater(250)">+250 ml</button>
+<button class="q-btn orange" type="button" onclick="addWater(500)">+500 ml</button>
+<label for="customWaterMl" style="font-size:13px;font-weight:700;">Other amount (ml)</label>
+<input id="customWaterMl" type="number" min="1" max="5000" step="1" inputmode="numeric" placeholder="e.g. 300" style="width:120px;padding:10px;border:1px solid var(--border);border-radius:10px;">
+<button class="q-btn soft-blue" type="button" onclick="addCustomWater()">Save amount</button>
+</div>
+<p id="hydrationSaveStatus" role="status" aria-live="polite" style="font-size:12px;color:var(--muted);margin-top:10px;">Sign in to record water intake. Your daily total is stored against your account.</p>
+</div>
 <div class="grid-3">
 <div class="card">
 <div class="card-header"><span class="card-title">💧 Today's Hydration</span></div>
@@ -1835,10 +1846,54 @@ function renderSleep(){
   if(cards[2]){const p=cards[2].querySelector('p');if(p)p.textContent='Sleep stages (deep, light, REM and awake) are not part of the current shared data contract.'}
   if(cards[3]){const p=cards[3].querySelector('p');if(p)p.textContent='Sleep trend history is limited to logged sleep_hours values returned for this account.'}
 }
+let hydrationSaving=false;
 function renderHydration(){
-  const root=$('#view-hydration');if(!root)return;const rows=daily.filter(r=>r.water_ml!=null),cards=root.querySelectorAll('.card');
-  if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=rows.length?'Saved water-intake records are available in your account.':'No water-intake records have been saved for this account.'}
-  if(cards[2]){const p=cards[2].querySelector('p');if(p)p.textContent=rows.length?'Trend values are based on saved daily_logs.water_ml records.':'Hydration trends will appear when real water records exist.'}
+  const root=$('#view-hydration');if(!root)return;
+  const rows=daily.filter(r=>r.water_ml!=null).sort((a,b)=>String(b.log_date).localeCompare(String(a.log_date)));
+  const today=latestDaily(),water=today?.water_ml==null?0:Number(today.water_ml);
+  const cards=root.querySelectorAll('.grid-3 .card');
+  if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=water>0?'Today\'s saved total: '+(water/1000).toFixed(2)+' L. Individual drink timestamps are not stored in the current data contract.':'No water has been recorded today.'}
+  if(cards[2]){const p=cards[2].querySelector('p');if(p)p.textContent=rows.length?'Saved daily totals are available for '+Math.min(rows.length,7)+' day(s).':'Hydration trends will appear when real water records exist.'}
+  const status=$('hydrationSaveStatus');
+  if(status&&user&&today?.water_ml!=null&&status.textContent.startsWith('Saved'))status.textContent='Saved. Today\'s total: '+Math.round(water)+' ml.';
+}
+async function addWater(amount){
+  const ml=Number(amount);
+  const status=$('hydrationSaveStatus');
+  if(!user||!client){if(status)status.textContent='Please sign in before recording water intake.';return}
+  if(!Number.isInteger(ml)||ml<1||ml>5000){if(status)status.textContent='Enter a whole-number amount between 1 and 5,000 ml.';return}
+  if(hydrationSaving)return;
+  hydrationSaving=true;
+  if(status)status.textContent='Saving water intake…';
+  try{
+    const date=todayKey();
+    const existing=await client.from('daily_logs').select('water_ml').eq('user_id',user.id).eq('log_date',date).maybeSingle();
+    if(existing.error)throw existing.error;
+    const total=Math.max(0,Number(existing.data?.water_ml)||0)+ml;
+    let saved;
+    if(existing.data){
+      saved=await client.from('daily_logs').update({water_ml:total}).eq('user_id',user.id).eq('log_date',date).select('log_date,water_ml').maybeSingle();
+    }else{
+      saved=await client.from('daily_logs').insert({user_id:user.id,log_date:date,water_ml:total}).select('log_date,water_ml').maybeSingle();
+    }
+    if(saved.error)throw saved.error;
+    if(!saved.data)throw new Error('The database did not confirm the saved water total.');
+    const idx=daily.findIndex(r=>String(r.log_date)===date);
+    const row=idx>=0?{...daily[idx],water_ml:Number(saved.data.water_ml)}:{log_date:date,water_ml:Number(saved.data.water_ml)};
+    if(idx>=0)daily[idx]=row;else daily.unshift(row);
+    lastRefresh=new Date();
+    updateData();
+    if(status)status.textContent='Saved '+ml+' ml. Today\'s total is '+Math.round(Number(saved.data.water_ml))+' ml.';
+  }catch(error){
+    console.error('GATIVX hydration save failed',error);
+    if(status)status.textContent='Could not save water intake: '+(error.message||'Please retry. No success was recorded.');
+  }finally{hydrationSaving=false}
+}
+function addCustomWater(){
+  const input=$('customWaterMl');if(!input)return;
+  const value=Number(input.value);
+  if(!Number.isInteger(value)||value<1||value>5000){const status=$('hydrationSaveStatus');if(status)status.textContent='Enter a whole-number amount between 1 and 5,000 ml.';return}
+  addWater(value).then(()=>{if(input)input.value=''});
 }
 function renderReports(){
   const root=$('#view-reports');if(!root)return;const cards=root.querySelectorAll('.card');
