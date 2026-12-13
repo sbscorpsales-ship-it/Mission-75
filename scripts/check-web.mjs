@@ -8,6 +8,7 @@ const read = file => fs.readFileSync(file, "utf8");
 const entry = read("index.html");
 const app = read("app-v2.html");
 const sw = read("sw.js");
+const manifest = JSON.parse(read("manifest.webmanifest"));
 let failed = false;
 const fail = message => { failed = true; console.error("FAIL: " + message); };
 const pass = message => console.log("PASS: " + message);
@@ -18,6 +19,8 @@ if (entry.includes("./app-v2.html") && entry.includes("window.location.search") 
 } else fail("Root entry must open app-v2.html and preserve query/hash parameters");
 
 for (const [label, ok] of [
+  ["Day/Night themes use the approved warm-white, forest-green and orange palette", app.includes('--bg:#0B1712') && app.includes('--bg:#F6F3EF') && app.includes('--orange:#F36B32') && app.includes('linear-gradient(130deg,#F36B32,#C84A1E)')],
+  ["PWA manifest uses the approved GATIVX orange and acronym", manifest.theme_color === "#F36B32" && manifest.background_color === "#F6F3EF" && manifest.description === "GATIVX — Goal. Activity. Tracking. Insight. Values. Transform."],
   ["Mobile web-app metadata and install icon are present", entry.includes('name="apple-mobile-web-app-capable"') && entry.includes('rel="apple-touch-icon"')],
   ["Three daily progress rings are present", ["stepsRing","caloriesRing","heartRing"].every(id => app.includes('id="'+id+'"'))],
   ["Primary mission ring is tied to saved journey progress", app.includes('id="missionRingValue"') && app.includes("mission.percent*3.6")],

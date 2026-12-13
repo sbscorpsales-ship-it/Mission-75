@@ -123,6 +123,15 @@ body[data-theme="light"] .mission p,
 body[data-theme="light"] .mission .eyebrow{color:#294b30}
 @media(prefers-reduced-motion:no-preference){.themeToggle{transition:background .18s ease,color .18s ease,border-color .18s ease}.summaryTile,.card,.action,.bottom{transition:background-color .18s ease,border-color .18s ease}}
 
+/* Latest GATIVX brand lock: warm white/orange by day, forest green/orange by night. */
+body[data-theme="dark"]{color-scheme:dark;--bg:#0B1712;--card:#17251D;--line:#30463A;--ink:#F4F7F3;--muted:#ACB9B0;--lime:#F36B32;--cyan:#FFB080;--orange:#F36B32;--violet:#BB7958;background:radial-gradient(ellipse at 90% 0,#21452F,transparent 36%),var(--bg);color:var(--ink)}
+body[data-theme="light"]{color-scheme:light;--bg:#F6F3EF;--card:#FFFFFF;--line:#E7DED8;--ink:#211D1A;--muted:#756D67;--lime:#D95F2D;--cyan:#C77550;--orange:#F36B32;--violet:#896D5E;background:var(--bg);color:var(--ink)}
+.mission{background:linear-gradient(130deg,#F36B32,#C84A1E);color:#fff}
+.mission p,.mission .eyebrow{color:#FFF3EB}
+.mission .bar{background:#FFFFFF45}.mission .bar i{background:#fff}
+body[data-theme="light"] .mission p,body[data-theme="light"] .mission .eyebrow{color:#FFF3EB}
+body[data-theme="light"] .bottom button.active{background:#F36B32;color:#fff}
+
 </style></head><body>
 <div class="app"><header class="top"><div class="brand"><img src="./gativx-master.png" alt="GATIVX"><span>GATI<em>V</em>X</span></div><div class="topActions"><button class="themeToggle" id="themeToggle" type="button" aria-label="Switch appearance" title="Switch Day/Night mode">☼</button><button class="avatar" id="profile">G</button></div></header>
 <section class="intro"><div class="eyebrow" id="dateLine"></div><h1>Move. Grow. Excel.</h1><p>Your day. Your pace. Your progress.</p></section>
@@ -511,7 +520,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
 (()=>{const key='gativx.appearance.v1';const root=document.body;const button=document.getElementById('themeToggle');if(!button)return;
 const valid=v=>v==='light'||v==='dark';let saved=null;try{saved=localStorage.getItem(key)}catch{}
 const initial=valid(saved)?saved:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');
-function apply(theme,save){root.dataset.theme=theme;root.style.colorScheme=theme;button.textContent=theme==='dark'?'☼':'☾';button.setAttribute('aria-label',theme==='dark'?'Switch to Day Mode':'Switch to Night Mode');button.title=theme==='dark'?'Switch to Day Mode':'Switch to Night Mode';const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=theme==='dark'?'#050605':'#f4f7f2';if(save){try{localStorage.setItem(key,theme)}catch{}}}
+function apply(theme,save){root.dataset.theme=theme;root.style.colorScheme=theme;button.textContent=theme==='dark'?'☼':'☾';button.setAttribute('aria-label',theme==='dark'?'Switch to Day Mode':'Switch to Night Mode');button.title=theme==='dark'?'Switch to Day Mode':'Switch to Night Mode';const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=theme==='dark'?'#0B1712':'#F36B32';if(save){try{localStorage.setItem(key,theme)}catch{}}}
 apply(initial,false);button.addEventListener('click',()=>apply(root.dataset.theme==='dark'?'light':'dark',true));
 })();
 </script>
