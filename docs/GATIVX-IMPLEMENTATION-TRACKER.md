@@ -63,3 +63,54 @@ OpenVoice V2 can carry speaker tone when paired with a suitable language-specifi
 - Keep PR draft/unmerged until review, migration approval (if needed), CI and browser acceptance pass. Do not claim complete merely because cards render.
 
 **Current status at audit:** logo replacement not committed; HR contract absent; active calories are wired to a field but upstream sync unverified; hydration fix exists in unmerged PR #195 with CAS retry; body composition exists in unmerged PR #198 but its database migration is unapplied. No production deployment or live visual acceptance is claimed.
+
+
+## Founder-approved Universal Smart Wearable & Health Synchronisation (2026-12-13)
+
+**Decision:** GATIVX must provide one extensible, account-centred health-data integration architecture. Do not implement disconnected one-off wearable features or re-write metric pipelines for each device. A member's GATIVX identity is the account identity for their GATIVX health history. Once a supported source is linked and the required OS/provider permissions are granted, supported measurements synchronise automatically and become available to every signed-in GATIVX client for that same account.
+
+### Required connection and member experience
+
+- Add a single **Connected Health Sources / Wearables** management area in Settings/Profile, with source name, connection state, last successful sync, permissions, supported metrics, errors and disconnect/reconnect controls.
+- First connection: explain and request the relevant native OS permission or provider OAuth consent. Store a member-scoped source link and provider account reference securely. Never ask for or store wearable-provider passwords.
+- Returning session / another GATIVX device: resolve the same authenticated GATIVX member, load the member's existing health history and linked-source state, and resume eligible sync automatically. Do not prompt to connect again when the same source link is already active and permission/token is still valid.
+- A new physical phone may require its own OS-level HealthKit / Health Connect permission grant; explain this platform security requirement clearly. The GATIVX account link and cloud health history must not be duplicated or reset.
+- Provide a manual **Sync now** action and clear status, but background/automatic sync is the default where the OS/provider permits it. Handle revocation, expired OAuth, offline mode and provider rate limits gracefully.
+- A source must only show connected after consent, token/permission verification and a successful read test. Never show false success.
+
+### One canonical integration architecture (avoid future rewrites)
+
+1. **Provider adapters:** stable adapter interface for Apple HealthKit (including Apple Watch data exposed through HealthKit), Android Health Connect (including supported Wear OS/device integrations), and future direct provider adapters such as Garmin, Fitbit and Samsung Health where official supported APIs/permissions allow. Add adapters without changing dashboard, analytics or metric consumers.
+2. **Canonical health record contract:** normalize records into typed, source-attributed observations: member ID, metric type, value, unit, start/end or observed timestamp, timezone/offset, source/provider/device identifier, external record ID, sync/import time, permission/consent state and quality/metadata. Preserve original source identity and provenance.
+3. **Canonical metric types:** resting heart rate and time-series heart rate; active energy (kcal) distinct from basal energy; steps; walking/running distance; workouts and duration; weight; body measurements/body-fat (clearly distinguish measured vs calculated estimates); sleep duration/stages when supported; hydration (manual or provider-sourced, with provenance); blood pressure, SpO2 and other values only when a connected source genuinely provides them. Unsupported metrics remain explicitly unavailable.
+4. **Shared account store:** persist normalized observations under the authenticated GATIVX user ID with strict row-level security and account isolation. All GATIVX clients read the same canonical history. Device-local caches are caches/outboxes only, never competing authorities.
+5. **Incremental, idempotent sync engine:** provider cursors/watermarks, external record IDs, stable deduplication keys, upserts, bounded retries/backoff, offline outbox, tombstone/deletion handling where source APIs support it, and conflict policy that preserves provenance. Replaying a sync must never double-count calories, distance, steps, workouts or water.
+6. **Metric aggregation layer:** dashboard, Health & Vitals, Activity, Hydration, Nutrition/Reports and insights consume the canonical service, not provider-specific tables or duplicated formulas. Daily totals use one documented timezone/day-boundary policy and metric-specific aggregation rules.
+7. **Security and lifecycle:** least-privilege permissions, explicit consent, encrypted provider tokens/secrets, server-side token handling for cloud APIs, revocation/disconnect, account deletion/export policy, audit logs and no cross-account leakage. Never collect provider credentials or infer health readings.
+
+### Platform boundaries that must be explained honestly
+
+- Apple Watch data commonly reaches GATIVX through the iPhone HealthKit permission pathway; an Apple Watch does not automatically grant GATIVX access merely because the user signs into GATIVX.
+- Android wearables can contribute through Health Connect when the wearable/vendor app writes the supported records and the user grants GATIVX the corresponding read permissions.
+- Direct Garmin/Fitbit/Samsung or other cloud-provider integration requires each provider's official supported API, its own one-time OAuth/link consent, developer approval/availability and applicable quotas. A GATIVX username/password alone cannot authorise a third-party provider.
+- Native permissions are device/OS scoped and may need granting again on a new physical device. The GATIVX member account link, canonical cloud records and history remain shared; do not ask users to re-enter measurements.
+- Background execution frequency is governed by iOS/Android and provider limits; do not promise instantaneous or continuous background delivery where the OS does not guarantee it.
+
+### Mandatory acceptance matrix
+
+Test one member with a supported wearable/source and verify:
+1. Connect and grant permission once; a genuine read succeeds and source status is accurate.
+2. Import HR/resting HR, active energy, steps, workouts, weight and sleep only where that source actually exposes them; retain timestamps, units and source labels.
+3. Re-run sync repeatedly and prove no duplicate totals or records.
+4. Open the same GATIVX account on another supported phone/client: existing canonical history appears without re-entering measurements or re-linking an already account-linked cloud provider.
+5. Verify required new-device OS permission separately and explain it without creating a duplicate source/account.
+6. Revoke permission, expire OAuth, go offline, reconnect and retry; show truthful status and recover without data loss.
+7. Test two providers reporting overlapping metrics; apply documented deduplication/source precedence without double counting.
+8. Verify timezone/day-boundary, account switching, RLS isolation, export/disconnect and supported deletion behavior.
+9. Test on iPhone/HealthKit + Apple Watch, Android/Health Connect + a supported wearable, and Web Hub viewing the same account history. Direct provider adapters require their own real provider test account/device evidence.
+
+### Delivery instruction
+
+This is a current-version architecture and quality requirement, not permission to expand into unrelated features or redesign approved screens. Audit the existing native HealthKit and Health Connect implementations and Supabase schema first. Reuse working provider code and route it through the canonical contract; refactor only where necessary to avoid parallel/duplicated pipelines. Propose schema migrations, RLS and tests before any production migration. Update the same tracker and master issue with adapter inventory, existing code reused, gaps, commits, tests and device evidence. Do not mark a provider supported until a real consent/read/sync/read-back test passes.
+
+**Status at entry:** Architecture and acceptance requirements recorded; no claim that universal wearable integration has been implemented or device-verified.
