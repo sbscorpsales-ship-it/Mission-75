@@ -578,6 +578,10 @@
 <svg viewbox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"></path></svg>
 <span>Home / Dashboard</span>
 </li>
+<li class="nav-item" data-sub="Your saved daily totals • Recent workouts • Measured history" data-title="My Activity" data-view="my-activity">
+<svg viewbox="0 0 24 24"><path d="M3 12h4l2.2-7 4.1 14 2.2-7H21"></path></svg>
+<span>My Activity</span>
+</li>
 <li class="nav-item" data-sub="Milestones • Transformation Timeline • Consistency Log" data-title="My Journey" data-view="journey">
 <svg viewbox="0 0 24 24"><circle cx="6" cy="19" r="3"></circle><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"></path><circle cx="18" cy="5" r="3"></circle></svg>
 <span>My Journey</span>
@@ -680,7 +684,7 @@
 <div class="hero-banner">
 <div>
 <span class="hero-pill">YOUR PERSONAL MISSION</span>
-<h2>Mission 75</h2>
+<h2>Move with purpose</h2>
 <p class="sub" id="dashboardMissionSubtitle">Move • Track • Transform — Your journey, your purpose, your progress.</p>
 <div class="hero-underline"></div>
 </div>
@@ -738,7 +742,37 @@
 </div>
 </div>
 </section>
-<!-- 2. MY JOURNEY -->
+<!-- 2. MY ACTIVITY: account-backed daily totals and saved sessions -->
+<section class="view-section" id="view-my-activity">
+<div class="hero-banner">
+<div>
+<span class="hero-pill">YOUR MEASURED HISTORY</span>
+<h2>My Activity</h2>
+<p class="sub">A personal view of the daily totals and completed sessions saved to your GATIVX account.</p>
+<div class="hero-underline"></div>
+</div>
+<div class="hero-checklist">
+<div><span class="check-orange">✓</span> Account-backed records</div>
+<div><span class="check-orange">✓</span> No estimated or invented readings</div>
+<div><span class="check-orange">✓</span> Refresh to load the latest sync</div>
+</div>
+</div>
+<div class="grid-4">
+<div class="card"><div class="card-title">👣 Today's steps</div><div class="vital-val" data-bind="steps" style="margin-top:8px;">—</div><div class="vital-lbl">Measured source when available</div></div>
+<div class="card"><div class="card-title">📍 Today's distance</div><div class="vital-val" data-bind="distance" style="margin-top:8px;">— km</div><div class="vital-lbl">Saved daily or activity total</div></div>
+<div class="card"><div class="card-title">🔥 Active calories</div><div class="vital-val" data-bind="calories" style="margin-top:8px;">— kcal</div><div class="vital-lbl">Saved health reading</div></div>
+<div class="card"><div class="card-title">🏃 Completed sessions</div><div class="vital-val" data-bind="totalWorkouts" style="margin-top:8px;">—</div><div class="vital-lbl">Saved activity history</div></div>
+</div>
+<div class="card" style="margin-top:16px;">
+<div class="card-header"><span class="card-title">📅 Recent daily activity</span><span class="card-meta">Saved account records</span></div>
+<div class="clean-list" id="myActivityDailyHistory"><li>Sign in to load your daily activity history.</li></div>
+</div>
+<div class="card" style="margin-top:16px;">
+<div class="card-header"><span class="card-title">📋 Completed sessions</span><span class="card-meta">GPS and step-only workouts</span></div>
+<div class="clean-list" id="myActivitySessionsList"><li>Sign in to view saved sessions.</li></div>
+</div>
+</section>
+<!-- 3. MY JOURNEY -->
 <section class="view-section" id="view-journey">
 <div class="hero-banner sunrise">
 <div>
@@ -769,7 +803,7 @@
 </div>
 </div>
 </section>
-<!-- 3. PERSONAL GOALS -->
+<!-- 4. PERSONAL GOALS -->
 <section class="view-section" id="view-goals">
 <div class="hero-banner">
 <div>
@@ -805,7 +839,7 @@
 </div>
 </div>
 </section>
-<!-- 4. ACTIVITY & WORKOUTS -->
+<!-- 5. ACTIVITY & WORKOUTS -->
 <section class="view-section" id="view-activity">
 <div class="hero-banner sunrise">
 <div>
@@ -832,7 +866,7 @@
 <div class="clean-list" id="activitySessionsList"><li>Sign in to view saved sessions.</li></div>
 </div>
 </section>
-<!-- 5. HEALTH & VITALS (EXACT MATCH TO UPLOADED SCREEN 1) -->
+<!-- 6. HEALTH & VITALS (EXACT MATCH TO UPLOADED SCREEN 1) -->
 <section class="view-section" id="view-vitals">
 <div class="hero-banner sunrise">
 <div>
@@ -964,7 +998,7 @@
 <button class="q-btn soft-amber" onclick="switchView('reports')">🕒 View History</button>
 </div>
 </section>
-<!-- 6. NUTRITION & DIET (EXACT MATCH TO UPLOADED SCREEN 2) -->
+<!-- 7. NUTRITION & DIET (EXACT MATCH TO UPLOADED SCREEN 2) -->
 <section class="view-section" id="view-nutrition">
 <div class="hero-banner sunrise">
 <div>
@@ -1044,7 +1078,7 @@
 <button class="q-btn soft-pink" onclick="switchView('reports')">📈 Nutrition Report</button>
 </div>
 </section>
-<!-- 7. SLEEP (EXACT MATCH TO UPLOADED SCREEN 3) -->
+<!-- 8. SLEEP (EXACT MATCH TO UPLOADED SCREEN 3) -->
 <section class="view-section" id="view-sleep">
 <div class="hero-banner">
 <div>
@@ -1124,7 +1158,7 @@
 <button class="q-btn soft-pink" onclick="switchView('reports')">📈 Sleep Report</button>
 </div>
 </section>
-<!-- 8. HYDRATION (EXACT MATCH TO UPLOADED SCREEN 4) -->
+<!-- 9. HYDRATION (EXACT MATCH TO UPLOADED SCREEN 4) -->
 <section class="view-section" id="view-hydration">
 <div class="hero-banner sunrise">
 <div>
@@ -1196,7 +1230,7 @@
 <button class="q-btn soft-pink" onclick="switchView('reports')">📊 Hydration Report</button>
 </div>
 </section>
-<!-- 9. MEDIA, MOTIVATION & MUSIC (EXACT MATCH TO UPLOADED SCREEN 5 + EXTERNAL SPOTIFY/YOUTUBE SHORTCUTS) -->
+<!-- 10. MEDIA, MOTIVATION & MUSIC (EXACT MATCH TO UPLOADED SCREEN 5 + EXTERNAL SPOTIFY/YOUTUBE SHORTCUTS) -->
 <section class="view-section" id="view-media">
 <div class="grid-main-aside">
 <div>
@@ -1240,7 +1274,7 @@
 </div>
 </div>
 </section>
-<!-- 10. GURU MODE (EXACT MATCH TO UPLOADED SCREEN 6) -->
+<!-- 11. GURU MODE (EXACT MATCH TO UPLOADED SCREEN 6) -->
 <section class="view-section" id="view-guru">
 <div class="hero-banner">
 <div>
@@ -1343,7 +1377,7 @@
 </div>
 </div>
 </section>
-<!-- 11. REPORTS & INSIGHTS (EXACT MATCH TO UPLOADED SCREEN 7) -->
+<!-- 12. REPORTS & INSIGHTS (EXACT MATCH TO UPLOADED SCREEN 7) -->
 <section class="view-section" id="view-reports">
 <div class="hero-banner">
 <div>
@@ -1390,7 +1424,7 @@
 </div>
 </div>
 </section>
-<!-- 12. COMMUNITY (EXACT MATCH TO UPLOADED SCREEN 8) -->
+<!-- 13. COMMUNITY (EXACT MATCH TO UPLOADED SCREEN 8) -->
 <section class="view-section" id="view-community">
 <div class="hero-banner">
 <div>
@@ -1430,7 +1464,7 @@
 </div>
 </div>
 </section>
-<!-- 13. CHALLENGES & EVENTS (EXACT MATCH TO UPLOADED SCREEN 9) -->
+<!-- 14. CHALLENGES & EVENTS (EXACT MATCH TO UPLOADED SCREEN 9) -->
 <section class="view-section" id="view-challenges">
 <div class="hero-banner">
 <div>
@@ -1468,7 +1502,7 @@
 </div>
 </div>
 </section>
-<!-- 14. SETTINGS (EXACT MATCH TO UPLOADED SCREEN 10) -->
+<!-- 15. SETTINGS (EXACT MATCH TO UPLOADED SCREEN 10) -->
 <section class="view-section" id="view-settings">
 <div class="hero-banner">
 <div>
@@ -1518,7 +1552,7 @@
 </div>
 </div>
 </section>
-<!-- 15. ABOUT GATIVX (CONSOLIDATED CLEAN VERSION OF SCREENS 11 & 12) -->
+<!-- 16. ABOUT GATIVX -->
 <section class="view-section" id="view-about">
 <div class="hero-banner">
 <div>
@@ -1599,7 +1633,7 @@
 <!-- GLOBAL ATTRIBUTION FOOTER -->
 <footer class="hub-footer">
 <div><strong>GATIVX™</strong> — Move • Track • Transform | Developed by <strong>Param IT Solutions™, Belgaum</strong></div>
-<div>Authenticated, read-only account data from mission75-cloud</div>
+<div>Authenticated, read-only data from your GATIVX account</div>
 </footer>
 </main>
 </div>
@@ -1609,7 +1643,7 @@
 <div aria-labelledby="syncModalTitle" aria-modal="true" class="modal-backdrop" id="syncModal" role="dialog">
 <div class="modal-card">
 <h3 id="syncModalTitle">📡 GATIVX Account Sync Status</h3>
-<p style="font-size:13px;color:var(--muted);line-height:1.5;">This Web Hub reads records from your authenticated GATIVX account in mission75-cloud. It does not directly access phone sensors or write activity records.</p>
+<p style="font-size:13px;color:var(--muted);line-height:1.5;">This Web Hub reads records from your authenticated GATIVX account. It does not directly access phone sensors or write activity records.</p>
 <ul class="clean-list" style="margin:14px 0;">
 <li><span>GATIVX account</span><strong id="syncAccountStatus">Not signed in</strong></li>
 <li><span>iOS Core Motion / app records</span><strong id="syncIosStatus">Not verified</strong></li>
@@ -1656,7 +1690,7 @@ const fmtTime=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.g
 let client=null,user=null,profile=null,daily=[],motion=[],walks=[],activities=[];
 let sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING'};
 let lastRefresh=null,activeAccountLoads=new Set(),autoRefreshTimer=null;
-const pages=['dashboard','journey','goals','activity','vitals','nutrition','sleep','hydration','media','guru','reports','community','challenges','settings','about'];
+const pages=['dashboard','my-activity','journey','goals','activity','vitals','nutrition','sleep','hydration','media','guru','reports','community','challenges','settings','about'];
 function setText(id,value){const el=$(id);if(el)el.textContent=value==null?'—':String(value)}
 function showMessage(message){const el=$('authStatus');if(el)el.textContent=message||''}
 function openAuth(){$('authModal')?.classList.add('open');setTimeout(()=>$('authEmail')?.focus(),30)}
@@ -1805,17 +1839,21 @@ function updateData(){
   renderActivityHistory();renderJourney();renderNutrition();renderSleep();renderHydration();renderReports();
 }
 function renderActivityHistory(){
-  const target=$('activitySessionsList');if(!target)return;target.replaceChildren();
   const sessions=allWorkouts();
-  sessions.slice(0,30).forEach(w=>{
-    const li=document.createElement('li'),left=document.createElement('span'),right=document.createElement('strong');
-    const kind=Array.isArray(w.route_points)&&w.route_points.length?'GPS route':'Step-only / no route';
-    left.textContent=fmtDate(w.started_at)+' · '+kind;
-    const distance=workoutDistanceMeters(w),duration=num(w.duration_seconds),steps=num(w.steps);
-    right.textContent=(distance==null?'—':(distance/1000).toFixed(2)+' km')+' · '+(duration==null?'—':Math.round(duration/60)+' min')+' · '+(steps==null?'—':fmt(steps)+' steps');
-    li.append(left,right);target.append(li);
+  [$('activitySessionsList'),$('myActivitySessionsList')].filter(Boolean).forEach(target=>{
+    target.replaceChildren();
+    sessions.slice(0,30).forEach(w=>{
+      const li=document.createElement('li'),left=document.createElement('span'),right=document.createElement('strong');
+      const kind=Array.isArray(w.route_points)&&w.route_points.length?'GPS route':'Step-only / no route';
+      left.textContent=fmtDate(w.started_at)+' · '+kind;
+      const distance=workoutDistanceMeters(w),duration=num(w.duration_seconds),steps=num(w.steps);
+      right.textContent=(distance==null?'—':(distance/1000).toFixed(2)+' km')+' · '+(duration==null?'—':Math.round(duration/60)+' min')+' · '+(steps==null?'—':fmt(steps)+' steps');
+      li.append(left,right);target.append(li);
+    });
+    if(!sessions.length){const li=document.createElement('li');li.textContent='No saved activity sessions are available for this account.';target.append(li);}
   });
-  if(!sessions.length){const li=document.createElement('li');li.textContent='No saved activity sessions are available for this account.';target.append(li);return;}
+  const dailyTarget=$('myActivityDailyHistory');
+  if(dailyTarget){dailyTarget.replaceChildren();const rows=combinedDailyRows(30).slice(0,14);rows.forEach(r=>{const li=document.createElement('li'),label=document.createElement('span'),value=document.createElement('strong');label.textContent=fmtDate(r.log_date);const parts=[];const steps=effectiveSteps(r);if(steps!=null)parts.push(fmt(steps)+' steps');if(num(r.walking_km)!=null)parts.push(Number(r.walking_km).toFixed(2)+' km');if(num(r.active_energy_kcal)!=null)parts.push(fmt(r.active_energy_kcal)+' kcal');value.textContent=parts.length?parts.join(' · '):'No measured totals';li.append(label,value);dailyTarget.append(li)});if(!rows.length){const li=document.createElement('li');li.textContent=user?'No daily activity records are available for this account.':'Sign in to load your daily activity history.';dailyTarget.append(li);}}
   return;
   /* Legacy daily-history target intentionally omitted. */
   const legacyTarget=$('#view-activity .grid-2 .card:nth-child(2) .clean-list');if(!legacyTarget)return;
