@@ -39,4 +39,15 @@ final class GATIVXBodyCompositionTests: XCTestCase {
         XCTAssertNil(value.waistToHeightRatio)
         XCTAssertNil(value.waistToHipRatio)
     }
+
+    func testMeasurementSourceIsDecodedAndOlderRowsRemainSupported() throws {
+        let id = "4F8C39C0-7939-4A37-893D-98B0C79EE5B8"
+        let sourced = Data("{\"id\":\"\(id)\",\"measured_on\":\"2026-12-13\",\"weight_kg\":80,\"waist_cm\":90,\"neck_cm\":40,\"hip_cm\":null,\"source\":\"manual\"}".utf8)
+        let measurement = try JSONDecoder().decode(GATIVXBodyMeasurement.self, from: sourced)
+        XCTAssertEqual(measurement.source, "manual")
+        XCTAssertEqual(measurement.measuredOn, "2026-12-13")
+
+        let legacy = Data("{\"id\":\"\(id)\",\"measured_on\":\"2026-12-13\",\"weight_kg\":80,\"waist_cm\":90,\"neck_cm\":40,\"hip_cm\":null}".utf8)
+        XCTAssertNil(try JSONDecoder().decode(GATIVXBodyMeasurement.self, from: legacy).source)
+    }
 }

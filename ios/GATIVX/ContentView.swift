@@ -2716,12 +2716,48 @@ struct ContentView: View {
         var parts: [String] = []
         if let weight = record.weightKg { parts.append(String(format: "%.1f kg", weight)) }
         if let bmi = metrics.bmi { parts.append(String(format: "BMI %.1f", bmi)) }
-        if let bodyFat = metrics.bodyFatPercent { parts.append(String(format: "%.1f%% fat", bodyFat)) }
-        if let fat = metrics.fatMassKg { parts.append(String(format: "%.1f kg fat mass", fat)) }
-        if let lean = metrics.leanMassKg { parts.append(String(format: "%.1f kg lean", lean)) }
+        if let bodyFat = metrics.bodyFatPercent { parts.append(String(format: "%.1f%% estimated fat", bodyFat)) }
+        if let fat = metrics.fatMassKg { parts.append(String(format: "%.1f kg estimated fat mass", fat)) }
+        if let lean = metrics.leanMassKg { parts.append(String(format: "%.1f kg estimated lean mass", lean)) }
         if let ratio = metrics.waistToHeightRatio { parts.append(String(format: "WHtR %.2f", ratio)) }
         if let ratio = metrics.waistToHipRatio { parts.append(String(format: "WHR %.2f", ratio)) }
+        let source = (record.source ?? "manual").lowercased()
+        parts.append("Source: " + (source == "apple_health" ? "Apple Health" : source == "health_connect" ? "Health Connect" : "Manual entry"))
         return parts.isEmpty ? "Estimates unavailable — add required measurements and profile height/sex." : parts.joined(separator: " · ")
+    }
+
+    private func bodyMeasurementDayKey(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = Calendar.current.timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
+    private func editBodyMeasurement(_ record: GATIVXBodyMeasurement) {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = Calendar.current.timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        if let date = formatter.date(from: record.measuredOn) { bodyMeasurementDate = date }
+        bodyWeightInput = record.weightKg.map { String(format: "%.1f", $0) } ?? ""
+        bodyWaistInput = record.waistCm.map { String(format: "%.1f", $0) } ?? ""
+        bodyNeckInput = record.neckCm.map { String(format: "%.1f", $0) } ?? ""
+        bodyHipInput = record.hipCm.map { String(format: "%.1f", $0) } ?? ""
+    }
+
+    private func loadBodyMeasurementDraft(for date: Date) {
+        let key = bodyMeasurementDayKey(date)
+        if let record = bodyMeasurements.first(where: { $0.measuredOn == key }) {
+            editBodyMeasurement(record)
+        } else {
+            bodyWeightInput = ""
+            bodyWaistInput = ""
+            bodyNeckInput = ""
+            bodyHipInput = ""
+        }
     }
 
     private func saveBodyMeasurementToCloud() {
@@ -2848,6 +2884,7 @@ struct ContentView: View {
                     .font(.caption2).foregroundStyle(.secondary)
                 DatePicker("Measurement date", selection: $bodyMeasurementDate, in: ...Date(), displayedComponents: .date)
                     .accessibilityIdentifier("gativx-body-measurement-date")
+                    .onChange(of: bodyMeasurementDate) { _, date in loadBodyMeasurementDraft(for: date) }
                 TextField("Weight on this date (kg)", text: $bodyWeightInput).keyboardType(.decimalPad)
                     .accessibilityIdentifier("gativx-body-weight")
                 TextField("Waist at navel (cm)", text: $bodyWaistInput).keyboardType(.decimalPad)
@@ -2864,10 +2901,16 @@ struct ContentView: View {
                 Text(cloud.bodyMeasurementsSyncStatus).font(.caption).foregroundStyle(.secondary)
                 ForEach(bodyMeasurements.prefix(12)) { measurement in
                     let metrics = bodyMetrics(for: measurement)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(measurement.measuredOn).font(.subheadline.weight(.semibold))
-                        Text(bodyMeasurementSummary(measurement, metrics: metrics))
-                            .font(.caption).foregroundStyle(.secondary)
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(measurement.measuredOn).font(.subheadline.weight(.semibold))
+                            Text(bodyMeasurementSummary(measurement, metrics: metrics))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 4)
+                        Button("Edit") { editBodyMeasurement(measurement) }
+                            .font(.caption.weight(.semibold))
+                            .accessibilityLabel("Edit measurements for \(measurement.measuredOn)")
                     }
                     .accessibilityIdentifier("gativx-body-measurement-\(measurement.measuredOn)")
                 }
@@ -3073,8 +3116,12 @@ struct ContentView: View {
                 }
             }
             Section("About GATIVX") {
-                Text("Goal · Action · Transformation · Improvement · Vitality · Excellence")
-                    .font(.caption.weight(.semibold))
+                Text("G — Goal").font(.caption)
+                Text("A — Action").font(.caption)
+                Text("T — Transformation").font(.caption)
+                Text("I — Improvement").font(.caption)
+                Text("V — Vitality").font(.caption)
+                Text("X — Excellence").font(.caption)
                 Text("From Goals to Xcellence")
                 Text("Fitness guidance, not medical diagnosis or treatment.").font(.caption).foregroundStyle(.secondary)
                 brandSignature

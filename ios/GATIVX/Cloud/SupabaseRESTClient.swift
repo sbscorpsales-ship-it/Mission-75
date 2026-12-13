@@ -463,7 +463,7 @@ final class SupabaseRESTClient: ObservableObject {
             var components = URLComponents(url: baseURL.appendingPathComponent("rest/v1/body_measurements"), resolvingAgainstBaseURL: false)!
             components.queryItems = [
                 URLQueryItem(name: "user_id", value: "eq.\(ownerID)"),
-                URLQueryItem(name: "select", value: "id,measured_on,weight_kg,waist_cm,neck_cm,hip_cm"),
+                URLQueryItem(name: "select", value: "id,measured_on,weight_kg,waist_cm,neck_cm,hip_cm,source"),
                 URLQueryItem(name: "order", value: "measured_on.desc"),
                 URLQueryItem(name: "limit", value: "365")
             ]
@@ -532,13 +532,19 @@ final class SupabaseRESTClient: ObservableObject {
             if let waistCm { payload["waist_cm"] = waistCm }
             if let neckCm { payload["neck_cm"] = neckCm }
             if let hipCm { payload["hip_cm"] = hipCm }
-            var request = URLRequest(url: baseURL.appendingPathComponent("rest/v1/body_measurements"))
+            var components = URLComponents(url: baseURL.appendingPathComponent("rest/v1/body_measurements"), resolvingAgainstBaseURL: false)!
+            components.queryItems = [
+                URLQueryItem(name: "on_conflict", value: "user_id,measured_on"),
+                URLQueryItem(name: "select", value: "id,measured_on,weight_kg,waist_cm,neck_cm,hip_cm,source")
+            ]
+            guard let url = components.url else { throw ClientError.invalidResponse }
+            var request = URLRequest(url: url)
             request.timeoutInterval = 20
             request.httpMethod = "POST"
             request.setValue(publishableKey, forHTTPHeaderField: "apikey")
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+            request.setValue("resolution=merge-duplicates,return=representation", forHTTPHeaderField: "Prefer")
             request.httpBody = try JSONSerialization.data(withJSONObject: payload)
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
@@ -550,7 +556,9 @@ final class SupabaseRESTClient: ObservableObject {
             }
             guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
             guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
-            bodyMeasurementsSyncStatus = "Measurement saved to your GATIVX account."
+            let confirmed = try JSONDecoder().decode([GATIVXBodyMeasurement].self, from: data)
+            guard confirmed.first?.measuredOn == measuredOn else { throw ClientError.invalidResponse }
+            bodyMeasurementsSyncStatus = "Measurement saved and confirmed on your GATIVX account."
             return true
         } catch {
             if isCurrentSyncSession(generation, ownerID: ownerID) {

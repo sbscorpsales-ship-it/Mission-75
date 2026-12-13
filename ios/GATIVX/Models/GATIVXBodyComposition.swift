@@ -7,6 +7,7 @@ struct GATIVXBodyMeasurement: Decodable, Equatable, Identifiable {
     let waistCm: Double?
     let neckCm: Double?
     let hipCm: Double?
+    let source: String?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -15,6 +16,7 @@ struct GATIVXBodyMeasurement: Decodable, Equatable, Identifiable {
         case waistCm = "waist_cm"
         case neckCm = "neck_cm"
         case hipCm = "hip_cm"
+        case source
     }
 }
 
