@@ -2267,6 +2267,10 @@ struct ContentView: View {
         .onAppear { loadDailyWellnessChecklist() }
         .onChange(of: cloud.authenticatedUserID) { _, accountID in
             bodyMeasurements = []
+            bodyWaistInput = ""
+            bodyNeckInput = ""
+            bodyHipInput = ""
+            bodyMeasurementDate = Date()
             loadDailyWellnessChecklist()
             if let accountID { refreshMemberProfileFromCloud(for: accountID) }
         }
@@ -2727,7 +2731,7 @@ struct ContentView: View {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.timeZone = Calendar.current.timeZone
         formatter.dateFormat = "yyyy-MM-dd"
         let measuredOn = formatter.string(from: bodyMeasurementDate)
         let weight = profileWeightKilograms > 0 ? profileWeightKilograms : nil
