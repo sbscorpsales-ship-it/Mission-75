@@ -2624,6 +2624,7 @@ struct ContentView: View {
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(pageBackground.ignoresSafeArea())
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("gativx-community-screen")
     }
 

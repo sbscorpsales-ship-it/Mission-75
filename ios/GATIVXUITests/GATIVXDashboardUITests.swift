@@ -209,8 +209,11 @@ final class GATIVXDashboardUITests: XCTestCase {
 
         tabButton(app, label: "Community").tap()
         XCTAssertTrue(app.descendants(matching: .any)["gativx-community-screen"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["gativx-community-unavailable"].exists,
+        let unavailableNotice = app.descendants(matching: .any)["gativx-community-unavailable"]
+        XCTAssertTrue(unavailableNotice.waitForExistence(timeout: 5),
                       "The app must state that Community services are unavailable instead of implying that an empty feed is real content.")
+        XCTAssertTrue(unavailableNotice.label.contains("Community services are not connected"),
+                      "The visible Community notice must explain that the service is not connected.")
     }
 
     func testGuruModeFullScreenGoalJourneyAndActions() {
