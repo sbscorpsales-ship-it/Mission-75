@@ -617,7 +617,7 @@ final class GATIVXActivitySessionTests: XCTestCase {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         let gpsPoints = [
             GATIVXRoutePoint(latitude: 15.8500, longitude: 74.5000, timestamp: start, horizontalAccuracy: 4, breakBefore: true),
-            GATIVXRoutePoint(latitude: 15.8510, longitude: 74.5000, timestamp: start.addingTimeInterval(10), horizontalAccuracy: 4)
+            GATIVXRoutePoint(latitude: 15.8510, longitude: 74.5000, timestamp: start.addingTimeInterval(20), horizontalAccuracy: 4)
         ]
         let gps = ActivitySessionRecord(id: UUID(), activity: "Walking", startedAt: start, finishedAt: start.addingTimeInterval(60), steps: 100, routePoints: gpsPoints, motionDistanceMeters: 50)
         XCTAssertEqual(gps.distance(heightCm: 176).source, .gps)
@@ -727,7 +727,7 @@ final class GATIVXActivitySessionTests: XCTestCase {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         // 1 km in 12 minutes: 24 accepted 30-second intervals at 5 km/h.
         // The final extra point is deliberately beyond finishedAt and must be ignored.
-        let latitudeStep = (1_000.0 / 24.0) / 111_195.0
+        let latitudeStep = (1_000.0 / 24.0) / 110_656.0
         let points = (0...25).map { index in
             GATIVXRoutePoint(
                 latitude: 15.8500 + Double(index) * latitudeStep,
@@ -763,6 +763,9 @@ final class GATIVXActivitySessionTests: XCTestCase {
             routePoints: [
                 GATIVXRoutePoint(latitude: 15.8500, longitude: 74.5000,
                                  timestamp: slowStart, horizontalAccuracy: 4, breakBefore: true),
+                GATIVXRoutePoint(latitude: 15.8500 + (12.0 / 111_195.0), longitude: 74.5000,
+                                 timestamp: slowStart.addingTimeInterval(30), horizontalAccuracy: 4,
+                                 breakBefore: false),
                 GATIVXRoutePoint(latitude: 15.8500 + (24.0 / 111_195.0), longitude: 74.5000,
                                  timestamp: slowStart.addingTimeInterval(60), horizontalAccuracy: 4,
                                  breakBefore: false)
@@ -824,7 +827,9 @@ final class GATIVXActivitySessionTests: XCTestCase {
         GATIVXRoutePoint(
             latitude: latitude,
             longitude: longitude,
-            timestamp: Date(timeIntervalSince1970: 1_800_000_000),
+            // Give fixture points realistic, ordered timestamps. The GPS metric
+            // engine intentionally rejects zero-duration segments and impossible speeds.
+            timestamp: Date(timeIntervalSince1970: 1_800_000_000 + Double(Int((latitude * 10_000).rounded()) % 100) * 2),
             horizontalAccuracy: 4,
             breakBefore: breakBefore
         )
