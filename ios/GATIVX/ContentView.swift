@@ -977,6 +977,7 @@ struct ContentView: View {
     @AppStorage("gativx.heartPointsGoal") private var heartPointsGoal = 30
     @AppStorage("gativx.dailyStepGoal") private var dailyStepGoal = 10_000
     @State private var selectedTab = 0
+    @State private var isGuruPresented = false
     @State private var isModuleMenuPresented = false
     @State private var previousTabBeforeProfile = 0
     @State private var selectedProfilePhoto: PhotosPickerItem?
@@ -997,7 +998,6 @@ struct ContentView: View {
     @FocusState private var isGuruFieldFocused: Bool
     @State private var isNotificationsPresented = false
     @State private var guruProfile = GATIVXGuruProfile()
-    @State private var guruGoalDraft = ""
     @State private var guruIkigaiStep = 0
     @State private var guruIkigaiDraft = ""
     @State private var canImportLegacyGuruProfile = false
@@ -1036,7 +1036,6 @@ struct ContentView: View {
     private func loadGuruProfile(for accountID: String?) {
         guard !cloud.isSignedIn || accountID != nil else {
             guruProfile = GATIVXGuruProfile()
-            guruGoalDraft = ""
             resetGuruIkigaiDraft(for: guruProfile)
             canImportLegacyGuruProfile = false
             guruProfileStatus = "GATIVX could not verify this account's identity. Guru data remains hidden until the account can be verified."
@@ -1045,13 +1044,11 @@ struct ContentView: View {
         do {
             let profile = try guruProfileStore.load(for: isGuestDemoMode ? Optional(demoSessionID) : accountID)
             guruProfile = profile
-            guruGoalDraft = profile.goal
             resetGuruIkigaiDraft(for: profile)
             canImportLegacyGuruProfile = accountID != nil && profile.isEmpty && guruProfileStore.legacyProfile() != nil
             guruProfileStatus = ""
         } catch {
             guruProfile = GATIVXGuruProfile()
-            guruGoalDraft = ""
             resetGuruIkigaiDraft(for: guruProfile)
             canImportLegacyGuruProfile = false
             guruProfileStatus = "Guru answers could not be loaded safely. The original on-device data was preserved."
@@ -1081,7 +1078,6 @@ struct ContentView: View {
                 return
             }
             guruProfile = imported
-            guruGoalDraft = imported.goal
             resetGuruIkigaiDraft(for: imported)
             canImportLegacyGuruProfile = false
             guruProfileStatus = "Previous Guru answers were imported into this account on this iPhone."
@@ -1122,37 +1118,6 @@ struct ContentView: View {
 
     private var guruPurposeAnchor: String {
         GATIVXGuruCoach.purposeAnchor(goal: guruProfile.goal, purpose: guruProfile.purpose, emotion: guruProfile.emotion)
-    }
-
-    /// Commit the isolated editor draft once editing ends. Keeping the profile
-    /// model out of the per-keystroke TextField binding avoids re-entrant view
-    /// updates while UIKit is delivering keyboard input.
-    private func commitGuruGoalDraft() {
-        let committedGoal = guruGoalDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if guruProfile.goal != committedGoal {
-            guruProfile.goal = committedGoal
-        }
-    }
-
-    /// Clear SwiftUI focus and synchronously ask UIKit to resign the active editor.
-    /// Repeat on the next main-loop turn to cover SwiftUI keyboard-toolbar timing.
-    private func dismissGuruKeyboard() {
-        isGuruFieldFocused = false
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
-        DispatchQueue.main.async {
-            self.isGuruFieldFocused = false
-            UIApplication.shared.sendAction(
-                #selector(UIResponder.resignFirstResponder),
-                to: nil,
-                from: nil,
-                for: nil
-            )
-        }
     }
 
     private var dashboardColorScheme: ColorScheme? {
@@ -1271,7 +1236,7 @@ struct ContentView: View {
 
     private var brandSignature: some View {
         VStack(spacing: 5) {
-            Text("GOAL | ACTION | TRANSFORMATION | IMPROVEMENT | VITALITY | EXCELLENCE")
+            Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | Xcellence")
                 .font(.system(size: 8, weight: .heavy, design: .rounded))
                 .tracking(0.25)
                 .minimumScaleFactor(0.65)
@@ -1574,12 +1539,13 @@ struct ContentView: View {
     private var guruEntryCard: some View {
         Button {
             isGuruFieldFocused = false
-            selectedTab = 3
+            isGuruPresented = true
         } label: {
             HStack(alignment: .top, spacing: 13) {
                 Image(systemName: "sparkles").font(.system(size: 27, weight: .bold)).foregroundStyle(neon).frame(width: 38)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("GATI GURU").font(.caption.weight(.heavy)).tracking(1).foregroundStyle(.secondary)
+                    Label("Guru", systemImage: "leaf.fill").font(.caption.weight(.heavy)).foregroundStyle(neon)
+                    Text("GATI GURU").font(.caption2.weight(.heavy)).tracking(1).foregroundStyle(.secondary)
                     Text("Reconnect with your why.").font(.headline)
                     Text(guruProfile.purpose.isEmpty
                          ? "Your purpose, your emotion and one small next action."
@@ -1634,7 +1600,7 @@ struct ContentView: View {
     }
 
     private var guidedWellnessCard: some View {
-        Button { selectedTab = 3 } label: {
+        Button { isGuruPresented = true } label: {
             HStack(spacing: 13) {
                 Image(systemName: "figure.mind.and.body").font(.system(size: 25, weight: .semibold)).foregroundStyle(neon).frame(width: 38)
                 VStack(alignment: .leading, spacing: 4) {
@@ -2298,7 +2264,7 @@ struct ContentView: View {
                         .font(.caption2).foregroundStyle(.secondary)
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-                Button("Open GATIVX Guru") { selectedTab = 3 }.buttonStyle(.bordered)
+                Button("Open GATIVX Guru") { isGuruPresented = true }.buttonStyle(.bordered)
                 brandSignature
             }.padding(16)
         }
@@ -2392,8 +2358,10 @@ struct ContentView: View {
                         .frame(width: 128, height: 128)
                         .accessibilityIdentifier("gativx-guru-avatar")
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("GURU GATI", systemImage: "leaf.fill")
+                        Label("GATIVX GURU", systemImage: "leaf.fill")
                             .font(.caption.weight(.black)).foregroundStyle(neon)
+                        Text("GURU GATI")
+                            .font(.caption2.weight(.heavy)).tracking(1.1).foregroundStyle(.secondary)
                         Text("Reconnect with your why.")
                             .font(.title2.weight(.bold))
                             .accessibilityIdentifier("gativx-guru-heading")
@@ -2423,27 +2391,11 @@ struct ContentView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("YOUR GOAL").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Done") {
-                            commitGuruGoalDraft()
-                            dismissGuruKeyboard()
-                        }
-                            .font(.caption.weight(.semibold))
-                            .accessibilityIdentifier("gativx-guru-inline-done")
-                    }
-                    // Goals are short labels. Keep this a true single-line
-                    // TextField so the full-screen editor has a predictable first-responder frame.
-                    TextField("What do you want to achieve?", text: $guruGoalDraft)
-                        .focused($isGuruFieldFocused)
-                        .accessibilityIdentifier("gativx-guru-goal-field")
-                    .submitLabel(.done)
-                    .onSubmit {
-                        commitGuruGoalDraft()
-                        dismissGuruKeyboard()
-                    }
-                    .textFieldStyle(.roundedBorder)
+                    GuruGoalEditor(
+                        savedGoal: $guruProfile.goal,
+                        isFocused: $isGuruFieldFocused,
+                        ownerID: isGuestDemoMode ? demoSessionID : (cloud.authenticatedUserID ?? "unverified")
+                    )
                     Text("YOUR PURPOSE").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("Why does this matter to you?", text: $guruProfile.purpose, axis: .vertical)
                         .lineLimit(2...4).textFieldStyle(.roundedBorder)
@@ -2591,6 +2543,7 @@ struct ContentView: View {
                         .accessibilityIdentifier("gativx-guru-next-action")
                     Button {
                         isGuruFieldFocused = false
+                        isGuruPresented = false
                         selectedTab = 1
                     } label: {
                         Label("Start a walk", systemImage: "figure.walk")
@@ -2655,17 +2608,23 @@ struct ContentView: View {
         }
         .background(pageBackground.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") {
-                    commitGuruGoalDraft()
-                    dismissGuruKeyboard()
-                }
-                .accessibilityIdentifier("gativx-guru-keyboard-done")
-            }
-        }
         .accessibilityIdentifier("gativx-guru-screen")
+    }
+
+    private var communityScreen: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "person.2.fill")
+                .font(.system(size: 34, weight: .semibold)).foregroundStyle(neon)
+            Text("Community")
+                .font(.title2.weight(.bold))
+            Text("Community services are not connected in this iOS build. No posts or member data are shown.")
+                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .accessibilityIdentifier("gativx-community-unavailable")
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(pageBackground.ignoresSafeArea())
+        .accessibilityIdentifier("gativx-community-screen")
     }
 
     private var currentMemberProfileSnapshot: GATIVXMemberProfileSnapshot {
@@ -3163,7 +3122,7 @@ struct ContentView: View {
                 }
             }
             Section("About GATIVX") {
-                Text("Goal · Action · Transformation · Improvement · Vitality · Excellence")
+                Text("Goal · Activity · Tracking · Insight · Vitality · Xcellence")
                     .font(.caption.weight(.semibold))
                 Text("From Goals to Xcellence")
                 Text("Fitness guidance, not medical diagnosis or treatment.").font(.caption).foregroundStyle(.secondary)
@@ -3291,7 +3250,7 @@ struct ContentView: View {
                         Text("GATIVX")
                             .font(.system(size: 30, weight: .black, design: .rounded))
                             .italic()
-                        Text("GOAL | ACTION | TRANSFORMATION | IMPROVEMENT | VITALITY | EXCELLENCE")
+                        Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | Xcellence")
                             .font(.system(size: 7, weight: .heavy, design: .rounded))
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
@@ -3372,7 +3331,7 @@ struct ContentView: View {
                             Text("GATIVX").font(.system(size: 30, weight: .black, design: .rounded))
                                 .accessibilityIdentifier("gativx-welcome-heading")
                                 .id("gativx-welcome-top")
-                            Text("GOAL | ACTION | TRANSFORMATION | IMPROVEMENT | VITALITY | EXCELLENCE")
+                            Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | Xcellence")
                                 .font(.system(size: 7.2, weight: .heavy, design: .rounded))
                                 .tracking(0.15)
                                 .lineLimit(1)
@@ -3716,12 +3675,8 @@ struct ContentView: View {
                     .toolbar(.hidden, for: .navigationBar)
             }
                 .tabItem { Label("Missions", systemImage: "target").accessibilityLabel("Missions").accessibilityIdentifier("gativx-tab-missions") }.tag(2)
-            NavigationStack {
-                guruScreen
-                    .navigationTitle("Guru")
-                    .toolbar(.hidden, for: .navigationBar)
-            }
-            .tabItem { Label("Guru", systemImage: "leaf.fill").accessibilityLabel("Guru").accessibilityIdentifier("gativx-tab-guru") }.tag(3)
+            NavigationStack { communityScreen.navigationTitle("Community") }
+                .tabItem { Label("Community", systemImage: "person.2.fill").accessibilityLabel("Community").accessibilityIdentifier("gativx-tab-community") }.tag(3)
             NavigationStack { profileScreen.navigationTitle("Profile") }
                 .tabItem { Label("Profile", systemImage: "person.crop.circle").accessibilityLabel("Profile").accessibilityIdentifier("gativx-tab-profile") }.tag(4)
         }
@@ -3729,7 +3684,7 @@ struct ContentView: View {
         .toolbarBackground(.visible, for: .tabBar)
         .toolbarColorScheme(dashboardIsNight ? .dark : .light, for: .tabBar)
         .onChange(of: selectedTab) { _, newTab in
-            if newTab != 3 { isGuruFieldFocused = false }
+            isGuruFieldFocused = false
             if newTab != 4 { previousTabBeforeProfile = newTab }
         }
         .onChange(of: cloud.authenticatedUserID) { _, _ in
@@ -3773,6 +3728,20 @@ struct ContentView: View {
                     }
                 }
             }
+        }
+        .fullScreenCover(isPresented: $isGuruPresented) {
+            NavigationStack {
+                guruScreen
+                    .navigationTitle("GATIVX GURU")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Done") { isGuruPresented = false }
+                                .accessibilityIdentifier("gativx-guru-dismiss")
+                        }
+                    }
+            }
+            .preferredColorScheme(dashboardColorScheme)
         }
         .tint(neon)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -4067,7 +4036,7 @@ private struct GATIVXModuleDrawer: View {
         GATIVXModuleItem(id: 0, title: "Home", symbol: "house.fill"),
         GATIVXModuleItem(id: 1, title: "Activity", symbol: "figure.walk"),
         GATIVXModuleItem(id: 2, title: "Missions", symbol: "target"),
-        GATIVXModuleItem(id: 3, title: "Guru", symbol: "leaf.fill"),
+        GATIVXModuleItem(id: 3, title: "Community", symbol: "person.2.fill"),
         GATIVXModuleItem(id: 4, title: "Profile", symbol: "person.crop.circle")
     ]
 
@@ -4150,7 +4119,7 @@ private struct GATIVXModuleDrawer: View {
 
                     Spacer(minLength: 12)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("GOAL | ACTION | TRANSFORMATION | IMPROVEMENT | VITALITY | EXCELLENCE")
+                        Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | Xcellence")
                             .font(.system(size: 8, weight: .heavy, design: .rounded))
                             .minimumScaleFactor(0.7)
                             .lineLimit(1)
