@@ -218,6 +218,8 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["gativx-guru-avatar"].waitForExistence(timeout: 5),
                        "Guru Gati must be the visible hero of the coaching experience.")
         XCTAssertTrue(app.staticTexts["YOUR GOAL JOURNEY"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-guru-ikigai-heading"].exists)
+        XCTAssertTrue(app.textFields["gativx-guru-ikigai-answer"].exists)
         XCTAssertTrue(app.staticTexts["ONE PRACTICAL NEXT ACTION"].exists)
         XCTAssertTrue(app.staticTexts["TODAY'S PERSONAL PLAN"].exists)
 

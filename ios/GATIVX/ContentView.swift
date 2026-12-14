@@ -998,13 +998,46 @@ struct ContentView: View {
     @State private var isNotificationsPresented = false
     @State private var guruProfile = GATIVXGuruProfile()
     @State private var guruGoalDraft = ""
+    @State private var guruIkigaiStep = 0
+    @State private var guruIkigaiDraft = ""
     @State private var canImportLegacyGuruProfile = false
     @State private var guruProfileStatus = ""
+
+    private var guruIkigaiPrompts: [(key: String, title: String, question: String)] {
+        [
+            ("healthVision", "Health Ikigai", "What does being healthy let you do in the life you want?"),
+            ("sportsJoy", "Sports Ikigai", "Which movement or sport do you genuinely enjoy?"),
+            ("love", "What you love", "What activities or moments make you feel most alive?"),
+            ("strengths", "What you are good at", "Which strengths could help you keep moving toward your goal?"),
+            ("needs", "What the world needs", "Who or what would benefit from the healthier, stronger you?"),
+            ("contribution", "How you can contribute", "What meaningful contribution could grow from your interests and strengths?")
+        ]
+    }
+
+    private var currentGuruIkigaiPrompt: (key: String, title: String, question: String) {
+        guruIkigaiPrompts[min(guruIkigaiStep, guruIkigaiPrompts.count - 1)]
+    }
+
+    private func moveGuruIkigai(by offset: Int) {
+        if !guruIkigaiDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            guruProfile.ikigaiAnswers[currentGuruIkigaiPrompt.key] = guruIkigaiDraft
+        }
+        guruIkigaiStep = min(max(guruIkigaiStep + offset, 0), guruIkigaiPrompts.count - 1)
+        guruIkigaiDraft = guruProfile.ikigaiAnswers[currentGuruIkigaiPrompt.key] ?? ""
+    }
+
+    private func resetGuruIkigaiDraft(for profile: GATIVXGuruProfile) {
+        guruIkigaiStep = guruIkigaiPrompts.firstIndex {
+            (profile.ikigaiAnswers[$0.key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        } ?? guruIkigaiPrompts.count - 1
+        guruIkigaiDraft = profile.ikigaiAnswers[guruIkigaiPrompts[guruIkigaiStep].key] ?? ""
+    }
 
     private func loadGuruProfile(for accountID: String?) {
         guard !cloud.isSignedIn || accountID != nil else {
             guruProfile = GATIVXGuruProfile()
             guruGoalDraft = ""
+            resetGuruIkigaiDraft(for: guruProfile)
             canImportLegacyGuruProfile = false
             guruProfileStatus = "GATIVX could not verify this account's identity. Guru data remains hidden until the account can be verified."
             return
@@ -1013,9 +1046,13 @@ struct ContentView: View {
             let profile = try guruProfileStore.load(for: isGuestDemoMode ? Optional(demoSessionID) : accountID)
             guruProfile = profile
             guruGoalDraft = profile.goal
+            resetGuruIkigaiDraft(for: profile)
             canImportLegacyGuruProfile = accountID != nil && profile.isEmpty && guruProfileStore.legacyProfile() != nil
             guruProfileStatus = ""
         } catch {
+            guruProfile = GATIVXGuruProfile()
+            guruGoalDraft = ""
+            resetGuruIkigaiDraft(for: guruProfile)
             canImportLegacyGuruProfile = false
             guruProfileStatus = "Guru answers could not be loaded safely. The original on-device data was preserved."
         }
@@ -1045,6 +1082,7 @@ struct ContentView: View {
             }
             guruProfile = imported
             guruGoalDraft = imported.goal
+            resetGuruIkigaiDraft(for: imported)
             canImportLegacyGuruProfile = false
             guruProfileStatus = "Previous Guru answers were imported into this account on this iPhone."
         } catch {
@@ -2442,6 +2480,49 @@ struct ContentView: View {
                         .font(.caption2).foregroundStyle(.secondary)
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Label("IKIGAI · A GUIDED REFLECTION", systemImage: "sparkles")
+                            .font(.headline).foregroundStyle(neon)
+                            .accessibilityIdentifier("gativx-guru-ikigai-heading")
+                        Spacer()
+                        Text("\(guruIkigaiStep + 1) / \(guruIkigaiPrompts.count)")
+                            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                    Text(currentGuruIkigaiPrompt.title.uppercased())
+                        .font(.caption.weight(.heavy)).foregroundStyle(.secondary)
+                    Text(currentGuruIkigaiPrompt.question)
+                        .font(.body.weight(.medium))
+                    TextField("Write a thought in your own words", text: $guruIkigaiDraft, axis: .vertical)
+                        .lineLimit(2...5)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("gativx-guru-ikigai-answer")
+                    HStack {
+                        if guruIkigaiStep > 0 {
+                            Button("Previous") { moveGuruIkigai(by: -1) }
+                                .accessibilityIdentifier("gativx-guru-ikigai-previous")
+                        }
+                        Spacer()
+                        Button(guruIkigaiStep == guruIkigaiPrompts.count - 1 ? "Save reflection" : "Continue") {
+                            if guruIkigaiStep == guruIkigaiPrompts.count - 1 {
+                                if !guruIkigaiDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    guruProfile.ikigaiAnswers[currentGuruIkigaiPrompt.key] = guruIkigaiDraft
+                                }
+                            } else {
+                                moveGuruIkigai(by: 1)
+                            }
+                        }
+                        .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
+                        .accessibilityIdentifier("gativx-guru-ikigai-continue")
+                    }
+                    Text("Take one question at a time. Your reflections are saved privately with this account on this iPhone.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+                .onAppear {
+                    resetGuruIkigaiDraft(for: guruProfile)
+                }
 
                 VStack(alignment: .leading, spacing: 12) {
                     Label("YOUR GOAL JOURNEY", systemImage: "calendar.badge.clock")

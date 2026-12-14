@@ -14,6 +14,7 @@ struct GATIVXGuruProfile: Codable, Equatable {
     var dietPreference: String = "Not set"
     var fitnessLevel: String = "Beginner"
     var currentConcern: String = ""
+    var ikigaiAnswers: [String: String] = [:]
 
     init(
         goal: String = "",
@@ -26,7 +27,8 @@ struct GATIVXGuruProfile: Codable, Equatable {
         journeyGoal: String = "",
         dietPreference: String = "Not set",
         fitnessLevel: String = "Beginner",
-        currentConcern: String = ""
+        currentConcern: String = "",
+        ikigaiAnswers: [String: String] = [:]
     ) {
         self.goal = goal
         self.purpose = purpose
@@ -39,12 +41,13 @@ struct GATIVXGuruProfile: Codable, Equatable {
         self.dietPreference = dietPreference
         self.fitnessLevel = fitnessLevel
         self.currentConcern = currentConcern
+        self.ikigaiAnswers = ikigaiAnswers
     }
 
     private enum CodingKeys: String, CodingKey {
         case goal, purpose, emotion, nextAction, journeyDurationDays
         case activeJourneyDurationDays, journeyStartedAt, journeyGoal
-        case dietPreference, fitnessLevel, currentConcern
+        case dietPreference, fitnessLevel, currentConcern, ikigaiAnswers
     }
 
     init(from decoder: Decoder) throws {
@@ -60,6 +63,7 @@ struct GATIVXGuruProfile: Codable, Equatable {
         dietPreference = try values.decodeIfPresent(String.self, forKey: .dietPreference) ?? "Not set"
         fitnessLevel = try values.decodeIfPresent(String.self, forKey: .fitnessLevel) ?? "Beginner"
         currentConcern = try values.decodeIfPresent(String.self, forKey: .currentConcern) ?? ""
+        ikigaiAnswers = try values.decodeIfPresent([String: String].self, forKey: .ikigaiAnswers) ?? [:]
     }
 
     var isEmpty: Bool {
@@ -73,7 +77,8 @@ struct GATIVXGuruProfile: Codable, Equatable {
         journeyGoal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         dietPreference == "Not set" &&
         fitnessLevel == "Beginner" &&
-        currentConcern.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        currentConcern.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        ikigaiAnswers.values.allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 }
 
