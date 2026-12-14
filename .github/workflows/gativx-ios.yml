@@ -659,9 +659,9 @@ jobs:
               info = plistlib.load(stream)
           if info.get("CFBundleIdentifier") != "com.paramitsolutions.gativx":
               raise SystemExit("GATIVX bundle identifier is missing or incorrect")
-          if info.get("CFBundleVersion") != "1":
-              raise SystemExit("GATIVX CFBundleVersion must be 1 for this release")
-          if info.get("CFBundleShortVersionString") != "1.0.0":
+          if info.get("CFBundleVersion") != "2":
+              raise SystemExit("GATIVX CFBundleVersion must be 2 for version 1.0.1")
+          if info.get("CFBundleShortVersionString") != "1.0.1":
               raise SystemExit("GATIVX marketing version must be 1.0.0 for this release")
           launch_screen = info.get("UILaunchScreen")
           if not isinstance(launch_screen, dict) or launch_screen.get("UIImageName") != "GATIVXLogo":
@@ -728,8 +728,8 @@ jobs:
               info = plistlib.loads(archive.read("Payload/GATIVX.app/Info.plist"))
           expected = {
               "CFBundleIdentifier": "com.paramitsolutions.gativx",
-              "CFBundleVersion": "1",
-              "CFBundleShortVersionString": "1.0.0",
+              "CFBundleVersion": "2",
+              "CFBundleShortVersionString": "1.0.1",
           }
           for key, value in expected.items():
               if info.get(key) != value:
