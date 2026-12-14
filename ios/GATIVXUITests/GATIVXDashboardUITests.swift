@@ -285,8 +285,15 @@ final class GATIVXDashboardUITests: XCTestCase {
 
         goalField.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         goalField.typeText(" unsaved")
-        XCTAssertTrue((goalField.value as? String ?? "").contains("unsaved"),
-                      "The cancel regression must first create a distinct unsaved draft.")
+        let unsavedDraft = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS %@", "unsaved"),
+            object: goalField
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [unsavedDraft], timeout: 10),
+            .completed,
+            "The cancel regression must first create a distinct unsaved draft."
+        )
         let keyboardCancel = app.buttons["gativx-guru-keyboard-cancel"]
         XCTAssertTrue(keyboardCancel.waitForExistence(timeout: 5))
         keyboardCancel.tap()

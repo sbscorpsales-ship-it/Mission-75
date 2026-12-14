@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Keeps keystrokes in a lightweight draft until the member explicitly saves.
 /// Cancel always restores the last saved goal and therefore cannot overwrite it.
@@ -59,11 +60,24 @@ struct GuruGoalEditor: View {
     private func save() {
         savedGoal = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         draft = savedGoal
-        isFocused = false
+        dismissKeyboard()
     }
 
     private func cancel() {
         draft = savedGoal
+        dismissKeyboard()
+    }
+
+    private func dismissKeyboard() {
         isFocused = false
+        // FocusState is the primary SwiftUI path. Explicitly resign the active
+        // UIKit responder as well so keyboard-toolbar actions dismiss reliably
+        // inside the Guru full-screen cover on simulator and device.
+        UIApplication.shared.sendAction(
+            #selector(UIResponder.resignFirstResponder),
+            to: nil,
+            from: nil,
+            for: nil
+        )
     }
 }
