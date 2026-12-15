@@ -39,9 +39,12 @@ assert.match(html,/data-bind="avgHydration"/,"Reports must show average saved hy
 assert.match(html,/Cumulative Synced Totals \(loaded history\)/,"History labels must not claim lifetime totals when reads are bounded");
 assert.doesNotMatch(script,/window\.GATIVX_Telemetry|gativx_live_telemetry|ev\.data\.type/,"Remove the untrusted telemetry/localStorage bridge");
 const writes=[...script.matchAll(/client\.from\('([^']+)'\)\s*\.(insert|upsert|update|delete)\(/g)].map(m=>[m[1],m[2]]);
-assert.deepEqual(writes,[["daily_logs","update"],["daily_logs","insert"]],"Only the explicit hydration daily_logs water_ml write path is permitted; all other account/mobile records remain read-only");
-assert.match(script,/\.from\('daily_logs'\)\s*\.update\(\{water_ml:\(Number\(previous\)\|\|0\)\+ml\}\)/,"Hydration update must write only the signed-in member's water total");
-assert.match(script,/\.from\('daily_logs'\)\s*\.insert\(\{user_id:uid,log_date:date,water_ml:ml\}\)/,"Hydration insert must contain only the authenticated member, date and water amount");
+assert.deepEqual(writes,[],"Web Hub must use the authenticated atomic RPC, not direct table writes");
+assert.match(script,/client\.rpc\('add_water_intake'/,"Hydration must use the server-side atomic add RPC");
+assert.match(script,/p_operation_id:operationId/,"Hydration retries must reuse a stable operation ID");
+assert.match(script,/sessionStorage\.getItem\(pendingKey\)/,"An uncertain operation ID must survive a page reload in the same tab");
+assert.match(script,/sessionStorage\.removeItem\(pendingKey\)/,"An operation ID is cleared only after server confirmation");
+assert.match(script,/crypto\.randomUUID\(\)/,"Each new water entry must receive a unique operation ID");
 assert.doesNotMatch(script,/auth\.signUp/,"Web Hub signs in existing registered accounts only");
 assert.doesNotMatch(html,/8420|465 kcal|6\.1 km|118 \/ 76|spo2: 98/i,"Illustrative health payload values must not be present");
 
@@ -68,7 +71,7 @@ assert.match(html,/id="hydrationSaveStatus"/,"Hydration save status must exist")
 assert.match(html,/id="customWaterMl"/,"Custom water amount input must exist");
 assert.doesNotMatch(script,/\$\('#view-[^']+'\)/,"ID helper must not receive CSS selectors");
 assert.match(script,/const todayRow=daily\.find\(r=>String\(r\.log_date\)===key\)/,"Hydration display must use the device-local current date row");
-assert.match(script,/\.eq\('water_ml',previous\)/,"Existing hydration totals must use a compare-and-set update");
+assert.match(script,/add_water_intake/,"Hydration totals must be incremented atomically on the server");
 assert.match(script,/if\(saved\)input\.value=''/,"Custom amount is cleared only after confirmed save");
 new vm.Script(script,{filename:"gativx-webhub-inline.js"});
 console.log("PASS: finalized 15-page design, registered-only sign-in, user-scoped mission75-cloud reads, 60-second refresh, step-only/GPS session merge, no fake health data, restricted hydration writes and read-only activity access.");
