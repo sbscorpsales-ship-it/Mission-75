@@ -527,24 +527,20 @@ final class SupabaseRESTClient: ObservableObject {
         let generation = sessionGeneration
         do {
             guard let token = accessToken else { throw ClientError.notSignedIn }
-            var payload: [String: Any] = ["user_id": ownerID, "measured_on": measuredOn, "source": "manual"]
-            if let weightKg { payload["weight_kg"] = weightKg }
-            if let waistCm { payload["waist_cm"] = waistCm }
-            if let neckCm { payload["neck_cm"] = neckCm }
-            if let hipCm { payload["hip_cm"] = hipCm }
-            var components = URLComponents(url: baseURL.appendingPathComponent("rest/v1/body_measurements"), resolvingAgainstBaseURL: false)!
-            components.queryItems = [
-                URLQueryItem(name: "on_conflict", value: "user_id,measured_on"),
-                URLQueryItem(name: "select", value: "id,measured_on,weight_kg,waist_cm,neck_cm,hip_cm,source")
-            ]
-            guard let url = components.url else { throw ClientError.invalidResponse }
+            let url = baseURL.appendingPathComponent("rest/v1/rpc/save_body_measurement")
             var request = URLRequest(url: url)
             request.timeoutInterval = 20
             request.httpMethod = "POST"
             request.setValue(publishableKey, forHTTPHeaderField: "apikey")
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue("resolution=merge-duplicates,return=representation", forHTTPHeaderField: "Prefer")
+            let payload: [String: Any] = [
+                "p_measured_on": measuredOn,
+                "p_weight_kg": weightKg as Any? ?? NSNull(),
+                "p_waist_cm": waistCm as Any? ?? NSNull(),
+                "p_neck_cm": neckCm as Any? ?? NSNull(),
+                "p_hip_cm": hipCm as Any? ?? NSNull()
+            ]
             request.httpBody = try JSONSerialization.data(withJSONObject: payload)
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
@@ -552,7 +548,10 @@ final class SupabaseRESTClient: ObservableObject {
                 guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
                 try await refreshSession()
                 guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
-                return await saveBodyMeasurement(measuredOn: measuredOn, weightKg: weightKg, waistCm: waistCm, neckCm: neckCm, hipCm: hipCm, retryAfterRefresh: false)
+                return await saveBodyMeasurement(
+                    measuredOn: measuredOn, weightKg: weightKg, waistCm: waistCm,
+                    neckCm: neckCm, hipCm: hipCm, retryAfterRefresh: false
+                )
             }
             guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
             guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
@@ -562,10 +561,7 @@ final class SupabaseRESTClient: ObservableObject {
             return true
         } catch {
             if isCurrentSyncSession(generation, ownerID: ownerID) {
-                let detail = error.localizedDescription
-                bodyMeasurementsSyncStatus = detail.localizedCaseInsensitiveContains("duplicate") || detail.localizedCaseInsensitiveContains("unique")
-                    ? "A measurement already exists for that date. Use a different date."
-                    : "Measurement sync failed; your entered values remain available to retry. " + detail
+                bodyMeasurementsSyncStatus = "Measurement sync failed; your entered values remain available to retry. " + error.localizedDescription
             }
             return false
         }
