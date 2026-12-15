@@ -60,24 +60,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 2
           # Run the test with AndroidJUnitRunner directly to separate an
           # Android Gradle Plugin UTP driver crash from app/test process crashes.
-          script: |
-            set -euo pipefail
-            gradle -p android :app:installDebug :app:installDebugAndroidTest
-            mkdir -p android/app/build/outputs/androidTest-results/direct
-            adb logcat -c
-            set +e
-            adb shell am instrument -w \
-              -e class com.paramitsolutions.gativx.GativxLaunchSmokeTest \
-              com.paramitsolutions.gativx.test/androidx.test.runner.AndroidJUnitRunner \
-              2>&1 | tee android/app/build/outputs/androidTest-results/direct/GativxLaunchSmokeTest.txt
-            test_rc=${PIPESTATUS[0]}
-            set -e
-            if [ "$test_rc" -ne 0 ] || ! grep -Eq 'OK \([1-9][0-9]* test(s)?\)' android/app/build/outputs/androidTest-results/direct/GativxLaunchSmokeTest.txt; then
-              echo "Instrumentation test did not complete successfully. Capturing emulator process diagnostics."
-              adb logcat -d -v threadtime > android/app/build/outputs/androidTest-results/direct/logcat.txt || true
-              grep -E "FATAL EXCEPTION|AndroidRuntime|Process:|Instrumentation|am_crash|crash_dump|tombstoned" android/app/build/outputs/androidTest-results/direct/logcat.txt | tail -n 300 || true
-              exit 1
-            fi
+          script: bash android/scripts/run-instrumentation-smoke.sh
       - name: Preserve Android unit and instrumentation reports
         if: always()
         uses: actions/upload-artifact@v4
