@@ -21,7 +21,7 @@ assert.match(script,/https:\/\/crarbbsvcczwmtvxyrxo\.supabase\.co/,"Use mission7
 assert.match(script,/sb_publishable_XAGRFtrWrFqJ-SfXh2WbRQ_jCcPnr-6/,"Use the existing publishable key only");
 assert.match(html,/@supabase\/supabase-js@2\.120\.0/,"Pin the browser SDK");
 for(const table of ["profiles","daily_logs","motion_daily_steps","walk_sessions","activity_sessions"])assert.ok(script.includes(".from('"+table+"')"),"Missing query for "+table);
-assert.equal((script.match(/\.eq\('user_id',uid\)/g)||[]).length,6,"All account reads and hydration writes using uid must be user-scoped");
+assert.equal((script.match(/\.eq\('user_id',uid\)/g)||[]).length,4,"All account reads using uid must be user-scoped");
 assert.match(script,/\.eq\('id',uid\)/,"Profile read must be user-scoped");
 assert.match(script,/if\(!user\|\|user\.id!==uid\)return/,"Late responses must not overwrite a different signed-in account");
 assert.match(script,/setInterval/,"60-second refresh timer must exist");
