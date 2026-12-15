@@ -3123,9 +3123,9 @@ struct ContentView: View {
                 }
             }
             Section("About GATIVX") {
-                Text("Goal · Activity · Tracking · Insight · Vitality · Xcellence")
+                Text("Goal · Activity · Tracking · Insight · Values · Transform")
                     .font(.caption.weight(.semibold))
-                Text("From Goals to Xcellence")
+                Text("From Goals to Transform")
                 Text("Fitness guidance, not medical diagnosis or treatment.").font(.caption).foregroundStyle(.secondary)
                 brandSignature
             }
