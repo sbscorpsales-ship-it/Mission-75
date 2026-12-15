@@ -16,7 +16,7 @@ adb shell am instrument -r -w \
 test_rc=${PIPESTATUS[0]}
 set -e
 
-if [ "$test_rc" -ne 0 ] || ! grep -Eq 'OK \\([1-9][0-9]* test(s)?\\)' "$test_output"; then
+if [ "$test_rc" -ne 0 ] || ! grep -Eq 'OK \([1-9][0-9]* test(s)?\)' "$test_output"; then
   echo "Instrumentation did not report a successful AndroidJUnitRunner result."
   adb logcat -d -v threadtime > "$REPORT_DIR/logcat.txt" || true
   grep -E "FATAL EXCEPTION|AndroidRuntime|Process:|Instrumentation|SecurityException|Permission Denial|am_crash|crash_dump|tombstoned" "$REPORT_DIR/logcat.txt" | tail -n 300 || true
