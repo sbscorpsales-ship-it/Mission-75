@@ -15,6 +15,9 @@ private enum GATIVXProfileSetupField: Hashable {
     case height
     case weight
     case targetWeight
+    case waist
+    case neck
+    case hip
 }
 
 private enum GATIVXProfileMeasurementField: Hashable {
@@ -80,6 +83,9 @@ struct ContentView: View {
     @State private var profileHeightDraft = ""
     @State private var profileWeightDraft = ""
     @State private var profileTargetDraft = ""
+    @State private var profileWaistDraft = ""
+    @State private var profileNeckDraft = ""
+    @State private var profileHipDraft = ""
     @FocusState private var focusedProfileSetupField: GATIVXProfileSetupField?
     @State private var pedometer = CMPedometer()
     private var motionDataAccountScope: String {
@@ -3538,6 +3544,13 @@ struct ContentView: View {
                         profileSetupField("Height (cm)", text: $profileHeightDraft, hint: "e.g. 176", numeric: true, focusField: .height, accessibilityID: "gativx-profile-setup-height")
                         profileSetupField("Current weight (kg)", text: $profileWeightDraft, hint: "e.g. 84", numeric: true, focusField: .weight, accessibilityID: "gativx-profile-setup-weight")
                         profileSetupField("Target weight (kg) — optional", text: $profileTargetDraft, hint: "e.g. 75", numeric: true, focusField: .targetWeight, accessibilityID: "gativx-profile-setup-target")
+                        Text("Starting body measurements — recommended, and editable later in Profile")
+                            .font(.subheadline.weight(.semibold))
+                        profileSetupField("Waist at navel (cm)", text: $profileWaistDraft, hint: "e.g. 109", numeric: true, focusField: .waist, accessibilityID: "gativx-profile-setup-waist")
+                        profileSetupField("Neck circumference (cm)", text: $profileNeckDraft, hint: "e.g. 39", numeric: true, focusField: .neck, accessibilityID: "gativx-profile-setup-neck")
+                        profileSetupField("Hip circumference (cm, used for female estimate)", text: $profileHipDraft, hint: "e.g. 102", numeric: true, focusField: .hip, accessibilityID: "gativx-profile-setup-hip")
+                        Text("These measurements help establish your starting baseline. You can skip any you do not have yet and add them later.")
+                            .font(.caption2).foregroundStyle(.secondary)
                         Picker("Fitness goal", selection: $profileFitnessGoal) {
                             ForEach(["Improve overall fitness", "Weight management", "Build strength", "Improve endurance", "Stay active and healthy"], id: \.self) { Text($0).tag($0) }
                         }.padding(10).background(cardBackground, in: RoundedRectangle(cornerRadius: 13)).accessibilityIdentifier("gativx-profile-setup-goal")
@@ -3561,6 +3574,13 @@ struct ContentView: View {
                         }
                         if cloud.isSignedIn && !isGuestDemoMode {
                             saveMemberProfileToCloud()
+                            bodyWeightInput = String(format: "%.1f", weight)
+                            bodyWaistInput = profileWaistDraft
+                            bodyNeckInput = profileNeckDraft
+                            bodyHipInput = profileHipDraft
+                            if !profileWaistDraft.isEmpty || !profileNeckDraft.isEmpty || !profileHipDraft.isEmpty {
+                                saveBodyMeasurementToCloud()
+                            }
                         }
                         profileSetupCompleted = true
                         didSaveStartingProfile = true
@@ -3593,6 +3613,9 @@ struct ContentView: View {
                 if profileHeightDraft.isEmpty && profileHeightCentimetres > 0 { profileHeightDraft = String(format: "%.0f", profileHeightCentimetres) }
                 if profileWeightDraft.isEmpty && profileWeightKilograms > 0 { profileWeightDraft = String(format: "%.1f", profileWeightKilograms) }
                 if profileTargetDraft.isEmpty && profileTargetWeightKilograms > 0 { profileTargetDraft = String(format: "%.1f", profileTargetWeightKilograms) }
+                if profileWaistDraft.isEmpty && !bodyWaistInput.isEmpty { profileWaistDraft = bodyWaistInput }
+                if profileNeckDraft.isEmpty && !bodyNeckInput.isEmpty { profileNeckDraft = bodyNeckInput }
+                if profileHipDraft.isEmpty && !bodyHipInput.isEmpty { profileHipDraft = bodyHipInput }
             }
     }
 
@@ -3601,7 +3624,10 @@ struct ContentView: View {
         case .name: focusedProfileSetupField = .height
         case .height: focusedProfileSetupField = .weight
         case .weight: focusedProfileSetupField = .targetWeight
-        case .targetWeight, .none: focusedProfileSetupField = nil
+        case .targetWeight: focusedProfileSetupField = .waist
+        case .waist: focusedProfileSetupField = .neck
+        case .neck: focusedProfileSetupField = .hip
+        case .hip, .none: focusedProfileSetupField = nil
         }
     }
 
