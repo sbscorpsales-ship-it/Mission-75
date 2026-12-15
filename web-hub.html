@@ -1873,35 +1873,24 @@ async function addWater(amount){
   hydrationSaving=true;
   say('Saving water intake…');
   const uid=user.id;
+  const date=todayKey();
+  // Keep the same operation ID after a timeout/reload in this tab. A different
+  // tab gets a separate ID, while the server atomically adds both operations.
+  const pendingKey='gativx-water-op:'+uid+':'+date+':'+ml;
+  let operationId=sessionStorage.getItem(pendingKey);
+  if(!operationId){
+    operationId=crypto.randomUUID();
+    sessionStorage.setItem(pendingKey,operationId);
+  }
   try{
-    const date=todayKey();
-    let row=null;
-    for(let attempt=0;attempt<4&&!row;attempt++){
-      const current=await client.from('daily_logs').select('water_ml')
-        .eq('user_id',uid).eq('log_date',date).maybeSingle();
-      if(current.error)throw current.error;
-      if(current.data){
-        const previous=current.data.water_ml;
-        let update=client.from('daily_logs')
-          .update({water_ml:(Number(previous)||0)+ml})
-          .eq('user_id',uid).eq('log_date',date);
-        update=previous==null?update.is('water_ml',null):update.eq('water_ml',previous);
-        const saved=await update.select('log_date,water_ml').maybeSingle();
-        if(saved.error)throw saved.error;
-        if(saved.data)row=saved.data;
-        // A zero-row conditional update means another writer changed the total; re-read.
-      }else{
-        const inserted=await client.from('daily_logs')
-          .insert({user_id:uid,log_date:date,water_ml:ml})
-          .select('log_date,water_ml').maybeSingle();
-        if(inserted.error){
-          if(inserted.error.code==='23505')continue;
-          throw inserted.error;
-        }
-        if(inserted.data)row=inserted.data;
-      }
-    }
-    if(!row)throw new Error('save_not_confirmed');
+    const result=await client.rpc('add_water_intake',{
+      p_operation_id:operationId,
+      p_log_date:date,
+      p_amount_ml:ml
+    });
+    if(result.error)throw result.error;
+    const row=Array.isArray(result.data)?result.data[0]:result.data;
+    if(!row||Number(row.water_ml)<0)throw new Error('save_not_confirmed');
     if(!user||user.id!==uid)return false;
     const total=Number(row.water_ml);
     const index=daily.findIndex(r=>String(r.log_date)===date);
@@ -1909,11 +1898,12 @@ async function addWater(amount){
     else daily.unshift({log_date:date,water_ml:total});
     lastRefresh=new Date();
     updateData();
-    say('Saved '+ml+' ml. Today\'s total is '+Math.round(total)+' ml.');
+    sessionStorage.removeItem(pendingKey);
+    say((row.duplicate?'Previously saved entry confirmed. ':'Saved ')+ml+' ml. Today\'s total is '+Math.round(total)+' ml.');
     return true;
   }catch(error){
-    console.error('GATIVX hydration save failed',error&&error.code?{code:error.code}: {name:error?.name||'Error'});
-    say('Save could not be confirmed. Refresh your hydration total before trying again; the entry may already have been saved.');
+    console.error('GATIVX hydration save failed',error&&error.code?{code:error.code}:{name:error?.name||'Error'});
+    say('Save could not be confirmed. Retry the same entry; GATIVX will safely recognize a previously committed operation.');
     return false;
   }finally{hydrationSaving=false}
 }
