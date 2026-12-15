@@ -3578,9 +3578,7 @@ struct ContentView: View {
                             bodyWaistInput = profileWaistDraft
                             bodyNeckInput = profileNeckDraft
                             bodyHipInput = profileHipDraft
-                            if !profileWaistDraft.isEmpty || !profileNeckDraft.isEmpty || !profileHipDraft.isEmpty {
-                                saveBodyMeasurementToCloud()
-                            }
+                            saveBodyMeasurementToCloud()
                         }
                         profileSetupCompleted = true
                         didSaveStartingProfile = true
