@@ -191,8 +191,25 @@ struct ActivitySessionRecord: Codable, Identifiable, Equatable {
     func mergingRecovery(_ incoming: ActivitySessionRecord) -> ActivitySessionRecord {
         let existingPoints = routePoints ?? []
         let incomingPoints = incoming.routePoints ?? []
-        let useIncomingRoute = incoming.gpsDistanceMeters > gpsDistanceMeters ||
-            (incoming.gpsDistanceMeters == gpsDistanceMeters && incomingPoints.count > existingPoints.count)
+        let mergedFinishedAt = max(finishedAt, incoming.finishedAt)
+
+        // A recovered draft can carry a later resumed start timestamp even though
+        // its route includes valid points from the original session start. Compare
+        // both routes against the canonical session window, not the draft's
+        // temporary startedAt, or the first recovered leg is incorrectly discarded.
+        let incomingForComparison = ActivitySessionRecord(
+            id: incoming.id,
+            activity: incoming.activity,
+            startedAt: startedAt,
+            finishedAt: mergedFinishedAt,
+            steps: incoming.steps,
+            routePoints: incoming.routePoints,
+            motionDistanceMeters: incoming.motionDistanceMeters,
+            ownerID: incoming.ownerID
+        )
+        let incomingDistance = incomingForComparison.gpsDistanceMeters
+        let useIncomingRoute = incomingDistance > gpsDistanceMeters ||
+            (incomingDistance == gpsDistanceMeters && incomingPoints.count > existingPoints.count)
         let mergedSteps = [steps, incoming.steps].compactMap { $0 }.max()
         let mergedMotionDistance = [motionDistanceMeters, incoming.motionDistanceMeters].compactMap { $0 }.max()
 
@@ -200,7 +217,7 @@ struct ActivitySessionRecord: Codable, Identifiable, Equatable {
             id: id,
             activity: activity,
             startedAt: startedAt,
-            finishedAt: max(finishedAt, incoming.finishedAt),
+            finishedAt: mergedFinishedAt,
             steps: mergedSteps,
             routePoints: useIncomingRoute ? incoming.routePoints : routePoints,
             motionDistanceMeters: mergedMotionDistance,
