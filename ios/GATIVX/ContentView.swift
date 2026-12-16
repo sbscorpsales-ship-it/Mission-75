@@ -973,15 +973,18 @@ struct ContentView: View {
         return min(max(raw, 0), 1)
     }
 
+    private var hasDailyStepGoal: Bool { dailyStepGoal > 0 }
+
     private var stepProgress: Double {
-        GATIVXRingProgress.fraction(value: displayedDailySteps, goal: dailyStepGoal)
+        guard hasDailyStepGoal else { return 0 }
+        return GATIVXRingProgress.fraction(value: displayedDailySteps, goal: dailyStepGoal)
     }
 
     @AppStorage("gativx.appearance") private var appearanceMode = "system"
     @AppStorage("gativx.localModeEntered") private var localModeEntered = false
     @AppStorage("gativx.activeEnergyGoalKcal") private var activeEnergyGoalKcal = 500
     @AppStorage("gativx.heartPointsGoal") private var heartPointsGoal = 30
-    @AppStorage("gativx.dailyStepGoal") private var dailyStepGoal = 10_000
+    @AppStorage("gativx.dailyStepGoal") private var dailyStepGoal = 0
     @State private var selectedTab = 0
     @State private var isModuleMenuPresented = false
     @State private var previousTabBeforeProfile = 0
@@ -1068,7 +1071,10 @@ struct ContentView: View {
     }
 
     private var guruSuggestedNextAction: String {
-        GATIVXGuruCoach.suggestedNextAction(
+        guard hasDailyStepGoal else {
+            return "Set a personal daily step goal in Profile to personalize your movement mission."
+        }
+        return GATIVXGuruCoach.suggestedNextAction(
             goal: guruProfile.goal,
             purpose: guruProfile.purpose,
             emotion: guruProfile.emotion,
@@ -1164,13 +1170,19 @@ struct ContentView: View {
             VStack(spacing: 5) {
                 Image(systemName: "figure.walk").font(.title2).foregroundStyle(neon)
                 Text(displayedDailySteps?.formatted() ?? "—").font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit().minimumScaleFactor(0.7).lineLimit(1)
-                Text("OF \(max(dailyStepGoal, 1).formatted()) STEPS").font(.caption2.weight(.bold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
-                Text(displayedDailySteps.map { String(format: "%.1f%% complete", GATIVXRingProgress.fraction(value: $0, goal: dailyStepGoal) * 100) } ?? (motionMonitoringEnabled ? "Waiting for iPhone pedometer" : "Enable Motion & Fitness in Profile")).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                Text(hasDailyStepGoal ? "OF \(dailyStepGoal.formatted()) STEPS" : "STEP GOAL NOT SET").font(.caption2.weight(.bold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
+                Text(displayedDailySteps.map { steps in
+                    hasDailyStepGoal
+                        ? String(format: "%.1f%% complete", GATIVXRingProgress.fraction(value: steps, goal: dailyStepGoal) * 100)
+                        : "Set a step goal in Profile to track progress"
+                } ?? (motionMonitoringEnabled ? "Waiting for iPhone pedometer" : "Enable Motion & Fitness in Profile")).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Today's steps")
-        .accessibilityValue(displayedDailySteps.map { "\($0) of \(max(dailyStepGoal, 1))" } ?? "No reading")
+        .accessibilityValue(displayedDailySteps.map { steps in
+            hasDailyStepGoal ? "\(steps) of \(dailyStepGoal)" : "\(steps) steps recorded; goal not set"
+        } ?? "No reading")
         .accessibilityIdentifier("gativx-ring-steps")
     }
 
@@ -1380,12 +1392,13 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 7) {
             Text("TODAY'S STEPS").font(.caption.weight(.heavy)).tracking(0.9).foregroundStyle(.secondary)
             Text("Daily movement").font(.title3.weight(.bold))
-            Text(max(dailyStepGoal, 1).formatted() + " step goal")
+            Text(hasDailyStepGoal ? dailyStepGoal.formatted() + " step goal" : "Step goal not set")
                 .font(.subheadline.weight(.semibold))
-            Text(displayedDailySteps.map {
-                $0 >= dailyStepGoal
+            Text(displayedDailySteps.map { steps in
+                guard hasDailyStepGoal else { return "Set a daily step goal in Profile to track progress." }
+                return steps >= dailyStepGoal
                     ? "Goal achieved. Brilliant work!"
-                    : "\((max(dailyStepGoal - $0, 0)).formatted()) steps to go"
+                    : "\((max(dailyStepGoal - steps, 0)).formatted()) steps to go"
             } ?? "Enable iPhone Motion & Fitness step tracking in Profile.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -2188,17 +2201,22 @@ struct ContentView: View {
                 }.padding(18).frame(maxWidth: .infinity, alignment: .leading).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
                 VStack(alignment: .leading, spacing: 10) {
                     Text("DAILY STEP MISSION").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    ProgressView(value: stepProgress).tint(neon)
-                    Text(displayedDailySteps.map { "\($0.formatted()) of \(max(dailyStepGoal, 1).formatted()) steps" } ?? "Enable Motion & Fitness to begin step tracking.")
+                    Text(displayedDailySteps.map { "\($0.formatted()) steps recorded today." } ?? "Enable Motion & Fitness to begin step tracking.")
                         .font(.caption).foregroundStyle(.secondary)
-                    Text("Current streak · \(motionActiveMinuteStore.stepGoalStreak(goal: dailyStepGoal, endingAt: Date())) days")
-                        .font(.headline)
-                    Text("Last 7 days · \(motionActiveMinuteStore.weeklyStepTotal(endingAt: Date()).formatted()) steps")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    ProgressView(value: min(Double(motionActiveMinuteStore.weeklyStepTotal(endingAt: Date())) / Double(max(dailyStepGoal * 7, 1)), 1))
-                        .tint(neon)
-                    Text("Weekly target · \((dailyStepGoal * 7).formatted()) steps")
-                        .font(.caption2).foregroundStyle(.secondary)
+                    if hasDailyStepGoal {
+                        ProgressView(value: stepProgress).tint(neon)
+                        Text("Current streak · \(motionActiveMinuteStore.stepGoalStreak(goal: dailyStepGoal, endingAt: Date())) days")
+                            .font(.headline)
+                        Text("Last 7 days · \(motionActiveMinuteStore.weeklyStepTotal(endingAt: Date()).formatted()) steps")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        ProgressView(value: min(Double(motionActiveMinuteStore.weeklyStepTotal(endingAt: Date())) / Double(dailyStepGoal * 7), 1))
+                            .tint(neon)
+                        Text("Weekly target · \((dailyStepGoal * 7).formatted()) steps")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    } else {
+                        Text("No daily step goal is set. Choose your own target in Profile to activate goal progress and streak tracking.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
                 VStack(alignment: .leading, spacing: 12) {
@@ -3043,6 +3061,18 @@ struct ContentView: View {
                     Text("Night").tag("night")
                 }.pickerStyle(.segmented)
                 Text("Automatic follows your iPhone appearance setting.").font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Daily step goal") {
+                Picker("Daily step target", selection: $dailyStepGoal) {
+                    Text("Not set").tag(0)
+                    Text("5,000 steps").tag(5_000)
+                    Text("8,000 steps").tag(8_000)
+                    Text("10,000 steps").tag(10_000)
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("gativx-profile-daily-step-goal")
+                Text("Choose your own daily target. GATIVX does not assume a default. This setting is currently saved on this iPhone only.")
+                    .font(.caption2).foregroundStyle(.secondary)
             }
             Section("Motion & Fitness") {
                 Toggle("Daily iPhone step tracking", isOn: $motionMonitoringEnabled)
