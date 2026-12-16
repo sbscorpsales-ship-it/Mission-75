@@ -31,7 +31,7 @@ internal fun GativxFourteenScreen(
     memberName: String, memberMission: String, onMemberMission: (String) -> Unit, profileGender: String, onProfileGender: (String) -> Unit,
     signedIn: Boolean, steps: Long?, activeKcal: Double?,
     hydrationMl: String, hydrationEntryMl: String, hydrationStatus: String,
-    onHydrationEntryChange: (String) -> Unit, onSaveHydration: (String) -> Unit,
+    onHydrationEntryChange: (String) -> Unit, onSaveHydration: (String) -> Unit, onRetryHydration: () -> Unit,
     healthStatus: String, onConnectHealth: () -> Unit,
     activeWalk: WalkOnSession?, latestWalk: WalkOnSession?, walkStatus: String,
     onStartWalk: () -> Unit, onStopWalk: () -> Unit, onSyncWalks: () -> Unit,
@@ -183,6 +183,7 @@ internal fun GativxFourteenScreen(
                         }
                         GxField("Other water intake (1–5,000 ml)", hydrationEntryMl, KeyboardType.Number, onHydrationEntryChange)
                         GxAction("Add water intake") { onSaveHydration(hydrationEntryMl) }
+                        GxAction("Refresh shared total / retry pending entries", onRetryHydration)
                         GxStatus(hydrationStatus)
                     } }
                     "Media", "Media & Motivation" -> item { GxPanel("Media & motivation", "Streaming and licensed content are not connected. No fake playlists or audio controls.") {
