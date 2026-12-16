@@ -71,6 +71,10 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "The launch splash must show the exact approved GATIVX logo asset.")
         XCTAssertTrue(app.staticTexts["gativx-splash-loading-status"].waitForExistence(timeout: 5),
                       "The launch splash must expose its loading status to accessibility.")
+        XCTAssertTrue(app.staticTexts["gativx-splash-acronym"].exists,
+                      "The launch splash must retain the approved GATIVX acronym.")
+        XCTAssertTrue(app.staticTexts["gativx-splash-attribution"].exists,
+                      "The launch splash must retain the Param IT Solutions attribution.")
     }
 
     func testFirstLaunchOnboardingLeadsToExistingLoginFlow() {
