@@ -21,7 +21,7 @@ assert.match(script,/https:\/\/crarbbsvcczwmtvxyrxo\.supabase\.co/,"Use mission7
 assert.match(script,/sb_publishable_XAGRFtrWrFqJ-SfXh2WbRQ_jCcPnr-6/,"Use the existing publishable key only");
 assert.match(html,/@supabase\/supabase-js@2\.120\.0/,"Pin the browser SDK");
 for(const table of ["profiles","daily_logs","motion_daily_steps","walk_sessions","activity_sessions"])assert.ok(script.includes(".from('"+table+"')"),"Missing query for "+table);
-assert.equal((script.match(/\.eq\('user_id',uid\)/g)||[]).length,4,"All user-owned reads must be user-scoped");
+assert.equal((script.match(/\.eq\('user_id',uid\)/g)||[]).length,4,"All account reads using uid must be user-scoped");
 assert.match(script,/\.eq\('id',uid\)/,"Profile read must be user-scoped");
 assert.match(script,/if\(!user\|\|user\.id!==uid\)return/,"Late responses must not overwrite a different signed-in account");
 assert.match(script,/setInterval/,"60-second refresh timer must exist");
@@ -38,7 +38,13 @@ assert.match(html,/data-bind="avgCalories"/,"Reports must show average active en
 assert.match(html,/data-bind="avgHydration"/,"Reports must show average saved hydration");
 assert.match(html,/Cumulative Synced Totals \(loaded history\)/,"History labels must not claim lifetime totals when reads are bounded");
 assert.doesNotMatch(script,/window\.GATIVX_Telemetry|gativx_live_telemetry|ev\.data\.type/,"Remove the untrusted telemetry/localStorage bridge");
-assert.doesNotMatch(script,/client\.from\([^)]*\)\.(insert|upsert|update|delete)\(/,"Web Hub must not write or delete account/mobile records");
+const writes=[...script.matchAll(/client\.from\('([^']+)'\)\s*\.(insert|upsert|update|delete)\(/g)].map(m=>[m[1],m[2]]);
+assert.deepEqual(writes,[],"Web Hub must use the authenticated atomic RPC, not direct table writes");
+assert.match(script,/client\.rpc\('add_water_intake'/,"Hydration must use the server-side atomic add RPC");
+assert.match(script,/p_operation_id:operationId/,"Hydration retries must reuse a stable operation ID");
+assert.match(script,/sessionStorage\.getItem\(pendingKey\)/,"An uncertain operation ID must survive a page reload in the same tab");
+assert.match(script,/sessionStorage\.removeItem\(pendingKey\)/,"An operation ID is cleared only after server confirmation");
+assert.match(script,/crypto\.randomUUID\(\)/,"Each new water entry must receive a unique operation ID");
 assert.doesNotMatch(script,/auth\.signUp/,"Web Hub signs in existing registered accounts only");
 assert.doesNotMatch(html,/8420|465 kcal|6\.1 km|118 \/ 76|spo2: 98/i,"Illustrative health payload values must not be present");
 
@@ -61,5 +67,11 @@ assert.equal(merged.length,3,"Same session IDs must deduplicate");
 assert.equal(merged.find(x=>x.id==="shared-route").distance_m,1500,"Stored GPS distance remains authoritative");
 assert.equal(merged.find(x=>x.id==="step-only").distance_m,null,"Step-only sessions must not invent GPS distance");
 assert.ok(Math.abs(sessionContext.workoutDistanceMeters(merged.find(x=>x.id==="android-route"))-222.39)<1,"Route breaks must not be bridged");
+assert.match(html,/id="hydrationSaveStatus"/,"Hydration save status must exist");
+assert.match(html,/id="customWaterMl"/,"Custom water amount input must exist");
+assert.doesNotMatch(script,/\$\('#view-[^']+'\)/,"ID helper must not receive CSS selectors");
+assert.match(script,/const todayRow=daily\.find\(r=>String\(r\.log_date\)===key\)/,"Hydration display must use the device-local current date row");
+assert.match(script,/add_water_intake/,"Hydration totals must be incremented atomically on the server");
+assert.match(script,/if\(saved\)input\.value=''/,"Custom amount is cleared only after confirmed save");
 new vm.Script(script,{filename:"gativx-webhub-inline.js"});
-console.log("PASS: finalized 15-page design, registered-only sign-in, user-scoped mission75-cloud reads, 60-second refresh, step-only/GPS session merge, no fake health data, read-only access.");
+console.log("PASS: finalized 15-page design, registered-only sign-in, user-scoped mission75-cloud reads, 60-second refresh, step-only/GPS session merge, no fake health data, restricted hydration writes and read-only activity access.");
