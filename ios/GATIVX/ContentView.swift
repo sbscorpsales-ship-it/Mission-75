@@ -1239,7 +1239,7 @@ struct ContentView: View {
 
     private var brandSignature: some View {
         VStack(spacing: 5) {
-            Text("GOAL | ACTION | TRANSFORMATION | IMPROVEMENT | VITALITY | EXCELLENCE")
+            Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE")
                 .font(.system(size: 8, weight: .heavy, design: .rounded))
                 .tracking(0.25)
                 .minimumScaleFactor(0.65)
@@ -3254,7 +3254,7 @@ struct ContentView: View {
                         Text("GATIVX")
                             .font(.system(size: 30, weight: .black, design: .rounded))
                             .italic()
-                        Text("GOAL | ACTION | TRANSFORMATION | IMPROVEMENT | VITALITY | EXCELLENCE")
+                        Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE")
                             .font(.system(size: 7, weight: .heavy, design: .rounded))
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
@@ -3335,7 +3335,7 @@ struct ContentView: View {
                             Text("GATIVX").font(.system(size: 30, weight: .black, design: .rounded))
                                 .accessibilityIdentifier("gativx-welcome-heading")
                                 .id("gativx-welcome-top")
-                            Text("GOAL | ACTION | TRANSFORMATION | IMPROVEMENT | VITALITY | EXCELLENCE")
+                            Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE")
                                 .font(.system(size: 7.2, weight: .heavy, design: .rounded))
                                 .tracking(0.15)
                                 .lineLimit(1)
@@ -4131,7 +4131,7 @@ private struct GATIVXModuleDrawer: View {
 
                     Spacer(minLength: 12)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("GOAL | ACTION | TRANSFORMATION | IMPROVEMENT | VITALITY | EXCELLENCE")
+                        Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE")
                             .font(.system(size: 8, weight: .heavy, design: .rounded))
                             .minimumScaleFactor(0.7)
                             .lineLimit(1)
