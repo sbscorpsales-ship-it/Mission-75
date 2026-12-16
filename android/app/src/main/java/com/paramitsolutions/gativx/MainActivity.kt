@@ -389,8 +389,8 @@ private fun GativxAndroidScreen() {
         var activeSession = session?.takeIf { it.userId == userId } ?: return
         val prefix = GativxHydrationRules.eventStoragePrefix(userId, day)
             ?: throw IllegalStateException("The hydration account/day key is invalid.")
-        val pendingKeys = hydrationPreferences.all.keys.filter { it.startsWith(prefix) }.sorted()
-        for (eventKey in pendingKeys) {
+        while (true) {
+            val eventKey = hydrationPreferences.all.keys.filter { it.startsWith(prefix) }.sorted().firstOrNull() ?: break
             if (session?.userId != userId) return
             val operationId = eventKey.removePrefix(prefix)
             val amount = GativxHydrationRules.parseIntakeMillilitres(
@@ -703,6 +703,9 @@ private fun GativxAndroidScreen() {
     DisposableEffect(context, healthClient) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(receiverContext: Context?, intent: Intent?) {
+                session?.userId?.let { memberId ->
+                    scope.launch { refreshDailyHydration(memberId) }
+                }
                 if (healthClient != null) {
                     scope.launch {
                         try { refreshHealthData() }
@@ -861,6 +864,7 @@ private fun GativxAndroidScreen() {
         hydrationStatus = hydrationSyncStatus,
         onHydrationEntryChange = { hydrationEntryMl = it },
         onSaveHydration = { saveDailyHydration(it) },
+        onRetryHydration = { session?.userId?.let { id -> scope.launch { refreshDailyHydration(id) } } },
         healthStatus = status,
         onConnectHealth = { connectHealthConnect() },
         activeWalk = activeWalk,
