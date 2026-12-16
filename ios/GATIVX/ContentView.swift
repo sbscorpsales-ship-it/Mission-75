@@ -3232,12 +3232,13 @@ struct ContentView: View {
 
     private var onboardingScreen: some View {
         ZStack {
-            GATIVXMountainBackdrop(isNight: false).ignoresSafeArea()
+            GATIVXMountainBackdrop(isNight: dashboardIsNight).ignoresSafeArea()
             LinearGradient(
-                colors: [Color.black.opacity(0.18), Color(red: 0.58, green: 0.08, blue: 0.02).opacity(0.72)],
+                colors: [dashboardIsNight ? Color.black.opacity(0.22) : Color.white.opacity(0.18), dashboardIsNight ? Color(red: 0.08, green: 0.10, blue: 0.16).opacity(0.82) : Color(red: 1.0, green: 0.91, blue: 0.80).opacity(0.92)],
                 startPoint: .top,
                 endPoint: .bottom
             ).ignoresSafeArea()
+            let foreground = dashboardIsNight ? Color.white : Color(red: 0.10, green: 0.14, blue: 0.20)
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 12) {
                     Image("GATIVXLogo")
@@ -3259,18 +3260,18 @@ struct ContentView: View {
                             .accessibilityIdentifier("gativx-onboarding-acronym")
                         Text("Param IT Solutions™, Belgaum")
                             .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.9))
+                            .foregroundStyle(foreground.opacity(0.9))
                             .accessibilityIdentifier("gativx-onboarding-brand")
                     }
                 }
                 Spacer(minLength: 16)
                 Text("Move with Purpose")
                     .font(.system(size: 36, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(foreground)
                     .accessibilityIdentifier("gativx-onboarding-heading")
                 Text("Set a mission that matters to you. Take action at your own pace. Track your progress, improve your habits and build vitality.")
                     .font(.title3.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(foreground.opacity(0.92))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 20)
                 VStack(alignment: .leading, spacing: 12) {
@@ -3282,7 +3283,7 @@ struct ContentView: View {
                 .foregroundStyle(.white)
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 20))
+                .background((dashboardIsNight ? Color.black : Color.white).opacity(0.22), in: RoundedRectangle(cornerRadius: 20))
                 Spacer(minLength: 18)
                 Button {
                     hasCompletedOnboarding = true
@@ -3310,7 +3311,7 @@ struct ContentView: View {
             .padding(.top, 30)
             .padding(.bottom, 28)
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(dashboardColorScheme)
     }
 
     private var welcomeScreen: some View {
@@ -3974,24 +3975,35 @@ private struct GATIVXSplashEnergyTrails: View {
 }
 
 private struct GATIVXLaunchSplashView: View {
+    @AppStorage("gativx.appearance") private var appearanceMode = "system"
+    @Environment(\.colorScheme) private var systemColorScheme
+    @State private var logoRevealed = false
+
+    private var isNight: Bool {
+        switch appearanceMode {
+        case "day": return false
+        case "night": return true
+        default: return systemColorScheme == .dark
+        }
+    }
+
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                LinearGradient(
-                    colors: [
-                        Color(red: 1.0, green: 0.16, blue: 0.015),
-                        Color(red: 1.0, green: 0.25, blue: 0.005),
-                        Color(red: 0.78, green: 0.055, blue: 0.012)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .ignoresSafeArea()
-
-                GATIVXSplashEnergyTrails()
+                (isNight ? Color(red: 0.025, green: 0.055, blue: 0.12) : Color(red: 0.985, green: 0.985, blue: 0.975))
                     .ignoresSafeArea()
 
-                VStack(spacing: 30) {
+                Circle()
+                    .fill(Color(red: 1.0, green: 0.43, blue: 0.04).opacity(isNight ? 0.22 : 0.12))
+                    .frame(width: geometry.size.width * 1.05, height: geometry.size.width * 1.05)
+                    .blur(radius: isNight ? 54 : 72)
+                    .offset(y: -geometry.size.height * 0.04)
+
+                GATIVXSplashEnergyTrails()
+                    .opacity(isNight ? 0.9 : 0.42)
+                    .ignoresSafeArea()
+
+                VStack(spacing: 26) {
                     Image("GATIVXLogo")
                         .resizable()
                         .scaledToFit()
@@ -4001,25 +4013,32 @@ private struct GATIVXLaunchSplashView: View {
                         )
                         .accessibilityLabel("Approved GATIVX master logo")
                         .accessibilityIdentifier("gativx-splash-approved-logo")
-                        .shadow(color: .black.opacity(0.16), radius: 16, x: 0, y: 9)
+                        .scaleEffect(logoRevealed ? 1 : 0.72)
+                        .opacity(logoRevealed ? 1 : 0.25)
+                        .shadow(color: Color(red: 1.0, green: 0.42, blue: 0.04).opacity(isNight ? 0.28 : 0.12), radius: 22, x: 0, y: 10)
 
-                    VStack(spacing: 15) {
+                    VStack(spacing: 12) {
                         ProgressView()
-                            .tint(.white)
-                            .scaleEffect(1.18)
+                            .tint(Color(red: 1.0, green: 0.43, blue: 0.04))
+                            .scaleEffect(1.12)
                         Text("Loading GATIVX…")
                             .accessibilityIdentifier("gativx-splash-loading-status")
                             .font(.system(size: 15, weight: .bold, design: .rounded))
                             .tracking(0.4)
-                            .foregroundStyle(.white.opacity(0.96))
+                            .foregroundStyle(isNight ? Color.white.opacity(0.94) : Color(red: 0.10, green: 0.14, blue: 0.20))
                     }
                     .padding(.top, 8)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .onAppear {
+                withAnimation(.spring(response: 1.15, dampingFraction: 0.78)) {
+                    logoRevealed = true
+                }
+            }
         }
         .accessibilityElement(children: .contain)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(isNight ? .dark : .light)
     }
 }
 
