@@ -5,10 +5,20 @@ import java.time.LocalDate
 internal object GativxHydrationRules {
     const val MAX_DAILY_MILLILITRES = 20_000
 
-    fun parseDailyMillilitres(text: String): Int? {
+    fun parseDailyMillilitres(text: String): Int? = parseIntakeMillilitres(text)
+
+    fun parseIntakeMillilitres(text: String): Int? {
         val trimmed = text.trim()
-        if (trimmed.isEmpty() || trimmed.length > 5 || trimmed.any { !it.isDigit() }) return null
-        return trimmed.toIntOrNull()?.takeIf { it in 0..MAX_DAILY_MILLILITRES }
+        if (trimmed.isEmpty() || trimmed.length > 4 || trimmed.any { !it.isDigit() }) return null
+        return trimmed.toIntOrNull()?.takeIf { it in 1..5_000 }
+    }
+
+    fun eventStoragePrefix(ownerId: String, localDay: String): String? =
+        storageKey(ownerId, localDay)?.plus(":event:")
+
+    fun eventStorageKey(ownerId: String, localDay: String, operationId: String): String? {
+        if (runCatching { java.util.UUID.fromString(operationId) }.isFailure) return null
+        return eventStoragePrefix(ownerId, localDay)?.plus(operationId)
     }
 
     fun storageKey(ownerId: String, localDay: String): String? {
