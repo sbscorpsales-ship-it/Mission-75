@@ -3,7 +3,7 @@ package com.paramitsolutions.gativx
 import java.time.LocalDate
 
 internal object GativxHydrationRules {
-    const val MAX_DAILY_MILLILITRES = 20_000
+    const val MAX_DAILY_MILLILITRES = Int.MAX_VALUE // Aggregate is not capped by the per-entry 5,000 ml limit.
 
     fun parseDailyMillilitres(text: String): Int? = parseIntakeMillilitres(text)
 
