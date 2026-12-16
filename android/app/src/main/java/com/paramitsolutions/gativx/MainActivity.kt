@@ -39,6 +39,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -63,6 +64,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -129,6 +131,13 @@ private fun GativxAndroidScreen() {
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var isRegistering by remember { mutableStateOf(false) }
+    val appearancePreferences = remember { context.getSharedPreferences("gativx_appearance", Context.MODE_PRIVATE) }
+    var appearanceMode by remember { mutableStateOf(appearancePreferences.getString("mode", "system") ?: "system") }
+    val isNightAppearance = when (appearanceMode) {
+        "day" -> false
+        "night" -> true
+        else -> (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    }
     var selectedFeature by remember { mutableStateOf("Home") }
     var session by remember { mutableStateOf(SessionVault.load(context)) }
     val missionPreferences = remember { context.getSharedPreferences("gativx_member_missions", Context.MODE_PRIVATE) }
@@ -633,7 +642,7 @@ private fun GativxAndroidScreen() {
     }
 
     MaterialTheme(
-        colorScheme = darkColorScheme(
+        colorScheme = if (isNightAppearance) darkColorScheme(
             primary = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB),
             onPrimary = Color(0xFF0B1115),
             secondary = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB),
@@ -647,9 +656,21 @@ private fun GativxAndroidScreen() {
             outline = Color(GativxAndroidPalette.INPUT_BORDER_ARGB),
             outlineVariant = Color(0xFF60717F),
             error = Color(0xFFFF6B6B)
+        ) else lightColorScheme(
+            primary = Color(0xFFE85B16),
+            onPrimary = Color.White,
+            secondary = Color(0xFFB64A12),
+            background = Color(0xFFF7F7F5),
+            surface = Color.White,
+            onSurface = Color(0xFF17212B),
+            onBackground = Color(0xFF17212B),
+            surfaceVariant = Color(0xFFECEFF1),
+            onSurfaceVariant = Color(0xFF53616D),
+            outline = Color(0xFFB8C0C7),
+            error = Color(0xFFB3261E)
         )
-    ) {
-        Surface(Modifier.fillMaxSize(), color = Color(0xFF0B1115)) {
+    ){
+        Surface(Modifier.fillMaxSize(), color = if (isNightAppearance) Color(0xFF0B1115) else Color(0xFFF7F7F5)) {
             Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -893,9 +914,41 @@ private fun GativxAndroidScreen() {
                 }
 
 
-                Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
+                Card(colors = CardDefaults.cardColors(containerColor = if (isNightAppearance) Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB) else Color.White)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("PRIVATE CLOUD BACKUP", color = Color.White, fontWeight = FontWeight.Bold)
+                        if (session == null) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.gativx_logo),
+                                    contentDescription = "GATIVX approved brand logo",
+                                    modifier = Modifier.size(76.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("GATIVX", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontSize = 23.sp, fontWeight = FontWeight.Black)
+                                    Text("GOAL · ACTIVITY · TRACKING · INSIGHT", color = if (isNightAppearance) Color.White else Color(0xFF17212B), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                    Text("VITALITY · XCELLENCE", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                    Text("A Product of Param IT Solutions, Belgaum™", color = if (isNightAppearance) Color(0xFFD5E0E3) else Color(0xFF53616D), fontSize = 8.sp)
+                                }
+                            }
+                            Text("APPEARANCE", color = if (isNightAppearance) Color.White else Color(0xFF17212B), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("system" to "Auto", "day" to "Day", "night" to "Night").forEach { (mode, label) ->
+                                    Button(
+                                        onClick = {
+                                            appearanceMode = mode
+                                            appearancePreferences.edit().putString("mode", mode).apply()
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (appearanceMode == mode) Color(GativxAndroidPalette.BRAND_ORANGE_ARGB) else if (isNightAppearance) Color(0xFF34434B) else Color(0xFFE7EBEF),
+                                            contentColor = if (appearanceMode == mode) Color(0xFF101820) else if (isNightAppearance) Color.White else Color(0xFF17212B)
+                                        )
+                                    ) { Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                                }
+                            }
+                        }
+                        Text("PRIVATE CLOUD BACKUP", color = if (isNightAppearance) Color.White else Color(0xFF17212B), fontWeight = FontWeight.Bold)
                         if (session == null) {
                             Text(
                                 if (isRegistering) "Create your free GATIVX account to keep your walks and measured activity backed up privately."
