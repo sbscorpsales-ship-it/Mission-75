@@ -30,6 +30,8 @@ internal fun GativxFourteenScreen(
     selectedPage: String, onSelectPage: (String) -> Unit,
     memberName: String, memberMission: String, onMemberMission: (String) -> Unit, profileGender: String, onProfileGender: (String) -> Unit,
     signedIn: Boolean, steps: Long?, activeKcal: Double?,
+    hydrationMl: String, hydrationEntryMl: String, hydrationStatus: String,
+    onHydrationEntryChange: (String) -> Unit, onSaveHydration: (String) -> Unit, onRetryHydration: () -> Unit,
     healthStatus: String, onConnectHealth: () -> Unit,
     activeWalk: WalkOnSession?, latestWalk: WalkOnSession?, walkStatus: String,
     onStartWalk: () -> Unit, onStopWalk: () -> Unit, onSyncWalks: () -> Unit,
@@ -43,7 +45,6 @@ internal fun GativxFourteenScreen(
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("gativx_screen_logs", Context.MODE_PRIVATE) }
-    var waterMl by remember { mutableStateOf(prefs.getString("water_ml", "").orEmpty()) }
     var meal by remember { mutableStateOf(prefs.getString("meal", "").orEmpty()) }
     var mealKcal by remember { mutableStateOf(prefs.getString("meal_kcal", "").orEmpty()) }
     var sleepHours by remember { mutableStateOf(prefs.getString("sleep_hours", "").orEmpty()) }
@@ -174,9 +175,16 @@ internal fun GativxFourteenScreen(
                         GxField("How did you sleep?", sleepQuality) { sleepQuality=it; prefs.edit().putString("sleep_quality",it).apply() }
                         GxAction("Save sleep entry") { if ((sleepHours.toDoubleOrNull() ?: 0.0) > 0) { prefs.edit().putString("sleep_hours",sleepHours).putString("sleep_quality",sleepQuality).apply(); localMessage="Sleep entry saved locally." } else localMessage="Enter a valid duration." }; GxStatus(localMessage)
                     } }
-                    "Hydration" -> item { GxPanel("Hydration log", "Water intake is manually recorded; no unverified target is shown.") {
-                        GxField("Water consumed today (ml)", waterMl, KeyboardType.Number) { waterMl=it; prefs.edit().putString("water_ml",it).apply() }
-                        GxAction("Save hydration entry") { if ((waterMl.toIntOrNull() ?: -1) >= 0) { prefs.edit().putString("water_ml",waterMl).apply(); localMessage="Hydration entry saved locally." } else localMessage="Enter water in millilitres." }; GxStatus(localMessage)
+                    "Hydration" -> item { GxPanel("Hydration log", "Record each drink separately. GATIVX adds it to your shared account total; pending entries remain queued safely offline.") {
+                        GxMetric("Today's shared total", "$hydrationMl ml")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GxAction("+250 ml") { onSaveHydration("250") }
+                            GxAction("+500 ml") { onSaveHydration("500") }
+                        }
+                        GxField("Other water intake (1–5,000 ml)", hydrationEntryMl, KeyboardType.Number, onHydrationEntryChange)
+                        GxAction("Add water intake") { onSaveHydration(hydrationEntryMl) }
+                        GxAction("Refresh shared total / retry pending entries", onRetryHydration)
+                        GxStatus(hydrationStatus)
                     } }
                     "Media", "Media & Motivation" -> item { GxPanel("Media & motivation", "Streaming and licensed content are not connected. No fake playlists or audio controls.") {
                         Text("Your saved purpose: ${goalWhy.ifBlank { "Not entered yet" }}", color = Color.White)
