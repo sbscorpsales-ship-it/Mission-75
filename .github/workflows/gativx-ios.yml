@@ -77,6 +77,7 @@ jobs:
 
           cloud = Path("ios/GATIVX/Cloud/SupabaseRESTClient.swift").read_text()
           view = Path("ios/GATIVX/ContentView.swift").read_text()
+          guru_goal_editor = Path("ios/GATIVX/Views/GuruGoalEditor.swift").read_text()
           healthkit_manager = Path("ios/GATIVX/HealthKit/HealthKitManager.swift").read_text()
           guru_model = Path("ios/GATIVX/Models/GATIVXGoalJourney.swift").read_text()
           guru_store = Path("ios/GATIVX/Storage/GATIVXGuruProfileStore.swift").read_text()
@@ -135,7 +136,10 @@ jobs:
           assert "GATIVX_UI_TEST_INVALID_CREDENTIALS" in view and "simulateInvalidCredentialsForUITest" in cloud, "Failed sign-in UI test must use a deterministic local auth response"
           assert "authenticatedUserEmail" in cloud and "gativx-member-login-id" in view and "gativx-dashboard-member-identity" not in view, "Authenticated login ID must remain available in Profile without reintroducing it into the approved dashboard"
           assert 'accessibilityIdentifier("gativx-home-dashboard")' in view, "Dashboard needs a stable test identifier"
-          assert "GATIVX GURU" in view and 'Label("Guru", systemImage: "leaf.fill")' in view, "GATIVX Guru branding must remain available in dashboard and primary navigation"
+          guru_entry = view.split("private var guruEntryCard: some View", 1)[1].split("private var myJourneyCard", 1)[0]
+          primary_navigation = view.split("TabView(selection: $selectedTab)", 1)[1].split(".toolbarBackground(pageBackground, for: .tabBar)", 1)[0]
+          assert 'Label("GATIVX GURU"' in view and 'Label("Guru", systemImage: "leaf.fill")' in guru_entry, "GATIVX Guru branding and its contextual dashboard destination must remain available"
+          assert all(f'Label("{destination}"' in primary_navigation for destination in ("Home", "Activity", "Missions", "Community", "Profile")) and 'Label("Guru", systemImage: "leaf.fill")' not in primary_navigation, "The persistent bottom navigation must contain Home, Activity, Missions, Community and Profile; Guru remains contextual"
           dashboard = view.split("private var homeDashboard: some View", 1)[1].split("private func wellnessSnapshotCard", 1)[0]
           assert 'Text("GATI GURU")' in dashboard, "Approved home dashboard must show the Gati Guru section"
           assert 'Image(systemName: "bell.badge")' in dashboard, "Approved dashboard header must include the notification bell"
@@ -153,7 +157,7 @@ jobs:
           wellness_rings = view.split("private func progressMeterCard", 1)[1].split("private var wellnessMeters", 1)[0]
           assert '.frame(width: 48, height: 48)' in wellness_rings and '.lineLimit(1)' in wellness_rings and 'String(format: "%.1f%% of goal"' in wellness_rings, "Wellness ring values and one-decimal percentages must stay readable on narrow iPhone cards"
           guru_screen = view.split("private var guruScreen: some View", 1)[1].split("private var currentMemberProfileSnapshot", 1)[0]
-          assert "ToolbarItemGroup(placement: .keyboard)" in guru_screen and 'accessibilityIdentifier("gativx-guru-keyboard-done")' in guru_screen, "Guru must expose an accessible Done control in the keyboard accessory, not only inside scroll content"
+          assert "ToolbarItemGroup(placement: .keyboard)" in guru_goal_editor and 'accessibilityIdentifier("gativx-guru-keyboard-done")' in guru_goal_editor, "Guru must expose an accessible Done control in the keyboard accessory, not only inside scroll content"
           assert ".padding(.bottom, 112)" in view, "Dashboard scroll content must retain the approved clearance below the last card for translucent bottom navigation"
           assert "GeometryReader { geometry in" in view and "homeDashboardContent(width: geometry.size.width, height: geometry.size.height)" in view and ".frame(height: heroHeight)" in view, "Dashboard hero and spacing must adapt to available screen dimensions"
           assert "motionMonitoringEnabled" in view and "if motionMonitoringEnabled { startLiveMotionMonitor() }" in view, "Daily motion tracking must be opt-in, not prompted at launch"
@@ -191,8 +195,8 @@ jobs:
           assert all(f'Text("{days} days").tag({days})' in view for days in (30, 90, 180, 365)), "30/90/180/365-day journey choices are required"
           assert "testJourneyCalculatesElapsedDaysRemainingAndProgress" in guru_tests and "testGuruAdaptsNextActionToRemainingDailySteps" in guru_tests and "testAllSupportedJourneyDurationsCalculateProgressAndCompletion" in guru_tests, "Guru and all four journey durations must have unit coverage"
           assert "gativx-journey-duration" in view and "gativx-start-journey" in view, "Journey controls need stable UI test targets"
-          assert 'accessibilityIdentifier("gativx-guru-goal-field")' in guru_screen and "gativx-guru-goal-field" in ui_tests and "@FocusState private var isGuruFieldFocused: Bool" in view and ".focused($isGuruFieldFocused)" in guru_screen and 'accessibilityIdentifier("gativx-guru-keyboard-done")' in guru_screen and "keyboardDone.isHittable" in ui_tests and 'accessibilityIdentifier("gativx-guru-screen")' in guru_screen and "selectedTab = 3" in view and "selectedTab = 1" in guru_screen, "Guru must use one full-screen screen, one goal editor, and tested keyboard/navigation actions"
-          assert 'Label("Guru", systemImage: "leaf.fill")' in view and "gativx-guru-screen" in view, "Guru must be a dedicated primary tab"
+          assert all(token in guru_goal_editor for token in ('accessibilityIdentifier("gativx-guru-goal-field")', '.focused($isFocused)', 'accessibilityIdentifier("gativx-guru-keyboard-done")', 'accessibilityIdentifier("gativx-guru-keyboard-cancel")', 'private func save()', 'private func cancel()')) and all(token in ui_tests for token in ("gativx-guru-goal-field", "gativx-guru-keyboard-done", "gativx-guru-keyboard-cancel", "Walk consistently")) and "@FocusState private var isGuruFieldFocused: Bool" in view and 'accessibilityIdentifier("gativx-guru-screen")' in guru_screen and "isGuruPresented = false" in guru_screen and "selectedTab = 1" in guru_screen, "Guru goal entry must use an isolated draft with tested save, cancel, focus, dismissal and Activity navigation"
+          assert 'accessibilityIdentifier("gativx-guru-dismiss")' in view and "gativx-guru-screen" in view, "Guru must open contextually with an explicit dismissal path"
           assert "TODAY'S PERSONAL PLAN" in view and all(token in view for token in ("guruDailyPlan.nutrition", "guruDailyPlan.protein", "guruDailyPlan.hydration", "guruDailyPlan.movement", "guruDailyPlan.recovery")), "Guru must provide goal-aware nutrition, protein, hydration, movement and recovery guidance"
           assert "currentConcern" in guru_store and "gativx-guru-current-concern" in view, "Guru must collect and persist the member's specific pain or recovery concern"
           assert "gativx-ankle-sprain-rehab" in guru_model and "https://www.youtube.com/watch?v=377TGNXS4sI" in guru_model, "A confirmed ankle sprain must route to its specific rehabilitation video"
@@ -202,8 +206,8 @@ jobs:
           assert "youtube.com/results?search_query=" not in view and "open.spotify.com/search/workout" not in view and "youtube.com/results?search_query=" not in guru_model, "Guru must not send members to generic search pages instead of curated resources"
           assert "gativx-guru-entry" in view and "YOUR GOAL JOURNEY" in view and "ONE PRACTICAL NEXT ACTION" in view, "Dashboard must expose the implemented Guru journey"
           assert all(token in view for token in ("private func pauseActivitySession()", "private func resumeActivitySession()", "gativx-session-pause", "gativx-session-resume", "gativx-session-finish", "gativx-session-timer")), "Activity must provide Pause, Resume, Finish and a live timer"
-          assert all(token in view for token in ("gativx-profile-name", "gativx-profile-age", "gativx-profile-height", "gativx-profile-weight", "gativx-profile-target-weight", "gativx-brand-signature", "GOAL | ACTION | TRANSFORMATION | IMPROVEMENT | VITALITY | EXCELLENCE", "Param IT Solutions™, Belgaum")), "Profile fields and compact Param IT Solutions brand signature are incomplete"
-          assert "Community feed is not active yet" not in view and "Notifications aren't active yet" not in view, "Visible placeholder screens must not ship"
+          assert all(token in view for token in ("gativx-profile-name", "gativx-profile-age", "gativx-profile-height", "gativx-profile-weight", "gativx-profile-target-weight", "gativx-brand-signature", "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE", "Param IT Solutions™, Belgaum")), "Profile fields and compact Param IT Solutions brand signature are incomplete"
+          assert "Community services are not connected in this iOS build" in view and "Notifications aren't active yet" not in view, "Unsupported Community availability must be stated honestly; notifications must not be a placeholder"
           assert "gativx-journey-duration" in ui_tests and "gativx-guru-screen" in ui_tests and all(token in ui_tests for token in ("Beginner yoga", "Dr Paul Lam", "TODAY'S PERSONAL PLAN", "gativx-guru-diet-preference", "gativx-guru-fitness-level")), "UI tests must cover Guru's personalized plan and direct instructor links"
           assert "gativx-daily-summary" in view and "Today's movement summary" in view and "gativx-daily-summary" in ui_tests, "Dashboard summary control must show live movement metrics instead of a placeholder"
           assert "DAY 1 OF 180" in ui_tests and "DAY 1 OF 30" in ui_tests, "UI tests must prove a started journey keeps its duration after changing the next selection"
@@ -655,9 +659,9 @@ jobs:
               info = plistlib.load(stream)
           if info.get("CFBundleIdentifier") != "com.paramitsolutions.gativx":
               raise SystemExit("GATIVX bundle identifier is missing or incorrect")
-          if info.get("CFBundleVersion") != "1":
-              raise SystemExit("GATIVX CFBundleVersion must be 1 for this release")
-          if info.get("CFBundleShortVersionString") != "1.0.0":
+          if info.get("CFBundleVersion") != "2":
+              raise SystemExit("GATIVX CFBundleVersion must be 2 for version 1.0.1")
+          if info.get("CFBundleShortVersionString") != "1.0.1":
               raise SystemExit("GATIVX marketing version must be 1.0.0 for this release")
           launch_screen = info.get("UILaunchScreen")
           if not isinstance(launch_screen, dict) or launch_screen.get("UIImageName") != "GATIVXLogo":
@@ -724,8 +728,8 @@ jobs:
               info = plistlib.loads(archive.read("Payload/GATIVX.app/Info.plist"))
           expected = {
               "CFBundleIdentifier": "com.paramitsolutions.gativx",
-              "CFBundleVersion": "1",
-              "CFBundleShortVersionString": "1.0.0",
+              "CFBundleVersion": "2",
+              "CFBundleShortVersionString": "1.0.1",
           }
           for key, value in expected.items():
               if info.get(key) != value:

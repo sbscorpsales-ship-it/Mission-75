@@ -105,7 +105,7 @@ jobs:
                   raise SystemExit("IPA executable is unexpectedly small or missing")
               if info.get("CFBundleIdentifier") != "com.paramitsolutions.gativx":
                   raise SystemExit("Unexpected GATIVX bundle identifier")
-              if info.get("CFBundleVersion") != "1" or info.get("CFBundleShortVersionString") != "1.0.0":
+              if info.get("CFBundleVersion") != "2" or info.get("CFBundleShortVersionString") != "1.0.1":
                   raise SystemExit("Unexpected GATIVX version")
               if info.get("UIDeviceFamily") != [1]:
                   raise SystemExit("Expected an iPhone-only application")

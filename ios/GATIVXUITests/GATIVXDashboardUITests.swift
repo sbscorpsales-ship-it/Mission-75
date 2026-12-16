@@ -190,6 +190,32 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "Choosing Activity from the drawer must close the drawer and show the Activity screen.")
     }
 
+    func testPrimaryNavigationKeepsGuruContextualAndShowsCommunityDestination() {
+        let app = XCUIApplication()
+        launchFreshUITestApp(app)
+
+        let guestEntry = app.buttons["gativx-continue-guest"]
+        XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
+        guestEntry.tap()
+
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.waitForExistence(timeout: 10))
+        for destination in ["Home", "Activity", "Missions", "Community", "Profile"] {
+            XCTAssertTrue(tabButton(app, label: destination).exists,
+                          "The approved primary navigation must include \(destination).")
+        }
+        XCTAssertFalse(tabBar.buttons["gativx-tab-guru"].exists,
+                       "Guru must remain a contextual destination, not a sixth or substituted primary tab.")
+
+        tabButton(app, label: "Community").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-community-screen"].waitForExistence(timeout: 5))
+        let unavailableNotice = app.descendants(matching: .any)["gativx-community-unavailable"]
+        XCTAssertTrue(unavailableNotice.waitForExistence(timeout: 5),
+                      "The app must state that Community services are unavailable instead of implying that an empty feed is real content.")
+        XCTAssertTrue(unavailableNotice.label.contains("Community services are not connected"),
+                      "The visible Community notice must explain that the service is not connected.")
+    }
+
     func testGuruModeFullScreenGoalJourneyAndActions() {
         let app = XCUIApplication()
         launchFreshUITestApp(app)
@@ -210,12 +236,14 @@ final class GATIVXDashboardUITests: XCTestCase {
         let guruScreen = app.scrollViews["gativx-guru-screen"]
         XCTAssertTrue(guruScreen.waitForExistence(timeout: 10),
                       "The Home Guru card must open the single full-screen Guru experience.")
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5),
-                      "The full-screen Guru experience must remain inside primary navigation.")
-        XCTAssertFalse(app.buttons["gativx-guru-close"].exists,
-                       "Guru must not open a second modal or require a duplicate Close action.")
+        XCTAssertTrue(app.buttons["gativx-guru-dismiss"].waitForExistence(timeout: 5),
+                      "Contextual Guru must provide a clear way back to the five-destination app shell.")
         XCTAssertTrue(app.staticTexts["gativx-guru-heading"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-guru-avatar"].waitForExistence(timeout: 5),
+                       "Guru Gati must be the visible hero of the coaching experience.")
         XCTAssertTrue(app.staticTexts["YOUR GOAL JOURNEY"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["gativx-guru-ikigai-heading"].exists)
+        XCTAssertTrue(app.textFields["gativx-guru-ikigai-answer"].exists)
         XCTAssertTrue(app.staticTexts["ONE PRACTICAL NEXT ACTION"].exists)
         XCTAssertTrue(app.staticTexts["TODAY'S PERSONAL PLAN"].exists)
 
@@ -255,6 +283,25 @@ final class GATIVXDashboardUITests: XCTestCase {
             .completed,
             "The Guru Done action must dismiss the keyboard before journey navigation."
         )
+        XCTAssertEqual(goalField.value as? String, "Walk consistently",
+                       "Saving the Guru goal must commit the entered value.")
+
+        goalField.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        goalField.typeText(" unsaved")
+        let unsavedDraft = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS %@", "unsaved"),
+            object: goalField
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [unsavedDraft], timeout: 10),
+            .completed,
+            "The cancel regression must first create a distinct unsaved draft."
+        )
+        let keyboardCancel = app.buttons["gativx-guru-keyboard-cancel"]
+        XCTAssertTrue(keyboardCancel.waitForExistence(timeout: 5))
+        keyboardCancel.tap()
+        XCTAssertEqual(goalField.value as? String, "Walk consistently",
+                       "Cancel must discard a draft without overwriting the saved goal.")
 
         XCTAssertTrue(app.textFields["gativx-guru-purpose"].exists)
         XCTAssertTrue(app.textFields["gativx-guru-emotion"].exists)
@@ -286,25 +333,29 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertFalse((nextAction.value as? String ?? "").isEmpty,
                        "Accepting Guru's suggestion must populate the member's next action.")
 
-        let homeTab = tabButton(app, label: "Home")
-        XCTAssertTrue(homeTab.waitForExistence(timeout: 5))
-        homeTab.tap()
+        let guruDismiss = app.buttons["gativx-guru-dismiss"]
+        XCTAssertTrue(guruDismiss.waitForExistence(timeout: 5))
+        guruDismiss.tap()
         XCTAssertTrue(homeScrollView.waitForExistence(timeout: 10))
         let missionTitle = app.staticTexts["gativx-member-mission-title"]
         XCTAssertTrue(missionTitle.waitForExistence(timeout: 5))
         XCTAssertEqual(missionTitle.label, "Walk consistently",
                        "The Home mission banner must use the member's own Guru goal.")
 
-        let guruTab = tabButton(app, label: "Guru")
-        XCTAssertTrue(guruTab.waitForExistence(timeout: 5))
-        guruTab.tap()
+        let homeGuruEntry = app.buttons["gativx-guru-entry"]
+        for _ in 0..<20 where !homeGuruEntry.isHittable {
+            scrollTowardBottom(homeScrollView)
+        }
+        XCTAssertTrue(homeGuruEntry.isHittable,
+                      "Guru must remain reachable contextually from Home rather than as a sixth navigation destination.")
+        homeGuruEntry.tap()
         XCTAssertTrue(guruScreen.waitForExistence(timeout: 10),
-                      "The dedicated Guru tab must open the same full-screen coaching experience.")
+                      "Reopening contextual Guru must restore the same coaching experience.")
         for _ in 0..<12 where !goalField.isHittable {
             scrollTowardTop(guruScreen)
         }
         XCTAssertEqual(goalField.value as? String, "Walk consistently",
-                       "The Guru goal must remain available after switching tabs.")
+                       "The saved Guru goal must remain available after dismissal and reopening.")
 
         let guidedLinks = [
             app.descendants(matching: .any)["gativx-guided-yoga"],
@@ -537,7 +588,7 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "The Welcome screen must show the GATIVX acronym.")
         XCTAssertTrue(welcomeBrand.waitForExistence(timeout: 5),
                       "The Welcome screen must show the Param IT Solutions attribution.")
-        XCTAssertEqual(welcomeAcronym.label, "GOAL | ACTION | TRANSFORMATION | IMPROVEMENT | VITALITY | EXCELLENCE",
+        XCTAssertEqual(welcomeAcronym.label, "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE",
                        "The complete GATIVX acronym must remain on one line.")
         XCTAssertLessThanOrEqual(welcomeAcronym.frame.height, 16,
                                  "The GATIVX acronym must render as a single compact line.")
