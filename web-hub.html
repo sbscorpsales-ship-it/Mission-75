@@ -1630,7 +1630,8 @@
 <label for="authEmail" style="display:block;font-size:13px;font-weight:700;margin:10px 0 5px;">Email address</label>
 <input autocomplete="username" id="authEmail" required="" style="width:100%;padding:11px;border:1px solid var(--border);border-radius:8px;" type="email"/>
 <label for="authPassword" style="display:block;font-size:13px;font-weight:700;margin:10px 0 5px;">Password</label>
-<input autocomplete="current-password" id="authPassword" minlength="8" required="" style="width:100%;padding:11px;border:1px solid var(--border);border-radius:8px;" type="password"/>
+<!-- Existing accounts may have passwords created under the earlier 6-character policy. Do not enforce signup length rules on sign-in. -->
+<input autocomplete="current-password" id="authPassword" required="" style="width:100%;padding:11px;border:1px solid var(--border);border-radius:8px;" type="password"/>
 <p aria-live="polite" id="authStatus" role="status" style="font-size:12px;min-height:18px;margin:10px 0;color:var(--muted);"></p>
 <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
 <button class="q-btn" onclick="window.GATIVX_Cloud.closeAuthModal()" type="button">Close</button>
