@@ -4028,6 +4028,21 @@ private struct GATIVXLaunchSplashView: View {
                             .foregroundStyle(isNight ? Color.white.opacity(0.94) : Color(red: 0.10, green: 0.14, blue: 0.20))
                     }
                     .padding(.top, 8)
+
+                    Text("GOAL  |  ACTION  |  TRACK  |  IMPROVE  |  VITALITY  |  eXCEL")
+                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                        .tracking(0.35)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(isNight ? Color.white.opacity(0.72) : Color(red: 0.18, green: 0.23, blue: 0.30))
+                        .padding(.horizontal, 18)
+                        .accessibilityIdentifier("gativx-splash-acronym")
+
+                    Text("A Product of Param IT Solutions, Belgaum™")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(isNight ? Color.white.opacity(0.78) : Color(red: 0.22, green: 0.27, blue: 0.34))
+                        .padding(.horizontal, 18)
+                        .accessibilityIdentifier("gativx-splash-attribution")
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
