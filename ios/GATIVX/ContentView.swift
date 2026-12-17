@@ -4154,7 +4154,7 @@ private struct GATIVXModuleDrawer: View {
                                     selectedTab = 0
                                     NotificationCenter.default.post(name: .gativxOpenGuru, object: nil)
                                 } else {
-                                    selectedTab = item.id == 12 ? 3 : item.id == 14 ? 4 : item.id
+                                    selectedTab = item.id == 3 ? 2 : item.id == 12 ? 3 : item.id == 14 ? 4 : item.id
                                 }
                                 isPresented = false
                             }
