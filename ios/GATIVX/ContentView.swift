@@ -1461,6 +1461,13 @@ struct ContentView: View {
             waterIntakeStatus = "Waiting for GATIVX account verification. No water total was changed."
             return
         }
+        // The shared atomic RPC accepts additive intake events only. Do not
+        // let a signed-in device silently change its local total without a
+        // corresponding server event when correcting an earlier entry.
+        guard !cloud.isSignedIn || amount > 0 else {
+            waterIntakeStatus = "To correct a synced water entry, use the device that recorded it. Correction sync is being added."
+            return
+        }
         guard let updated = dailyWaterIntakeStore.adjust(by: amount, on: Date()) else {
             waterIntakeStatus = "Water total was not changed. Check the entry and try again."
             return
@@ -1468,13 +1475,14 @@ struct ContentView: View {
         waterIntakeMillilitres = updated
         waterIntakeStatus = "Saved locally for today."
         if cloud.isSignedIn {
+            let eventDate = Date()
             Task {
-                let synced = await cloud.syncDailyWaterIntake(date: Date(), millilitres: updated)
+                let synced = await cloud.addWaterIntakeEvent(date: eventDate, millilitres: amount)
                 await MainActor.run {
-                    guard waterIntakeMillilitres == updated else { return }
+                    guard cloud.authenticatedUserID != nil else { return }
                     waterIntakeStatus = synced
                         ? "Saved on this iPhone and synced to your GATIVX account."
-                        : "Saved locally. Cloud sync is pending; your local total is preserved."
+                        : "Saved locally. Cloud confirmation failed; cross-device sync is pending."
                 }
             }
         }
