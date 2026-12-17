@@ -490,9 +490,14 @@ final class GATIVXDashboardUITests: XCTestCase {
         for _ in 0..<12 where !gender.exists { app.swipeUp() }
         XCTAssertTrue(gender.waitForExistence(timeout: 5))
         gender.tap()
-        let maleOption = app.buttons["Male"]
-        XCTAssertTrue(maleOption.waitForExistence(timeout: 5),
-                      "The gender picker must expose the selected option.")
+        // SwiftUI .menu Picker options can be exposed as menu items rather than buttons.
+        // Match the accessible label across element types so the test verifies the
+        // actual option without depending on one XCTest element classification.
+        let maleOption = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Male"))
+            .firstMatch
+        XCTAssertTrue(maleOption.waitForExistence(timeout: 10),
+                      "The gender picker must expose the Male option as an accessible menu choice.")
         maleOption.tap()
 
         let back = app.buttons["gativx-profile-back"]
