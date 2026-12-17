@@ -848,11 +848,10 @@ final class SupabaseRESTClient: ObservableObject {
             status = "Water saved locally, but its cloud retry record could not be verified. Do not repeat the drink entry; contact support."
             return false
         }
-        return await syncWaterIntakeEvent(date: date, item: item, expectedOwnerID: ownerID, expectedSessionGeneration: sessionGeneration)
+        return await syncWaterIntakeEvent(item: item, expectedOwnerID: ownerID, expectedSessionGeneration: sessionGeneration)
     }
 
     private func syncWaterIntakeEvent(
-        date: Date,
         item: PendingHealthSync,
         expectedOwnerID: String,
         expectedSessionGeneration: UUID
@@ -863,10 +862,6 @@ final class SupabaseRESTClient: ObservableObject {
               item.ownerID == expectedOwnerID,
               isCurrentSyncSession(expectedSessionGeneration, ownerID: expectedOwnerID),
               let token = accessToken else { return false }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone.current
-        formatter.dateFormat = "yyyy-MM-dd"
         let payload: [String: Any] = [
             "p_operation_id": item.revisionID.uuidString.lowercased(),
             "p_log_date": item.localDay,
@@ -1038,7 +1033,7 @@ final class SupabaseRESTClient: ObservableObject {
 
             case .waterIntake:
                 _ = await syncWaterIntakeEvent(
-                    date: date, item: item,
+                    item: item,
                     expectedOwnerID: ownerID,
                     expectedSessionGeneration: generation
                 )
