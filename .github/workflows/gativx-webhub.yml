@@ -5,16 +5,24 @@ on:
     paths:
       - "web-hub.html"
       - "scripts/check-gativx-webhub.mjs"
+      - "scripts/body-composition.js"
+      - "scripts/test-body-composition.cjs"
+      - "supabase/migrations/**"
       - "scripts/web-hub-account-switch-smoke.mjs"
       - "scripts/web-hub-smoke.mjs"
+      - "voice-service/**"
       - ".github/workflows/gativx-webhub.yml"
   push:
     branches: ["main", "feat/gativx/**"]
     paths:
       - "web-hub.html"
       - "scripts/check-gativx-webhub.mjs"
+      - "scripts/body-composition.js"
+      - "scripts/test-body-composition.cjs"
+      - "supabase/migrations/**"
       - "scripts/web-hub-account-switch-smoke.mjs"
       - "scripts/web-hub-smoke.mjs"
+      - "voice-service/**"
       - ".github/workflows/gativx-webhub.yml"
 
 permissions:
@@ -28,8 +36,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test local cloned-voice API authentication and language gate
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest -v test_voice_service.py
+        working-directory: voice-service
       - name: Validate GATIVX Web Hub palette and script syntax
         run: node scripts/check-gativx-webhub.mjs
+      - name: Verify body composition calculations and missing-data behavior
+        run: node scripts/test-body-composition.cjs
       - name: Install browser test runner
         run: npm install --no-save playwright
       - name: Install Chromium

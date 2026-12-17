@@ -11,8 +11,8 @@ try{
  assert(await page.locator("#appShell").isHidden(),"Private app shell must remain hidden before sign-in");
  assert(await page.locator("#authModal.open").isVisible(),"Registered-member sign-in modal must appear");
  await page.evaluate(()=>{document.getElementById("appShell").hidden=false;document.getElementById("authModal").classList.remove("open")});
- const pages=["dashboard","journey","goals","activity","vitals","nutrition","sleep","hydration","media","guru","reports","community","challenges","settings","about"];
- assert(await page.locator("#sidebarNav .nav-item").count()===15,"Expected 15 separate navigation destinations");
+ const pages=["dashboard","my-activity","journey","goals","activity","vitals","nutrition","sleep","hydration","media","guru","reports","community","challenges","settings","about"];
+ assert(await page.locator("#sidebarNav .nav-item").count()===16,"Expected 16 separate navigation destinations");
  for(const id of pages){
   await page.locator('#sidebarNav .nav-item[data-view="'+id+'"]').click();
   assert(await page.locator('#view-'+id).isVisible(),"Page content did not open: "+id);

@@ -10,9 +10,9 @@
     "minimal-ui"
   ],
   "orientation": "portrait",
-  "background_color": "#062D24",
-  "theme_color": "#062D24",
-  "description": "GATIVX — Goal. Ambition. Transform. Inspire. Vitality. Xcellence.",
+  "background_color": "#F6F3EF",
+  "theme_color": "#F36B32",
+  "description": "GATIVX — Goal. Action. Transformation. Improvement. Vitality. Excellence.",
   "icons": [
     {
       "src": "./gativx-master.png?v=20261107",
