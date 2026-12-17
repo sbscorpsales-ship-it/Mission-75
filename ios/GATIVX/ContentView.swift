@@ -3690,6 +3690,9 @@ struct ContentView: View {
             isGuruFieldFocused = false
             if newTab != 4 { previousTabBeforeProfile = newTab }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .gativxOpenGuru)) { _ in
+            isGuruPresented = true
+        }
         .onChange(of: cloud.authenticatedUserID) { _, _ in
             loadMemberProfilePhoto()
         }
@@ -4141,6 +4144,7 @@ private struct GATIVXModuleDrawer: View {
                         .tracking(1.2)
                         .foregroundStyle(.white.opacity(0.62))
 
+                    ScrollView { VStack(alignment: .leading, spacing: 8) {
                     ForEach(items) { item in
                         Button {
                             withAnimation(.easeInOut(duration: 0.22)) {
@@ -4179,6 +4183,7 @@ private struct GATIVXModuleDrawer: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("gativx-menu-\(item.title.lowercased())")
+                    }
                     }
 
                     Spacer(minLength: 12)
