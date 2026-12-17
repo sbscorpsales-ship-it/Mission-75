@@ -1884,10 +1884,17 @@ async function signOut(){if(!client)return;const r=await client.auth.signOut();i
 function handleAuthButton(){if(user)signOut();else openAuth()}
 function openSyncModal(){$('syncModal')?.classList.add('open');if(user)loadAccountData(false)}
 function closeSyncModal(){$('syncModal')?.classList.remove('open')}
-function switchView(viewKey){
+function switchView(viewKey,options={}){
   if(!pages.includes(viewKey))return;
+  const updateUrl=options.updateUrl!==false;
   document.querySelectorAll('#sidebarNav .nav-item').forEach(item=>{const active=item.dataset.view===viewKey;item.classList.toggle('active',active);if(active){setText('topPageTitle',item.dataset.title);setText('topPageSub',item.dataset.sub)}});
-  document.querySelectorAll('.view-section').forEach(sec=>sec.classList.toggle('active',sec.id==='view-'+viewKey));window.scrollTo({top:0,behavior:'smooth'});
+  document.querySelectorAll('.view-section').forEach(sec=>sec.classList.toggle('active',sec.id==='view-'+viewKey));
+  if(updateUrl&&location.hash!=='#'+viewKey)history.pushState({gativxView:viewKey},'', '#'+viewKey);
+  if(options.scroll!==false)window.scrollTo({top:0,behavior:'smooth'});
+}
+function restoreRouteFromUrl(){
+  const requested=(location.hash||'').replace(/^#/,'').split('/')[0];
+  switchView(pages.includes(requested)?requested:'dashboard',{updateUrl:false,scroll:false});
 }
 function selectSubTab(btn){const group=btn.parentElement;group.querySelectorAll('.sub-tab').forEach(t=>t.classList.remove('active'));btn.classList.add('active')}
 function requestLiveGPS(){
@@ -1904,6 +1911,9 @@ function sendGuruMessage(){sendGuruPrompt()}
 function publishPost(){showMessage('Community posting is not connected to a shared data contract yet. No post was saved.')}
 function init(){
   document.querySelectorAll('#sidebarNav .nav-item').forEach(item=>item.addEventListener('click',()=>switchView(item.dataset.view)));
+  window.addEventListener('popstate',restoreRouteFromUrl);
+  window.addEventListener('hashchange',restoreRouteFromUrl);
+  restoreRouteFromUrl();
   document.querySelectorAll('.sub-tab').forEach(btn=>btn.addEventListener('click',()=>selectSubTab(btn)));
   $('globalSearch')?.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=e.target.value.trim().toLowerCase();const item=[...document.querySelectorAll('#sidebarNav .nav-item')].find(x=>(x.dataset.title||'').toLowerCase().includes(q)||(x.dataset.view||'').includes(q));if(item)switchView(item.dataset.view)});
   $('authForm')?.addEventListener('submit',signIn);$('createAccountButton')?.addEventListener('click',createAccount);$('authButton')?.addEventListener('click',handleAuthButton);

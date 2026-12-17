@@ -31,6 +31,11 @@ assert.match(script,/function allWorkouts\(/,"Merge activity_sessions and walk_s
 assert.match(script,/session_id/,"Match activity sessions by session id");
 assert.match(script,/sleep_hours/,"Use logged sleep duration only");
 assert.match(html,/Apple Health direct access/,"Disclose direct Apple Health limitation");
+assert.match(script,/function restoreRouteFromUrl\(/,"Restore the selected destination from the URL after reload");
+assert.match(script,/window\.addEventListener\('popstate',restoreRouteFromUrl\)/,"Browser Back/Forward must restore the selected destination");
+assert.match(script,/history\.pushState/,"Navigation must persist the selected destination in browser history");
+assert.ok(script.includes("location.hash")&&script.includes("'#'+viewKey"),"Navigation must encode the selected destination in the URL hash");
+assert.match(script,/restoreRouteFromUrl\(\);/,"Initial page load must restore the URL destination");
 assert.match(html,/unavailable in the current shared data contract/i,"Unsupported metrics must be identified");
 assert.match(html,/id="activitySessionsList"/,"Show saved GPS and step-only session history");
 assert.match(html,/data-bind="avgSteps"/,"Reports must show an actual average, not today’s step count");
