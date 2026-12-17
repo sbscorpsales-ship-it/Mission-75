@@ -794,9 +794,9 @@
 </div>
 </div>
 <div class="card">
-<div class="card-header"><span class="card-title">Reference Step Target</span><span class="card-meta">Core Motion (app-synced when available)</span></div>
-<div class="vital-val"><span data-bind="steps">--</span> / 10,000</div>
-<p style="font-size:12.5px; color:var(--muted); margin-top:8px;">10,000 steps is a reference baseline, not a synced personal target.</p>
+<div class="card-header"><span class="card-title">Personal Step Goal</span><span class="card-meta">Mobile app only</span></div>
+<div class="vital-val" data-bind="stepsGoal">Not synced to Web Hub</div>
+<p style="font-size:12.5px; color:var(--muted); margin-top:8px;">The mobile app's step target is stored locally and is not currently synced to the Web Hub. This page therefore shows no target or goal progress.</p>
 </div>
 <div class="card">
 <div class="card-header"><span class="card-title">⚖️ Weight Tracking</span><span class="card-meta">Smart Scale / Health App</span></div>
@@ -1767,7 +1767,7 @@ function updateData(){
     fatsPct:null,fatsG:null,fibreG:null,sleepScore:null,
     sleepDuration:sleepRow?Number(sleepRow.sleep_hours).toFixed(1)+' h':null,
     sleepDeep:null,sleepLight:null,sleepRem:null,sleepAwake:null,sleepAvg:sleepAvg==null?null:sleepAvg.toFixed(1)+' h',readiness:null,
-    hydrationRem:null,hydrationTime:null,stepsGoal:'Awaiting Guru plan'
+    hydrationRem:null,hydrationTime:null,stepsGoal:'Not synced to Web Hub'
   };
   applyBindings(values);
   const calorieRecord=today?.active_energy_kcal!=null;
