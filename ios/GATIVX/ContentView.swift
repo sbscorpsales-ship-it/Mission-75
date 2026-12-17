@@ -1139,615 +1139,109 @@ struct ContentView: View {
         return hour < 12 ? "Good morning" : (hour < 17 ? "Good afternoon" : "Good evening")
     }
 
-    private func metricCard(_ title: String, value: String, unit: String, symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Image(systemName: symbol).font(.title3.weight(.semibold)).foregroundStyle(neon)
-            Text(title.uppercased()).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value).font(.title2.weight(.bold).monospacedDigit())
-                Text(unit).font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(15)
-        .background(cardBackground, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-
-    private var stepRing: some View {
-        ZStack {
-            Circle().stroke(neon.opacity(0.15), lineWidth: 15)
-            Circle().trim(from: 0, to: stepProgress).stroke(neon, style: StrokeStyle(lineWidth: 15, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .shadow(color: neon.opacity(0.35), radius: 9)
-            VStack(spacing: 5) {
-                Image(systemName: "figure.walk").font(.title2).foregroundStyle(neon)
-                Text(displayedDailySteps?.formatted() ?? "—").font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit().minimumScaleFactor(0.7).lineLimit(1)
-                Text("OF \(max(dailyStepGoal, 1).formatted()) STEPS").font(.caption2.weight(.bold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
-                Text(displayedDailySteps.map { String(format: "%.1f%% complete", GATIVXRingProgress.fraction(value: $0, goal: dailyStepGoal) * 100) } ?? (motionMonitoringEnabled ? "Waiting for iPhone pedometer" : "Enable Motion & Fitness in Profile")).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Today's steps")
-        .accessibilityValue(displayedDailySteps.map { "\($0) of \(max(dailyStepGoal, 1))" } ?? "No reading")
-        .accessibilityIdentifier("gativx-ring-steps")
-    }
-
-    private var dashboardIsNight: Bool {
-        appearanceMode == "night" ||
-        (appearanceMode == "system" && colorScheme == .dark)
-    }
-
-    private var memberMissionBanner: some View {
-        let mission = guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines)
-        let member = profileName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let variant = GATIVXHeroBannerVariant.fromProfileGender(profileGender)
-        let heroSymbol: String = {
-            switch variant {
-            case .male: return "figure.hiking"
-            case .female: return "figure.run"
-            case .couple: return "figure.2.walk"
-            }
-        }()
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 7) {
-                Text("GX")
-                    .font(.system(size: 15, weight: .black, design: .rounded))
-                Text("GATIVX™")
-                    .font(.system(size: 15, weight: .black, design: .rounded))
-                    .tracking(1)
-            }
-            .foregroundStyle(.white)
-            Text(member.isEmpty ? "YOUR PERSONAL MISSION" : "\(member)’s Mission")
-                .font(.caption.weight(.heavy))
-                .tracking(0.8)
-                .foregroundStyle(.white.opacity(0.96))
-            Text(mission.isEmpty ? "Set your personal mission in Guru" : mission)
-                .font(.system(size: 27, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("gativx-member-mission-title")
-            Text("My journey to a fitter, stronger & healthier me")
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.94))
-            Text("A Product of Param IT Solutions™, Belgaum")
-                .font(.system(size: 8, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.92))
-                .padding(.top, 5)
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, minHeight: 190, alignment: .leading)
-        .background(
-            LinearGradient(
-                colors: [Color(red: 0.92, green: 0.16, blue: 0.02), brandOrange, Color(red: 1.0, green: 0.70, blue: 0.04), Color(red: 0.03, green: 0.10, blue: 0.22)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-        )
-        .overlay(alignment: .bottomTrailing) {
-            Image(systemName: heroSymbol)
-                .font(.system(size: 70, weight: .black))
-                .foregroundStyle(.white.opacity(0.22))
-                .padding(14)
-                .accessibilityHidden(true)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("gativx-member-mission-banner")
-    }
-
     private var brandSignature: some View {
-        VStack(spacing: 5) {
-            Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE")
-                .font(.system(size: 8, weight: .heavy, design: .rounded))
-                .tracking(0.25)
-                .minimumScaleFactor(0.65)
-                .lineLimit(1)
-            Text("Param IT Solutions™, Belgaum")
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-        }
-        .foregroundStyle(dashboardIsNight ? Color.white.opacity(0.88) : Color.primary)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 16)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("gativx-brand-signature")
+        GATIVXBrandSignatureView(isNight: dashboardIsNight)
+    }
+
+    private var moduleContext: GATIVXModuleContext {
+        GATIVXModuleContext(
+            isNight: dashboardIsNight,
+            neon: neon,
+            greeting: greeting,
+            profileName: profileName,
+            profileHeightCm: profileHeightCentimetres,
+            profileWeightKg: profileWeightKilograms,
+            profileStartingWeightKg: profileStartingWeightKilograms,
+            effectiveWeightGoalKg: effectiveWeightGoalKg,
+            weightGoalProgress: weightGoalProgress,
+            profileFoodPreference: profileFoodPreference,
+            guruProfile: guruProfile,
+            activeGuruJourney: activeGuruJourney,
+            guruDailyPlan: guruDailyPlan,
+            dailyStepGoal: dailyStepGoal,
+            displayedDailySteps: displayedDailySteps,
+            displayedDailyDistanceKm: displayedDailyDistanceKm,
+            displayedActiveCaloriesKcal: displayedActiveCaloriesKcal,
+            displayedExerciseMinutes: displayedExerciseMinutes,
+            liveMotionFloorsAscended: liveMotionFloorsAscended,
+            todayHeartRateBPM: health.todayAverageHeartRateBPM,
+            displayedStepSource: displayedStepSource,
+            stepGoalStreak: motionActiveMinuteStore.stepGoalStreak(goal: dailyStepGoal, endingAt: Date()),
+            weeklyStepTotal: motionActiveMinuteStore.weeklyStepTotal(endingAt: Date()),
+            importedArchiveDayCount: importedDailyStepsArchive.count,
+            visibleActivityHistory: visibleActivityHistory,
+            sessionStarted: sessionStarted,
+            sessionSteps: sessionSteps,
+            isSessionPaused: isSessionPaused,
+            routePointsCount: routeRecorder.points.count,
+            routeDistanceMeters: routeRecorder.routeDistanceMeters,
+            waterIntakeMillilitres: waterIntakeMillilitres,
+            waterGoalMillilitres: $waterGoalMillilitres,
+            waterIntakeStatus: waterIntakeStatus,
+            sleepRoutineCompleted: $sleepRoutineCompleted,
+            appearanceMode: $appearanceMode,
+            motionMonitoringEnabled: motionMonitoringEnabled,
+            onToggleMotionMonitoring: { updateMotionMonitoringPreference($0) },
+            onAdjustWaterIntake: { adjustWaterIntake(by: $0) },
+            onUpdateWaterGoal: { newValue in
+                guard dailyWaterIntakeStore.saveDailyGoalMillilitres(newValue) else {
+                    waterIntakeStatus = "Target was not saved. Existing target was kept."
+                    return
+                }
+                waterGoalMillilitres = newValue
+            },
+            onToggleSleepRoutine: { saveDailyWellness("sleep", completed: $0) },
+            onOpenTab: { selectedTab = $0 },
+            onOpenGuru: {
+                isGuruFieldFocused = false
+                isGuruPresented = true
+            }
+        )
     }
 
     private var homeDashboard: some View {
-        GeometryReader { geometry in
-            homeDashboardContent(width: geometry.size.width, height: geometry.size.height)
-        }
-        .accessibilityIdentifier("gativx-home-dashboard")
-    }
-
-    private func homeDashboardContent(width: CGFloat, height: CGFloat) -> some View {
-        let horizontalInset = min(max(width * 0.035, 12), 18)
-        let contentWidth = max(width - horizontalInset * 2, 0)
-        let titleWidth = max(contentWidth - 34 - 34 - 32 - 36 - 24 - 40, 72)
-        let heroHeight = min(max(width * 0.49, 178), 204)
-        let spacing: CGFloat = height < 780 ? 12 : 15
-
-        return ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: spacing) {
-                dashboardHeader(width: width, titleWidth: titleWidth, heroHeight: heroHeight)
-                memberMissionBanner
-                dailyStepCounterCard(width: width)
-                wellnessMeters
-                todayMissionCard
-                todayActivityCard
-                activityTrackerCard
-                guruEntryCard
-                myJourneyCard
-                guidedWellnessCard
-                brandSignature
+        DashboardModuleView(
+            isNight: dashboardIsNight,
+            pageBackground: pageBackground,
+            cardBackground: cardBackground,
+            neon: neon,
+            brandOrange: brandOrange,
+            greeting: greeting,
+            profilePhotoData: profilePhotoData,
+            profileName: profileName,
+            profileGender: profileGender,
+            profileHeightCentimetres: profileHeightCentimetres,
+            profileWeightKilograms: profileWeightKilograms,
+            effectiveWeightGoalKg: effectiveWeightGoalKg,
+            weightGoalProgress: weightGoalProgress,
+            guruGoal: guruProfile.goal,
+            guruPurpose: guruProfile.purpose,
+            dailyStepGoal: dailyStepGoal,
+            displayedDailySteps: displayedDailySteps,
+            displayedDailyDistanceKm: displayedDailyDistanceKm,
+            displayedActiveCaloriesKcal: displayedActiveCaloriesKcal,
+            displayedExerciseMinutes: displayedExerciseMinutes,
+            liveMotionFloorsAscended: liveMotionFloorsAscended,
+            activeEnergyGoalKcal: activeEnergyGoalKcal,
+            heartPointsGoal: heartPointsGoal,
+            motionMonitoringEnabled: motionMonitoringEnabled,
+            stepProgress: stepProgress,
+            sessionStarted: sessionStarted,
+            routeHasUnreadableDraft: routeRecorder.hasUnreadableDraft,
+            routeRecoveredStartedAt: routeRecorder.recoveredStartedAt,
+            visibleActivityHistory: visibleActivityHistory,
+            historyStatus: historyStatus,
+            onOpenMenu: {
+                withAnimation(.easeInOut(duration: 0.22)) { isModuleMenuPresented = true }
+            },
+            onOpenNotifications: { isNotificationsPresented = true },
+            onOpenProfile: { selectedTab = 4 },
+            onOpenActivity: { selectedTab = 1 },
+            onOpenGuru: {
+                isGuruFieldFocused = false
+                isGuruPresented = true
             }
-            .padding(.horizontal, horizontalInset)
-            .padding(.top, 10)
-            .padding(.bottom, 112)
-            .frame(width: width, alignment: .leading)
-        }
-        
-        .background(pageBackground.ignoresSafeArea())
-        .accessibilityIdentifier("gativx-home-dashboard")
-    }
-
-    private func dashboardHeader(width: CGFloat, titleWidth: CGFloat, heroHeight: CGFloat) -> some View {
-        ZStack(alignment: .topLeading) {
-            GATIVXMountainBackdrop(isNight: dashboardIsNight)
-                .frame(maxWidth: .infinity)
-                .frame(height: heroHeight)
-                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-            VStack(alignment: .leading, spacing: 17) {
-                HStack(alignment: .center, spacing: 8) {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.22)) { isModuleMenuPresented = true }
-                    } label: {
-                        Image(systemName: "line.3.horizontal")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 30, height: 34)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Open GATIVX menu")
-                    .accessibilityIdentifier("gativx-header-menu")
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 10).fill(neon).frame(width: 34, height: 34)
-                        Image(systemName: "figure.run").font(.system(size: 19, weight: .black)).foregroundStyle(.black)
-                    }
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("GATIVX")
-                            .font(.system(size: 22, weight: .black, design: .rounded))
-                            .tracking(-0.7)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.72)
-                        Text("YOUR GOAL. YOUR PURPOSE. YOUR GATI.")
-                            .font(.system(size: 6.5, weight: .heavy))
-                            .tracking(0.45)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.45)
-                    }
-                    .frame(width: titleWidth, alignment: .leading)
-                    .clipped()
-                    Button { isNotificationsPresented = true } label: {
-                        Image(systemName: "bell.badge")
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 32, height: 32)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Daily summary")
-                    .accessibilityIdentifier("gativx-header-notifications")
-                    Button { selectedTab = 4 } label: {
-                        Group {
-                            if let data = profilePhotoData, let image = UIImage(data: data) {
-                                Image(uiImage: image).resizable().scaledToFill()
-                            } else {
-                                Image(systemName: "person.crop.circle.fill").resizable().scaledToFit().padding(3)
-                            }
-                        }
-                        .frame(width: 32, height: 32)
-                        .foregroundStyle(.white)
-                        .clipShape(Circle())
-                        .padding(2)
-                        .overlay(Circle().stroke(neon, lineWidth: 1.8))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Open member profile")
-                    .accessibilityIdentifier("gativx-header-profile")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(greeting + " 👋")
-                        .font(.system(size: min(max(width * 0.062, 22), 26), weight: .bold, design: .rounded))
-                    Text("Every step moves you closer to your purpose.")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.9))
-
-                }
-            }
-            .foregroundStyle(.white)
-            .padding(17)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("gativx-dashboard-header")
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var dailyStepDetails: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text("TODAY'S STEPS").font(.caption.weight(.heavy)).tracking(0.9).foregroundStyle(.secondary)
-            Text("Daily movement").font(.title3.weight(.bold))
-            Text(max(dailyStepGoal, 1).formatted() + " step goal")
-                .font(.subheadline.weight(.semibold))
-            Text(displayedDailySteps.map {
-                $0 >= dailyStepGoal
-                    ? "Goal achieved. Brilliant work!"
-                    : "\((max(dailyStepGoal - $0, 0)).formatted()) steps to go"
-            } ?? "Enable iPhone Motion & Fitness step tracking in Profile.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder
-    private func dailyStepCounterLayout(width: CGFloat, ringDiameter: CGFloat) -> some View {
-        if width < 430 {
-            VStack(spacing: 12) {
-                stepRing.frame(width: ringDiameter, height: ringDiameter)
-                dailyStepDetails
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            HStack(spacing: 14) {
-                stepRing.frame(width: ringDiameter, height: ringDiameter)
-                dailyStepDetails
-            }
-        }
-    }
-
-    private func dailyStepCounterCard(width: CGFloat) -> some View {
-        let ringDiameter = min(max(width * 0.34, 128), 148)
-        return dailyStepCounterLayout(width: width, ringDiameter: ringDiameter)
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(cardBackground, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 23).stroke(neon.opacity(0.5), lineWidth: 1))
-            // Keep the card as a container so the combined Steps-ring accessibility
-            // element remains independently discoverable by VoiceOver and XCTest.
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("gativx-daily-step-counter")
-    }
-
-    private var todayMissionCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label("TODAY'S MISSION", systemImage: "flag.checkered")
-                    .font(.caption.weight(.heavy)).tracking(0.8)
-                Spacer()
-                Text("01 / DAILY").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
-            }
-            Text("Move with purpose.").font(.title2.weight(.bold))
-            Text("Reach your daily movement goal one step at a time. Consistency matters more than perfection.")
-                .font(.subheadline).foregroundStyle(.secondary)
-            ProgressView(value: stepProgress).tint(neon)
-            HStack {
-                Text(displayedDailySteps.map { "\($0.formatted()) steps completed" } ?? "Waiting for step data")
-                Spacer()
-                Text("\(Int(stepProgress * 100))%").fontWeight(.bold)
-            }
-            .font(.caption.weight(.semibold))
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(cardBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("gativx-todays-mission")
-    }
-
-    private var todayActivityCard: some View {
-        let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("TODAY'S ACTIVITY").font(.caption.weight(.heavy)).tracking(0.9).foregroundStyle(.secondary)
-                Spacer()
-                Text("Today").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            }
-            LazyVGrid(columns: columns, spacing: 10) {
-                wellnessSnapshotCard(
-                    "Distance",
-                    value: displayedDailyDistanceKm.map { String(format: "%.2f", $0) } ?? "—",
-                    unit: "km", symbol: "figure.walk", tint: .green
-                )
-                wellnessSnapshotCard(
-                    "Active time",
-                    value: displayedExerciseMinutes.map(String.init) ?? "—",
-                    unit: "min", symbol: "stopwatch.fill", tint: .orange
-                )
-                wellnessSnapshotCard(
-                    "Calories",
-                    value: displayedActiveCaloriesKcal.map(String.init) ?? (profileWeightKilograms > 0 ? "—" : "Add weight"),
-                    unit: "kcal", symbol: "flame.fill", tint: .pink
-                )
-                wellnessSnapshotCard(
-                    "Floors ascended",
-                    value: liveMotionFloorsAscended.map(String.init) ?? "—",
-                    unit: "floors", symbol: "stairs", tint: .red
-                )
-            }
-            if let bmi = MotionFitnessMetrics.bmi(heightCentimetres: profileHeightCentimetres, weightKilograms: profileWeightKilograms) {
-                HStack {
-                    Text("BMI · " + String(format: "%.1f", bmi))
-                        .font(.caption.weight(.semibold))
-                    Spacer()
-                    if let target = effectiveWeightGoalKg {
-                        Text("Target · " + String(format: "%.1f kg", target))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                if let progress = weightGoalProgress {
-                    ProgressView(value: progress).tint(neon)
-                    Text("\(Int(progress * 100))% toward your weight goal")
-                        .font(.caption2).foregroundStyle(.secondary)
-                }
-            }
-            Text("Steps, distance, floors and cadence use iPhone Core Motion. Calories are estimated from measured distance and your saved weight.")
-                .font(.caption2).foregroundStyle(.secondary)
-        }
-    }
-
-    private var activityTrackerCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("ACTIVITY TRACKER", systemImage: "figure.walk")
-                .font(.caption.weight(.heavy)).tracking(0.9).foregroundStyle(.secondary)
-            Text(routeRecorder.hasUnreadableDraft
-                 ? "Your previous route needs recovery."
-                 : "Ready for your next walk?")
-                .font(.headline)
-            Button {
-                // Home is navigation only. GPS and pedometer recording begin
-                // only after the member explicitly starts an activity on Activity.
-                selectedTab = 1
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "figure.walk").font(.headline.weight(.black))
-                    Text(sessionStarted != nil
-                         ? "CONTINUE WALK"
-                         : routeRecorder.hasUnreadableDraft
-                            ? "RECOVERY NEEDED"
-                            : routeRecorder.recoveredStartedAt != nil
-                                ? "RECOVER WALK"
-                                : "START WALK")
-                        .font(.headline.weight(.black)).tracking(0.6)
-                    Spacer()
-                    Image(systemName: "arrow.right").font(.headline.weight(.bold))
-                }
-                .foregroundStyle(.black)
-                .padding(.horizontal, 18)
-                .frame(maxWidth: .infinity, minHeight: 54)
-                .background(neon, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            Text("Track steps, active time and your GPS route.")
-                .font(.caption).foregroundStyle(.secondary)
-        }
-        .padding(16)
-        .background(cardBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-    }
-
-    private var guruEntryCard: some View {
-        Button {
-            isGuruFieldFocused = false
-            isGuruPresented = true
-        } label: {
-            HStack(alignment: .top, spacing: 13) {
-                Image(systemName: "sparkles").font(.system(size: 27, weight: .bold)).foregroundStyle(neon).frame(width: 38)
-                VStack(alignment: .leading, spacing: 5) {
-                    Label("Guru", systemImage: "leaf.fill").font(.caption.weight(.heavy)).foregroundStyle(neon)
-                    Text("GATI GURU").font(.caption2.weight(.heavy)).tracking(1).foregroundStyle(.secondary)
-                    Text("Reconnect with your why.").font(.headline)
-                    Text(guruProfile.purpose.isEmpty
-                         ? "Your purpose, your emotion and one small next action."
-                         : guruProfile.purpose)
-                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(.secondary)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(cardBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("gativx-guru-entry")
-    }
-
-    private var myJourneyCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label("MY JOURNEY", systemImage: "chart.xyaxis.line")
-                    .font(.caption.weight(.heavy)).tracking(0.8)
-                Spacer()
-                Button("View all") { selectedTab = 1 }.font(.caption.weight(.bold))
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text("\(visibleActivityHistory.count)")
-                    .font(.system(size: 30, weight: .black, design: .rounded))
-                Text("activities saved")
-                    .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-            }
-            if let latest = visibleActivityHistory.first {
-                HStack {
-                    Image(systemName: "figure.walk.circle.fill").font(.title2).foregroundStyle(neon)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(latest.activity).font(.subheadline.weight(.bold))
-                        Text(latest.startedAt.formatted(date: .abbreviated, time: .shortened))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Text(latest.durationText).font(.caption.weight(.semibold))
-                }
-                .padding(11).background(pageBackground, in: RoundedRectangle(cornerRadius: 14))
-            } else {
-                Text("Your completed walks will appear here after you save your first activity.")
-                    .font(.subheadline).foregroundStyle(.secondary)
-            }
-            Text(historyStatus).font(.caption2).foregroundStyle(.secondary)
-        }
-        .padding(16)
-        .background(cardBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-    }
-
-    private var guidedWellnessCard: some View {
-        Button { isGuruPresented = true } label: {
-            HStack(spacing: 13) {
-                Image(systemName: "figure.mind.and.body").font(.system(size: 25, weight: .semibold)).foregroundStyle(neon).frame(width: 38)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("GUIDED WELLNESS").font(.caption.weight(.heavy)).tracking(0.9).foregroundStyle(.secondary)
-                    Text("Move forward, together.").font(.headline)
-                    Text("Explore yoga, gym workouts, Zumba and Tai Chi walking with GATIVX Guru.")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(.secondary)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(cardBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func wellnessSnapshotCard(_ title: String, value: String, unit: String, symbol: String, tint: Color) -> some View {
-        HStack(spacing: 11) {
-            Image(systemName: symbol).font(.system(size: 19, weight: .semibold)).foregroundStyle(tint)
-                .frame(width: 32, height: 38).background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .layoutPriority(1)
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(value)
-                        .font(.system(size: 19, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.62)
-                        .layoutPriority(1)
-                    Text(unit)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .fixedSize()
-                }
-            }
-            .frame(minWidth: 0, alignment: .leading)
-            Spacer(minLength: 0)
-        }
-        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-        .background(cardBackground, in: RoundedRectangle(cornerRadius: 16))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title), \(value) \(unit)")
-        .accessibilityIdentifier("gativx-metric-\(title == "Distance" ? "distance" : title == "Active time" ? "active-time" : title == "Calories" ? "calories" : "floors-ascended")")
-    }
-
-    private func compactMetric(_ title: String, value: String, unit: String, icon: String, tint: Color) -> some View {
-        VStack(spacing: 5) {
-            Image(systemName: icon).font(.system(size: 19, weight: .semibold)).foregroundStyle(tint)
-            Text(value + (unit.isEmpty ? "" : " " + unit))
-                .font(.system(size: 15, weight: .bold, design: .rounded)).minimumScaleFactor(0.65).lineLimit(1)
-            Text(title).font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
-        }
-        .frame(maxWidth: .infinity, minHeight: 75)
-        .padding(.vertical, 8)
-        .background(cardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.35), lineWidth: 0.7))
-    }
-
-    private func dashboardFeature(icon: String, title: String, headline: String, detail: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: icon).font(.system(size: 27, weight: .semibold)).foregroundStyle(neon).frame(width: 42)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.headline)
-                    Text(headline).font(.subheadline.weight(.semibold))
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 2)
-                Image(systemName: "chevron.right.circle.fill").font(.title2).foregroundStyle(neon)
-            }
-            .padding(15).frame(maxWidth: .infinity, alignment: .leading)
-            .background(cardBackground, in: RoundedRectangle(cornerRadius: 21))
-            .overlay(RoundedRectangle(cornerRadius: 21).stroke(neon.opacity(0.20), lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var routeCoordinateSegments: [[CLLocationCoordinate2D]] {
-        var segments: [[CLLocationCoordinate2D]] = []
-        var current: [CLLocationCoordinate2D] = []
-        for point in routeRecorder.points {
-            if point.breakBefore && !current.isEmpty { segments.append(current); current = [] }
-            current.append(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
-        }
-        if !current.isEmpty { segments.append(current) }
-        return segments
-    }
-
-    private var routeMapRegion: MKCoordinateRegion {
-        let points = routeRecorder.points
-        guard !points.isEmpty else {
-            return MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 20.5937, longitude: 78.9629), span: MKCoordinateSpan(latitudeDelta: 18, longitudeDelta: 18))
-        }
-        let lats = points.map(\.latitude); let lons = points.map(\.longitude)
-        let minLat = lats.min() ?? 0; let maxLat = lats.max() ?? 0
-        let minLon = lons.min() ?? 0; let maxLon = lons.max() ?? 0
-        return MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2, longitude: (minLon + maxLon) / 2), span: MKCoordinateSpan(latitudeDelta: max((maxLat - minLat) * 1.8, 0.002), longitudeDelta: max((maxLon - minLon) * 1.8, 0.002)))
-    }
-
-    private var liveRouteMap: some View {
-        ZStack(alignment: .topLeading) {
-            Map(position: $routeMapCameraPosition) {
-                ForEach(Array(routeCoordinateSegments.enumerated()), id: \.offset) { _, segment in
-                    if segment.count > 1 { MapPolyline(coordinates: segment).stroke(neon, lineWidth: 5) }
-                }
-                if let first = routeRecorder.points.first {
-                    Annotation("Start", coordinate: CLLocationCoordinate2D(latitude: first.latitude, longitude: first.longitude)) {
-                        Image(systemName: "flag.fill").font(.caption).foregroundStyle(.white).padding(7).background(Color.green, in: Circle())
-                    }
-                }
-                if let last = routeRecorder.points.last {
-                    Annotation("You", coordinate: CLLocationCoordinate2D(latitude: last.latitude, longitude: last.longitude)) {
-                        Circle().fill(neon).frame(width: 16, height: 16).overlay(Circle().stroke(.black, lineWidth: 2))
-                    }
-                }
-            }
-            .mapControls { MapCompass() }
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .onAppear {
-                if !routeRecorder.points.isEmpty {
-                    routeMapCameraPosition = .region(routeMapRegion)
-                }
-            }
-            .onChange(of: routeRecorder.points.count) { _, newCount in
-                guard newCount > 0 else { return }
-                routeMapCameraPosition = .region(routeMapRegion)
-            }
-            if routeRecorder.points.isEmpty {
-                VStack(spacing: 6) {
-                    Image(systemName: "location.slash").font(.title2)
-                    Text(routeRecorder.isRecording ? "Waiting for GPS signal…" : "Your walking route will appear here").font(.caption.weight(.semibold))
-                    Text("Allow Location access and move outdoors for a clear GPS fix.").font(.caption2)
-                }.padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)).frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            Label("\(routeRecorder.points.count) GPS fixes · " + String(format: "%.2f km", routeRecorder.routeDistanceMeters / 1000) + (routeRecorder.isRecording && routeRecorder.points.isEmpty ? " · waiting for first accurate fix" : ""), systemImage: "location.fill")
-                .font(.caption.weight(.bold)).padding(9).background(.regularMaterial, in: Capsule()).padding(10)
-        }.frame(height: 250).accessibilityLabel("Live GPS route map")
+        )
     }
 
     private var currentSessionDistanceForCalories: Double? {
@@ -1802,486 +1296,131 @@ struct ContentView: View {
         return "Estimate from \(source); not a direct sensor reading."
     }
 
-    private func reportDistanceValue(_ distanceMeters: Double?) -> String {
-        guard let distanceMeters, distanceMeters.isFinite, distanceMeters >= 0 else {
-            return "Not recorded"
-        }
-        return String(format: "%.2f km", distanceMeters / 1_000)
-    }
-
-    // Explicit type erasure keeps the Activity screen's nested LazyVGrid generic
-    // metadata bounded. The previous deeply nested result-builder type was present
-    // in the device crash stack during Swift runtime type demangling.
-    private func activityReportMetric(
-        title: String,
-        value: String,
-        detail: String,
-        identifier: String
-    ) -> AnyView {
-        AnyView(
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title.uppercased())
-                    .font(.caption2.weight(.heavy))
-                    .tracking(0.7)
-                    .foregroundStyle(.secondary)
-                Text(value)
-                    .font(.title3.weight(.bold).monospacedDigit())
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.78)
-                Text(detail)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, minHeight: 88, alignment: .leading)
-            .padding(12)
-            .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(title): \(value). \(detail)")
-            .accessibilityIdentifier(identifier)
-        )
+    private var dashboardIsNight: Bool {
+        appearanceMode == "night" ||
+        (appearanceMode == "system" && colorScheme == .dark)
     }
 
     private var activityScreen: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Activity").font(.largeTitle.weight(.bold))
-                Text("Record your movement. Your route and activity are saved locally before any cloud or Apple Health export.")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                if canAccessCurrentRouteDraft {
-                    VStack(alignment: .leading, spacing: 13) {
-                        Text("ACTIVITY TRACKER").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                        Picker("Activity", selection: $selectedActivity) {
-                            ForEach(["Walking", "Running", "Hiking", "Other"], id: \.self) { Text($0) }
-                        }.pickerStyle(.segmented)
-                        LazyVGrid(
-                            columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
-                            spacing: 10
-                        ) {
-                            activityReportMetric(
-                                title: "Session steps",
-                                value: sessionStarted != nil
-                                    ? (sessionSteps?.formatted() ?? "Waiting")
-                                    : (routeRecorder.recoveredStartedAt != nil
-                                        ? "Resume to restore"
-                                        : (mostRecentSavedActivity?.steps?.formatted() ?? "Not started")),
-                                detail: sessionStarted != nil
-                                    ? "iPhone Core Motion · measured"
-                                    : (routeRecorder.recoveredStartedAt != nil
-                                        ? "Resume the recovered session for live readings"
-                                        : (mostRecentSavedActivity == nil
-                                            ? "Start a walk to collect measured steps"
-                                            : "Last saved activity · measured steps")),
-                                identifier: "gativx-session-report-steps"
-                            )
-                            activityReportMetric(
-                                title: "iPhone distance",
-                                value: sessionStarted != nil
-                                    ? (sessionMotionDistanceMeters.map { reportDistanceValue($0) } ?? "Waiting")
-                                    : (mostRecentSavedActivity?.motionDistanceMeters.map { reportDistanceValue($0) } ?? "Not started"),
-                                detail: sessionStarted != nil
-                                    ? "Core Motion pedometer distance · separate from GPS"
-                                    : (mostRecentSavedActivity == nil
-                                        ? "Core Motion pedometer distance · separate from GPS"
-                                        : "Last saved activity · Core Motion distance"),
-                                identifier: "gativx-session-report-motion-distance"
-                            )
-                            activityReportMetric(
-                                title: "GPS route distance",
-                                value: sessionStarted != nil || routeRecorder.recoveredStartedAt != nil
-                                    ? (routeRecorder.points.isEmpty ? "Waiting" : reportDistanceValue(routeRecorder.routeDistanceMeters))
-                                    : (mostRecentSavedActivity.map { reportDistanceValue($0.gpsDistanceMeters) } ?? "Not started"),
-                                detail: sessionStarted != nil || routeRecorder.recoveredStartedAt != nil
-                                    ? "\(routeRecorder.points.count) GPS fixes · route measurement only"
-                                    : (mostRecentSavedActivity.map { "Last saved activity · \($0.routePoints?.count ?? 0) GPS fixes" } ?? "GPS route measurement only"),
-                                identifier: "gativx-session-report-gps-distance"
-                            )
-                            if sessionStarted == nil {
-                                activityReportMetric(
-                                    title: "Moving time",
-                                    value: routeRecorder.recoveredStartedAt != nil
-                                        ? "Unavailable"
-                                        : (mostRecentSavedActivity?.durationText ?? "Not started"),
-                                    detail: routeRecorder.recoveredStartedAt != nil
-                                        ? "Recovered session · earlier pause time is unknown"
-                                        : (mostRecentSavedActivity.map { "Last saved activity · \($0.durationReportLabel.lowercased())" }
-                                            ?? "Timer begins when you start a session"),
-                                    identifier: "gativx-session-report-moving-time"
-                                )
-                            } else {
-                                TimelineView(.periodic(from: .now, by: 1)) { context in
-                                    activityReportMetric(
-                                        title: "Moving time",
-                                        value: formattedSessionElapsed(at: context.date),
-                                        detail: isSessionPaused
-                                            ? "Paused · timer held"
-                                            : "Active time · recorded pauses excluded",
-                                        identifier: "gativx-session-report-moving-time"
-                                    )
-                                }
-                            }
-                            activityReportMetric(
-                                title: "Estimated active calories",
-                                value: sessionStarted != nil
-                                    ? currentSessionCaloriesValue
-                                    : (routeRecorder.recoveredStartedAt != nil
-                                        ? "Unavailable"
-                                        : (mostRecentSavedActivity?.estimatedActiveCaloriesKcal.map { "\($0) kcal" } ?? "Not started")),
-                                detail: sessionStarted != nil
-                                    ? currentSessionCaloriesDetail
-                                    : (routeRecorder.recoveredStartedAt != nil
-                                        ? "Resume the recovered activity to restore live measurements"
-                                        : (mostRecentSavedActivity?.estimatedActiveCaloriesStatus
-                                            ?? "Start a walk; a valid saved body weight is required.")),
-                                identifier: "gativx-session-report-calories"
-                            )
-                        }
-                        Text("Core Motion and GPS distances are reported separately. They are never added together.")
-                            .font(.caption2).foregroundStyle(.secondary)
-                        if showLiveRouteMap || routeRecorder.isRecording || !routeRecorder.points.isEmpty {
-                            liveRouteMap
+        MyActivityModuleView(
+            isNight: dashboardIsNight,
+            pageBackground: pageBackground,
+            cardBackground: cardBackground,
+            neon: neon,
+            isCloudSignedIn: cloud.isSignedIn,
+            canAccessCurrentRouteDraft: canAccessCurrentRouteDraft,
+            routeRecorder: routeRecorder,
+            selectedActivity: $selectedActivity,
+            routeMapCameraPosition: $routeMapCameraPosition,
+            showLiveRouteMap: $showLiveRouteMap,
+            isImportingActivityBackup: $isImportingActivityBackup,
+            showingBackupImportPreview: $showingBackupImportPreview,
+            backupImportAlert: $backupImportAlert,
+            pendingBackupImportName: pendingBackupImportName,
+            pendingBackupActivityCount: pendingBackupImport?.activities.count ?? 0,
+            pendingBackupDailyCount: pendingBackupImport?.dailyStepsByDay.count ?? 0,
+            sessionStarted: sessionStarted,
+            sessionSteps: sessionSteps,
+            sessionMotionDistanceMeters: sessionMotionDistanceMeters,
+            isSessionPaused: isSessionPaused,
+            isFinishingSession: isFinishingSession,
+            currentSessionCaloriesValue: currentSessionCaloriesValue,
+            currentSessionCaloriesDetail: currentSessionCaloriesDetail,
+            visibleActivityHistory: visibleActivityHistory,
+            mostRecentSavedActivity: mostRecentSavedActivity,
+            historyStatus: historyStatus,
+            formattedSessionElapsed: { formattedSessionElapsed(at: $0) },
+            onStartSession: { startActivitySession() },
+            onPauseSession: { pauseActivitySession() },
+            onResumeSession: { resumeActivitySession() },
+            onFinishSession: { finishActivitySession() },
+            onResumeRecoveredSession: { recoveredStart in
+                selectedActivity = routeRecorder.recoveredActivity ?? "Walking"
+                sessionStarted = recoveredStart
+                sessionSegmentStarted = recoveredStart
+                accumulatedSessionSteps = 0
+                accumulatedSessionDistanceMeters = 0
+                isSessionPaused = false
+                pauseStartedAt = nil
+                totalPausedDuration = 0
+                sessionSteps = nil
+                routeRecorder.resumeRecovered()
+                activeSessionID = routeRecorder.activitySessionID
+                pedometer.startUpdates(from: recoveredStart) { data, error in
+                    DispatchQueue.main.async {
+                        if let error {
+                            self.sessionStatus = "Recovered GPS route is retained. Pedometer issue: \(error.localizedDescription)"
                         } else {
-                            Button {
-                                showLiveRouteMap = true
-                            } label: {
-                                Label("Show live GPS map", systemImage: "map")
-                                    .font(.subheadline.weight(.semibold))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 10)
+                            if let steps = data?.numberOfSteps.intValue {
+                                self.sessionSteps = self.accumulatedSessionSteps + steps
                             }
-                            .buttonStyle(.bordered)
-                            .tint(neon)
-                            .accessibilityIdentifier("gativx-show-live-route-map")
+                            if let distance = data?.distance?.doubleValue {
+                                self.sessionMotionDistanceMeters = self.accumulatedSessionDistanceMeters + distance
+                            }
+                            self.sessionFloorsAscended = data?.floorsAscended?.intValue
+                            self.sessionCurrentPaceSecondsPerMeter = data?.currentPace?.doubleValue
+                            self.sessionCadenceStepsPerSecond = data?.currentCadence?.doubleValue
+                            _ = self.motionActiveMinuteStore.record(cadenceStepsPerSecond: data?.currentCadence?.doubleValue, at: Date())
+                            self.liveMotionActiveMinutes = self.motionActiveMinuteStore.count(for: Date())
                         }
-                        Text(routeRecorder.hasUnreadableDraft
-                             ? "Your previous route needs attention. Your saved data is preserved."
-                             : (routeRecorder.isRecording ? "Recording your route…" : (sessionStarted != nil ? "Activity in progress" : "Ready when you are")))
-                            .font(.caption).foregroundStyle(.secondary)
-                        if routeRecorder.isRecording { Label("Live route recording", systemImage: "record.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green) }
-                        if sessionStarted != nil && routeRecorder.authorization == .authorizedWhenInUse {
-                            Button("Allow route tracking while your screen is locked") {
-                                routeRecorder.requestBackgroundLocationAccess()
-                            }
-                            .font(.caption)
-                        }
-                        if sessionStarted == nil {
-                            if routeRecorder.hasUnreadableDraft {
-                                Text("The original GPS draft is preserved. New walks are disabled until this draft can be recovered.")
-                                    .font(.caption).foregroundStyle(.orange)
-                            } else if let recoveredStart = routeRecorder.recoveredStartedAt {
-                                Text("Recovered activity from \(recoveredStart.formatted(date: .abbreviated, time: .shortened)).")
-                                    .font(.caption).foregroundStyle(.orange)
-                                Button("Resume recovered activity") {
-                                    selectedActivity = routeRecorder.recoveredActivity ?? "Walking"
-                                    sessionStarted = recoveredStart
-                                    sessionSegmentStarted = recoveredStart
-                                    accumulatedSessionSteps = 0
-                                    accumulatedSessionDistanceMeters = 0
-                                    isSessionPaused = false
-                                    pauseStartedAt = nil
-                                    totalPausedDuration = 0
-                                    sessionSteps = nil
-                                    routeRecorder.resumeRecovered()
-                                    activeSessionID = routeRecorder.activitySessionID
-                                    pedometer.startUpdates(from: recoveredStart) { data, error in
-                                        DispatchQueue.main.async {
-                                            if let error {
-                                                self.sessionStatus = "Recovered GPS route is retained. Pedometer issue: \(error.localizedDescription)"
-                                            } else {
-                                                if let steps = data?.numberOfSteps.intValue {
-                                                    self.sessionSteps = self.accumulatedSessionSteps + steps
-                                                }
-                                                if let distance = data?.distance?.doubleValue {
-                                                    self.sessionMotionDistanceMeters = self.accumulatedSessionDistanceMeters + distance
-                                                }
-                                                self.sessionFloorsAscended = data?.floorsAscended?.intValue
-                                                self.sessionCurrentPaceSecondsPerMeter = data?.currentPace?.doubleValue
-                                                self.sessionCadenceStepsPerSecond = data?.currentCadence?.doubleValue
-                                                _ = self.motionActiveMinuteStore.record(cadenceStepsPerSecond: data?.currentCadence?.doubleValue, at: Date())
-                                                self.liveMotionActiveMinutes = self.motionActiveMinuteStore.count(for: Date())
-                                            }
-                                        }
-                                    }
-                                    sessionStatus = routeRecorder.status
-                                }.buttonStyle(.bordered)
-                                Button("Save recovered route now") {
-                                    selectedActivity = routeRecorder.recoveredActivity ?? "Walking"
-                                    sessionStarted = recoveredStart
-                                    activeSessionID = routeRecorder.activitySessionID
-                                    sessionSteps = nil
-                                    finishActivitySession()
-                                }.buttonStyle(.bordered)
-                            } else {
-                                Button { startActivitySession() } label: {
-                                    Label("Start \(selectedActivity == "Walking" ? "Walk" : selectedActivity)", systemImage: "figure.walk")
-                                        .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 14)
-                                }.buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
-                            }
-                        } else {
-                            TimelineView(.periodic(from: .now, by: 1)) { context in
-                                Label(formattedSessionElapsed(at: context.date), systemImage: "timer")
-                                    .font(.title3.weight(.bold).monospacedDigit())
-                                    .accessibilityIdentifier("gativx-session-timer")
-                            }
-                            if isSessionPaused {
-                                Button {
-                                    resumeActivitySession()
-                                } label: {
-                                    Label("Resume", systemImage: "play.fill")
-                                        .frame(maxWidth: .infinity).padding(.vertical, 10)
-                                }
-                                .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
-                                .disabled(isFinishingSession)
-                                .accessibilityIdentifier("gativx-session-resume")
-                            } else {
-                                Button {
-                                    pauseActivitySession()
-                                } label: {
-                                    Label("Pause", systemImage: "pause.fill")
-                                        .frame(maxWidth: .infinity).padding(.vertical, 10)
-                                }
-                                .buttonStyle(.bordered)
-                                .disabled(isFinishingSession)
-                                .accessibilityIdentifier("gativx-session-pause")
-                            }
-                            Button(isFinishingSession ? "Saving activity…" : "Finish & save activity", role: .destructive) {
-                                finishActivitySession()
-                            }
-                            .buttonStyle(.borderedProminent).disabled(isFinishingSession)
-                            .accessibilityIdentifier("gativx-session-finish")
-                        }
-
-                    }.padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-                } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("ACTIVITY PAUSED FOR ANOTHER ACCOUNT", systemImage: "lock.fill")
-                            .font(.caption.weight(.heavy)).foregroundStyle(.secondary)
-                        Text("This unfinished activity belongs to a different GATIVX account.")
-                            .font(.headline)
-                        Text("Sign in to the account that started it to resume or save it. The original route remains on this iPhone and is hidden from the current account.")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-                }
-                HStack {
-                    Text("RECENT ACTIVITIES").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    Spacer()
-                    Button {
-                        isImportingActivityBackup = true
-                    } label: {
-                        Label("Import backup", systemImage: "square.and.arrow.down")
-                            .font(.caption.weight(.semibold))
                     }
                 }
-                if visibleActivityHistory.isEmpty {
-                    Text(historyStatus.isEmpty ? "No completed activities saved yet." : historyStatus).foregroundStyle(.secondary)
-                } else {
-                    ForEach(visibleActivityHistory.prefix(20)) { item in
-                        VStack(alignment: .leading, spacing: 11) {
-                            HStack {
-                                Text(item.activity).font(.headline)
-                                Spacer()
-                                Text(item.startedAt.formatted(date: .abbreviated, time: .shortened))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            LazyVGrid(
-                                columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)],
-                                spacing: 9
-                            ) {
-                                activityReportMetric(
-                                    title: "Steps",
-                                    value: item.steps.map { $0.formatted() } ?? "Not recorded",
-                                    detail: item.steps == nil ? "No measured step count saved" : "Core Motion · measured",
-                                    identifier: "gativx-history-\(item.id.uuidString)-steps"
-                                )
-                                activityReportMetric(
-                                    title: "iPhone distance",
-                                    value: reportDistanceValue(item.motionDistanceMeters),
-                                    detail: item.motionDistanceMeters == nil
-                                        ? "No pedometer distance saved"
-                                        : "Core Motion · separate from GPS",
-                                    identifier: "gativx-history-\(item.id.uuidString)-motion-distance"
-                                )
-                                activityReportMetric(
-                                    title: "GPS route distance",
-                                    value: (item.routePoints?.count ?? 0) > 1
-                                        ? reportDistanceValue(item.gpsDistanceMeters)
-                                        : "Not recorded",
-                                    detail: "\(item.routePoints?.count ?? 0) GPS fixes · route only",
-                                    identifier: "gativx-history-\(item.id.uuidString)-gps-distance"
-                                )
-                                activityReportMetric(
-                                    title: item.durationReportLabel,
-                                    value: item.durationText,
-                                    detail: item.activeDurationSeconds == nil
-                                        ? "Elapsed time · pause history is unavailable"
-                                        : "Moving time · recorded pauses excluded",
-                                    identifier: "gativx-history-\(item.id.uuidString)-duration"
-                                )
-                                activityReportMetric(
-                                    title: "Estimated active calories",
-                                    value: item.estimatedActiveCaloriesKcal.map { "\($0) kcal" } ?? "Unavailable",
-                                    detail: item.estimatedActiveCaloriesStatus,
-                                    identifier: "gativx-history-\(item.id.uuidString)-calories"
-                                )
-                            }
-                            Text("Distances use separate sensor sources; GATIVX does not combine GPS and pedometer distance.")
-                                .font(.caption2).foregroundStyle(.secondary)
-                        }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(cardBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    }
-                }
-                brandSignature
-            }.padding(16)
-        }
-        .background(pageBackground.ignoresSafeArea())
-        .accessibilityIdentifier("gativx-activity-screen")
-        .fileImporter(
-            isPresented: $isImportingActivityBackup,
-            allowedContentTypes: [.json],
-            allowsMultipleSelection: false,
-            onCompletion: handleActivityBackupSelection
+                sessionStatus = routeRecorder.status
+            },
+            onSaveRecoveredRoute: { recoveredStart in
+                selectedActivity = routeRecorder.recoveredActivity ?? "Walking"
+                sessionStarted = recoveredStart
+                activeSessionID = routeRecorder.activitySessionID
+                sessionSteps = nil
+                finishActivitySession()
+            },
+            onHandleBackupSelection: handleActivityBackupSelection,
+            onCommitBackupImport: { commitActivityBackupImport(assignToCurrentAccount: $0) },
+            onClearPendingBackupImport: { pendingBackupImport = nil }
         )
-        .confirmationDialog(
-            "Import \(pendingBackupImportName)?",
-            isPresented: $showingBackupImportPreview,
-            titleVisibility: .visible
-        ) {
-            Button("Import to this iPhone") {
-                commitActivityBackupImport(assignToCurrentAccount: false)
-            }
-            if cloud.isSignedIn {
-                Button("Import & sync to this account") {
-                    commitActivityBackupImport(assignToCurrentAccount: true)
-                }
-            }
-            Button("Cancel", role: .cancel) {
-                pendingBackupImport = nil
-            }
-        } message: {
-            Text("Found \(pendingBackupImport?.activities.count ?? 0) activity session(s) and \(pendingBackupImport?.dailyStepsByDay.count ?? 0) historical daily total(s). Daily totals are archived separately on this iPhone and are not merged into Apple Health. Existing session IDs and archived dates are preserved. Choose account sync only if this backup belongs to the account currently signed in.")
-        }
-        .alert("legacy activity backup", isPresented: Binding(
-            get: { backupImportAlert != nil },
-            set: { if !$0 { backupImportAlert = nil } }
-        )) {
-            Button("OK", role: .cancel) { backupImportAlert = nil }
-        } message: {
-            Text(backupImportAlert ?? "")
-        }
     }
 
     private var missionsScreen: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Missions").font(.largeTitle.weight(.bold))
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("TODAY · CONSISTENCY").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    Text("A little progress, every day.").font(.title2.weight(.bold))
-                    Text("Build consistency with small, achievable steps.")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    Button("Begin walking mission") { selectedTab = 1 }.buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
-                }.padding(18).frame(maxWidth: .infinity, alignment: .leading).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("DAILY STEP MISSION").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    ProgressView(value: stepProgress).tint(neon)
-                    Text(displayedDailySteps.map { "\($0.formatted()) of \(max(dailyStepGoal, 1).formatted()) steps" } ?? "Enable Motion & Fitness to begin step tracking.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text("Current streak · \(motionActiveMinuteStore.stepGoalStreak(goal: dailyStepGoal, endingAt: Date())) days")
-                        .font(.headline)
-                    Text("Last 7 days · \(motionActiveMinuteStore.weeklyStepTotal(endingAt: Date()).formatted()) steps")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    ProgressView(value: min(Double(motionActiveMinuteStore.weeklyStepTotal(endingAt: Date())) / Double(max(dailyStepGoal * 7, 1)), 1))
-                        .tint(neon)
-                    Text("Weekly target · \((dailyStepGoal * 7).formatted()) steps")
-                        .font(.caption2).foregroundStyle(.secondary)
+        MyGoalsMissionsModuleView(
+            isNight: dashboardIsNight,
+            pageBackground: pageBackground,
+            cardBackground: cardBackground,
+            neon: neon,
+            stepProgress: stepProgress,
+            displayedDailySteps: displayedDailySteps,
+            dailyStepGoal: dailyStepGoal,
+            stepGoalStreak: motionActiveMinuteStore.stepGoalStreak(goal: dailyStepGoal, endingAt: Date()),
+            weeklyStepTotal: motionActiveMinuteStore.weeklyStepTotal(endingAt: Date()),
+            waterIntakeMillilitres: waterIntakeMillilitres,
+            waterGoalMillilitres: $waterGoalMillilitres,
+            waterIntakeStatus: waterIntakeStatus,
+            stretchCompleted: $stretchCompleted,
+            sleepRoutineCompleted: $sleepRoutineCompleted,
+            authenticatedUserID: cloud.authenticatedUserID,
+            onBeginWalkingMission: { selectedTab = 1 },
+            onAdjustWaterIntake: { adjustWaterIntake(by: $0) },
+            onUpdateWaterGoal: { newValue in
+                guard dailyWaterIntakeStore.saveDailyGoalMillilitres(newValue) else {
+                    waterIntakeStatus = "Target was not saved. Existing target was kept."
+                    return
                 }
-                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("WELLNESS CHECKLIST").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Label("Water intake", systemImage: "drop.fill")
-                                .font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Text("\((waterIntakeMillilitres ?? 0).formatted()) ml logged")
-                                .font(.headline.monospacedDigit())
-                        }
-                        ProgressView(
-                            value: min(
-                                Double(waterIntakeMillilitres ?? 0) / Double(max(waterGoalMillilitres, 1)),
-                                1
-                            )
-                        )
-                        .tint(.cyan)
-                        HStack {
-                            Button("−250 ml") { adjustWaterIntake(by: -250) }
-                                .buttonStyle(.bordered)
-                                .disabled((waterIntakeMillilitres ?? 0) < 250)
-                            Spacer()
-                            Button("+250 ml") { adjustWaterIntake(by: 250) }
-                                .buttonStyle(.borderedProminent)
-                                .tint(neon)
-                        }
-                        Stepper(
-                            "Daily target · \(waterGoalMillilitres.formatted()) ml",
-                            value: Binding(
-                                get: { waterGoalMillilitres },
-                                set: { newValue in
-                                    guard dailyWaterIntakeStore.saveDailyGoalMillilitres(newValue) else {
-                                        waterIntakeStatus = "Target was not saved. Existing target was kept."
-                                        return
-                                    }
-                                    waterGoalMillilitres = newValue
-                                }
-                            ),
-                            in: 500...5_000,
-                            step: 250
-                        )
-                        Text(
-                            waterIntakeMillilitres == nil
-                                ? "No water logged yet. Add each drink to track today's total."
-                                : "\(waterIntakeStatus) \(Int((Double(waterIntakeMillilitres ?? 0) / Double(max(waterGoalMillilitres, 1)) * 100).rounded()))% of your adjustable target."
-                        )
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        Text("Starting target only, not a medical prescription. Only drinks you log are counted.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                    .accessibilityIdentifier("gativx-water-intake")
-                    Toggle("Stretch or mobility", isOn: Binding(
-                        get: { stretchCompleted },
-                        set: { stretchCompleted = $0; saveDailyWellness("stretch", completed: $0) }
-                    ))
-                    Toggle("Wind-down / sleep routine", isOn: Binding(
-                        get: { sleepRoutineCompleted },
-                        set: { sleepRoutineCompleted = $0; saveDailyWellness("sleep", completed: $0) }
-                    ))
-                    Text("Stretch and wind-down are self-reported check-ins.")
-                        .font(.caption2).foregroundStyle(.secondary)
-                }
-                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-                Button("Open GATIVX Guru") { isGuruPresented = true }.buttonStyle(.bordered)
-                brandSignature
-            }.padding(16)
-        }
-        .background(pageBackground.ignoresSafeArea())
-        .onAppear { loadDailyWellnessChecklist() }
-        .onChange(of: cloud.authenticatedUserID) { _, accountID in
-            bodyMeasurements = []
-            bodyWeightInput = ""
-            bodyWaistInput = ""
-            bodyNeckInput = ""
-            bodyHipInput = ""
-            bodyMeasurementDate = Date()
-            loadDailyWellnessChecklist()
-            if let accountID { refreshMemberProfileFromCloud(for: accountID) }
-        }
-        .accessibilityIdentifier("gativx-missions-screen")
+                waterGoalMillilitres = newValue
+            },
+            onToggleStretch: { saveDailyWellness("stretch", completed: $0) },
+            onToggleSleepRoutine: { saveDailyWellness("sleep", completed: $0) },
+            onOpenGuru: { isGuruPresented = true },
+            onAppearLoad: { loadDailyWellnessChecklist() },
+            onAccountChanged: { accountID in
+                bodyMeasurements = []
+                bodyWeightInput = ""
+                bodyWaistInput = ""
+                bodyNeckInput = ""
+                bodyHipInput = ""
+                bodyMeasurementDate = Date()
+                loadDailyWellnessChecklist()
+                if let accountID { refreshMemberProfileFromCloud(for: accountID) }
+            }
+        )
     }
 
     private var dailyWellnessDateKey: String {
@@ -2341,292 +1480,50 @@ struct ContentView: View {
         }
     }
 
-    private func planRow(_ title: String, text: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption.weight(.heavy)).foregroundStyle(.secondary)
-            Text(text).font(.subheadline)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 3)
-    }
-
     private var guruScreen: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .center, spacing: 16) {
-                    GuruGatiAvatar(state: .idle)
-                        .scaleEffect(0.78)
-                        .frame(width: 128, height: 128)
-                        .accessibilityIdentifier("gativx-guru-avatar")
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("GATIVX GURU", systemImage: "leaf.fill")
-                            .font(.caption.weight(.black)).foregroundStyle(neon)
-                        Text("GURU GATI")
-                            .font(.caption2.weight(.heavy)).tracking(1.1).foregroundStyle(.secondary)
-                        Text("Reconnect with your why.")
-                            .font(.title2.weight(.bold))
-                            .accessibilityIdentifier("gativx-guru-heading")
-                        Text("Your personal guide to meaningful progress.")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                        Text(greeting)
-                            .font(.caption.weight(.semibold)).foregroundStyle(neon)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        GuruModeModuleView(
+            isNight: dashboardIsNight,
+            pageBackground: pageBackground,
+            cardBackground: cardBackground,
+            neon: neon,
+            greeting: greeting,
+            ownerID: isGuestDemoMode ? demoSessionID : (cloud.authenticatedUserID ?? "unverified"),
+            guruProfile: $guruProfile,
+            isGuruFieldFocused: $isGuruFieldFocused,
+            canImportLegacyGuruProfile: canImportLegacyGuruProfile,
+            guruProfileStatus: guruProfileStatus,
+            guruIkigaiStep: guruIkigaiStep,
+            guruIkigaiTotalSteps: guruIkigaiPrompts.count,
+            currentIkigaiTitle: currentGuruIkigaiPrompt.title,
+            currentIkigaiQuestion: currentGuruIkigaiPrompt.question,
+            guruIkigaiDraft: $guruIkigaiDraft,
+            activeGuruJourney: activeGuruJourney,
+            guruPurposeAnchor: guruPurposeAnchor,
+            guruSuggestedNextAction: guruSuggestedNextAction,
+            guruDailyPlan: guruDailyPlan,
+            onImportLegacyGuruProfile: { importLegacyGuruProfile() },
+            onMoveIkigai: { moveGuruIkigai(by: $0) },
+            onSaveFinalIkigaiReflection: {
+                if !guruIkigaiDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    guruProfile.ikigaiAnswers[currentGuruIkigaiPrompt.key] = guruIkigaiDraft
                 }
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                .background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-
-                if canImportLegacyGuruProfile {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Previous Guru answers were saved on this iPhone before an account owner was recorded. To protect privacy, GATIVX has not attached them to this account automatically.")
-                            .font(.caption).foregroundStyle(.secondary)
-                        Button("Import previous answers to this account") {
-                            importLegacyGuruProfile()
-                        }
-                        .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
-                    }
-                    .padding(16).background(cardBackground, in: RoundedRectangle(cornerRadius: 18))
-                }
-                if !guruProfileStatus.isEmpty {
-                    Text(guruProfileStatus).font(.caption).foregroundStyle(.secondary)
-                }
-
-                VStack(alignment: .leading, spacing: 12) {
-                    GuruGoalEditor(
-                        savedGoal: $guruProfile.goal,
-                        isFocused: $isGuruFieldFocused,
-                        ownerID: isGuestDemoMode ? demoSessionID : (cloud.authenticatedUserID ?? "unverified")
-                    )
-                    Text("YOUR PURPOSE").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    TextField("Why does this matter to you?", text: $guruProfile.purpose, axis: .vertical)
-                        .lineLimit(2...4).textFieldStyle(.roundedBorder)
-                        .accessibilityIdentifier("gativx-guru-purpose")
-                    Text("THE EMOTION BEHIND IT").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    TextField("How will achieving it make you feel?", text: $guruProfile.emotion, axis: .vertical)
-                        .lineLimit(2...3).textFieldStyle(.roundedBorder)
-                        .accessibilityIdentifier("gativx-guru-emotion")
-                    Text("CURRENT PAIN OR RECOVERY NEED (OPTIONAL)").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    TextField("e.g. ankle pain after a sprain; knee stiffness; lower-back discomfort", text: $guruProfile.currentConcern, axis: .vertical)
-                        .lineLimit(2...4).textFieldStyle(.roundedBorder)
-                        .accessibilityIdentifier("gativx-guru-current-concern")
-                    Text("Share relevant injury or recovery details so suggestions can stay appropriately cautious.")
-                        .font(.caption2).foregroundStyle(.secondary)
-                    Picker("Food preference", selection: $guruProfile.dietPreference) {
-                        Text("Not set").tag("Not set")
-                        Text("Vegetarian").tag("Vegetarian")
-                        Text("Eggetarian").tag("Eggetarian")
-                        Text("Vegan").tag("Vegan")
-                        Text("Non-vegetarian").tag("Non-vegetarian")
-                    }
-                    .accessibilityIdentifier("gativx-guru-diet-preference")
-                    Picker("Current fitness level", selection: $guruProfile.fitnessLevel) {
-                        Text("Beginner").tag("Beginner")
-                        Text("Returning").tag("Returning")
-                        Text("Regular").tag("Regular")
-                    }
-                    .accessibilityIdentifier("gativx-guru-fitness-level")
-                    Text("Guru uses these preferences to tailor suggestions. You can change them any time.")
-                        .font(.caption2).foregroundStyle(.secondary)
-                    Text("Guru will suggest one manageable next action below. You can accept it or write your own version there.")
-                        .font(.caption2).foregroundStyle(.secondary)
-                    Text("Your answers are saved separately for each GATIVX account on this iPhone.")
-                        .font(.caption2).foregroundStyle(.secondary)
-                }
-                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Label("IKIGAI · A GUIDED REFLECTION", systemImage: "sparkles")
-                            .font(.headline).foregroundStyle(neon)
-                            .accessibilityIdentifier("gativx-guru-ikigai-heading")
-                        Spacer()
-                        Text("\(guruIkigaiStep + 1) / \(guruIkigaiPrompts.count)")
-                            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    }
-                    Text(currentGuruIkigaiPrompt.title.uppercased())
-                        .font(.caption.weight(.heavy)).foregroundStyle(.secondary)
-                    Text(currentGuruIkigaiPrompt.question)
-                        .font(.body.weight(.medium))
-                    TextField("Write a thought in your own words", text: $guruIkigaiDraft, axis: .vertical)
-                        .lineLimit(2...5)
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityIdentifier("gativx-guru-ikigai-answer")
-                    HStack {
-                        if guruIkigaiStep > 0 {
-                            Button("Previous") { moveGuruIkigai(by: -1) }
-                                .accessibilityIdentifier("gativx-guru-ikigai-previous")
-                        }
-                        Spacer()
-                        Button(guruIkigaiStep == guruIkigaiPrompts.count - 1 ? "Save reflection" : "Continue") {
-                            if guruIkigaiStep == guruIkigaiPrompts.count - 1 {
-                                if !guruIkigaiDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                    guruProfile.ikigaiAnswers[currentGuruIkigaiPrompt.key] = guruIkigaiDraft
-                                }
-                            } else {
-                                moveGuruIkigai(by: 1)
-                            }
-                        }
-                        .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
-                        .accessibilityIdentifier("gativx-guru-ikigai-continue")
-                    }
-                    Text("Take one question at a time. Your reflections are saved privately with this account on this iPhone.")
-                        .font(.caption2).foregroundStyle(.secondary)
-                }
-                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-                .onAppear {
-                    resetGuruIkigaiDraft(for: guruProfile)
-                }
-
-                VStack(alignment: .leading, spacing: 12) {
-                    Label("YOUR GOAL JOURNEY", systemImage: "calendar.badge.clock")
-                        .font(.headline).foregroundStyle(neon)
-                    Text("Choose a pace you can sustain and build momentum one day at a time.")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    Picker("Journey duration", selection: $guruProfile.journeyDurationDays) {
-                        Text("30 days").tag(30)
-                        Text("90 days").tag(90)
-                        Text("180 days").tag(180)
-                        Text("365 days").tag(365)
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("gativx-journey-duration")
-                    if let journey = activeGuruJourney {
-                        Text(guruProfile.journeyGoal.isEmpty ? guruProfile.goal : guruProfile.journeyGoal)
-                            .font(.headline)
-                        HStack {
-                            Text("DAY \(min(journey.elapsedDays + 1, journey.durationDays)) OF \(journey.durationDays)")
-                                .font(.caption.weight(.heavy)).tracking(0.5)
-                            Spacer()
-                            Text(journey.isComplete ? "COMPLETE" : "\(journey.daysRemaining) DAYS LEFT")
-                                .font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                        }
-                        ProgressView(value: journey.progress).tint(neon)
-                            .accessibilityIdentifier("gativx-journey-progress")
-                        Text(journey.checkpointMessage)
-                            .font(.subheadline).foregroundStyle(.secondary)
-                        if journey.isComplete {
-                            Button("Start another cycle") {
-                                guruProfile.journeyGoal = guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines)
-                                guruProfile.activeJourneyDurationDays = guruProfile.journeyDurationDays
-                                guruProfile.journeyStartedAt = Date().timeIntervalSince1970
-                            }
-                            .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
-                        }
-                    } else {
-                        Text("Start with your current goal: \(guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "add a goal above" : guruProfile.goal)")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                        Button("Start my \(guruProfile.journeyDurationDays)-day journey") {
-                            guruProfile.journeyGoal = guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines)
-                            guruProfile.activeJourneyDurationDays = guruProfile.journeyDurationDays
-                            guruProfile.journeyStartedAt = Date().timeIntervalSince1970
-                        }
-                        .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
-                        .disabled(guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityIdentifier("gativx-start-journey")
-                    }
-                }
-                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Label("WHEN YOUR GATI SLOWS", systemImage: "heart.text.square.fill")
-                        .font(.headline).foregroundStyle(neon)
-                    Text(guruPurposeAnchor).font(.body.weight(.medium))
-                    Text("ONE PRACTICAL NEXT ACTION").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
-                    Text(guruSuggestedNextAction).font(.subheadline.weight(.semibold))
-                    Button("Use Guru's suggestion") {
-                        guruProfile.nextAction = guruSuggestedNextAction
-                    }
-                    .buttonStyle(.bordered)
-                    Text("MY NEXT ACTION").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
-                    TextField("Write the one action you choose to take", text: $guruProfile.nextAction, axis: .vertical)
-                        .lineLimit(2...3)
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityIdentifier("gativx-guru-next-action")
-                    Button {
-                        isGuruFieldFocused = false
-                        isGuruPresented = false
-                        selectedTab = 1
-                    } label: {
-                        Label("Start a walk", systemImage: "figure.walk")
-                            .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
-                    }
-                    .accessibilityIdentifier("gativx-guru-start-walk")
-                    .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
-                }
-                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-
-                VStack(alignment: .leading, spacing: 12) {
-                    Label("TODAY'S PERSONAL PLAN", systemImage: "target")
-                        .font(.headline).foregroundStyle(neon)
-                    Text("Built from your stated goal, food preference, fitness level and saved body measurements. Estimates are starting points, not medical prescriptions.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    planRow("NUTRITION", text: guruDailyPlan.nutrition)
-                    planRow("PROTEIN", text: guruDailyPlan.protein)
-                    planRow("HYDRATION", text: guruDailyPlan.hydration)
-                    planRow("MOVEMENT", text: guruDailyPlan.movement)
-                    planRow("RECOVERY", text: guruDailyPlan.recovery)
-                    if let safetyNote = guruDailyPlan.safetyNote {
-                        Text(safetyNote).font(.caption.weight(.semibold)).foregroundStyle(.orange)
-                            .accessibilityIdentifier("gativx-guru-safety-note")
-                    }
-                    Link(destination: URL(string: guruDailyPlan.recommendedResource.url)!) {
-                        Label("Guru recommends: " + guruDailyPlan.recommendedResource.title,
-                              systemImage: "play.rectangle.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .accessibilityIdentifier("gativx-guru-recommended-resource")
-                    Text(guruDailyPlan.recommendedResource.instructor + " · " + guruDailyPlan.recommendedResource.detail)
-                        .font(.caption2).foregroundStyle(.secondary)
-                    Text("Stop if you feel pain, dizziness or unwell. If you have a medical condition, injury, or prescribed diet/fluid limit, confirm the plan with your healthcare professional.")
-                        .font(.caption2).foregroundStyle(.secondary)
-                }
-                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-
-                VStack(alignment: .leading, spacing: 12) {
-                    Label("GUIDED MOVEMENT · CURATED INSTRUCTORS", systemImage: "figure.mind.and.body")
-                        .font(.headline).foregroundStyle(neon)
-                    Text("Guru selects a starting point for your goal. These open directly to the instructor or lesson—no YouTube search required.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    ForEach(GATIVXGuruGuidance.resources(for: guruProfile.currentConcern)) { resource in
-                        Link(destination: URL(string: resource.url)!) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Label(resource.title, systemImage: "play.rectangle.fill")
-                                    .font(.subheadline.weight(.semibold))
-                                Text(resource.instructor + " · " + resource.detail)
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .accessibilityIdentifier(resource.id)
-                    }
-                }
-                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-                brandSignature
-                    .padding(16).background(cardBackground, in: RoundedRectangle(cornerRadius: 18))
+            },
+            onResetIkigaiDraft: { resetGuruIkigaiDraft(for: guruProfile) },
+            onStartOrRestartJourney: {
+                guruProfile.journeyGoal = guruProfile.goal.trimmingCharacters(in: .whitespacesAndNewlines)
+                guruProfile.activeJourneyDurationDays = guruProfile.journeyDurationDays
+                guruProfile.journeyStartedAt = Date().timeIntervalSince1970
+            },
+            onStartWalk: {
+                isGuruFieldFocused = false
+                isGuruPresented = false
+                selectedTab = 1
             }
-            .padding(16)
-        }
-        .background(pageBackground.ignoresSafeArea())
-        .scrollDismissesKeyboard(.interactively)
-        .accessibilityIdentifier("gativx-guru-screen")
+        )
     }
 
     private var communityScreen: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "person.2.fill")
-                .font(.system(size: 34, weight: .semibold)).foregroundStyle(neon)
-            Text("Community")
-                .font(.title2.weight(.bold))
-            Text("Community services are not connected in this iOS build. No posts or member data are shown.")
-                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                .accessibilityIdentifier("gativx-community-unavailable")
-        }
-        .padding(28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(pageBackground.ignoresSafeArea())
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("gativx-community-screen")
+        CommunityModuleView(pageBackground: pageBackground, neon: neon)
     }
 
     private var currentMemberProfileSnapshot: GATIVXMemberProfileSnapshot {
@@ -3124,9 +2021,16 @@ struct ContentView: View {
                 }
             }
             Section("About GATIVX") {
-                Text("Goal · Activity · Tracking · Insight · Values · Transform")
-                    .font(.caption.weight(.semibold))
-                Text("From Goals to Transform")
+                GATIVXAcronymText(
+                    fontSize: 8,
+                    weight: .heavy,
+                    tracking: 0.2,
+                    minimumScaleFactor: 0.65,
+                    baseColor: .primary,
+                    onDarkSurface: dashboardIsNight
+                )
+                .accessibilityIdentifier("gativx-profile-about-acronym")
+                Text("From Goals to Xcellence")
                 Text("Fitness guidance, not medical diagnosis or treatment.").font(.caption).foregroundStyle(.secondary)
                 brandSignature
             }
@@ -3253,12 +2157,15 @@ struct ContentView: View {
                         Text("GATIVX")
                             .font(.system(size: 30, weight: .black, design: .rounded))
                             .italic()
-                        Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE")
-                            .font(.system(size: 7, weight: .heavy, design: .rounded))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                            .foregroundStyle(Color(red: 1.0, green: 0.76, blue: 0.12))
-                            .accessibilityIdentifier("gativx-onboarding-acronym")
+                        GATIVXAcronymText(
+                            fontSize: 7,
+                            weight: .heavy,
+                            tracking: 0.15,
+                            minimumScaleFactor: 0.6,
+                            baseColor: Color(red: 0.72, green: 0.36, blue: 0.02),
+                            onDarkSurface: dashboardIsNight
+                        )
+                        .accessibilityIdentifier("gativx-onboarding-acronym")
                         Text("Param IT Solutions™, Belgaum")
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(foreground.opacity(0.9))
@@ -3334,13 +2241,15 @@ struct ContentView: View {
                             Text("GATIVX").font(.system(size: 30, weight: .black, design: .rounded))
                                 .accessibilityIdentifier("gativx-welcome-heading")
                                 .id("gativx-welcome-top")
-                            Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE")
-                                .font(.system(size: 7.2, weight: .heavy, design: .rounded))
-                                .tracking(0.15)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.62)
-                                .foregroundStyle(Color(red: 1.0, green: 0.61, blue: 0.08))
-                                .accessibilityIdentifier("gativx-welcome-acronym")
+                            GATIVXAcronymText(
+                                fontSize: 7.2,
+                                weight: .heavy,
+                                tracking: 0.15,
+                                minimumScaleFactor: 0.62,
+                                baseColor: Color(red: 1.0, green: 0.61, blue: 0.08),
+                                onDarkSurface: true
+                            )
+                            .accessibilityIdentifier("gativx-welcome-acronym")
                             Text("Param IT Solutions™, Belgaum")
                                 .font(.system(size: 9, weight: .semibold))
                                 .foregroundStyle(.white.opacity(0.88))
@@ -3737,7 +2646,7 @@ struct ContentView: View {
         }
         .sheet(item: $selectedGATIVXModule) { module in
             NavigationStack {
-                GATIVXModuleDestinationView(module: module)
+                GATIVXModuleDestinationView(module: module, context: moduleContext)
                     .navigationTitle(module.title)
                     .navigationBarTitleDisplayMode(.inline)
             }
@@ -3895,7 +2804,12 @@ struct ContentView: View {
         }
         }
         if isModuleMenuPresented {
-            GATIVXModuleDrawer(selectedTab: $selectedTab, selectedModule: $selectedGATIVXModule, isPresented: $isModuleMenuPresented)
+            GATIVXModuleDrawer(
+                selectedTab: $selectedTab,
+                selectedModule: $selectedGATIVXModule,
+                isPresented: $isModuleMenuPresented,
+                isGuruPresented: isGuruPresented
+            )
                 .transition(.move(edge: .leading))
                 .zIndex(20)
         }
@@ -4041,13 +2955,16 @@ private struct GATIVXLaunchSplashView: View {
                     }
                     .padding(.top, 8)
 
-                    Text("GOAL  |  ACTION  |  TRACK  |  IMPROVE  |  VITALITY  |  eXCEL")
-                        .font(.system(size: 9, weight: .bold, design: .rounded))
-                        .tracking(0.35)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(isNight ? Color.white.opacity(0.72) : Color(red: 0.18, green: 0.23, blue: 0.30))
-                        .padding(.horizontal, 18)
-                        .accessibilityIdentifier("gativx-splash-acronym")
+                    GATIVXAcronymText(
+                        fontSize: 8.5,
+                        weight: .bold,
+                        tracking: 0.3,
+                        minimumScaleFactor: 0.62,
+                        baseColor: Color(red: 0.18, green: 0.23, blue: 0.30),
+                        onDarkSurface: isNight
+                    )
+                    .padding(.horizontal, 18)
+                    .accessibilityIdentifier("gativx-splash-acronym")
 
                     Text("A Product of Param IT Solutions, Belgaum™")
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
@@ -4066,158 +2983,5 @@ private struct GATIVXLaunchSplashView: View {
         }
         .accessibilityElement(children: .contain)
         .preferredColorScheme(isNight ? .dark : .light)
-    }
-}
-
-private struct GATIVXModuleItem: Identifiable {
-    let id: Int
-    let title: String
-    let symbol: String
-    let module: GATIVXModule?
-}
-
-private struct GATIVXModuleDrawer: View {
-    @Binding var selectedTab: Int
-    @Binding var selectedModule: GATIVXModule?
-    @Binding var isPresented: Bool
-
-    private let items = [
-        GATIVXModuleItem(id: 0, title: "Dashboard", symbol: "house.fill", module: nil),
-        GATIVXModuleItem(id: 1, title: "My Activity", symbol: "figure.walk", module: nil),
-        GATIVXModuleItem(id: 2, title: "My Journey", symbol: "point.topleft.down.to.point.bottomright.curvepath", module: .journey),
-        GATIVXModuleItem(id: 3, title: "My Goals & Missions", symbol: "target", module: nil),
-        GATIVXModuleItem(id: 4, title: "Activity & Workout", symbol: "figure.run", module: .workout),
-        GATIVXModuleItem(id: 5, title: "Health & Vitals", symbol: "heart.text.square", module: .health),
-        GATIVXModuleItem(id: 6, title: "Nutrition & Diet", symbol: "carrot", module: .nutrition),
-        GATIVXModuleItem(id: 7, title: "Sleep", symbol: "moon.zzz", module: .sleep),
-        GATIVXModuleItem(id: 8, title: "Hydration", symbol: "drop", module: .hydration),
-        GATIVXModuleItem(id: 9, title: "Media & Motivation", symbol: "play.rectangle", module: .media),
-        GATIVXModuleItem(id: 10, title: "Guru Mode", symbol: "sparkles", module: nil),
-        GATIVXModuleItem(id: 11, title: "Reports & Insights", symbol: "chart.xyaxis.line", module: .reports),
-        GATIVXModuleItem(id: 12, title: "Community", symbol: "person.2.fill", module: nil),
-        GATIVXModuleItem(id: 13, title: "Challenges & Events", symbol: "trophy", module: .challenges),
-        GATIVXModuleItem(id: 14, title: "Settings", symbol: "gearshape", module: .settings),
-        GATIVXModuleItem(id: 15, title: "About", symbol: "info.circle", module: .about)
-    ]
-
-    private let orange = Color(red: 0.953, green: 0.420, blue: 0.086)
-    private let navy = Color(red: 0.04, green: 0.10, blue: 0.23)
-
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Color.black.opacity(0.48)
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { close() }
-
-                VStack(alignment: .leading, spacing: 18) {
-                    HStack(spacing: 12) {
-                        Image("GATIVXLogo")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 48, height: 48)
-                            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("GATIVX").font(.title3.weight(.black))
-                            Text("Move with Purpose")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white.opacity(0.72))
-                        }
-                        Spacer(minLength: 4)
-                        Button(action: close) {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 32, height: 32)
-                                .background(.white.opacity(0.12), in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Close GATIVX menu")
-                        .accessibilityIdentifier("gativx-menu-close")
-                    }
-
-                    Rectangle().fill(.white.opacity(0.16)).frame(height: 1)
-
-                    Text("YOUR MODULES")
-                        .font(.caption.weight(.heavy))
-                        .tracking(1.2)
-                        .foregroundStyle(.white.opacity(0.62))
-
-                    ScrollView { VStack(alignment: .leading, spacing: 8) {
-                    ForEach(items) { item in
-                        Button {
-                            withAnimation(.easeInOut(duration: 0.22)) {
-                                if let module = item.module {
-                                    selectedModule = module
-                                } else if item.id == 10 {
-                                    selectedTab = 0
-                                    NotificationCenter.default.post(name: .gativxOpenGuru, object: nil)
-                                } else {
-                                    selectedTab = item.id == 3 ? 2 : item.id == 12 ? 3 : item.id == 14 ? 4 : item.id
-                                }
-                                isPresented = false
-                            }
-                        } label: {
-                            HStack(spacing: 14) {
-                                Image(systemName: item.symbol)
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .frame(width: 24)
-                                Text(item.title).font(.body.weight(.semibold))
-                                Spacer()
-                                if selectedTab == item.id {
-                                    Circle().fill(orange).frame(width: 7, height: 7)
-                                }
-                            }
-                            .foregroundStyle(selectedTab == item.id ? .white : .white.opacity(0.78))
-                            .padding(.horizontal, 13)
-                            .padding(.vertical, 13)
-                            .background(
-                                selectedTab == item.id ? orange.opacity(0.24) : .white.opacity(0.055),
-                                in: RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                    .stroke(selectedTab == item.id ? orange.opacity(0.7) : .white.opacity(0.08), lineWidth: 1)
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("gativx-menu-\(item.title.lowercased())")
-                    }
-                    }
-
-                    Spacer(minLength: 12)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE")
-                            .font(.system(size: 8, weight: .heavy, design: .rounded))
-                            .minimumScaleFactor(0.7)
-                            .lineLimit(1)
-                            .foregroundStyle(.white.opacity(0.9))
-                        Text("Param IT Solutions™, Belgaum")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.68))
-                    }
-                    .padding(.top, 14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.16)).frame(height: 1) }
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 30)
-                .padding(.bottom, 26)
-                .frame(width: min(geometry.size.width * 0.82, 320))
-                .frame(maxHeight: .infinity, alignment: .topLeading)
-                .background(navy)
-                .overlay(alignment: .trailing) { Rectangle().fill(orange).frame(width: 2) }
-                .shadow(color: .black.opacity(0.3), radius: 22, x: 8)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("gativx-module-drawer")
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .ignoresSafeArea()
-    }
-
-    private func close() {
-        withAnimation(.easeInOut(duration: 0.22)) { isPresented = false }
     }
 }

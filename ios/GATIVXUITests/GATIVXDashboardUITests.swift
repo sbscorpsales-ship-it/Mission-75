@@ -71,8 +71,11 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "The launch splash must show the exact approved GATIVX logo asset.")
         XCTAssertTrue(app.staticTexts["gativx-splash-loading-status"].waitForExistence(timeout: 5),
                       "The launch splash must expose its loading status to accessibility.")
-        XCTAssertTrue(app.staticTexts["gativx-splash-acronym"].exists,
+        let splashAcronym = app.staticTexts["gativx-splash-acronym"]
+        XCTAssertTrue(splashAcronym.exists,
                       "The launch splash must retain the approved GATIVX acronym.")
+        XCTAssertEqual(splashAcronym.label, "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE",
+                       "The launch splash must use the unified GATIVX acronym.")
         XCTAssertTrue(app.staticTexts["gativx-splash-attribution"].exists,
                       "The launch splash must retain the Param IT Solutions attribution.")
     }
@@ -84,7 +87,10 @@ final class GATIVXDashboardUITests: XCTestCase {
         let heading = app.staticTexts["gativx-onboarding-heading"]
         XCTAssertTrue(heading.waitForExistence(timeout: 10))
         XCTAssertTrue(app.images["gativx-onboarding-logo"].exists)
-        XCTAssertTrue(app.staticTexts["gativx-onboarding-acronym"].exists)
+        let onboardingAcronym = app.staticTexts["gativx-onboarding-acronym"]
+        XCTAssertTrue(onboardingAcronym.exists)
+        XCTAssertEqual(onboardingAcronym.label, "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE",
+                       "Onboarding must use the unified GATIVX acronym.")
         XCTAssertTrue(app.staticTexts["gativx-onboarding-brand"].exists)
         app.buttons["gativx-onboarding-get-started"].tap()
         XCTAssertTrue(app.staticTexts["WELCOME BACK TO GATIVX"].waitForExistence(timeout: 5))
@@ -487,7 +493,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertFalse(app.keyboards.firstMatch.exists)
 
         let gender = app.descendants(matching: .any)["gativx-profile-gender"].firstMatch
-        for _ in 0..<12 where !gender.exists { app.swipeUp() }
+        for _ in 0..<12 where !gender.isHittable { app.swipeUp() }
         XCTAssertTrue(gender.waitForExistence(timeout: 5))
         gender.tap()
         // SwiftUI .menu Picker options can be exposed as menu items rather than buttons.
@@ -597,7 +603,7 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "The Welcome screen must show the GATIVX acronym.")
         XCTAssertTrue(welcomeBrand.waitForExistence(timeout: 5),
                       "The Welcome screen must show the Param IT Solutions attribution.")
-        XCTAssertEqual(welcomeAcronym.label, "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE",
+        XCTAssertEqual(welcomeAcronym.label, "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE",
                        "The complete GATIVX acronym must remain on one line.")
         XCTAssertLessThanOrEqual(welcomeAcronym.frame.height, 16,
                                  "The GATIVX acronym must render as a single compact line.")

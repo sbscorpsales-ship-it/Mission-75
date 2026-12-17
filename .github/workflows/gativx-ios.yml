@@ -77,6 +77,17 @@ jobs:
 
           cloud = Path("ios/GATIVX/Cloud/SupabaseRESTClient.swift").read_text()
           view = Path("ios/GATIVX/ContentView.swift").read_text()
+          brand = Path("ios/GATIVX/Views/GATIVXBrand.swift").read_text()
+          dashboard_mod = Path("ios/GATIVX/Modules/DashboardModuleView.swift").read_text()
+          activity_mod = Path("ios/GATIVX/Modules/MyActivityModuleView.swift").read_text()
+          missions_mod = Path("ios/GATIVX/Modules/MyGoalsMissionsModuleView.swift").read_text()
+          guru_mod = Path("ios/GATIVX/Modules/GuruModeModuleView.swift").read_text()
+          community_mod = Path("ios/GATIVX/Modules/CommunityModuleView.swift").read_text()
+          sleep_mod = Path("ios/GATIVX/Modules/SleepModuleView.swift").read_text()
+          about_mod = Path("ios/GATIVX/Modules/AboutModuleView.swift").read_text()
+          drawer_mod = Path("ios/GATIVX/Modules/GATIVXModuleDrawer.swift").read_text()
+          modules = "\n".join(p.read_text() for p in sorted(Path("ios/GATIVX/Modules").glob("*.swift")))
+          all_views = view + "\n" + modules
           guru_goal_editor = Path("ios/GATIVX/Views/GuruGoalEditor.swift").read_text()
           healthkit_manager = Path("ios/GATIVX/HealthKit/HealthKitManager.swift").read_text()
           guru_model = Path("ios/GATIVX/Models/GATIVXGoalJourney.swift").read_text()
@@ -135,12 +146,12 @@ jobs:
           assert 'accessibilityIdentifier("gativx-welcome-acronym")' in view and 'accessibilityIdentifier("gativx-welcome-brand")' in view and 'gativx-welcome-acronym' in ui_tests and 'gativx-welcome-brand' in ui_tests, "Welcome must show and test the single-line GATIVX acronym with Param IT Solutions, Belgaum directly beneath it"
           assert "GATIVX_UI_TEST_INVALID_CREDENTIALS" in view and "simulateInvalidCredentialsForUITest" in cloud, "Failed sign-in UI test must use a deterministic local auth response"
           assert "authenticatedUserEmail" in cloud and "gativx-member-login-id" in view and "gativx-dashboard-member-identity" not in view, "Authenticated login ID must remain available in Profile without reintroducing it into the approved dashboard"
-          assert 'accessibilityIdentifier("gativx-home-dashboard")' in view, "Dashboard needs a stable test identifier"
-          guru_entry = view.split("private var guruEntryCard: some View", 1)[1].split("private var myJourneyCard", 1)[0]
+          assert 'accessibilityIdentifier("gativx-home-dashboard")' in dashboard_mod, "Dashboard needs a stable test identifier"
+          guru_entry = dashboard_mod.split("private var guruEntryCard: some View", 1)[1].split("private var myJourneyCard", 1)[0]
           primary_navigation = view.split("TabView(selection: $selectedTab)", 1)[1].split(".toolbarBackground(pageBackground, for: .tabBar)", 1)[0]
-          assert 'Label("GATIVX GURU"' in view and 'Label("Guru", systemImage: "leaf.fill")' in guru_entry, "GATIVX Guru branding and its contextual dashboard destination must remain available"
+          assert 'Label("GATIVX GURU"' in guru_mod and 'Label("Guru", systemImage: "leaf.fill")' in guru_entry, "GATIVX Guru branding and its contextual dashboard destination must remain available"
           assert all(f'Label("{destination}"' in primary_navigation for destination in ("Home", "Activity", "Missions", "Community", "Profile")) and 'Label("Guru", systemImage: "leaf.fill")' not in primary_navigation, "The persistent bottom navigation must contain Home, Activity, Missions, Community and Profile; Guru remains contextual"
-          dashboard = view.split("private var homeDashboard: some View", 1)[1].split("private func wellnessSnapshotCard", 1)[0]
+          dashboard = dashboard_mod.split("private func homeDashboardContent", 1)[1].split("private func wellnessSnapshotCard", 1)[0]
           assert 'Text("GATI GURU")' in dashboard, "Approved home dashboard must show the Gati Guru section"
           assert 'Image(systemName: "bell.badge")' in dashboard, "Approved dashboard header must include the notification bell"
           assert 'Image(systemName: "person.crop.circle.fill")' in dashboard, "Approved dashboard header must include the member profile image"
@@ -150,20 +161,20 @@ jobs:
           activity_card = dashboard.split("private var todayActivityCard", 1)[1].split("private var activityTrackerCard", 1)[0]
           assert activity_card.count("wellnessSnapshotCard(") == 4 and all(f'"{metric}"' in activity_card for metric in ("Distance", "Active time", "Calories", "Floors ascended")), "Dashboard must show exactly four approved health metrics"
           assert dashboard.count(".tabItem { Label(") == 0, "Navigation tabs belong to the persistent app shell, not the scrollable dashboard"
-          step_ring = view.split("private var stepRing: some View", 1)[1].split("private var homeDashboard", 1)[0]
+          step_ring = dashboard_mod.split("private var stepRing: some View", 1)[1].split("private var dailyStepDetails", 1)[0]
           assert ".frame(width: 190, height: 190)" not in step_ring, "Step ring must respect its responsive dashboard container"
-          assert "let ringDiameter = min(max(width * 0.34, 128), 148)" in view, "Dashboard must size the step ring responsively for iPhone width"
-          assert "stepRing.frame(width: ringDiameter, height: ringDiameter)" in view, "Step ring must use the responsive dashboard size"
-          wellness_rings = view.split("private func progressMeterCard", 1)[1].split("private var wellnessMeters", 1)[0]
+          assert "let ringDiameter = min(max(width * 0.34, 128), 148)" in dashboard_mod, "Dashboard must size the step ring responsively for iPhone width"
+          assert "stepRing.frame(width: ringDiameter, height: ringDiameter)" in dashboard_mod, "Step ring must use the responsive dashboard size"
+          wellness_rings = dashboard_mod.split("private func progressMeterCard", 1)[1].split("private var wellnessMeters", 1)[0]
           assert '.frame(width: 48, height: 48)' in wellness_rings and '.lineLimit(1)' in wellness_rings and 'String(format: "%.1f%% of goal"' in wellness_rings, "Wellness ring values and one-decimal percentages must stay readable on narrow iPhone cards"
-          guru_screen = view.split("private var guruScreen: some View", 1)[1].split("private var currentMemberProfileSnapshot", 1)[0]
+          guru_screen = guru_mod
           assert "ToolbarItemGroup(placement: .keyboard)" in guru_goal_editor and 'accessibilityIdentifier("gativx-guru-keyboard-done")' in guru_goal_editor, "Guru must expose an accessible Done control in the keyboard accessory, not only inside scroll content"
-          assert ".padding(.bottom, 112)" in view, "Dashboard scroll content must retain the approved clearance below the last card for translucent bottom navigation"
-          assert "GeometryReader { geometry in" in view and "homeDashboardContent(width: geometry.size.width, height: geometry.size.height)" in view and ".frame(height: heroHeight)" in view, "Dashboard hero and spacing must adapt to available screen dimensions"
+          assert ".padding(.bottom, 112)" in dashboard_mod, "Dashboard scroll content must retain the approved clearance below the last card for translucent bottom navigation"
+          assert "GeometryReader { geometry in" in dashboard_mod and "homeDashboardContent(width: geometry.size.width, height: geometry.size.height)" in dashboard_mod and ".frame(height: heroHeight)" in dashboard_mod, "Dashboard hero and spacing must adapt to available screen dimensions"
           assert "motionMonitoringEnabled" in view and "if motionMonitoringEnabled { startLiveMotionMonitor() }" in view, "Daily motion tracking must be opt-in, not prompted at launch"
           assert "struct DailyWaterIntakeStore" in motion_metrics and all(test in motion_tests for test in ("testDailyWaterIntakeStartsUnloggedAndAccumulatesByLocalDay", "testDailyWaterIntakeAllowsCorrectionsWithoutGoingNegative", "testDailyWaterIntakeRejectsInvalidPortionsAndUnreasonableTotals", "testDailyWaterIntakeAndTargetAreIsolatedByMember")), "Water intake must be locally persisted by member/day, validated, correctable and unit-tested"
-          assert 'Label("Water intake"' in view and "dailyWaterIntakeStore.adjust(by: amount, on: Date())" in view and 'Toggle("Hydration check-in"' not in view, "Missions must log water volume rather than a boolean hydration checkbox"
-          assert "Stretch and wind-down are self-reported check-ins." in view and 'Toggle("Wind-down / sleep routine"' in view, "Sleep routine must remain a self-reported check-in, not a measured sleep duration or sleep-stage claim"
+          assert 'Label("Water intake"' in missions_mod and "dailyWaterIntakeStore.adjust(by: amount, on: Date())" in view and 'Toggle("Hydration check-in"' not in all_views, "Missions must log water volume rather than a boolean hydration checkbox"
+          assert "Stretch and wind-down are self-reported check-ins." in missions_mod and 'Toggle("Wind-down / sleep routine"' in missions_mod and 'Toggle("Wind-down / sleep routine"' in sleep_mod, "Sleep routine must remain a self-reported check-in, not a measured sleep duration or sleep-stage claim"
           assert (
               "struct MotionActiveMinuteStore" in motion_metrics
               and "accountScope" in motion_metrics
@@ -192,22 +203,23 @@ jobs:
               and "testLegacyGuruAnswersMoveOnlyAfterExplicitImportAndOnlyToChosenAccount" in guru_store_tests
           ), "Goal journey state must persist in the account-scoped Guru profile"
           assert "guruProfile.activeJourneyDurationDays > 0 ? guruProfile.activeJourneyDurationDays : guruProfile.journeyDurationDays" in view and "guruProfile.activeJourneyDurationDays = guruProfile.journeyDurationDays" in view, "An active journey must keep its original duration when the next selection changes"
-          assert all(f'Text("{days} days").tag({days})' in view for days in (30, 90, 180, 365)), "30/90/180/365-day journey choices are required"
+          assert all(f'Text("{days} days").tag({days})' in guru_mod for days in (30, 90, 180, 365)), "30/90/180/365-day journey choices are required"
           assert "testJourneyCalculatesElapsedDaysRemainingAndProgress" in guru_tests and "testGuruAdaptsNextActionToRemainingDailySteps" in guru_tests and "testAllSupportedJourneyDurationsCalculateProgressAndCompletion" in guru_tests, "Guru and all four journey durations must have unit coverage"
-          assert "gativx-journey-duration" in view and "gativx-start-journey" in view, "Journey controls need stable UI test targets"
-          assert all(token in guru_goal_editor for token in ('accessibilityIdentifier("gativx-guru-goal-field")', '.focused($isFocused)', 'accessibilityIdentifier("gativx-guru-keyboard-done")', 'accessibilityIdentifier("gativx-guru-keyboard-cancel")', 'private func save()', 'private func cancel()')) and all(token in ui_tests for token in ("gativx-guru-goal-field", "gativx-guru-keyboard-done", "gativx-guru-keyboard-cancel", "Walk consistently")) and "@FocusState private var isGuruFieldFocused: Bool" in view and 'accessibilityIdentifier("gativx-guru-screen")' in guru_screen and "isGuruPresented = false" in guru_screen and "selectedTab = 1" in guru_screen, "Guru goal entry must use an isolated draft with tested save, cancel, focus, dismissal and Activity navigation"
-          assert 'accessibilityIdentifier("gativx-guru-dismiss")' in view and "gativx-guru-screen" in view, "Guru must open contextually with an explicit dismissal path"
-          assert "TODAY'S PERSONAL PLAN" in view and all(token in view for token in ("guruDailyPlan.nutrition", "guruDailyPlan.protein", "guruDailyPlan.hydration", "guruDailyPlan.movement", "guruDailyPlan.recovery")), "Guru must provide goal-aware nutrition, protein, hydration, movement and recovery guidance"
-          assert "currentConcern" in guru_store and "gativx-guru-current-concern" in view, "Guru must collect and persist the member's specific pain or recovery concern"
+          assert "gativx-journey-duration" in guru_mod and "gativx-start-journey" in guru_mod, "Journey controls need stable UI test targets"
+          assert all(token in guru_goal_editor for token in ('accessibilityIdentifier("gativx-guru-goal-field")', '.focused($isFocused)', 'accessibilityIdentifier("gativx-guru-keyboard-done")', 'accessibilityIdentifier("gativx-guru-keyboard-cancel")', 'private func save()', 'private func cancel()')) and all(token in ui_tests for token in ("gativx-guru-goal-field", "gativx-guru-keyboard-done", "gativx-guru-keyboard-cancel", "Walk consistently")) and "@FocusState private var isGuruFieldFocused: Bool" in view and 'accessibilityIdentifier("gativx-guru-screen")' in guru_screen and "isGuruPresented = false" in view and "selectedTab = 1" in view, "Guru goal entry must use an isolated draft with tested save, cancel, focus, dismissal and Activity navigation"
+          assert 'accessibilityIdentifier("gativx-guru-dismiss")' in view and "gativx-guru-screen" in guru_screen, "Guru must open contextually with an explicit dismissal path"
+          assert "TODAY'S PERSONAL PLAN" in guru_mod and all(token in guru_mod for token in ("guruDailyPlan.nutrition", "guruDailyPlan.protein", "guruDailyPlan.hydration", "guruDailyPlan.movement", "guruDailyPlan.recovery")), "Guru must provide goal-aware nutrition, protein, hydration, movement and recovery guidance"
+          assert "currentConcern" in guru_store and "gativx-guru-current-concern" in guru_mod, "Guru must collect and persist the member's specific pain or recovery concern"
           assert "gativx-ankle-sprain-rehab" in guru_model and "https://www.youtube.com/watch?v=377TGNXS4sI" in guru_model, "A confirmed ankle sprain must route to its specific rehabilitation video"
           assert "gativx-ankle-pain-assessment" in guru_model and "gativx-ankle-red-flag-care" in guru_model and "Do not start an ankle exercise video" in guru_model, "Unspecified ankle pain and warning signs must not be routed to generic exercise videos"
           assert all(test in guru_tests for test in ("testGuruRoutesConfirmedAnkleSprainToSpecificRehabilitationVideo", "testGuruDoesNotGuessExerciseVideoForUnspecifiedAnklePain", "testGuruDoesNotTreatSelfReportedAnkleSprainAsConfirmedDiagnosis", "testGuruBlocksAnkleExerciseWhenWarningSignsAreReported")), "Guru ankle-specific routing and safety tests are required"
-          assert "GUIDED MOVEMENT · CURATED INSTRUCTORS" in view and "GATIVXGuruGuidance.resources" in view and all(token in guru_model for token in ("gativx-guided-yoga", "gativx-guided-strength", "gativx-guided-cardio", "gativx-guided-tai-chi")), "Guru must include curated direct instructor and lesson destinations"
-          assert "youtube.com/results?search_query=" not in view and "open.spotify.com/search/workout" not in view and "youtube.com/results?search_query=" not in guru_model, "Guru must not send members to generic search pages instead of curated resources"
-          assert "gativx-guru-entry" in view and "YOUR GOAL JOURNEY" in view and "ONE PRACTICAL NEXT ACTION" in view, "Dashboard must expose the implemented Guru journey"
-          assert all(token in view for token in ("private func pauseActivitySession()", "private func resumeActivitySession()", "gativx-session-pause", "gativx-session-resume", "gativx-session-finish", "gativx-session-timer")), "Activity must provide Pause, Resume, Finish and a live timer"
-          assert all(token in view for token in ("gativx-profile-name", "gativx-profile-age", "gativx-profile-height", "gativx-profile-weight", "gativx-profile-target-weight", "gativx-brand-signature", "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE", "Param IT Solutions™, Belgaum")), "Profile fields and compact Param IT Solutions brand signature are incomplete"
-          assert "Community services are not connected in this iOS build" in view and "Notifications aren't active yet" not in view, "Unsupported Community availability must be stated honestly; notifications must not be a placeholder"
+          assert "GUIDED MOVEMENT · CURATED INSTRUCTORS" in guru_mod and "GATIVXGuruGuidance.resources" in guru_mod and all(token in guru_model for token in ("gativx-guided-yoga", "gativx-guided-strength", "gativx-guided-cardio", "gativx-guided-tai-chi")), "Guru must include curated direct instructor and lesson destinations"
+          assert "youtube.com/results?search_query=" not in all_views and "open.spotify.com/search/workout" not in all_views and "youtube.com/results?search_query=" not in guru_model, "Guru must not send members to generic search pages instead of curated resources"
+          assert "gativx-guru-entry" in dashboard_mod and "YOUR GOAL JOURNEY" in guru_mod and "ONE PRACTICAL NEXT ACTION" in guru_mod, "Dashboard must expose the implemented Guru journey"
+          assert all(token in view for token in ("private func pauseActivitySession()", "private func resumeActivitySession()")) and all(token in activity_mod for token in ("gativx-session-pause", "gativx-session-resume", "gativx-session-finish", "gativx-session-timer")), "Activity must provide Pause, Resume, Finish and a live timer"
+          assert 'static let acronym = "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE"' in brand and "GATIVXAcronymText(" in view and "GATIVXAcronymText(" in about_mod and "GATIVXAcronymText(" in drawer_mod, "Unified GATIVX acronym constant and styled renderer must be used across views and modules"
+          assert all(token in view for token in ("gativx-profile-name", "gativx-profile-age", "gativx-profile-height", "gativx-profile-weight", "gativx-profile-target-weight", "GATIVXBrandSignatureView", "GATIVXAcronymText", "Param IT Solutions™, Belgaum")) and all(token in brand for token in ("gativx-brand-signature", "Param IT Solutions™, Belgaum")), "Profile fields and compact Param IT Solutions brand signature are incomplete"
+          assert "Community services are not connected in this iOS build" in community_mod and "Notifications aren't active yet" not in all_views, "Unsupported Community availability must be stated honestly; notifications must not be a placeholder"
           assert "gativx-journey-duration" in ui_tests and "gativx-guru-screen" in ui_tests and all(token in ui_tests for token in ("Beginner yoga", "Dr Paul Lam", "TODAY'S PERSONAL PLAN", "gativx-guru-diet-preference", "gativx-guru-fitness-level")), "UI tests must cover Guru's personalized plan and direct instructor links"
           assert "gativx-daily-summary" in view and "Today's movement summary" in view and "gativx-daily-summary" in ui_tests, "Dashboard summary control must show live movement metrics instead of a placeholder"
           assert "DAY 1 OF 180" in ui_tests and "DAY 1 OF 30" in ui_tests, "UI tests must prove a started journey keeps its duration after changing the next selection"
@@ -460,6 +472,9 @@ jobs:
           archive_tests = Path("ios/GATIVXTests/LegacyActivityBackupImporterTests.swift").read_text()
           activity_model = Path("ios/GATIVX/Models/ActivitySessionRecord.swift").read_text()
           view = Path("ios/GATIVX/ContentView.swift").read_text()
+          dashboard_mod = Path("ios/GATIVX/Modules/DashboardModuleView.swift").read_text()
+          activity_mod = Path("ios/GATIVX/Modules/MyActivityModuleView.swift").read_text()
+          all_views = view + "\n" + "\n".join(p.read_text() for p in sorted(Path("ios/GATIVX/Modules").glob("*.swift")))
           health = Path("ios/GATIVX/HealthKit/HealthKitManager.swift").read_text()
           health_compact = "".join(health.split())
           # Compare multiline Swift calls independent of formatting-only whitespace.
@@ -501,7 +516,7 @@ jobs:
               "Core Motion sensor errors are not silently discarded": "iPhone pedometer error:" in motion_monitor,
               "Core Motion live daily steps remain a separate sensor source": "self.liveMotionSteps = steps" in motion_monitor and "syncMotionDailySteps" in motion_monitor,
               "GPS activity starts even without pedometer": "routeRecorder.start(activity: selectedActivity, ownerID: isGuestDemoMode ? demoSessionID : cloud.authenticatedUserID)" in start_activity and start_activity.index("routeRecorder.start(activity: selectedActivity, ownerID: isGuestDemoMode ? demoSessionID : cloud.authenticatedUserID)") < start_activity.index("guard CMPedometer.isStepCountingAvailable()"),
-              "GPS-only activity button remains enabled without pedometer": 'Button { startActivitySession() } label:' in view and ".disabled(!CMPedometer.isStepCountingAvailable())" not in view,
+              "GPS-only activity button remains enabled without pedometer": "onStartSession: { startActivitySession() }" in view and "Button(action: onStartSession)" in activity_mod and ".disabled(!CMPedometer.isStepCountingAvailable())" not in all_views,
               "GPS route is saved when pedometer is unavailable": "saveRecord(nil, nil)" in finish_activity or "saveRecord(nil,nil)" in finish_activity and "routePoints: routePoints" in finish_activity,
               "Workout finish rejects duplicate in-flight taps": "guard !isFinishingSession, let start = sessionStarted else { return }" in finish_activity,
               "Pause queries and accumulates only the current sensor segment": "pedometer.queryPedometerData(from: segmentStart, to: pausedAt)" in view and "accumulatedSessionSteps += measuredSteps" in view,
@@ -509,7 +524,7 @@ jobs:
               "Finish queries only the active segment to avoid double-counting paused steps": "if let segmentStart = sessionSegmentStarted" in finish_activity and "pedometer.queryPedometerData(from: segmentStart, to: finishedAt)" in finish_activity,
               "Recovered walks use the last recorded GPS fix and never invent an end time": "var recoveredFinishAt: Date?" in gps and "let recoveredFinishAt = isRecoveredSession ? routeRecorder.recoveredFinishAt : nil" in finish_activity and "guard !isRecoveredSession || recoveredFinishAt != nil" in finish_activity and finish_activity.index("routeRecorder.stop()") < finish_activity.index("let finishedAt = isRecoveredSession") and "finishedAt > segmentStart" in finish_activity and "testRecoveredGPSFinishTimeIsUnavailableWithoutRecordedPoints" in activity_outbox_tests,
               "Workout finish reconciles by stable session ID before clearing the recovered GPS draft": "let recordID = routeRecorder.activitySessionID ?? activeSessionID ?? UUID()" in finish_activity and "id: recordID" in finish_activity and "history = self.activityStore.upserting(record, into: history)" in finish_activity and "self.activityStore.containsVerifiedRecord(record, in: persistedHistory)" in finish_activity and "func upserting(_ record: ActivitySessionRecord" in activity_store and "updated[index] = updated[index].mergingRecovery(record)" in activity_store,
-              "Workout finish button is disabled while saving": ".disabled(isFinishingSession)" in view and "Saving activity…" in view,
+              "Workout finish button is disabled while saving": ".disabled(isFinishingSession)" in activity_mod and "Saving activity…" in activity_mod,
               "Failed local save leaves the session retryable": "tap Finish & save activity to retry" in finish_activity and "self.sessionStarted = start" in finish_activity,
               "Sensor-empty activity is retained for retry rather than discarded": "Your session remains available" in finish_activity and "self.sessionStarted = nil" not in finish_activity.split("guard finalSteps != nil || !routePoints.isEmpty else", 1)[1].split("}", 1)[0] and "self.routeRecorder.clearDraft()" not in finish_activity.split("guard finalSteps != nil || !routePoints.isEmpty else", 1)[1].split("}", 1)[0],
               "Sensor-empty Finish & Save resumes the durable GPS draft for retry": "self.routeRecorder.resumeRecovered()" in finish_activity and "Your session remains available" in finish_activity,
@@ -533,13 +548,13 @@ jobs:
               "GPS route persistence failure is not overwritten by recording success": "if persistDraft() {" in gps and gps.index("if persistDraft() {") < gps.index("Recording GPS route ·") and "GPS is recording, but the route draft is not safely stored" in gps,
               "Legacy UserDefaults GPS drafts migrate only after file write succeeds": "if fileData == nil, let legacyData, let url" in gps and "userDefaults.removeObject(forKey: draftKey)" in gps,
               "Unreadable iPhone GPS draft is preserved rather than silently discarded": "original data was preserved for recovery" in gps,
-              "Unreadable GPS draft blocks new walks and remains preserved": "hasUnreadableDraft = true" in gps and "guard !isRecording, activeStartedAt == nil, !hasUnreadableDraft" in gps and "routeRecorder.hasUnreadableDraft" in start_activity and "RECOVERY NEEDED" in view and "routeRecorder.hasUnreadableDraft" in view and "Your previous route needs attention. Your saved data is preserved." in view,
+              "Unreadable GPS draft blocks new walks and remains preserved": "hasUnreadableDraft = true" in gps and "guard !isRecording, activeStartedAt == nil, !hasUnreadableDraft" in gps and "routeRecorder.hasUnreadableDraft" in start_activity and "RECOVERY NEEDED" in dashboard_mod and "routeRecorder.hasUnreadableDraft" in activity_mod and "Your previous route needs attention. Your saved data is preserved." in activity_mod,
               "Route distance skips segment breaks": "!pair.1.breakBefore" in gps,
               "Cloud distance skips segment breaks": "if cloudPoints[index].breakBefore { continue }" in cloud,
-              "Dashboard constrains content to the actual iPhone width": "GeometryReader { geometry in" in view and "homeDashboardContent(width: geometry.size.width, height: geometry.size.height)" in view and "let horizontalInset = min(max(width * 0.035, 12), 18)" in view and ".frame(width: width, alignment: .leading)" in view,
-              "Dashboard header and mission card expose full container accessibility frames": "gativx-dashboard-header" in view and "gativx-todays-mission" in view and view.count(".accessibilityElement(children: .contain)") >= 2,
-              "Live GPS map uses a writable camera binding": "Map(position: $routeMapCameraPosition)" in view and ".constant(.region(routeMapRegion))" not in view,
-              "Live GPS map frames recovered and incoming route points": ".onAppear {" in view and ".onChange(of: routeRecorder.points.count)" in view and "routeMapCameraPosition = .region(routeMapRegion)" in view,
+              "Dashboard constrains content to the actual iPhone width": "GeometryReader { geometry in" in dashboard_mod and "homeDashboardContent(width: geometry.size.width, height: geometry.size.height)" in dashboard_mod and "let horizontalInset = min(max(width * 0.035, 12), 18)" in dashboard_mod and ".frame(width: width, alignment: .leading)" in dashboard_mod,
+              "Dashboard header and mission card expose full container accessibility frames": "gativx-dashboard-header" in dashboard_mod and "gativx-todays-mission" in dashboard_mod and dashboard_mod.count(".accessibilityElement(children: .contain)") >= 2,
+              "Live GPS map uses a writable camera binding": "Map(position: $routeMapCameraPosition)" in activity_mod and ".constant(.region(routeMapRegion))" not in activity_mod,
+              "Live GPS map frames recovered and incoming route points": ".onAppear {" in activity_mod and ".onChange(of: routeRecorder.points.count)" in activity_mod and "routeMapCameraPosition = .region(routeMapRegion)" in activity_mod,
               "Active walk keeps motion monitor in background": "sessionStarted == nil && !routeRecorder.isRecording" in view,
               "Prompt HealthKit background update requested": "frequency: .immediate" in health,
               "Disconnect disables background delivery for every observed HealthKit quantity": "for type in [stepType, energyType, distanceType, exerciseType, heartRateType]" in health and "disableBackgroundDelivery(for: type)" in health,
@@ -605,7 +620,7 @@ jobs:
               "Existing local walks are backfilled into the activity outbox": "cloud.enqueueActivitySession(record)" in view,
               "Metadata-only activity records are not queued for cloud sync": "var hasCloudSyncPayload" in activity_model and "for record in accountRecords where record.hasCloudSyncPayload" in view,
               "Local activity backfill and cloud queue are scoped to the recording account": "let accountRecords = history.filter { $0.ownerID == ownerID }" in view and "guard record.ownerID == ownerID else" in cloud,
-              "Activity history display is filtered by the authenticated account": "private var visibleActivityHistory" in view and "activityHistory.filter { $0.ownerID == ownerID }" in view and "ForEach(visibleActivityHistory.prefix(20))" in view,
+              "Activity history display is filtered by the authenticated account": "private var visibleActivityHistory" in view and "activityHistory.filter { $0.ownerID == ownerID }" in view and "ForEach(visibleActivityHistory.prefix(20))" in activity_mod,
               "Recovered GPS drafts retain a stable session ID and account owner": "activitySessionID = draft.sessionID ?? UUID()" in gps and "sessionID: sessionID" in gps and "ownerID: activityOwnerID" in gps and "ownerID: self.routeRecorder.activityOwnerID" in finish_activity,
               "Recovered GPS drafts are hidden from non-owning accounts": "enum ActivitySessionOwnership" in activity_model and "static func canAccessDraft" in activity_model and "canAccessCurrentRouteDraft" in view and "routeRecorder.pauseForAccountChange()" in view and "func pauseForAccountChange()" in gps and "testRouteDraftAccessIsRestrictedToTheRecordingAccount" in activity_outbox_tests and "testGuestRouteDraftIsNotAutomaticallyAssignedToASignedInAccount" in activity_outbox_tests,
               "HealthKit connection is bound to the current GATIVX account": "connectionAccountKey" in health and "GATIVXAccountBinding.matches" in health and "isActiveForCurrentAccount" in health and "resumeIfPreviouslyConnected(for: accountID, isSignedIn:" in view,

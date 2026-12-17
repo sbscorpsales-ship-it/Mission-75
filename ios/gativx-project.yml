@@ -11,6 +11,9 @@ targets:
     platform: iOS
     sources:
       - path: GATIVX
+        excludes:
+          - "Modules/**"
+      - path: GATIVX/Modules
     info:
       path: GATIVX/Info.plist
       properties:
