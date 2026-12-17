@@ -979,6 +979,7 @@ struct ContentView: View {
     @State private var selectedTab = 0
     @State private var isGuruPresented = false
     @State private var isModuleMenuPresented = false
+    @State private var selectedGATIVXModule: GATIVXModule?
     @State private var previousTabBeforeProfile = 0
     @State private var selectedProfilePhoto: PhotosPickerItem?
     @State private var profilePhotoData: Data?
@@ -3731,6 +3732,14 @@ struct ContentView: View {
                 }
             }
         }
+        .sheet(item: $selectedGATIVXModule) { module in
+            NavigationStack {
+                GATIVXModuleDestinationView(module: module)
+                    .navigationTitle(module.title)
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+            .preferredColorScheme(dashboardColorScheme)
+        }
         .fullScreenCover(isPresented: $isGuruPresented) {
             NavigationStack {
                 guruScreen
@@ -3883,7 +3892,7 @@ struct ContentView: View {
         }
         }
         if isModuleMenuPresented {
-            GATIVXModuleDrawer(selectedTab: $selectedTab, isPresented: $isModuleMenuPresented)
+            GATIVXModuleDrawer(selectedTab: $selectedTab, selectedModule: $selectedGATIVXModule, isPresented: $isModuleMenuPresented)
                 .transition(.move(edge: .leading))
                 .zIndex(20)
         }
@@ -4061,18 +4070,31 @@ private struct GATIVXModuleItem: Identifiable {
     let id: Int
     let title: String
     let symbol: String
+    let module: GATIVXModule?
 }
 
 private struct GATIVXModuleDrawer: View {
     @Binding var selectedTab: Int
+    @Binding var selectedModule: GATIVXModule?
     @Binding var isPresented: Bool
 
     private let items = [
-        GATIVXModuleItem(id: 0, title: "Home", symbol: "house.fill"),
-        GATIVXModuleItem(id: 1, title: "Activity", symbol: "figure.walk"),
-        GATIVXModuleItem(id: 2, title: "Missions", symbol: "target"),
-        GATIVXModuleItem(id: 3, title: "Community", symbol: "person.2.fill"),
-        GATIVXModuleItem(id: 4, title: "Profile", symbol: "person.crop.circle")
+        GATIVXModuleItem(id: 0, title: "Dashboard", symbol: "house.fill", module: nil),
+        GATIVXModuleItem(id: 1, title: "My Activity", symbol: "figure.walk", module: nil),
+        GATIVXModuleItem(id: 2, title: "My Journey", symbol: "point.topleft.down.to.point.bottomright.curvepath", module: .journey),
+        GATIVXModuleItem(id: 3, title: "My Goals & Missions", symbol: "target", module: nil),
+        GATIVXModuleItem(id: 4, title: "Activity & Workout", symbol: "figure.run", module: .workout),
+        GATIVXModuleItem(id: 5, title: "Health & Vitals", symbol: "heart.text.square", module: .health),
+        GATIVXModuleItem(id: 6, title: "Nutrition & Diet", symbol: "carrot", module: .nutrition),
+        GATIVXModuleItem(id: 7, title: "Sleep", symbol: "moon.zzz", module: .sleep),
+        GATIVXModuleItem(id: 8, title: "Hydration", symbol: "drop", module: .hydration),
+        GATIVXModuleItem(id: 9, title: "Media & Motivation", symbol: "play.rectangle", module: .media),
+        GATIVXModuleItem(id: 10, title: "Guru Mode", symbol: "sparkles", module: nil),
+        GATIVXModuleItem(id: 11, title: "Reports & Insights", symbol: "chart.xyaxis.line", module: .reports),
+        GATIVXModuleItem(id: 12, title: "Community", symbol: "person.2.fill", module: nil),
+        GATIVXModuleItem(id: 13, title: "Challenges & Events", symbol: "trophy", module: .challenges),
+        GATIVXModuleItem(id: 14, title: "Settings", symbol: "gearshape", module: .settings),
+        GATIVXModuleItem(id: 15, title: "About", symbol: "info.circle", module: .about)
     ]
 
     private let orange = Color(red: 0.953, green: 0.420, blue: 0.086)
@@ -4122,7 +4144,14 @@ private struct GATIVXModuleDrawer: View {
                     ForEach(items) { item in
                         Button {
                             withAnimation(.easeInOut(duration: 0.22)) {
-                                selectedTab = item.id
+                                if let module = item.module {
+                                    selectedModule = module
+                                } else if item.id == 10 {
+                                    selectedTab = 0
+                                    NotificationCenter.default.post(name: .gativxOpenGuru, object: nil)
+                                } else {
+                                    selectedTab = item.id == 12 ? 3 : item.id == 14 ? 4 : item.id
+                                }
                                 isPresented = false
                             }
                         } label: {
