@@ -922,11 +922,24 @@ struct ContentView: View {
         return health.todayWalkingRunningDistanceKm
     }
 
-    private var displayedActiveCaloriesKcal: Int? {
+    private var estimatedActiveCaloriesKcal: Int? {
         MotionFitnessMetrics.estimatedActiveCalories(
             distanceMeters: liveMotionDistanceMeters,
             bodyWeightKg: profileWeightKilograms
-        ) ?? health.todayActiveEnergyKcal
+        )
+    }
+
+    private var displayedActiveCaloriesKcal: Int? {
+        MotionFitnessMetrics.preferredActiveCalories(
+            measuredKcal: health.todayActiveEnergyKcal,
+            estimatedKcal: estimatedActiveCaloriesKcal
+        )
+    }
+
+    private var activeCaloriesExplanation: String {
+        MotionFitnessMetrics.activeCaloriesSourceDescription(
+            isMeasured: health.todayActiveEnergyKcal != nil
+        )
     }
 
     private var displayedExerciseMinutes: Int? { liveMotionActiveMinutes ?? health.todayExerciseMinutes }
@@ -1162,6 +1175,7 @@ struct ContentView: View {
             displayedDailySteps: displayedDailySteps,
             displayedDailyDistanceKm: displayedDailyDistanceKm,
             displayedActiveCaloriesKcal: displayedActiveCaloriesKcal,
+            activeCaloriesExplanation: activeCaloriesExplanation,
             displayedExerciseMinutes: displayedExerciseMinutes,
             liveMotionFloorsAscended: liveMotionFloorsAscended,
             todayHeartRateBPM: health.todayAverageHeartRateBPM,
@@ -2633,7 +2647,7 @@ struct ContentView: View {
                         }
                         VStack {
                             Text(displayedActiveCaloriesKcal.map(String.init) ?? "—").font(.title3.bold())
-                            Text("Est. kcal").font(.caption).foregroundStyle(.secondary)
+                            Text(health.todayActiveEnergyKcal != nil ? "Measured kcal" : "Est. kcal").font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     Text("Today's summary uses iPhone Core Motion. Estimated calories require a saved body weight.")
