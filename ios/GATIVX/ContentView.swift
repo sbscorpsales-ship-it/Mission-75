@@ -1234,6 +1234,7 @@ struct ContentView: View {
             displayedDailySteps: displayedDailySteps,
             displayedDailyDistanceKm: displayedDailyDistanceKm,
             displayedActiveCaloriesKcal: displayedActiveCaloriesKcal,
+            activeCaloriesExplanation: activeCaloriesExplanation,
             displayedExerciseMinutes: displayedExerciseMinutes,
             liveMotionFloorsAscended: liveMotionFloorsAscended,
             activeEnergyGoalKcal: activeEnergyGoalKcal,
