@@ -91,6 +91,32 @@ final class HealthSyncOutboxStoreTests: XCTestCase {
         XCTAssertEqual(try store.load().map(\.ownerID), ["member-b"])
     }
 
+    func testWaterEventsRemainDistinctForSameMemberAndDay() throws {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = makeItem(ownerID: "member-a", kind: .waterIntake, steps: nil, waterIntakeMillilitres: 250)
+        let second = makeItem(ownerID: "member-a", kind: .waterIntake, steps: nil, waterIntakeMillilitres: 500)
+        _ = try store.enqueue(first)
+        _ = try store.enqueue(second)
+        let restored = try store.load()
+        XCTAssertEqual(restored.count, 2)
+        XCTAssertEqual(Set(restored.map(\.revisionID)), Set([first.revisionID, second.revisionID]))
+        XCTAssertEqual(Set(restored.compactMap(\.waterIntakeMillilitres)), Set([250, 500]))
+    }
+
+    func testWaterEventAcknowledgementRemovesOnlyMatchingOperationID() throws {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = makeItem(ownerID: "member-a", kind: .waterIntake, steps: nil, waterIntakeMillilitres: 250)
+        let second = makeItem(ownerID: "member-a", kind: .waterIntake, steps: nil, waterIntakeMillilitres: 250)
+        _ = try store.enqueue(first)
+        _ = try store.enqueue(second)
+        let remaining = try store.acknowledge(first)
+        XCTAssertEqual(remaining.count, 1)
+        XCTAssertEqual(remaining.first?.revisionID, second.revisionID)
+        XCTAssertEqual(remaining.first?.waterIntakeMillilitres, 250)
+    }
+
     private func makeStore() -> (HealthSyncOutboxStore, UserDefaults, String) {
         let suite = "GATIVXHealthSyncOutboxTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
@@ -109,7 +135,8 @@ final class HealthSyncOutboxStoreTests: XCTestCase {
         kind: PendingHealthSyncKind,
         steps: Int?,
         distanceMeters: Double? = nil,
-        queuedAt: Date = Date()
+        queuedAt: Date = Date(),
+        waterIntakeMillilitres: Int? = nil
     ) -> PendingHealthSync {
         PendingHealthSync(
             ownerID: ownerID,
@@ -119,6 +146,7 @@ final class HealthSyncOutboxStoreTests: XCTestCase {
             steps: steps,
             activeEnergyKcal: nil,
             distanceMeters: distanceMeters,
+            waterIntakeMillilitres: waterIntakeMillilitres,
             queuedAt: queuedAt
         )
     }
