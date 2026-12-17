@@ -1,8 +1,8 @@
 import Foundation
-import CoreLocation
+@preconcurrency import CoreLocation
 import Combine
 
-struct GATIVXRoutePoint: Codable {
+struct GATIVXRoutePoint: Codable, Equatable {
     let latitude: Double
     let longitude: Double
     let timestamp: Date
@@ -39,26 +39,86 @@ struct GATIVXRoutePoint: Codable {
     }
 }
 
-private struct GATIVXActiveRouteDraft: Codable {
+struct GATIVXActiveRouteDraft: Codable {
     let startedAt: Date
     let activity: String
+    let sessionID: UUID?
+    let ownerID: String?
     var points: [GATIVXRoutePoint]
+
+    init(
+        startedAt: Date,
+        activity: String,
+        points: [GATIVXRoutePoint],
+        sessionID: UUID,
+        ownerID: String? = nil
+    ) {
+        self.startedAt = startedAt
+        self.activity = activity
+        self.sessionID = sessionID
+        self.ownerID = ownerID
+        self.points = points
+    }
 }
 
+
+/// Atomic GPS draft writer. A route is only reported as safely persisted after
+/// the exact bytes are read back and decoded successfully.
+enum GPSRouteDraftPersistence {
+    static func write(_ draft: GATIVXActiveRouteDraft, to url: URL) throws {
+        let data = try JSONEncoder().encode(draft)
+        try data.write(to: url, options: .atomic)
+
+        let savedData = try Data(contentsOf: url)
+        guard savedData == data else {
+            throw NSError(
+                domain: "GATIVXGPSDraft",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "The GPS draft did not match the data written to disk."]
+            )
+        }
+        let restored = try JSONDecoder().decode(GATIVXActiveRouteDraft.self, from: savedData)
+        guard restored.sessionID == draft.sessionID,
+              restored.ownerID == draft.ownerID,
+              restored.startedAt == draft.startedAt,
+              restored.activity == draft.activity,
+              restored.points.count == draft.points.count else {
+            throw NSError(
+                domain: "GATIVXGPSDraft",
+                code: 2,
+                userInfo: [NSLocalizedDescriptionKey: "The GPS draft could not be read back and verified."]
+            )
+        }
+    }
+}
+
+/// Core Location delivers delegate callbacks on the manager's creation run loop.
+/// This recorder is created on the main actor and keeps its location manager and UI state there.
 @MainActor
-final class GPSRouteRecorder: NSObject, ObservableObject, CLLocationManagerDelegate {
+final class GPSRouteRecorder: NSObject, ObservableObject {
     @Published private(set) var points: [GATIVXRoutePoint] = []
     @Published private(set) var status = "GPS ready."
     @Published private(set) var authorization: CLAuthorizationStatus = .notDetermined
     @Published private(set) var recoveredStartedAt: Date?
     @Published private(set) var recoveredActivity: String?
+    @Published private(set) var hasUnreadableDraft = false
+    private(set) var activitySessionID: UUID?
+    private(set) var activityOwnerID: String?
 
     private let manager = CLLocationManager()
+    private let fileManager: FileManager
+    private let userDefaults: UserDefaults
+    private let directoryOverride: URL?
     private let draftKey = "gativx.activeRouteDraft.v1"
     private var draftURL: URL? {
-        guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
-        let directory = support.appendingPathComponent("GATIVX", isDirectory: true)
-        do { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
+        let directory: URL
+        if let directoryOverride {
+            directory = directoryOverride
+        } else {
+            guard let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+            directory = support.appendingPathComponent("GATIVX", isDirectory: true)
+        }
+        do { try fileManager.createDirectory(at: directory, withIntermediateDirectories: true) }
         catch { return nil }
         return directory.appendingPathComponent("active-route-draft.json", isDirectory: false)
     }
@@ -78,7 +138,14 @@ final class GPSRouteRecorder: NSObject, ObservableObject, CLLocationManagerDeleg
     private var activeActivity = "Walking"
     private var needsSegmentBreak = true
 
-    override init() {
+    init(
+        fileManager: FileManager = .default,
+        userDefaults: UserDefaults = .standard,
+        directoryOverride: URL? = nil
+    ) {
+        self.fileManager = fileManager
+        self.userDefaults = userDefaults
+        self.directoryOverride = directoryOverride
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBest
@@ -91,18 +158,33 @@ final class GPSRouteRecorder: NSObject, ObservableObject, CLLocationManagerDeleg
 
     private func restoreDraft() {
         let url = draftURL
-        let fileData = url.flatMap { try? Data(contentsOf: $0) }
-        let legacyData = UserDefaults.standard.data(forKey: draftKey)
-        guard let data = fileData ?? legacyData,
+        let fileExists = url.map { fileManager.fileExists(atPath: $0.path) } ?? false
+        var fileData: Data?
+        var fileReadFailed = false
+        if fileExists, let url {
+            do {
+                fileData = try Data(contentsOf: url)
+            } catch {
+                // A present but unreadable draft is not the same as no draft.
+                // Preserve it and block new sessions rather than replacing it.
+                fileReadFailed = true
+            }
+        }
+        let legacyData = userDefaults.data(forKey: draftKey)
+        guard !fileReadFailed,
+              let data = fileData ?? legacyData,
               let draft = try? JSONDecoder().decode(GATIVXActiveRouteDraft.self, from: data) else {
-            if fileData != nil || legacyData != nil {
-                status = "An unfinished GPS draft could not be decoded. Its original data was preserved for recovery."
+            if fileReadFailed || fileData != nil || legacyData != nil {
+                hasUnreadableDraft = true
+                status = "An unfinished GPS draft could not be read. Its original data was preserved for recovery."
             }
             return
         }
         points = draft.points
         recoveredStartedAt = draft.startedAt
         recoveredActivity = draft.activity
+        activitySessionID = draft.sessionID ?? UUID()
+        activityOwnerID = draft.ownerID
         activeStartedAt = draft.startedAt
         activeActivity = draft.activity
         status = "Recovered unfinished activity · \(points.count) GPS points. Resume or finish to save it."
@@ -112,43 +194,72 @@ final class GPSRouteRecorder: NSObject, ObservableObject, CLLocationManagerDeleg
         if fileData == nil, let legacyData, let url {
             do {
                 try legacyData.write(to: url, options: .atomic)
-                UserDefaults.standard.removeObject(forKey: draftKey)
+                userDefaults.removeObject(forKey: draftKey)
             } catch {
                 status = "Recovered legacy GPS draft. File migration is pending; the original draft remains preserved."
             }
         }
+        // Upgrade old drafts with a stable idempotency key exactly once.
+        if draft.sessionID == nil {
+            _ = persistDraft()
+        }
     }
 
-    private func persistDraft() {
-        guard let startedAt = activeStartedAt else { return }
+    @discardableResult
+    private func persistDraft() -> Bool {
+        guard !hasUnreadableDraft,
+              let startedAt = activeStartedAt,
+              let sessionID = activitySessionID else { return false }
         guard let url = draftURL else {
             status = "Could not access the local GPS draft folder. The route remains in memory; do not force-quit GATIVX."
-            return
+            return false
         }
-        let draft = GATIVXActiveRouteDraft(startedAt: startedAt, activity: activeActivity, points: points)
+        let draft = GATIVXActiveRouteDraft(
+            startedAt: startedAt,
+            activity: activeActivity,
+            points: points,
+            sessionID: sessionID,
+            ownerID: activityOwnerID
+        )
         do {
-            let data = try JSONEncoder().encode(draft)
-            try data.write(to: url, options: .atomic)
-            UserDefaults.standard.removeObject(forKey: draftKey)
+            try GPSRouteDraftPersistence.write(draft, to: url)
+            // Remove the legacy copy only after the new file has been read back and verified.
+            userDefaults.removeObject(forKey: draftKey)
+            return true
         } catch {
             status = "Could not persist the active route safely: \(error.localizedDescription)"
+            return false
         }
     }
 
-    func start(activity: String) {
-        guard !isRecording else { return }
+    func start(activity: String, ownerID: String? = nil) {
+        // A restored or paused route owns its original ID, start time and points.
+        // Never replace that recoverable draft with a fresh activity.
+        guard !isRecording, activeStartedAt == nil, !hasUnreadableDraft else {
+            if hasUnreadableDraft {
+                status = "An unfinished GPS draft could not be read and remains preserved. Do not start a new walk until it is recovered."
+            } else if activeStartedAt != nil {
+                status = "An unfinished activity is already stored. Resume or save it before starting another walk."
+            }
+            return
+        }
         points.removeAll()
         needsSegmentBreak = true
         activeStartedAt = Date()
         activeActivity = activity
+        activitySessionID = UUID()
+        activityOwnerID = ownerID
         recoveredStartedAt = nil
         recoveredActivity = nil
-        persistDraft()
+        let draftPersisted = persistDraft()
         requestAndBegin()
+        if !draftPersisted && isRecording {
+            status = "GPS is recording, but the route draft is not safely stored on this iPhone. Keep GATIVX open and check available storage."
+        }
     }
 
     func resumeRecovered() {
-        guard activeStartedAt != nil else { return }
+        guard !hasUnreadableDraft, activeStartedAt != nil else { return }
         // A recovered route may have been interrupted while iOS suspended or terminated the app.
         needsSegmentBreak = true
         requestAndBegin()
@@ -205,18 +316,23 @@ final class GPSRouteRecorder: NSObject, ObservableObject, CLLocationManagerDeleg
         manager.showsBackgroundLocationIndicator = false
         isRecording = false
         pendingStartAfterAuthorization = false
-        persistDraft()
-        status = points.isEmpty ? "No GPS points recorded. Check location permission and signal." : "Route paused and safely stored on this iPhone."
+        let draftPersisted = persistDraft()
+        if draftPersisted {
+            status = points.isEmpty ? "No GPS points recorded. Check location permission and signal." : "Route paused and safely stored on this iPhone."
+        }
     }
 
     func clearDraft() {
-        UserDefaults.standard.removeObject(forKey: draftKey)
-        if let url = draftURL { try? FileManager.default.removeItem(at: url) }
+        userDefaults.removeObject(forKey: draftKey)
+        if let url = draftURL { try? fileManager.removeItem(at: url) }
         points.removeAll()
         activeStartedAt = nil
         activeActivity = "Walking"
+        activitySessionID = nil
+        activityOwnerID = nil
         recoveredStartedAt = nil
         recoveredActivity = nil
+        hasUnreadableDraft = false
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -299,9 +415,10 @@ final class GPSRouteRecorder: NSObject, ObservableObject, CLLocationManagerDeleg
         if changed {
             // Persist each accepted batch, not just when the user presses Finish.
             // This allows recovery after app termination or a device restart.
-            persistDraft()
-            status = "Recording GPS route · \(points.count) points · " +
-                String(format: "%.2f km", routeDistanceMeters / 1000)
+            if persistDraft() {
+                status = "Recording GPS route · \(points.count) points · " +
+                    String(format: "%.2f km", routeDistanceMeters / 1000)
+            }
         }
     }
 
@@ -309,3 +426,7 @@ final class GPSRouteRecorder: NSObject, ObservableObject, CLLocationManagerDeleg
         status = "GPS issue: \(error.localizedDescription)"
     }
 }
+
+// Core Location invokes delegates on the run loop where CLLocationManager is created.
+// The manager is created by this main-actor recorder, so delegate state stays on MainActor.
+extension GPSRouteRecorder: @preconcurrency CLLocationManagerDelegate {}

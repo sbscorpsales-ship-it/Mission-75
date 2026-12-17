@@ -9,6 +9,10 @@ await page.addInitScript((legacy)=>{for(const [key,value] of Object.entries(lega
 await page.route("https://**/*",r=>r.abort());
 await page.goto(pathToFileURL(path.resolve("index.html")).href,{waitUntil:"domcontentloaded"});await page.waitForURL(url=>url.pathname.endsWith("/app-v2.html"),{timeout:10000});await page.waitForTimeout(300);
 const assert=(v,m)=>{if(!v)throw new Error(m)};
+assert(await page.locator("body").evaluate(el=>el.classList.contains("authLocked")),"Web Hub must be locked until account authentication completes");
+assert(await page.locator("#cloudAccount").isVisible(),"Account registration/sign-in must remain available while the workspace is locked");
+assert(!(await page.locator("#home").isVisible())&&!(await page.locator(".bottom").isVisible()),"Signed-out users must not see dashboard content or workspace navigation");
+await page.evaluate(()=>document.body.classList.remove("authLocked")); // Test harness only: exercise existing dashboard controls after verifying the production auth gate.
 assert(await page.locator("#steps").textContent().then(x=>x.trim())==="1,948","Fresh-store step value did not render");
 assert(await page.locator("a").filter({hasText:"Sync Apple Health now"}).evaluateAll(links=>links.some(link=>link.getAttribute("href")==="shortcuts://run-shortcut?name=try%202")),"One-tap Apple Health Shortcut launcher is missing or has the wrong shortcut name");
 assert((await page.locator("#missionTitle").textContent()).includes("Build strength"),"Fresh-store mission did not render");
@@ -115,7 +119,7 @@ await cloudPage.addInitScript(()=>{
  const localStamp=new Date(Date.now()-120000).toISOString(),remoteStamp=new Date(Date.now()-60000).toISOString();
  localStorage.setItem("gativx.v2.fresh.state",JSON.stringify({version:2,goal:null,entries:{[day]:{steps:1240,stepsSource:"apple_health_shortcuts",stepsUpdatedAt:localStamp,activeEnergyKcal:345,activeEnergySource:"apple_health_shortcuts",activeEnergyUpdatedAt:localStamp,weight:84,water:1700,protein:72,distance:.6}},walks:[{date:day,distance:.03,points:[{lat:12.97,lon:77.59,accuracy:5,time:Date.now()-10000},{lat:12.97018,lon:77.59,accuracy:5,time:Date.now()}],createdAt:new Date().toISOString()}]}));
  window.__cloudMock={uploaded:[],inserts:[],currentUser:null,dailyRows:[]};
- window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signInWithPassword:async({email})=>{window.__cloudMock.currentUser=email.startsWith("second")?"test-user-456":"test-user-123";return {data:{user:{id:window.__cloudMock.currentUser,user_metadata:{display_name:"GATIVX Tester"}}},error:null}},signUp:async()=>({data:{user:null,session:null},error:null}),signOut:async()=>{window.__cloudMock.currentUser=null;return {error:null}}},from(table){return {select(){return {eq:async()=>({data:table==="daily_logs"&&window.__cloudMock.currentUser==="test-user-123"?window.__cloudMock.dailyRows:[],error:null})}},upsert:async(rows)=>{window.__cloudMock.uploaded.push({user:window.__cloudMock.currentUser,rows});return {error:null}},insert:async(row)=>{window.__cloudMock.inserts.push({user:window.__cloudMock.currentUser,row});return {error:null}}}}})};
+ window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signInWithPassword:async({email})=>{window.__cloudMock.currentUser=email.startsWith("second")?"test-user-456":"test-user-123";return {data:{user:{id:window.__cloudMock.currentUser,user_metadata:{display_name:"GATIVX Tester"}}},error:null}},signUp:async()=>({data:{user:null,session:null},error:null}),signOut:async()=>{window.__cloudMock.currentUser=null;return {error:null}}},from(table){return {select(){return {eq:async()=>({data:table==="daily_logs"&&window.__cloudMock.currentUser==="test-user-123"?window.__cloudMock.dailyRows:[],error:null})}},upsert:async(rows,options)=>{if(table==="daily_logs")window.__cloudMock.uploaded.push({user:window.__cloudMock.currentUser,rows});if(table==="walk_sessions")window.__cloudMock.inserts.push({user:window.__cloudMock.currentUser,row:rows});return {error:null}},insert:async(row)=>{window.__cloudMock.inserts.push({user:window.__cloudMock.currentUser,row});return {error:null}}}}})};
 });
 await cloudPage.addInitScript(()=>{const d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),stamp=new Date(Date.now()-60000).toISOString();window.__cloudMock.dailyRows=[{log_date:day,steps:2100,steps_source:"apple_health",steps_updated_at:stamp,active_energy_kcal:410,active_energy_source:"apple_health",active_energy_updated_at:stamp}]});
 await cloudPage.route("https://**/*",r=>r.abort());
@@ -124,6 +128,7 @@ await cloudPage.locator("#cloudEmail").fill("tester@example.com");
 await cloudPage.locator("#cloudPassword").fill("not-a-real-password");
 await cloudPage.locator("#cloudSignIn").click();
 await cloudPage.waitForFunction(()=>document.querySelector("#cloudState")?.textContent==="BACKUP CURRENT");
+assert(!(await cloudPage.locator("body").evaluate(el=>el.classList.contains("authLocked"))),"Successful sign-in did not unlock the Web Hub workspace");
 assert((await cloudPage.locator("#steps").textContent()).trim()==="2,100","New cloud sync did not prefer newer native Apple Health steps");
 assert((await cloudPage.locator("#vActiveEnergy").textContent()).trim()==="410 kcal","New cloud sync did not prefer newer native active energy");
 assert((await cloudPage.locator("#activityTrend").textContent()).includes("2,100"),"Seven-day chart did not use actual HealthKit steps from cloud");
@@ -138,7 +143,7 @@ assert(memberDailyUploads.length>=1&&memberDailyUploads.every(row=>row.user_id==
 const uploadedDaily=memberDailyUploads[0];
 assert(uploadedDaily.steps===2100&&uploadedDaily.active_energy_kcal===410,"Cloud upload did not preserve authoritative HealthKit readings");
 assert(uploadedDaily.weight_kg===84&&uploadedDaily.water_ml===1700&&uploadedDaily.protein_g===72&&uploadedDaily.walking_km===.6,"Cloud upload lost locally recorded wellness values");
-assert(cloudWalks.length===1&&cloudWalks[0].user==="test-user-123"&&cloudWalks[0].row.distance_m===30&&cloudWalks[0].row.route_points.length===2,"Saved GPS route was not backed up to the member cloud account");
+assert(cloudWalks.length===1&&cloudWalks[0].user==="test-user-123"&&/^[0-9a-f-]{36}$/i.test(cloudWalks[0].row.id)&&cloudWalks[0].row.distance_m===30&&cloudWalks[0].row.route_points.length===2,"Saved GPS route must use a stable UUID and idempotent member cloud upsert");
 assert(cloudWalks[0].row.steps===null,"Unknown GPS-only walk steps were incorrectly stored as zero");
 assert(cloudErrors.length===0,"Cloud account browser errors: "+cloudErrors.join("; "));
 await cloudPage.locator("#cloudSignOut").click();
