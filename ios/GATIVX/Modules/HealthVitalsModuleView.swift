@@ -18,7 +18,7 @@ struct HealthVitalsModuleView: View {
                         valueText: context.displayedDailySteps?.formatted() ?? "—",
                         progress: GATIVXRingProgress.fraction(value: context.displayedDailySteps, goal: max(context.dailyStepGoal, 1)),
                         tint: context.neon,
-                        badge: "CORE MOTION",
+                        badge: "DAILY TOTAL",
                         summary: "Today's steps from \(context.displayedStepSource).",
                         details: ["Daily target: \(max(context.dailyStepGoal, 1).formatted()) steps.", "Never fabricated when Core Motion is off or unavailable."]
                     )
@@ -27,8 +27,8 @@ struct HealthVitalsModuleView: View {
                         valueText: context.displayedExerciseMinutes.map { "\($0)m" } ?? "—",
                         progress: GATIVXRingProgress.fraction(value: context.displayedExerciseMinutes, goal: 30),
                         tint: .pink,
-                        badge: "CADENCE",
-                        summary: "Cadence-detected active minutes from Core Motion.",
+                        badge: "ACTIVITY",
+                        summary: "Daily exercise minutes from Apple Health when available; otherwise Core Motion.",
                         details: ["Distance: \(context.displayedDailyDistanceKm.map { String(format: "%.2f km", $0) } ?? "Not measured")", "Floors ascended: \(context.liveMotionFloorsAscended.map(String.init) ?? "Not measured")"]
                     )
                     vitalRingCard(
@@ -36,8 +36,8 @@ struct HealthVitalsModuleView: View {
                         valueText: context.displayedActiveCaloriesKcal.map { "\($0)" } ?? "—",
                         progress: GATIVXRingProgress.fraction(value: context.displayedActiveCaloriesKcal, goal: 250),
                         tint: .orange,
-                        badge: "ESTIMATE",
-                        summary: "Estimated from measured Core Motion distance and your saved body weight; not a direct sensor reading.",
+                        badge: "HEALTH / EST.",
+                        summary: "Measured Apple Health active energy when available; otherwise an explicitly estimated value from Core Motion distance and saved body weight.",
                         details: ["Requires a valid saved body weight in Profile.", "Heart rate: \(context.todayHeartRateBPM.map { "\($0) bpm" } ?? "Not measured (optional HealthKit only)")."]
                     )
                     vitalRingCard(
@@ -60,7 +60,8 @@ struct HealthVitalsModuleView: View {
                         metricValue: "0 Fake Values",
                         summary: "Only readings backed by Core Motion, verified Apple Health records, or saved Profile measurements are shown. Sample vital signs are never fabricated.",
                         details: [
-                            "Steps & Floors: iPhone Core Motion pedometer / altimeter.",
+                            "Daily steps: Apple Health aggregate when available; iPhone Core Motion is the fallback. Never add the two sources together.",
+                            "Floors: iPhone Core Motion altimeter when available.",
                             "Heart rate: Available only when optional HealthKit heart-rate data is synced.",
                             "Unmeasured readings always display '—' or 'Not measured'."
                         ]
@@ -69,7 +70,7 @@ struct HealthVitalsModuleView: View {
                 ) {
                     GATIVXFlowTimeline(
                         nodes: [
-                            .init(id: "cm", step: "1", title: "Core Motion", subtitle: context.displayedDailySteps != nil ? "Live steps & floors active" : "Opt-in in Profile / Settings", status: context.displayedDailySteps != nil ? .completed : .pending),
+                            .init(id: "steps", step: "1", title: "Daily Steps", subtitle: context.displayedStepSource, status: context.displayedDailySteps != nil ? .completed : .pending),
                             .init(id: "hr", step: "2", title: "Heart Rate", subtitle: context.todayHeartRateBPM.map { "\($0) bpm synced" } ?? "Not connected (free-sideload)", status: context.todayHeartRateBPM != nil ? .completed : .unavailable),
                             .init(id: "bmi", step: "3", title: "Profile BMI", subtitle: bmiValue.map { String(format: "BMI %.1f", $0) } ?? "Add height & weight", status: bmiValue != nil ? .completed : .pending)
                         ],
