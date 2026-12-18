@@ -2,8 +2,8 @@ import Foundation
 import HealthKit
 import Combine
 
-/// Optional Apple Health integration for separately entitled builds.
-/// The default free-sideload configuration disables this manager and uses Core Motion.
+/// Apple Health integration. HealthKit provides the all-source daily aggregate;
+/// Core Motion remains a separate iPhone-only live reading.
 @MainActor
 final class HealthKitManager: ObservableObject {
     @Published private(set) var todaySteps: Int?
@@ -11,14 +11,7 @@ final class HealthKitManager: ObservableObject {
     @Published private(set) var todayWalkingRunningDistanceKm: Double?
     @Published private(set) var todayExerciseMinutes: Int?
     @Published private(set) var todayAverageHeartRateBPM: Int?
-    // Free Apple-ID sideload builds cannot request the HealthKit entitlement.
-    // HealthKit remains compiled as an optional source, but is disabled unless a
-    // separately signed build explicitly defines GATIVX_ENABLE_HEALTHKIT.
-    #if GATIVX_ENABLE_HEALTHKIT
     @Published private(set) var isAvailable = HKHealthStore.isHealthDataAvailable()
-    #else
-    @Published private(set) var isAvailable = false
-    #endif
     @Published private(set) var isRefreshing = false
     private var accountGeneration = UUID()
     @Published private(set) var hasRequestedAccess = UserDefaults.standard.bool(forKey: "gativx.healthkit.connectionRequested")
