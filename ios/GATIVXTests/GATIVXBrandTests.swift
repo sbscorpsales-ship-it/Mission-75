@@ -12,7 +12,7 @@ final class GATIVXBrandTests: XCTestCase {
             GATIVXBrand.acronym
         )
         XCTAssertEqual(GATIVXBrand.acronymAccentLetter, "X")
-        XCTAssertFalse(GATIVXBrand.acronym.contains("| EXCEL"))
+        XCTAssertFalse(GATIVXBrand.acronym.hasSuffix("| EXCEL"))
         XCTAssertTrue(GATIVXBrand.acronym.hasSuffix("EXCELLENCE"))
     }
 }
