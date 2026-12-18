@@ -16,10 +16,16 @@ adb shell am instrument -r -w \
 test_rc=${PIPESTATUS[0]}
 set -e
 
-if [ "$test_rc" -ne 0 ] || ! grep -Eq 'OK \([1-9][0-9]* test(s)?\)' "$test_output"; then
+if [ "$test_rc" -ne 0 ] || ! grep -Eq 'OK \\([1-9][0-9]* test(s)?\\)' "$test_output"; then
   echo "Instrumentation did not report a successful AndroidJUnitRunner result."
+  # Preserve emulator state around startup failures. These diagnostics are
+  # best-effort because some Android images restrict access to ANR trace files.
   adb logcat -d -v threadtime > "$REPORT_DIR/logcat.txt" || true
-  grep -E "FATAL EXCEPTION|AndroidRuntime|Process:|Instrumentation|SecurityException|Permission Denial|am_crash|crash_dump|tombstoned" "$REPORT_DIR/logcat.txt" | tail -n 300 || true
+  adb shell dumpsys activity lastanr > "$REPORT_DIR/last-anr.txt" 2>&1 || true
+  adb shell dumpsys activity processes > "$REPORT_DIR/activity-processes.txt" 2>&1 || true
+  adb shell ps -A -T > "$REPORT_DIR/process-threads.txt" 2>&1 || true
+  adb shell 'cat /data/anr/traces.txt' > "$REPORT_DIR/anr-traces.txt" 2>&1 || true
+  grep -E "FATAL EXCEPTION|AndroidRuntime|Process:|Instrumentation|SecurityException|Permission Denial|am_anr|am_crash|ANR in|crash_dump|tombstoned" "$REPORT_DIR/logcat.txt" | tail -n 500 || true
   exit 1
 fi
 
