@@ -4201,6 +4201,7 @@ private struct GATIVXModuleDrawer: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.16)).frame(height: 1) }
                 }
+                }
                 .padding(.horizontal, 20)
                 .padding(.top, 30)
                 .padding(.bottom, 26)
