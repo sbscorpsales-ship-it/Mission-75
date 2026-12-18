@@ -24,7 +24,14 @@ if [ "$test_rc" -ne 0 ] || ! grep -Eq 'OK \\([1-9][0-9]* test(s)?\\)' "$test_out
   adb shell dumpsys activity lastanr > "$REPORT_DIR/last-anr.txt" 2>&1 || true
   adb shell dumpsys activity processes > "$REPORT_DIR/activity-processes.txt" 2>&1 || true
   adb shell ps -A -T > "$REPORT_DIR/process-threads.txt" 2>&1 || true
-  adb shell 'cat /data/anr/traces.txt' > "$REPORT_DIR/anr-traces.txt" 2>&1 || true
+  # Android 15+ writes timestamped ANR files instead of a stable traces.txt.
+  # Capture the actual files so app-startup ANRs retain the main-thread stack.
+  adb shell 'for f in /data/anr/anr_* /data/anr/traces.txt; do
+    [ -f "$f" ] || continue
+    echo "===== $f ====="
+    cat "$f"
+  done' > "$REPORT_DIR/anr-traces.txt" 2>&1 || true
+  adb shell 'ls -lt /data/anr' > "$REPORT_DIR/anr-directory.txt" 2>&1 || true
   grep -E "FATAL EXCEPTION|AndroidRuntime|Process:|Instrumentation|SecurityException|Permission Denial|am_anr|am_crash|ANR in|crash_dump|tombstoned" "$REPORT_DIR/logcat.txt" | tail -n 500 || true
   exit 1
 fi
