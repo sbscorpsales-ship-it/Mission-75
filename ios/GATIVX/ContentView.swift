@@ -4182,7 +4182,7 @@ private struct GATIVXModuleDrawer: View {
                             )
                         }
                         .buttonStyle(.plain)
-                        .accessibilityIdentifier("gativx-menu-\(item.title.lowercased())")
+                        .accessibilityIdentifier(item.id == 1 ? "gativx-menu-activity" : "gativx-menu-\(item.title.lowercased().replacingOccurrences(of: " & ", with: "-").replacingOccurrences(of: " ", with: "-"))")
                     }
                     }
 
