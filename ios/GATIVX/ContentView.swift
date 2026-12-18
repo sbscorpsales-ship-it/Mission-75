@@ -920,7 +920,7 @@ struct ContentView: View {
     private var displayedDailySteps: Int? { health.todaySteps ?? liveMotionSteps }
 
     private var displayedDailyDistanceKm: Double? {
-        if let health.todayWalkingRunningDistanceKm { return health.todayWalkingRunningDistanceKm }
+        if let distanceKm = health.todayWalkingRunningDistanceKm { return distanceKm }
         if let liveMotionDistanceMeters { return liveMotionDistanceMeters / 1_000 }
         return nil
     }
