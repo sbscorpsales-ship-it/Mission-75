@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Module 11: Guru Mode presentation view.
-/// Account-scoped persistence (`GATIVXGuruProfileStore`) remains owned by `ContentView`.
+/// Account-scoped persistence (`GATIVXGuruProfileStore`, `GATIVXGuruConversationStore`)
+/// remains isolated per household member / authenticated account.
 struct GuruModeModuleView: View {
     let isNight: Bool
     let pageBackground: Color
@@ -9,8 +10,14 @@ struct GuruModeModuleView: View {
     let neon: Color
     let greeting: String
     let ownerID: String
+    let memberName: String
+    let dailySteps: Int?
+    let dailyStepGoal: Int
+    let waterIntakeMillilitres: Int?
+    let waterGoalMillilitres: Int
     @Binding var guruProfile: GATIVXGuruProfile
     @FocusState.Binding var isGuruFieldFocused: Bool
+    @ObservedObject var voiceCoordinator: GATIVXGuruVoiceCoordinator
     let canImportLegacyGuruProfile: Bool
     let guruProfileStatus: String
     let guruIkigaiStep: Int
@@ -29,11 +36,23 @@ struct GuruModeModuleView: View {
     let onStartOrRestartJourney: () -> Void
     let onStartWalk: () -> Void
 
+    private var conversationContext: GATIVXGuruConversationContext {
+        GATIVXGuruConversationContext(
+            memberName: memberName,
+            profile: guruProfile,
+            dailyPlan: guruDailyPlan,
+            dailySteps: dailySteps,
+            dailyStepGoal: dailyStepGoal,
+            waterIntakeMillilitres: waterIntakeMillilitres,
+            waterGoalMillilitres: waterGoalMillilitres
+        )
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .center, spacing: 16) {
-                    GuruGatiAvatar(state: .idle)
+                    GuruGatiAvatar(state: voiceCoordinator.avatarState)
                         .scaleEffect(0.78)
                         .frame(width: 128, height: 128)
                         .accessibilityIdentifier("gativx-guru-avatar")
@@ -54,6 +73,8 @@ struct GuruModeModuleView: View {
                 }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 .background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+
+                talkingGuruCard
 
                 if canImportLegacyGuruProfile {
                     VStack(alignment: .leading, spacing: 10) {
@@ -164,17 +185,46 @@ struct GuruModeModuleView: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("gativx-journey-duration")
                     if let journey = activeGuruJourney {
-                        Text(guruProfile.journeyGoal.isEmpty ? guruProfile.goal : guruProfile.journeyGoal)
-                            .font(.headline)
-                        HStack {
-                            Text("DAY \(min(journey.elapsedDays + 1, journey.durationDays)) OF \(journey.durationDays)")
-                                .font(.caption.weight(.heavy)).tracking(0.5)
-                            Spacer()
-                            Text(journey.isComplete ? "COMPLETE" : "\(journey.daysRemaining) DAYS LEFT")
-                                .font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                        let currentDay = min(journey.elapsedDays + 1, journey.durationDays)
+                        GATIVXExplainableVisual(
+                            explanation: GATIVXVisualExplanation(
+                                title: "Your \(journey.durationDays)-day journey",
+                                badge: "GOAL TIMELINE",
+                                metricValue: "DAY \(currentDay) OF \(journey.durationDays)",
+                                summary: journey.checkpointMessage,
+                                details: [
+                                    "Goal: \(guruProfile.journeyGoal.isEmpty ? guruProfile.goal : guruProfile.journeyGoal)",
+                                    "Elapsed days: \(journey.elapsedDays) · Remaining: \(journey.daysRemaining)",
+                                    "Changing the duration picker later prepares your next cycle without overwriting your active journey."
+                                ]
+                            ),
+                            accent: neon
+                        ) {
+                            HStack(spacing: 14) {
+                                GATIVXProgressRing(
+                                    progress: journey.progress,
+                                    tint: neon,
+                                    lineWidth: 9,
+                                    centerValue: "\(Int((journey.progress * 100).rounded()))%",
+                                    centerLabel: "DAY \(currentDay)"
+                                )
+                                .frame(width: 72, height: 72)
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(guruProfile.journeyGoal.isEmpty ? guruProfile.goal : guruProfile.journeyGoal)
+                                        .font(.headline)
+                                    HStack {
+                                        Text("DAY \(currentDay) OF \(journey.durationDays)")
+                                            .font(.caption.weight(.heavy)).tracking(0.5)
+                                        Spacer()
+                                        Text(journey.isComplete ? "COMPLETE" : "\(journey.daysRemaining) DAYS LEFT")
+                                            .font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                                    }
+                                    ProgressView(value: journey.progress).tint(neon)
+                                        .accessibilityIdentifier("gativx-journey-progress")
+                                }
+                            }
                         }
-                        ProgressView(value: journey.progress).tint(neon)
-                            .accessibilityIdentifier("gativx-journey-progress")
                         Text(journey.checkpointMessage)
                             .font(.subheadline).foregroundStyle(.secondary)
                         if journey.isComplete {
@@ -270,7 +320,143 @@ struct GuruModeModuleView: View {
         }
         .background(pageBackground.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
+        .onAppear {
+            voiceCoordinator.bindAccountScope(ownerID)
+        }
+        .onChange(of: ownerID) { _, newOwner in
+            voiceCoordinator.bindAccountScope(newOwner)
+        }
         .accessibilityIdentifier("gativx-guru-screen")
+    }
+
+    private var talkingGuruCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("TALKING GURU", systemImage: "waveform.and.mic")
+                    .font(.headline).foregroundStyle(neon)
+                Spacer()
+                Text("ISOLATED MEMBER DATA")
+                    .font(.system(size: 9, weight: .black, design: .rounded))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(neon.opacity(0.16), in: Capsule())
+                    .foregroundStyle(neon)
+            }
+
+            Picker("Language", selection: Binding(
+                get: { voiceCoordinator.selectedLanguage },
+                set: { voiceCoordinator.setLanguage($0) }
+            )) {
+                ForEach(GATIVXGuruLanguage.allCases) { language in
+                    Text(language.nativeLabel).tag(language)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("gativx-guru-language-picker")
+
+            HStack(spacing: 10) {
+                Button {
+                    voiceCoordinator.toggleListening(context: conversationContext)
+                } label: {
+                    Label(
+                        voiceCoordinator.isListening
+                            ? voiceCoordinator.selectedLanguage.listeningButtonTitle
+                            : voiceCoordinator.selectedLanguage.voiceButtonTitle,
+                        systemImage: voiceCoordinator.isListening ? "stop.circle.fill" : "mic.fill"
+                    )
+                    .font(.subheadline.weight(.bold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(voiceCoordinator.isListening ? .red : neon)
+                .foregroundStyle(voiceCoordinator.isListening ? .white : .black)
+                .accessibilityIdentifier("gativx-guru-voice-button")
+
+                Button {
+                    voiceCoordinator.toggleSpeakLastReply()
+                } label: {
+                    Label(
+                        voiceCoordinator.isSpeaking ? "Stop" : "Speak",
+                        systemImage: voiceCoordinator.isSpeaking ? "speaker.slash.fill" : "speaker.wave.2.fill"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.vertical, 10)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("gativx-guru-speak-button")
+            }
+
+            Toggle("Speak Guru replies aloud automatically", isOn: $voiceCoordinator.autoSpeakResponses)
+                .font(.caption.weight(.semibold))
+
+            HStack(spacing: 8) {
+                TextField(voiceCoordinator.selectedLanguage.inputPlaceholder, text: $voiceCoordinator.draftInput)
+                    .textFieldStyle(.roundedBorder)
+                    .submitLabel(.send)
+                    .onSubmit {
+                        voiceCoordinator.submitText(voiceCoordinator.draftInput, context: conversationContext)
+                    }
+                    .accessibilityIdentifier("gativx-guru-chat-input")
+                Button("Send") {
+                    voiceCoordinator.submitText(voiceCoordinator.draftInput, context: conversationContext)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(neon)
+                .foregroundStyle(.black)
+                .disabled(voiceCoordinator.draftInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityIdentifier("gativx-guru-chat-send")
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(voiceCoordinator.selectedLanguage.quickPrompts, id: \.self) { prompt in
+                        Button(prompt) {
+                            voiceCoordinator.submitText(prompt, context: conversationContext)
+                        }
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(neon.opacity(0.14), in: Capsule())
+                        .foregroundStyle(.primary)
+                    }
+                }
+            }
+
+            if !voiceCoordinator.messages.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(voiceCoordinator.messages.suffix(4)) { message in
+                        HStack {
+                            if message.role == .member { Spacer(minLength: 24) }
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(message.role == .member ? "YOU · \(message.language.shortBadge)" : "GURU · \(message.language.shortBadge)")
+                                    .font(.system(size: 9, weight: .black))
+                                    .foregroundStyle(.secondary)
+                                Text(message.text)
+                                    .font(.subheadline)
+                            }
+                            .padding(10)
+                            .background(
+                                message.role == .member ? neon.opacity(0.18) : Color.secondary.opacity(0.12),
+                                in: RoundedRectangle(cornerRadius: 12)
+                            )
+                            if message.role == .guru { Spacer(minLength: 24) }
+                        }
+                    }
+                    Button("Clear member chat", role: .destructive) {
+                        voiceCoordinator.clearConversation()
+                    }
+                    .font(.caption.weight(.semibold))
+                }
+            }
+
+            Text(voiceCoordinator.voiceStatus + " Household member chats, goals, and language preferences remain strictly isolated per account.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .padding(18)
+        .background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+        .accessibilityIdentifier("gativx-guru-talking-card")
     }
 
     private func planRow(_ title: String, text: String) -> some View {

@@ -27,9 +27,29 @@ struct SettingsModuleView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
-            GATIVXModuleSection(title: "Account and privacy") {
-                Text("Account security, password recovery, and profile storage remain managed through your authenticated GATIVX account.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+            GATIVXModuleSection(title: "Privacy & isolation flow") {
+                GATIVXExplainableVisual(
+                    explanation: GATIVXVisualExplanation(
+                        title: "Account & Household Data Isolation",
+                        badge: "PRIVACY FLOW",
+                        metricValue: "Account-Scoped",
+                        summary: "Each authenticated GATIVX member owns separate local activity history, Guru answers, Guru voice chat, hydration logs, and motion scopes.",
+                        details: [
+                            "Opt-in hardware permissions: Motion & Fitness, Location (when starting a walk), Microphone/Speech (when tapping Speak to Guru).",
+                            "No Contacts access and no hidden background tracking without consent."
+                        ]
+                    ),
+                    accent: context.neon
+                ) {
+                    GATIVXFlowTimeline(
+                        nodes: [
+                            .init(id: "auth", step: "1", title: "Authenticated Account", subtitle: "Separate member scope on device", status: .completed),
+                            .init(id: "sensor", step: "2", title: "Opt-In Sensors", subtitle: context.motionMonitoringEnabled ? "Core Motion enabled" : "Core Motion off until opted in", status: context.motionMonitoringEnabled ? .completed : .active),
+                            .init(id: "sync", step: "3", title: "Encrypted Cloud Backup", subtitle: "Idempotent user-scoped sync", status: .completed)
+                        ],
+                        accent: context.neon
+                    )
+                }
             }
             GATIVXBrandSignatureView(isNight: context.isNight)
         }

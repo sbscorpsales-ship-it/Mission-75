@@ -229,6 +229,31 @@ struct MyActivityModuleView: View {
                     }
                     .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
                 }
+                GATIVXExplainableVisual(
+                    explanation: GATIVXVisualExplanation(
+                        title: "Activity Sensor & Save Flow",
+                        badge: "REAL-TIME SAFEGUARD",
+                        metricValue: sessionStarted != nil ? (isSessionPaused ? "PAUSED" : "RECORDING") : "READY",
+                        summary: "Core Motion steps and GPS routes are recorded independently, written atomically with read-back verification before draft cleanup, and synced per account.",
+                        details: [
+                            "GPS accuracy <= 50 m filter and > 30 s gap segmentation prevent route corruption.",
+                            "Pauses stop segment tracking and query exact segment deltas without double-counting.",
+                            "Atomic local storage succeeds before any optional cloud or Apple Health export."
+                        ]
+                    ),
+                    accent: neon
+                ) {
+                    GATIVXFlowTimeline(
+                        nodes: [
+                            .init(id: "start", step: "1", title: "Start Sensors", subtitle: "Core Motion + GPS separate", status: sessionStarted != nil ? .completed : .active),
+                            .init(id: "pause", step: "2", title: isSessionPaused ? "Session Paused" : "Track & Pause", subtitle: "Exact segment boundaries kept", status: isSessionPaused ? .active : (sessionStarted != nil ? .completed : .pending)),
+                            .init(id: "save", step: "3", title: "Atomic Local Save", subtitle: "\(visibleActivityHistory.count) verified session(s)", status: visibleActivityHistory.isEmpty ? .pending : .completed)
+                        ],
+                        accent: neon
+                    )
+                }
+                .padding(16)
+                .background(cardBackground, in: RoundedRectangle(cornerRadius: 20))
                 HStack {
                     Text("RECENT ACTIVITIES").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     Spacer()

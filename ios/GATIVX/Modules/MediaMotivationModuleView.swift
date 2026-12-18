@@ -1,18 +1,36 @@
 import SwiftUI
 
 /// Module 10: Media / Motivation / Songs presentation view.
+/// Visual-first movement pathway flow; tap visual for guidance details.
 struct MediaMotivationModuleView: View {
     let context: GATIVXModuleContext
 
     var body: some View {
         VStack(spacing: 14) {
-            GATIVXModuleSection(title: "Recommended for your goal") {
-                Link(destination: URL(string: context.guruDailyPlan.recommendedResource.url)!) {
-                    Label(context.guruDailyPlan.recommendedResource.title, systemImage: "play.rectangle.fill")
-                        .font(.subheadline.weight(.semibold))
+            GATIVXModuleSection(title: "Guided movement pathway") {
+                GATIVXExplainableVisual(
+                    explanation: GATIVXVisualExplanation(
+                        title: "Curated Guided Movement",
+                        badge: "INSTRUCTOR LINKS",
+                        metricValue: context.guruDailyPlan.recommendedResource.title,
+                        summary: "Guru selects a direct instructor destination matched to your goal and safety notes—no generic search pages.",
+                        details: [
+                            "Instructor: \(context.guruDailyPlan.recommendedResource.instructor)",
+                            "Detail: \(context.guruDailyPlan.recommendedResource.detail)",
+                            "Curated audio & movement playlists remain opt-in external links."
+                        ]
+                    ),
+                    accent: context.neon
+                ) {
+                    GATIVXFlowTimeline(
+                        nodes: [
+                            .init(id: "intent", step: "1", title: "Daily Intention", subtitle: "Choose one meaningful action", status: .completed),
+                            .init(id: "lesson", step: "2", title: context.guruDailyPlan.recommendedResource.title, subtitle: context.guruDailyPlan.recommendedResource.instructor, status: .active),
+                            .init(id: "move", step: "3", title: "Move at Your Pace", subtitle: "Stop if pain or dizziness occurs", status: .pending)
+                        ],
+                        accent: context.neon
+                    )
                 }
-                Text(context.guruDailyPlan.recommendedResource.instructor + " · " + context.guruDailyPlan.recommendedResource.detail)
-                    .font(.caption).foregroundStyle(.secondary)
             }
 
             GATIVXModuleSection(title: "Curated movement & motivation") {
@@ -27,12 +45,6 @@ struct MediaMotivationModuleView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-            }
-
-            GATIVXModuleSection(title: "Motivation & songs") {
-                Label("Daily intention — choose one meaningful action", systemImage: "sun.max")
-                Label("Movement playlists — curated audio links remain opt-in external destinations", systemImage: "music.note")
-                    .font(.subheadline)
             }
             GATIVXBrandSignatureView(isNight: context.isNight)
         }

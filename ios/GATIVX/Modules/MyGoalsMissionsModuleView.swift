@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Module 4: My Goals & Missions presentation view.
-/// Water intake persistence (`DailyWaterIntakeStore`) and cloud synchronization
-/// remain owned by `ContentView`.
+/// Visual-first step/weekly/hydration rings with on-demand explanations,
+/// wired to `DailyWaterIntakeStore` and Supabase water synchronization in `ContentView`.
 struct MyGoalsMissionsModuleView: View {
     let isNight: Bool
     let pageBackground: Color
@@ -28,6 +28,14 @@ struct MyGoalsMissionsModuleView: View {
     let onAppearLoad: () -> Void
     let onAccountChanged: (String?) -> Void
 
+    private var weeklyProgress: Double {
+        min(Double(weeklyStepTotal) / Double(max(dailyStepGoal * 7, 1)), 1)
+    }
+
+    private var hydrationProgress: Double {
+        min(Double(waterIntakeMillilitres ?? 0) / Double(max(waterGoalMillilitres, 1)), 1)
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -40,38 +48,89 @@ struct MyGoalsMissionsModuleView: View {
                     Button("Begin walking mission", action: onBeginWalkingMission)
                         .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
                 }.padding(18).frame(maxWidth: .infinity, alignment: .leading).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     Text("DAILY STEP MISSION").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                    GATIVXExplainableVisual(
+                        explanation: GATIVXVisualExplanation(
+                            title: "Daily & Weekly Step Missions",
+                            badge: "CORE MOTION",
+                            metricValue: displayedDailySteps.map { "\($0.formatted()) steps" } ?? "Waiting",
+                            summary: displayedDailySteps.map { "\($0.formatted()) of \(max(dailyStepGoal, 1).formatted()) steps today." } ?? "Enable Motion & Fitness to begin step tracking.",
+                            details: [
+                                "Current streak: \(stepGoalStreak) days",
+                                "Last 7 days total: \(weeklyStepTotal.formatted()) steps",
+                                "Weekly target: \((dailyStepGoal * 7).formatted()) steps"
+                            ]
+                        ),
+                        accent: neon
+                    ) {
+                        HStack(spacing: 14) {
+                            GATIVXProgressRing(
+                                progress: stepProgress,
+                                tint: neon,
+                                lineWidth: 9,
+                                centerValue: "\(Int((stepProgress * 100).rounded()))%",
+                                centerLabel: "TODAY"
+                            )
+                            .frame(width: 76, height: 76)
+                            GATIVXProgressRing(
+                                progress: weeklyProgress,
+                                tint: .green,
+                                lineWidth: 9,
+                                centerValue: "\(stepGoalStreak)d",
+                                centerLabel: "STREAK"
+                            )
+                            .frame(width: 76, height: 76)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(displayedDailySteps.map { "\($0.formatted()) / \(max(dailyStepGoal, 1).formatted())" } ?? "Awaiting sensor")
+                                    .font(.subheadline.weight(.bold))
+                                Text("7-day · \(weeklyStepTotal.formatted()) steps")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                    }
                     ProgressView(value: stepProgress).tint(neon)
-                    Text(displayedDailySteps.map { "\($0.formatted()) of \(max(dailyStepGoal, 1).formatted()) steps" } ?? "Enable Motion & Fitness to begin step tracking.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text("Current streak · \(stepGoalStreak) days")
-                        .font(.headline)
-                    Text("Last 7 days · \(weeklyStepTotal.formatted()) steps")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    ProgressView(value: min(Double(weeklyStepTotal) / Double(max(dailyStepGoal * 7, 1)), 1))
-                        .tint(neon)
-                    Text("Weekly target · \((dailyStepGoal * 7).formatted()) steps")
-                        .font(.caption2).foregroundStyle(.secondary)
+                    ProgressView(value: weeklyProgress).tint(neon)
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
                 VStack(alignment: .leading, spacing: 12) {
                     Text("WELLNESS CHECKLIST").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Label("Water intake", systemImage: "drop.fill")
-                                .font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Text("\((waterIntakeMillilitres ?? 0).formatted()) ml logged")
-                                .font(.headline.monospacedDigit())
+                        GATIVXExplainableVisual(
+                            explanation: GATIVXVisualExplanation(
+                                title: "Daily Hydration (ml)",
+                                badge: "ACCOUNT-SCOPED LOG",
+                                metricValue: "\((waterIntakeMillilitres ?? 0).formatted()) ml",
+                                summary: waterIntakeMillilitres == nil
+                                    ? "No water logged yet. Add each drink to track today's total."
+                                    : "\(waterIntakeStatus) \(Int((Double(waterIntakeMillilitres ?? 0) / Double(max(waterGoalMillilitres, 1)) * 100).rounded()))% of your adjustable target.",
+                                details: [
+                                    "Daily target: \(waterGoalMillilitres.formatted()) ml",
+                                    "Starting target only, not a medical prescription. Only drinks you log are counted."
+                                ]
+                            ),
+                            accent: .cyan
+                        ) {
+                            HStack(spacing: 14) {
+                                GATIVXProgressRing(
+                                    progress: hydrationProgress,
+                                    tint: .cyan,
+                                    lineWidth: 8,
+                                    centerValue: "\(waterIntakeMillilitres ?? 0)",
+                                    centerLabel: "ML"
+                                )
+                                .frame(width: 70, height: 70)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Label("Water intake", systemImage: "drop.fill")
+                                        .font(.subheadline.weight(.semibold))
+                                    Text("\((waterIntakeMillilitres ?? 0).formatted()) ml logged")
+                                        .font(.headline.monospacedDigit())
+                                }
+                                Spacer(minLength: 0)
+                            }
                         }
-                        ProgressView(
-                            value: min(
-                                Double(waterIntakeMillilitres ?? 0) / Double(max(waterGoalMillilitres, 1)),
-                                1
-                            )
-                        )
-                        .tint(.cyan)
+                        ProgressView(value: hydrationProgress).tint(.cyan)
                         HStack {
                             Button("−250 ml") { onAdjustWaterIntake(-250) }
                                 .buttonStyle(.bordered)
@@ -90,16 +149,6 @@ struct MyGoalsMissionsModuleView: View {
                             in: 500...5_000,
                             step: 250
                         )
-                        Text(
-                            waterIntakeMillilitres == nil
-                                ? "No water logged yet. Add each drink to track today's total."
-                                : "\(waterIntakeStatus) \(Int((Double(waterIntakeMillilitres ?? 0) / Double(max(waterGoalMillilitres, 1)) * 100).rounded()))% of your adjustable target."
-                        )
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        Text("Starting target only, not a medical prescription. Only drinks you log are counted.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
                     }
                     .accessibilityIdentifier("gativx-water-intake")
                     Toggle("Stretch or mobility", isOn: Binding(

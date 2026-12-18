@@ -19,7 +19,7 @@ struct AboutModuleView: View {
                 .accessibilityIdentifier("gativx-about-module-acronym")
                 Text("Move with Purpose. Build consistency through movement, insight and sustainable habits.")
                     .font(.subheadline)
-                Text("A Product of Param IT Solutions, Belgaum™")
+                Text("Param IT Solutions™, Belgaum")
                     .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
             }
 

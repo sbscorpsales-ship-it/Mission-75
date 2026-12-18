@@ -4,6 +4,37 @@ set -euo pipefail
 REPORT_DIR="android/app/build/outputs/androidTest-results/direct"
 mkdir -p "$REPORT_DIR"
 
+for attempt in $(seq 1 180); do
+  adb wait-for-device >/dev/null 2>&1 || true
+  package_service="$(adb shell service check package 2>&1 || true)"
+  activity_service="$(adb shell service check activity 2>&1 || true)"
+  settings_service="$(adb shell service check settings 2>&1 || true)"
+  media_ready="$(adb shell mkdir -p /sdcard/Android/media/com.paramitsolutions.gativx 2>&1 \
+    && adb shell touch /sdcard/Android/media/com.paramitsolutions.gativx/.gativx-ci-probe 2>&1 \
+    && adb shell rm /sdcard/Android/media/com.paramitsolutions.gativx/.gativx-ci-probe 2>&1 \
+    && echo ready || true)"
+
+  if echo "$package_service" | grep -q found \
+    && echo "$activity_service" | grep -q found \
+    && echo "$settings_service" | grep -q found \
+    && echo "$media_ready" | grep -q ready \
+    && adb shell cmd package list packages >/dev/null 2>&1; then
+    echo "Android framework services and external test storage ready"
+    break
+  fi
+
+  if [ "$attempt" -eq 180 ]; then
+    echo "Android framework services or external test storage did not become ready"
+    adb shell service check vold 2>&1 || true
+    adb shell sm list-volumes all 2>&1 || true
+    adb shell df -h /sdcard 2>&1 || true
+    adb shell ls -ld /sdcard /sdcard/Android /sdcard/Android/media 2>&1 || true
+    adb logcat -d -t 3000 | grep -E "SystemServer|PackageManager|ActivityManager|FATAL EXCEPTION|Watchdog" | tail -n 200 || true
+    exit 1
+  fi
+  sleep 4
+done
+
 gradle -p android :app:installDebug :app:installDebugAndroidTest
 adb logcat -c
 test_output="$REPORT_DIR/GativxLaunchSmokeTest.txt"

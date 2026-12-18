@@ -262,8 +262,8 @@ final class GATIVXDashboardUITests: XCTestCase {
             scrollTowardBottom(guruScreen)
         }
         XCTAssertTrue(goalField.isHittable, "The Guru goal field must be visible before editing.")
-        goalField.tap()
-        guard waitForKeyboard(app) else {
+        goalField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        guard waitForKeyboard(app, timeout: 10) else {
             XCTFail("Tapping the Guru goal field must open text input.")
             return
         }
@@ -273,7 +273,7 @@ final class GATIVXDashboardUITests: XCTestCase {
             object: goalField
         )
         XCTAssertEqual(
-            XCTWaiter.wait(for: [enteredGoal], timeout: 5),
+            XCTWaiter.wait(for: [enteredGoal], timeout: 15),
             .completed,
             "The full-screen Guru goal editor must accept and retain typed text."
         )

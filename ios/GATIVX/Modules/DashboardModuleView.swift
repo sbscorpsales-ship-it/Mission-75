@@ -40,12 +40,16 @@ struct DashboardModuleView: View {
     let onOpenProfile: () -> Void
     let onOpenActivity: () -> Void
     let onOpenGuru: () -> Void
+    @State private var activeVisualExplanation: GATIVXVisualExplanation?
 
     var body: some View {
         GeometryReader { geometry in
             homeDashboardContent(width: geometry.size.width, height: geometry.size.height)
         }
         .accessibilityIdentifier("gativx-home-dashboard")
+        .sheet(item: $activeVisualExplanation) { explanation in
+            GATIVXVisualExplanationSheet(explanation: explanation, accent: neon)
+        }
     }
 
     private func homeDashboardContent(width: CGFloat, height: CGFloat) -> some View {
@@ -76,6 +80,9 @@ struct DashboardModuleView: View {
         }
         .background(pageBackground.ignoresSafeArea())
         .accessibilityIdentifier("gativx-home-dashboard")
+        .sheet(item: $activeVisualExplanation) { explanation in
+            GATIVXVisualExplanationSheet(explanation: explanation, accent: neon)
+        }
     }
 
     private func dashboardHeader(width: CGFloat, titleWidth: CGFloat, heroHeight: CGFloat) -> some View {
@@ -234,6 +241,19 @@ struct DashboardModuleView: View {
         .accessibilityLabel("Today's steps")
         .accessibilityValue(displayedDailySteps.map { "\($0) of \(max(dailyStepGoal, 1))" } ?? "No reading")
         .accessibilityIdentifier("gativx-ring-steps")
+        .onTapGesture {
+            activeVisualExplanation = GATIVXVisualExplanation(
+                title: "Today's Steps Ring",
+                badge: "CORE MOTION",
+                metricValue: displayedDailySteps.map { "\($0.formatted()) / \(max(dailyStepGoal, 1).formatted())" } ?? "Not measured",
+                summary: "Tracks today's measured step progress against your daily target using iPhone Core Motion (or optional Apple Health when enabled).",
+                details: [
+                    "Ring fill: \(displayedDailySteps.map { String(format: "%.1f%%", GATIVXRingProgress.fraction(value: $0, goal: dailyStepGoal) * 100) } ?? "0.0%") of your \(max(dailyStepGoal, 1).formatted())-step goal.",
+                    "Source: \(motionMonitoringEnabled ? "iPhone Core Motion live pedometer" : "Opt-in Core Motion is off; enable in Profile or Settings").",
+                    "GATIVX never fabricates steps or overrides measured hardware readings."
+                ]
+            )
+        }
     }
 
     private var dailyStepDetails: some View {
@@ -322,10 +342,26 @@ struct DashboardModuleView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Text(explanation).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text("Tap ring for details")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(tint)
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .background(cardBackground, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+        .contentShape(Rectangle())
+        .onTapGesture {
+            activeVisualExplanation = GATIVXVisualExplanation(
+                title: title,
+                badge: title == "Active Calories" ? "ESTIMATE" : "CORE MOTION",
+                metricValue: value.map { "\($0) \(unit)" } ?? "Not measured",
+                summary: explanation,
+                details: [
+                    "Target: \(goal) \(unit)",
+                    "Progress: \(value.map { String(format: "%.1f%% of goal", GATIVXRingProgress.fraction(value: $0, goal: goal) * 100) } ?? "Waiting for sensor readings")",
+                    "Tap any ring or metric visual across GATIVX to inspect its exact sensor source."
+                ]
+            )
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) progress")
         .accessibilityValue(value.map { "\($0) of \(goal) \(unit)" } ?? "No current estimate")

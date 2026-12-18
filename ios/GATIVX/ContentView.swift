@@ -29,6 +29,7 @@ struct ContentView: View {
     @StateObject private var health = HealthKitManager()
     @StateObject private var cloud = SupabaseRESTClient()
     @StateObject private var routeRecorder = GPSRouteRecorder()
+    @StateObject private var guruVoiceCoordinator = GATIVXGuruVoiceCoordinator()
     @State private var routeMapCameraPosition: MapCameraPosition = .automatic
     @State private var showLiveRouteMap = false
     @State private var isGuestDemoMode = false
@@ -1488,8 +1489,14 @@ struct ContentView: View {
             neon: neon,
             greeting: greeting,
             ownerID: isGuestDemoMode ? demoSessionID : (cloud.authenticatedUserID ?? "unverified"),
+            memberName: profileName,
+            dailySteps: displayedDailySteps,
+            dailyStepGoal: dailyStepGoal,
+            waterIntakeMillilitres: waterIntakeMillilitres,
+            waterGoalMillilitres: waterGoalMillilitres,
             guruProfile: $guruProfile,
             isGuruFieldFocused: $isGuruFieldFocused,
+            voiceCoordinator: guruVoiceCoordinator,
             canImportLegacyGuruProfile: canImportLegacyGuruProfile,
             guruProfileStatus: guruProfileStatus,
             guruIkigaiStep: guruIkigaiStep,
@@ -1523,7 +1530,7 @@ struct ContentView: View {
     }
 
     private var communityScreen: some View {
-        CommunityModuleView(pageBackground: pageBackground, neon: neon)
+        CommunityModuleView(isNight: dashboardIsNight, pageBackground: pageBackground, neon: neon)
     }
 
     private var currentMemberProfileSnapshot: GATIVXMemberProfileSnapshot {
@@ -2748,8 +2755,9 @@ struct ContentView: View {
             if motionMonitoringEnabled && !motionTrackingMatchesCurrentContext {
                 updateMotionMonitoringPreference(false)
             }
-            // Load a distinct local Guru profile whenever the signed-in member changes.
+            // Load a distinct local Guru profile and voice/chat scope whenever the signed-in member changes.
             loadGuruProfile(for: accountID)
+            guruVoiceCoordinator.bindAccountScope(accountID)
         }
         .onChange(of: guruProfile) { _, profile in
             saveGuruProfile(profile)
@@ -2966,7 +2974,7 @@ private struct GATIVXLaunchSplashView: View {
                     .padding(.horizontal, 18)
                     .accessibilityIdentifier("gativx-splash-acronym")
 
-                    Text("A Product of Param IT Solutions, Belgaum™")
+                    Text("Param IT Solutions™, Belgaum")
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                         .multilineTextAlignment(.center)
                         .foregroundStyle(isNight ? Color.white.opacity(0.78) : Color(red: 0.22, green: 0.27, blue: 0.34))
