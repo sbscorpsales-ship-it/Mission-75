@@ -923,11 +923,24 @@ struct ContentView: View {
         return health.todayWalkingRunningDistanceKm
     }
 
-    private var displayedActiveCaloriesKcal: Int? {
+    private var estimatedActiveCaloriesKcal: Int? {
         MotionFitnessMetrics.estimatedActiveCalories(
             distanceMeters: liveMotionDistanceMeters,
             bodyWeightKg: profileWeightKilograms
-        ) ?? health.todayActiveEnergyKcal
+        )
+    }
+
+    private var displayedActiveCaloriesKcal: Int? {
+        MotionFitnessMetrics.preferredActiveCalories(
+            measuredKcal: health.todayActiveEnergyKcal,
+            estimatedKcal: estimatedActiveCaloriesKcal
+        )
+    }
+
+    private var activeCaloriesExplanation: String {
+        MotionFitnessMetrics.activeCaloriesSourceDescription(
+            isMeasured: health.todayActiveEnergyKcal != nil
+        )
     }
 
     private var displayedExerciseMinutes: Int? { liveMotionActiveMinutes ?? health.todayExerciseMinutes }
@@ -1163,6 +1176,7 @@ struct ContentView: View {
             displayedDailySteps: displayedDailySteps,
             displayedDailyDistanceKm: displayedDailyDistanceKm,
             displayedActiveCaloriesKcal: displayedActiveCaloriesKcal,
+            activeCaloriesExplanation: activeCaloriesExplanation,
             displayedExerciseMinutes: displayedExerciseMinutes,
             liveMotionFloorsAscended: liveMotionFloorsAscended,
             todayHeartRateBPM: health.todayAverageHeartRateBPM,
@@ -1221,6 +1235,7 @@ struct ContentView: View {
             displayedDailySteps: displayedDailySteps,
             displayedDailyDistanceKm: displayedDailyDistanceKm,
             displayedActiveCaloriesKcal: displayedActiveCaloriesKcal,
+            activeCaloriesExplanation: activeCaloriesExplanation,
             displayedExerciseMinutes: displayedExerciseMinutes,
             liveMotionFloorsAscended: liveMotionFloorsAscended,
             activeEnergyGoalKcal: activeEnergyGoalKcal,
@@ -1462,6 +1477,13 @@ struct ContentView: View {
             waterIntakeStatus = "Waiting for GATIVX account verification. No water total was changed."
             return
         }
+        // The shared atomic RPC accepts additive intake events only. Do not
+        // let a signed-in device silently change its local total without a
+        // corresponding server event when correcting an earlier entry.
+        guard !cloud.isSignedIn || amount > 0 else {
+            waterIntakeStatus = "To correct a synced water entry, use the device that recorded it. Correction sync is being added."
+            return
+        }
         guard let updated = dailyWaterIntakeStore.adjust(by: amount, on: Date()) else {
             waterIntakeStatus = "Water total was not changed. Check the entry and try again."
             return
@@ -1469,13 +1491,14 @@ struct ContentView: View {
         waterIntakeMillilitres = updated
         waterIntakeStatus = "Saved locally for today."
         if cloud.isSignedIn {
+            let eventDate = Date()
             Task {
-                let synced = await cloud.syncDailyWaterIntake(date: Date(), millilitres: updated)
+                let synced = await cloud.addWaterIntakeEvent(date: eventDate, millilitres: amount)
                 await MainActor.run {
-                    guard waterIntakeMillilitres == updated else { return }
+                    guard cloud.authenticatedUserID != nil else { return }
                     waterIntakeStatus = synced
                         ? "Saved on this iPhone and synced to your GATIVX account."
-                        : "Saved locally. Cloud sync is pending; your local total is preserved."
+                        : "Saved locally. Cloud confirmation failed; cross-device sync is pending."
                 }
             }
         }
@@ -2632,7 +2655,7 @@ struct ContentView: View {
                         }
                         VStack {
                             Text(displayedActiveCaloriesKcal.map(String.init) ?? "—").font(.title3.bold())
-                            Text("Est. kcal").font(.caption).foregroundStyle(.secondary)
+                            Text(health.todayActiveEnergyKcal != nil ? "Measured kcal" : "Est. kcal").font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     Text("Today's summary uses iPhone Core Motion. Estimated calories require a saved body weight.")

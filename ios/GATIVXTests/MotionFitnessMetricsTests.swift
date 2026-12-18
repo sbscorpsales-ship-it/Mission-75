@@ -2,6 +2,21 @@ import XCTest
 @testable import GATIVX
 
 final class MotionFitnessMetricsTests: XCTestCase {
+    func testMeasuredActiveCaloriesTakePrecedenceOverMovementEstimate() {
+        XCTAssertEqual(MotionFitnessMetrics.preferredActiveCalories(measuredKcal: 420, estimatedKcal: 263), 420)
+        XCTAssertEqual(MotionFitnessMetrics.preferredActiveCalories(measuredKcal: 0, estimatedKcal: 263), 0)
+    }
+
+    func testMovementEstimateIsFallbackWhenMeasuredEnergyIsUnavailable() {
+        XCTAssertEqual(MotionFitnessMetrics.preferredActiveCalories(measuredKcal: nil, estimatedKcal: 263), 263)
+        XCTAssertNil(MotionFitnessMetrics.preferredActiveCalories(measuredKcal: nil, estimatedKcal: nil))
+        XCTAssertEqual(
+            MotionFitnessMetrics.activeCaloriesSourceDescription(isMeasured: true),
+            "Measured Apple Health active energy; otherwise unavailable readings are shown as an estimate."
+        )
+        XCTAssertTrue(MotionFitnessMetrics.activeCaloriesSourceDescription(isMeasured: false).contains("not a direct sensor measurement"))
+    }
+
     func testActiveCaloriesRequireMeasuredDistanceAndRealMemberWeight() {
         XCTAssertEqual(MotionFitnessMetrics.estimatedActiveCalories(distanceMeters: 5_000, bodyWeightKg: 70), 263)
         XCTAssertNil(MotionFitnessMetrics.estimatedActiveCalories(distanceMeters: 5_000, bodyWeightKg: nil))
