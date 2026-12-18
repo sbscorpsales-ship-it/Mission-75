@@ -64,7 +64,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -918,12 +917,9 @@ private fun GativxAndroidScreen() {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (session == null) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.gativx_logo),
-                                    contentDescription = "GATIVX approved brand logo",
-                                    modifier = Modifier.size(76.dp),
-                                    contentScale = ContentScale.Fit
-                                )
+                                // Do not decode the unverified legacy drawable here.
+                                // The approved orange logo will be restored when the exact
+                                // binary source asset is integrated into this resource set.
                                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text("GATIVX", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontSize = 23.sp, fontWeight = FontWeight.Black)
                                     Text("GOAL · ACTIVITY · TRACKING · INSIGHT", color = if (isNightAppearance) Color.White else Color(0xFF17212B), fontSize = 8.sp, fontWeight = FontWeight.Bold)
