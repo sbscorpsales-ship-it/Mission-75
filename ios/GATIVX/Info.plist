@@ -7,6 +7,8 @@
         <key>UIImageName</key>
         <string>GATIVXLogo</string>
     </dict>
+    <key>NSHealthShareUsageDescription</key>
+    <string>GATIVX reads your health and fitness data from Apple Health, including data contributed by supported watches and companion apps, to show your activity across GATIVX.</string>
     <key>NSMotionUsageDescription</key>
     <string>GATIVX uses motion activity to display live step and walking-distance estimates while you use the app.</string>
     <key>NSLocationWhenInUseUsageDescription</key>
