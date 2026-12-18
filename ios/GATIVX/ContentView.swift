@@ -915,26 +915,29 @@ struct ContentView: View {
         }
     }
 
-    /// Core Motion is the primary source in the free-sideload build.
-    private var displayedDailySteps: Int? { liveMotionSteps ?? health.todaySteps }
+    /// Apple Health is the authoritative daily aggregate when available.
+    /// Core Motion remains a live iPhone-only fallback; never add it to HealthKit totals.
+    private var displayedDailySteps: Int? { health.todaySteps ?? liveMotionSteps }
 
     private var displayedDailyDistanceKm: Double? {
+        if let health.todayWalkingRunningDistanceKm { return health.todayWalkingRunningDistanceKm }
         if let liveMotionDistanceMeters { return liveMotionDistanceMeters / 1_000 }
-        return health.todayWalkingRunningDistanceKm
+        return nil
     }
 
+    /// Prefer measured Apple Health active energy; use the labelled estimate only as fallback.
     private var displayedActiveCaloriesKcal: Int? {
-        MotionFitnessMetrics.estimatedActiveCalories(
+        health.todayActiveEnergyKcal ?? MotionFitnessMetrics.estimatedActiveCalories(
             distanceMeters: liveMotionDistanceMeters,
             bodyWeightKg: profileWeightKilograms
-        ) ?? health.todayActiveEnergyKcal
+        )
     }
 
-    private var displayedExerciseMinutes: Int? { liveMotionActiveMinutes ?? health.todayExerciseMinutes }
+    private var displayedExerciseMinutes: Int? { health.todayExerciseMinutes ?? liveMotionActiveMinutes }
 
     private var displayedStepSource: String {
-        if liveMotionSteps != nil { return "iPhone Core Motion · today's cumulative steps" }
-        if health.todaySteps != nil { return "Optional Apple Health source" }
+        if health.todaySteps != nil { return "Apple Health · today's aggregated steps" }
+        if liveMotionSteps != nil { return "iPhone Core Motion · live fallback" }
         return motionStatus
     }
 
