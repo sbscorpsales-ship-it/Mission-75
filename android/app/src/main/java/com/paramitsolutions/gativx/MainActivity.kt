@@ -180,15 +180,19 @@ private fun GativxAndroidScreen() {
     var guruAutoSpeak by remember(missionScope) { mutableStateOf(true) }
     var ttsReady by remember { mutableStateOf(false) }
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
-    DisposableEffect(context) {
-        var engine: TextToSpeech? = null
-        engine = TextToSpeech(context) { statusCode ->
-            ttsReady = (statusCode == TextToSpeech.SUCCESS)
+    LaunchedEffect(selectedFeature) {
+        if (selectedFeature == "Guru" && ttsEngine == null) {
+            var engine: TextToSpeech? = null
+            engine = TextToSpeech(context) { statusCode ->
+                ttsReady = (statusCode == TextToSpeech.SUCCESS)
+            }
+            ttsEngine = engine
         }
-        ttsEngine = engine
+    }
+    DisposableEffect(context) {
         onDispose {
-            engine?.stop()
-            engine?.shutdown()
+            ttsEngine?.stop()
+            ttsEngine?.shutdown()
         }
     }
     fun speakGuru(text: String, lang: GativxGuruLanguage) {

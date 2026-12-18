@@ -6,6 +6,7 @@ mkdir -p "$REPORT_DIR"
 
 for attempt in $(seq 1 180); do
   adb wait-for-device >/dev/null 2>&1 || true
+  boot_completed="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r\n' || true)"
   package_service="$(adb shell service check package 2>&1 || true)"
   activity_service="$(adb shell service check activity 2>&1 || true)"
   settings_service="$(adb shell service check settings 2>&1 || true)"
@@ -14,12 +15,13 @@ for attempt in $(seq 1 180); do
     && adb shell rm /sdcard/Android/media/com.paramitsolutions.gativx/.gativx-ci-probe 2>&1 \
     && echo ready || true)"
 
-  if echo "$package_service" | grep -q found \
+  if [ "$boot_completed" = "1" ] \
+    && echo "$package_service" | grep -q found \
     && echo "$activity_service" | grep -q found \
     && echo "$settings_service" | grep -q found \
     && echo "$media_ready" | grep -q ready \
     && adb shell cmd package list packages >/dev/null 2>&1; then
-    echo "Android framework services and external test storage ready"
+    echo "Android boot completed, framework services and external test storage ready"
     break
   fi
 
@@ -36,16 +38,36 @@ for attempt in $(seq 1 180); do
 done
 
 gradle -p android :app:installDebug :app:installDebugAndroidTest
+
+# Pre-warm ART compilation and let background boot services settle on software-emulated TCG runners.
+adb shell cmd package compile -m quicken -f com.paramitsolutions.gativx >/dev/null 2>&1 || true
+adb shell am start -W -n com.paramitsolutions.gativx/.MainActivity >/dev/null 2>&1 || true
+sleep 4
+adb shell am force-stop com.paramitsolutions.gativx >/dev/null 2>&1 || true
+
 adb logcat -c
 test_output="$REPORT_DIR/GativxLaunchSmokeTest.txt"
 
-set +e
-adb shell am instrument -r -w \
-  -e class com.paramitsolutions.gativx.GativxLaunchSmokeTest \
-  com.paramitsolutions.gativx.test/androidx.test.runner.AndroidJUnitRunner \
-  2>&1 | tee "$test_output"
-test_rc=${PIPESTATUS[0]}
-set -e
+run_instrument() {
+  set +e
+  adb shell am instrument -r -w \
+    -e class com.paramitsolutions.gativx.GativxLaunchSmokeTest \
+    com.paramitsolutions.gativx.test/androidx.test.runner.AndroidJUnitRunner \
+    2>&1 | tee "$test_output"
+  test_rc=${PIPESTATUS[0]}
+  set -e
+}
+
+run_instrument
+
+if { [ "$test_rc" -ne 0 ] || ! grep -Eq 'OK \([1-9][0-9]* test(s)?\)' "$test_output"; } \
+  && grep -q "shortMsg=Process crashed." "$test_output"; then
+  echo "Detected cold emulator process-startup ANR/crash; waiting briefly and retrying instrumentation once."
+  sleep 8
+  adb shell am force-stop com.paramitsolutions.gativx >/dev/null 2>&1 || true
+  adb logcat -c
+  run_instrument
+fi
 
 if [ "$test_rc" -ne 0 ] || ! grep -Eq 'OK \([1-9][0-9]* test(s)?\)' "$test_output"; then
   echo "Instrumentation did not report a successful AndroidJUnitRunner result."
