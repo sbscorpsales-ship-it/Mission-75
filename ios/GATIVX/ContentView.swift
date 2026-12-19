@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 import MapKit
 import CoreMotion
 import UniformTypeIdentifiers
@@ -1003,6 +1004,7 @@ struct ContentView: View {
     @State private var guruIkigaiDraft = ""
     @State private var canImportLegacyGuruProfile = false
     @State private var guruProfileStatus = ""
+    @State private var guruSpeechSynthesizer = AVSpeechSynthesizer()
 
     private var guruIkigaiPrompts: [(key: String, title: String, question: String)] {
         [
@@ -2350,6 +2352,25 @@ struct ContentView: View {
         .padding(.vertical, 3)
     }
 
+    private func speakGuruGuidance() {
+        let message = [
+            guruSuggestedNextAction,
+            guruDailyPlan.movement,
+            guruDailyPlan.recovery
+        ].joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !message.isEmpty else { return }
+        guruSpeechSynthesizer.stopSpeaking(at: .immediate)
+        let utterance = AVSpeechUtterance(string: message)
+        utterance.voice = AVSpeechSynthesisVoice(language: "en-IN")
+            ?? AVSpeechSynthesisVoice(language: "en-US")
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        guruSpeechSynthesizer.speak(utterance)
+    }
+
+    private func stopGuruSpeech() {
+        guruSpeechSynthesizer.stopSpeaking(at: .immediate)
+    }
+
     private var guruScreen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -2533,6 +2554,22 @@ struct ContentView: View {
                     Text(guruPurposeAnchor).font(.body.weight(.medium))
                     Text("ONE PRACTICAL NEXT ACTION").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
                     Text(guruSuggestedNextAction).font(.subheadline.weight(.semibold))
+                    HStack(spacing: 12) {
+                        Button {
+                            speakGuruGuidance()
+                        } label: {
+                            Label("Speak my guidance", systemImage: "speaker.wave.2.fill")
+                        }
+                        .accessibilityIdentifier("gativx-guru-speak-guidance")
+                        Button {
+                            stopGuruSpeech()
+                        } label: {
+                            Label("Stop voice", systemImage: "stop.fill")
+                        }
+                        .accessibilityIdentifier("gativx-guru-stop-voice")
+                    }
+                    Text("English spoken guidance uses your iPhone's installed voice. Your full guidance remains available as text.")
+                        .font(.caption2).foregroundStyle(.secondary)
                     Button("Use Guru's suggestion") {
                         guruProfile.nextAction = guruSuggestedNextAction
                     }
@@ -2610,6 +2647,9 @@ struct ContentView: View {
         .background(pageBackground.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("gativx-guru-screen")
+        .onDisappear {
+            stopGuruSpeech()
+        }
     }
 
     private var communityScreen: some View {
