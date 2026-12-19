@@ -32,6 +32,11 @@ if [ "$test_rc" -ne 0 ] || ! grep -Eq 'OK \\([1-9][0-9]* test(s)?\\)' "$test_out
     cat "$f"
   done' > "$REPORT_DIR/anr-traces.txt" 2>&1 || true
   adb shell 'ls -lt /data/anr' > "$REPORT_DIR/anr-directory.txt" 2>&1 || true
+  # On Android 15+ shell cannot read /data/anr directly. A bugreport is the
+  # supported diagnostic export and can include the system-captured ANR traces.
+  timeout 180 adb bugreport "$REPORT_DIR/bugreport.zip" > "$REPORT_DIR/bugreport-command.txt" 2>&1 || true
+  adb shell dumpsys dropbox --print data_app_anr > "$REPORT_DIR/dropbox-data-app-anr.txt" 2>&1 || true
+  adb shell dumpsys dropbox --print system_app_anr > "$REPORT_DIR/dropbox-system-app-anr.txt" 2>&1 || true
   grep -E "FATAL EXCEPTION|AndroidRuntime|Process:|Instrumentation|SecurityException|Permission Denial|am_anr|am_crash|ANR in|crash_dump|tombstoned" "$REPORT_DIR/logcat.txt" | tail -n 500 || true
   exit 1
 fi
