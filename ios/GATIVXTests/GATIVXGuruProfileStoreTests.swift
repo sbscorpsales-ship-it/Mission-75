@@ -26,6 +26,25 @@ final class GATIVXGuruProfileStoreTests: XCTestCase {
         XCTAssertEqual(decoded.dietPreference, "Not set")
         XCTAssertEqual(decoded.fitnessLevel, "Beginner")
         XCTAssertEqual(decoded.currentConcern, "")
+        XCTAssertTrue(decoded.ikigaiAnswers.isEmpty)
+    }
+
+    func testIkigaiReflectionsRoundTripWithTheChosenAccountOnly() throws {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let profile = GATIVXGuruProfile(
+            goal: "Walk with my family",
+            ikigaiAnswers: [
+                "healthVision": "Have energy for family hikes",
+                "sportsJoy": "I enjoy walking outdoors",
+                "love": "Time outside with my family"
+            ]
+        )
+        try store.save(profile, for: "account-A")
+
+        XCTAssertEqual(try store.load(for: "account-A"), profile)
+        XCTAssertEqual(try store.load(for: "account-B"), GATIVXGuruProfile())
     }
 
     func testGuruProfilesAreIsolatedByAuthenticatedAccount() throws {

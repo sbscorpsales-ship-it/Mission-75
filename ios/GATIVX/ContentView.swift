@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 import MapKit
 import CoreMotion
 import UniformTypeIdentifiers
@@ -977,7 +978,9 @@ struct ContentView: View {
     @AppStorage("gativx.heartPointsGoal") private var heartPointsGoal = 30
     @AppStorage("gativx.dailyStepGoal") private var dailyStepGoal = 10_000
     @State private var selectedTab = 0
+    @State private var isGuruPresented = false
     @State private var isModuleMenuPresented = false
+    @State private var selectedGATIVXModule: GATIVXModule?
     @State private var previousTabBeforeProfile = 0
     @State private var selectedProfilePhoto: PhotosPickerItem?
     @State private var profilePhotoData: Data?
@@ -997,14 +1000,46 @@ struct ContentView: View {
     @FocusState private var isGuruFieldFocused: Bool
     @State private var isNotificationsPresented = false
     @State private var guruProfile = GATIVXGuruProfile()
-    @State private var guruGoalDraft = ""
+    @State private var guruIkigaiStep = 0
+    @State private var guruIkigaiDraft = ""
     @State private var canImportLegacyGuruProfile = false
     @State private var guruProfileStatus = ""
+    @State private var guruSpeechSynthesizer = AVSpeechSynthesizer()
+
+    private var guruIkigaiPrompts: [(key: String, title: String, question: String)] {
+        [
+            ("healthVision", "Health Ikigai", "What does being healthy let you do in the life you want?"),
+            ("sportsJoy", "Sports Ikigai", "Which movement or sport do you genuinely enjoy?"),
+            ("love", "What you love", "What activities or moments make you feel most alive?"),
+            ("strengths", "What you are good at", "Which strengths could help you keep moving toward your goal?"),
+            ("needs", "What the world needs", "Who or what would benefit from the healthier, stronger you?"),
+            ("contribution", "How you can contribute", "What meaningful contribution could grow from your interests and strengths?")
+        ]
+    }
+
+    private var currentGuruIkigaiPrompt: (key: String, title: String, question: String) {
+        guruIkigaiPrompts[min(guruIkigaiStep, guruIkigaiPrompts.count - 1)]
+    }
+
+    private func moveGuruIkigai(by offset: Int) {
+        if !guruIkigaiDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            guruProfile.ikigaiAnswers[currentGuruIkigaiPrompt.key] = guruIkigaiDraft
+        }
+        guruIkigaiStep = min(max(guruIkigaiStep + offset, 0), guruIkigaiPrompts.count - 1)
+        guruIkigaiDraft = guruProfile.ikigaiAnswers[currentGuruIkigaiPrompt.key] ?? ""
+    }
+
+    private func resetGuruIkigaiDraft(for profile: GATIVXGuruProfile) {
+        guruIkigaiStep = guruIkigaiPrompts.firstIndex {
+            (profile.ikigaiAnswers[$0.key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        } ?? guruIkigaiPrompts.count - 1
+        guruIkigaiDraft = profile.ikigaiAnswers[guruIkigaiPrompts[guruIkigaiStep].key] ?? ""
+    }
 
     private func loadGuruProfile(for accountID: String?) {
         guard !cloud.isSignedIn || accountID != nil else {
             guruProfile = GATIVXGuruProfile()
-            guruGoalDraft = ""
+            resetGuruIkigaiDraft(for: guruProfile)
             canImportLegacyGuruProfile = false
             guruProfileStatus = "GATIVX could not verify this account's identity. Guru data remains hidden until the account can be verified."
             return
@@ -1012,10 +1047,12 @@ struct ContentView: View {
         do {
             let profile = try guruProfileStore.load(for: isGuestDemoMode ? Optional(demoSessionID) : accountID)
             guruProfile = profile
-            guruGoalDraft = profile.goal
+            resetGuruIkigaiDraft(for: profile)
             canImportLegacyGuruProfile = accountID != nil && profile.isEmpty && guruProfileStore.legacyProfile() != nil
             guruProfileStatus = ""
         } catch {
+            guruProfile = GATIVXGuruProfile()
+            resetGuruIkigaiDraft(for: guruProfile)
             canImportLegacyGuruProfile = false
             guruProfileStatus = "Guru answers could not be loaded safely. The original on-device data was preserved."
         }
@@ -1044,7 +1081,7 @@ struct ContentView: View {
                 return
             }
             guruProfile = imported
-            guruGoalDraft = imported.goal
+            resetGuruIkigaiDraft(for: imported)
             canImportLegacyGuruProfile = false
             guruProfileStatus = "Previous Guru answers were imported into this account on this iPhone."
         } catch {
@@ -1084,37 +1121,6 @@ struct ContentView: View {
 
     private var guruPurposeAnchor: String {
         GATIVXGuruCoach.purposeAnchor(goal: guruProfile.goal, purpose: guruProfile.purpose, emotion: guruProfile.emotion)
-    }
-
-    /// Commit the isolated editor draft once editing ends. Keeping the profile
-    /// model out of the per-keystroke TextField binding avoids re-entrant view
-    /// updates while UIKit is delivering keyboard input.
-    private func commitGuruGoalDraft() {
-        let committedGoal = guruGoalDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if guruProfile.goal != committedGoal {
-            guruProfile.goal = committedGoal
-        }
-    }
-
-    /// Clear SwiftUI focus and synchronously ask UIKit to resign the active editor.
-    /// Repeat on the next main-loop turn to cover SwiftUI keyboard-toolbar timing.
-    private func dismissGuruKeyboard() {
-        isGuruFieldFocused = false
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
-        DispatchQueue.main.async {
-            self.isGuruFieldFocused = false
-            UIApplication.shared.sendAction(
-                #selector(UIResponder.resignFirstResponder),
-                to: nil,
-                from: nil,
-                for: nil
-            )
-        }
     }
 
     private var dashboardColorScheme: ColorScheme? {
@@ -1233,7 +1239,7 @@ struct ContentView: View {
 
     private var brandSignature: some View {
         VStack(spacing: 5) {
-            Text("GOAL | ACTION | TRANSFORMATION | IMPROVEMENT | VITALITY | EXCELLENCE")
+            Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE")
                 .font(.system(size: 8, weight: .heavy, design: .rounded))
                 .tracking(0.25)
                 .minimumScaleFactor(0.65)
@@ -1536,12 +1542,13 @@ struct ContentView: View {
     private var guruEntryCard: some View {
         Button {
             isGuruFieldFocused = false
-            selectedTab = 3
+            isGuruPresented = true
         } label: {
             HStack(alignment: .top, spacing: 13) {
                 Image(systemName: "sparkles").font(.system(size: 27, weight: .bold)).foregroundStyle(neon).frame(width: 38)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("GATI GURU").font(.caption.weight(.heavy)).tracking(1).foregroundStyle(.secondary)
+                    Label("Guru", systemImage: "leaf.fill").font(.caption.weight(.heavy)).foregroundStyle(neon)
+                    Text("GATI GURU").font(.caption2.weight(.heavy)).tracking(1).foregroundStyle(.secondary)
                     Text("Reconnect with your why.").font(.headline)
                     Text(guruProfile.purpose.isEmpty
                          ? "Your purpose, your emotion and one small next action."
@@ -1596,7 +1603,7 @@ struct ContentView: View {
     }
 
     private var guidedWellnessCard: some View {
-        Button { selectedTab = 3 } label: {
+        Button { isGuruPresented = true } label: {
             HStack(spacing: 13) {
                 Image(systemName: "figure.mind.and.body").font(.system(size: 25, weight: .semibold)).foregroundStyle(neon).frame(width: 38)
                 VStack(alignment: .leading, spacing: 4) {
@@ -2260,7 +2267,7 @@ struct ContentView: View {
                         .font(.caption2).foregroundStyle(.secondary)
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
-                Button("Open GATIVX Guru") { selectedTab = 3 }.buttonStyle(.bordered)
+                Button("Open GATIVX Guru") { isGuruPresented = true }.buttonStyle(.bordered)
                 brandSignature
             }.padding(16)
         }
@@ -2345,19 +2352,49 @@ struct ContentView: View {
         .padding(.vertical, 3)
     }
 
+    private func speakGuruGuidance() {
+        let message = [
+            guruSuggestedNextAction,
+            guruDailyPlan.movement,
+            guruDailyPlan.recovery
+        ].joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !message.isEmpty else { return }
+        guruSpeechSynthesizer.stopSpeaking(at: .immediate)
+        let utterance = AVSpeechUtterance(string: message)
+        utterance.voice = AVSpeechSynthesisVoice(language: "en-IN")
+            ?? AVSpeechSynthesisVoice(language: "en-US")
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        guruSpeechSynthesizer.speak(utterance)
+    }
+
+    private func stopGuruSpeech() {
+        guruSpeechSynthesizer.stopSpeaking(at: .immediate)
+    }
+
     private var guruScreen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("GATIVX GURU", systemImage: "leaf.fill")
-                        .font(.caption.weight(.black)).foregroundStyle(neon)
-                    Text("Reconnect with your why.")
-                        .font(.title2.weight(.bold))
-                        .accessibilityIdentifier("gativx-guru-heading")
-                    Text("Your purpose. Your next meaningful step.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                HStack(alignment: .center, spacing: 16) {
+                    GuruGatiAvatar(state: .idle)
+                        .scaleEffect(0.78)
+                        .frame(width: 128, height: 128)
+                        .accessibilityIdentifier("gativx-guru-avatar")
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("GATIVX GURU", systemImage: "leaf.fill")
+                            .font(.caption.weight(.black)).foregroundStyle(neon)
+                        Text("GURU GATI")
+                            .font(.caption2.weight(.heavy)).tracking(1.1).foregroundStyle(.secondary)
+                        Text("Reconnect with your why.")
+                            .font(.title2.weight(.bold))
+                            .accessibilityIdentifier("gativx-guru-heading")
+                        Text("Your personal guide to meaningful progress.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        Text(greeting)
+                            .font(.caption.weight(.semibold)).foregroundStyle(neon)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 .background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
 
                 if canImportLegacyGuruProfile {
@@ -2376,27 +2413,11 @@ struct ContentView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("YOUR GOAL").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Done") {
-                            commitGuruGoalDraft()
-                            dismissGuruKeyboard()
-                        }
-                            .font(.caption.weight(.semibold))
-                            .accessibilityIdentifier("gativx-guru-inline-done")
-                    }
-                    // Goals are short labels. Keep this a true single-line
-                    // TextField so the full-screen editor has a predictable first-responder frame.
-                    TextField("What do you want to achieve?", text: $guruGoalDraft)
-                        .focused($isGuruFieldFocused)
-                        .accessibilityIdentifier("gativx-guru-goal-field")
-                    .submitLabel(.done)
-                    .onSubmit {
-                        commitGuruGoalDraft()
-                        dismissGuruKeyboard()
-                    }
-                    .textFieldStyle(.roundedBorder)
+                    GuruGoalEditor(
+                        savedGoal: $guruProfile.goal,
+                        isFocused: $isGuruFieldFocused,
+                        ownerID: isGuestDemoMode ? demoSessionID : (cloud.authenticatedUserID ?? "unverified")
+                    )
                     Text("YOUR PURPOSE").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     TextField("Why does this matter to you?", text: $guruProfile.purpose, axis: .vertical)
                         .lineLimit(2...4).textFieldStyle(.roundedBorder)
@@ -2433,6 +2454,49 @@ struct ContentView: View {
                         .font(.caption2).foregroundStyle(.secondary)
                 }
                 .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Label("IKIGAI · A GUIDED REFLECTION", systemImage: "sparkles")
+                            .font(.headline).foregroundStyle(neon)
+                            .accessibilityIdentifier("gativx-guru-ikigai-heading")
+                        Spacer()
+                        Text("\(guruIkigaiStep + 1) / \(guruIkigaiPrompts.count)")
+                            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                    Text(currentGuruIkigaiPrompt.title.uppercased())
+                        .font(.caption.weight(.heavy)).foregroundStyle(.secondary)
+                    Text(currentGuruIkigaiPrompt.question)
+                        .font(.body.weight(.medium))
+                    TextField("Write a thought in your own words", text: $guruIkigaiDraft, axis: .vertical)
+                        .lineLimit(2...5)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("gativx-guru-ikigai-answer")
+                    HStack {
+                        if guruIkigaiStep > 0 {
+                            Button("Previous") { moveGuruIkigai(by: -1) }
+                                .accessibilityIdentifier("gativx-guru-ikigai-previous")
+                        }
+                        Spacer()
+                        Button(guruIkigaiStep == guruIkigaiPrompts.count - 1 ? "Save reflection" : "Continue") {
+                            if guruIkigaiStep == guruIkigaiPrompts.count - 1 {
+                                if !guruIkigaiDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    guruProfile.ikigaiAnswers[currentGuruIkigaiPrompt.key] = guruIkigaiDraft
+                                }
+                            } else {
+                                moveGuruIkigai(by: 1)
+                            }
+                        }
+                        .buttonStyle(.borderedProminent).tint(neon).foregroundStyle(.black)
+                        .accessibilityIdentifier("gativx-guru-ikigai-continue")
+                    }
+                    Text("Take one question at a time. Your reflections are saved privately with this account on this iPhone.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                .padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
+                .onAppear {
+                    resetGuruIkigaiDraft(for: guruProfile)
+                }
 
                 VStack(alignment: .leading, spacing: 12) {
                     Label("YOUR GOAL JOURNEY", systemImage: "calendar.badge.clock")
@@ -2490,6 +2554,22 @@ struct ContentView: View {
                     Text(guruPurposeAnchor).font(.body.weight(.medium))
                     Text("ONE PRACTICAL NEXT ACTION").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
                     Text(guruSuggestedNextAction).font(.subheadline.weight(.semibold))
+                    HStack(spacing: 12) {
+                        Button {
+                            speakGuruGuidance()
+                        } label: {
+                            Label("Speak my guidance", systemImage: "speaker.wave.2.fill")
+                        }
+                        .accessibilityIdentifier("gativx-guru-speak-guidance")
+                        Button {
+                            stopGuruSpeech()
+                        } label: {
+                            Label("Stop voice", systemImage: "stop.fill")
+                        }
+                        .accessibilityIdentifier("gativx-guru-stop-voice")
+                    }
+                    Text("English spoken guidance uses your iPhone's installed voice. Your full guidance remains available as text.")
+                        .font(.caption2).foregroundStyle(.secondary)
                     Button("Use Guru's suggestion") {
                         guruProfile.nextAction = guruSuggestedNextAction
                     }
@@ -2501,6 +2581,7 @@ struct ContentView: View {
                         .accessibilityIdentifier("gativx-guru-next-action")
                     Button {
                         isGuruFieldFocused = false
+                        isGuruPresented = false
                         selectedTab = 1
                     } label: {
                         Label("Start a walk", systemImage: "figure.walk")
@@ -2565,17 +2646,27 @@ struct ContentView: View {
         }
         .background(pageBackground.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") {
-                    commitGuruGoalDraft()
-                    dismissGuruKeyboard()
-                }
-                .accessibilityIdentifier("gativx-guru-keyboard-done")
-            }
-        }
         .accessibilityIdentifier("gativx-guru-screen")
+        .onDisappear {
+            stopGuruSpeech()
+        }
+    }
+
+    private var communityScreen: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "person.2.fill")
+                .font(.system(size: 34, weight: .semibold)).foregroundStyle(neon)
+            Text("Community")
+                .font(.title2.weight(.bold))
+            Text("Community services are not connected in this iOS build. No posts or member data are shown.")
+                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .accessibilityIdentifier("gativx-community-unavailable")
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(pageBackground.ignoresSafeArea())
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("gativx-community-screen")
     }
 
     private var currentMemberProfileSnapshot: GATIVXMemberProfileSnapshot {
@@ -3073,9 +3164,9 @@ struct ContentView: View {
                 }
             }
             Section("About GATIVX") {
-                Text("Goal · Action · Transformation · Improvement · Vitality · Excellence")
+                Text("Goal · Activity · Tracking · Insight · Values · Transform")
                     .font(.caption.weight(.semibold))
-                Text("From Goals to Xcellence")
+                Text("From Goals to Transform")
                 Text("Fitness guidance, not medical diagnosis or treatment.").font(.caption).foregroundStyle(.secondary)
                 brandSignature
             }
@@ -3182,12 +3273,13 @@ struct ContentView: View {
 
     private var onboardingScreen: some View {
         ZStack {
-            GATIVXMountainBackdrop(isNight: false).ignoresSafeArea()
+            GATIVXMountainBackdrop(isNight: dashboardIsNight).ignoresSafeArea()
             LinearGradient(
-                colors: [Color.black.opacity(0.18), Color(red: 0.58, green: 0.08, blue: 0.02).opacity(0.72)],
+                colors: [dashboardIsNight ? Color.black.opacity(0.22) : Color.white.opacity(0.18), dashboardIsNight ? Color(red: 0.08, green: 0.10, blue: 0.16).opacity(0.82) : Color(red: 1.0, green: 0.91, blue: 0.80).opacity(0.92)],
                 startPoint: .top,
                 endPoint: .bottom
             ).ignoresSafeArea()
+            let foreground = dashboardIsNight ? Color.white : Color(red: 0.10, green: 0.14, blue: 0.20)
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 12) {
                     Image("GATIVXLogo")
@@ -3201,7 +3293,7 @@ struct ContentView: View {
                         Text("GATIVX")
                             .font(.system(size: 30, weight: .black, design: .rounded))
                             .italic()
-                        Text("GOAL | ACTION | TRANSFORMATION | IMPROVEMENT | VITALITY | EXCELLENCE")
+                        Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE")
                             .font(.system(size: 7, weight: .heavy, design: .rounded))
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
@@ -3209,18 +3301,18 @@ struct ContentView: View {
                             .accessibilityIdentifier("gativx-onboarding-acronym")
                         Text("Param IT Solutions™, Belgaum")
                             .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.9))
+                            .foregroundStyle(foreground.opacity(0.9))
                             .accessibilityIdentifier("gativx-onboarding-brand")
                     }
                 }
                 Spacer(minLength: 16)
                 Text("Move with Purpose")
                     .font(.system(size: 36, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(foreground)
                     .accessibilityIdentifier("gativx-onboarding-heading")
                 Text("Set a mission that matters to you. Take action at your own pace. Track your progress, improve your habits and build vitality.")
                     .font(.title3.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(foreground.opacity(0.92))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 20)
                 VStack(alignment: .leading, spacing: 12) {
@@ -3232,7 +3324,7 @@ struct ContentView: View {
                 .foregroundStyle(.white)
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 20))
+                .background((dashboardIsNight ? Color.black : Color.white).opacity(0.22), in: RoundedRectangle(cornerRadius: 20))
                 Spacer(minLength: 18)
                 Button {
                     hasCompletedOnboarding = true
@@ -3260,7 +3352,7 @@ struct ContentView: View {
             .padding(.top, 30)
             .padding(.bottom, 28)
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(dashboardColorScheme)
     }
 
     private var welcomeScreen: some View {
@@ -3282,7 +3374,7 @@ struct ContentView: View {
                             Text("GATIVX").font(.system(size: 30, weight: .black, design: .rounded))
                                 .accessibilityIdentifier("gativx-welcome-heading")
                                 .id("gativx-welcome-top")
-                            Text("GOAL | ACTION | TRANSFORMATION | IMPROVEMENT | VITALITY | EXCELLENCE")
+                            Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE")
                                 .font(.system(size: 7.2, weight: .heavy, design: .rounded))
                                 .tracking(0.15)
                                 .lineLimit(1)
@@ -3626,12 +3718,8 @@ struct ContentView: View {
                     .toolbar(.hidden, for: .navigationBar)
             }
                 .tabItem { Label("Missions", systemImage: "target").accessibilityLabel("Missions").accessibilityIdentifier("gativx-tab-missions") }.tag(2)
-            NavigationStack {
-                guruScreen
-                    .navigationTitle("Guru")
-                    .toolbar(.hidden, for: .navigationBar)
-            }
-            .tabItem { Label("Guru", systemImage: "leaf.fill").accessibilityLabel("Guru").accessibilityIdentifier("gativx-tab-guru") }.tag(3)
+            NavigationStack { communityScreen.navigationTitle("Community") }
+                .tabItem { Label("Community", systemImage: "person.2.fill").accessibilityLabel("Community").accessibilityIdentifier("gativx-tab-community") }.tag(3)
             NavigationStack { profileScreen.navigationTitle("Profile") }
                 .tabItem { Label("Profile", systemImage: "person.crop.circle").accessibilityLabel("Profile").accessibilityIdentifier("gativx-tab-profile") }.tag(4)
         }
@@ -3639,8 +3727,11 @@ struct ContentView: View {
         .toolbarBackground(.visible, for: .tabBar)
         .toolbarColorScheme(dashboardIsNight ? .dark : .light, for: .tabBar)
         .onChange(of: selectedTab) { _, newTab in
-            if newTab != 3 { isGuruFieldFocused = false }
+            isGuruFieldFocused = false
             if newTab != 4 { previousTabBeforeProfile = newTab }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .gativxOpenGuru)) { _ in
+            isGuruPresented = true
         }
         .onChange(of: cloud.authenticatedUserID) { _, _ in
             loadMemberProfilePhoto()
@@ -3683,6 +3774,28 @@ struct ContentView: View {
                     }
                 }
             }
+        }
+        .sheet(item: $selectedGATIVXModule) { module in
+            NavigationStack {
+                GATIVXModuleDestinationView(module: module)
+                    .navigationTitle(module.title)
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+            .preferredColorScheme(dashboardColorScheme)
+        }
+        .fullScreenCover(isPresented: $isGuruPresented) {
+            NavigationStack {
+                guruScreen
+                    .navigationTitle("GATIVX GURU")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Done") { isGuruPresented = false }
+                                .accessibilityIdentifier("gativx-guru-dismiss")
+                        }
+                    }
+            }
+            .preferredColorScheme(dashboardColorScheme)
         }
         .tint(neon)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -3822,7 +3935,7 @@ struct ContentView: View {
         }
         }
         if isModuleMenuPresented {
-            GATIVXModuleDrawer(selectedTab: $selectedTab, isPresented: $isModuleMenuPresented)
+            GATIVXModuleDrawer(selectedTab: $selectedTab, selectedModule: $selectedGATIVXModule, isPresented: $isModuleMenuPresented)
                 .transition(.move(edge: .leading))
                 .zIndex(20)
         }
@@ -3914,24 +4027,35 @@ private struct GATIVXSplashEnergyTrails: View {
 }
 
 private struct GATIVXLaunchSplashView: View {
+    @AppStorage("gativx.appearance") private var appearanceMode = "system"
+    @Environment(\.colorScheme) private var systemColorScheme
+    @State private var logoRevealed = false
+
+    private var isNight: Bool {
+        switch appearanceMode {
+        case "day": return false
+        case "night": return true
+        default: return systemColorScheme == .dark
+        }
+    }
+
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                LinearGradient(
-                    colors: [
-                        Color(red: 1.0, green: 0.16, blue: 0.015),
-                        Color(red: 1.0, green: 0.25, blue: 0.005),
-                        Color(red: 0.78, green: 0.055, blue: 0.012)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .ignoresSafeArea()
-
-                GATIVXSplashEnergyTrails()
+                (isNight ? Color(red: 0.025, green: 0.055, blue: 0.12) : Color(red: 0.985, green: 0.985, blue: 0.975))
                     .ignoresSafeArea()
 
-                VStack(spacing: 30) {
+                Circle()
+                    .fill(Color(red: 1.0, green: 0.43, blue: 0.04).opacity(isNight ? 0.22 : 0.12))
+                    .frame(width: geometry.size.width * 1.05, height: geometry.size.width * 1.05)
+                    .blur(radius: isNight ? 54 : 72)
+                    .offset(y: -geometry.size.height * 0.04)
+
+                GATIVXSplashEnergyTrails()
+                    .opacity(isNight ? 0.9 : 0.42)
+                    .ignoresSafeArea()
+
+                VStack(spacing: 26) {
                     Image("GATIVXLogo")
                         .resizable()
                         .scaledToFit()
@@ -3941,25 +4065,47 @@ private struct GATIVXLaunchSplashView: View {
                         )
                         .accessibilityLabel("Approved GATIVX master logo")
                         .accessibilityIdentifier("gativx-splash-approved-logo")
-                        .shadow(color: .black.opacity(0.16), radius: 16, x: 0, y: 9)
+                        .scaleEffect(logoRevealed ? 1 : 0.72)
+                        .opacity(logoRevealed ? 1 : 0.25)
+                        .shadow(color: Color(red: 1.0, green: 0.42, blue: 0.04).opacity(isNight ? 0.28 : 0.12), radius: 22, x: 0, y: 10)
 
-                    VStack(spacing: 15) {
+                    VStack(spacing: 12) {
                         ProgressView()
-                            .tint(.white)
-                            .scaleEffect(1.18)
+                            .tint(Color(red: 1.0, green: 0.43, blue: 0.04))
+                            .scaleEffect(1.12)
                         Text("Loading GATIVX…")
                             .accessibilityIdentifier("gativx-splash-loading-status")
                             .font(.system(size: 15, weight: .bold, design: .rounded))
                             .tracking(0.4)
-                            .foregroundStyle(.white.opacity(0.96))
+                            .foregroundStyle(isNight ? Color.white.opacity(0.94) : Color(red: 0.10, green: 0.14, blue: 0.20))
                     }
                     .padding(.top, 8)
+
+                    Text("GOAL  |  ACTION  |  TRACK  |  IMPROVE  |  VITALITY  |  eXCEL")
+                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                        .tracking(0.35)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(isNight ? Color.white.opacity(0.72) : Color(red: 0.18, green: 0.23, blue: 0.30))
+                        .padding(.horizontal, 18)
+                        .accessibilityIdentifier("gativx-splash-acronym")
+
+                    Text("A Product of Param IT Solutions, Belgaum™")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(isNight ? Color.white.opacity(0.78) : Color(red: 0.22, green: 0.27, blue: 0.34))
+                        .padding(.horizontal, 18)
+                        .accessibilityIdentifier("gativx-splash-attribution")
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .onAppear {
+                withAnimation(.spring(response: 1.15, dampingFraction: 0.78)) {
+                    logoRevealed = true
+                }
+            }
         }
         .accessibilityElement(children: .contain)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(isNight ? .dark : .light)
     }
 }
 
@@ -3967,18 +4113,31 @@ private struct GATIVXModuleItem: Identifiable {
     let id: Int
     let title: String
     let symbol: String
+    let module: GATIVXModule?
 }
 
 private struct GATIVXModuleDrawer: View {
     @Binding var selectedTab: Int
+    @Binding var selectedModule: GATIVXModule?
     @Binding var isPresented: Bool
 
     private let items = [
-        GATIVXModuleItem(id: 0, title: "Home", symbol: "house.fill"),
-        GATIVXModuleItem(id: 1, title: "Activity", symbol: "figure.walk"),
-        GATIVXModuleItem(id: 2, title: "Missions", symbol: "target"),
-        GATIVXModuleItem(id: 3, title: "Guru", symbol: "leaf.fill"),
-        GATIVXModuleItem(id: 4, title: "Profile", symbol: "person.crop.circle")
+        GATIVXModuleItem(id: 0, title: "Dashboard", symbol: "house.fill", module: nil),
+        GATIVXModuleItem(id: 1, title: "My Activity", symbol: "figure.walk", module: nil),
+        GATIVXModuleItem(id: 2, title: "My Journey", symbol: "point.topleft.down.to.point.bottomright.curvepath", module: .journey),
+        GATIVXModuleItem(id: 3, title: "My Goals & Missions", symbol: "target", module: nil),
+        GATIVXModuleItem(id: 4, title: "Activity & Workout", symbol: "figure.run", module: .workout),
+        GATIVXModuleItem(id: 5, title: "Health & Vitals", symbol: "heart.text.square", module: .health),
+        GATIVXModuleItem(id: 6, title: "Nutrition & Diet", symbol: "carrot", module: .nutrition),
+        GATIVXModuleItem(id: 7, title: "Sleep", symbol: "moon.zzz", module: .sleep),
+        GATIVXModuleItem(id: 8, title: "Hydration", symbol: "drop", module: .hydration),
+        GATIVXModuleItem(id: 9, title: "Media & Motivation", symbol: "play.rectangle", module: .media),
+        GATIVXModuleItem(id: 10, title: "Guru Mode", symbol: "sparkles", module: nil),
+        GATIVXModuleItem(id: 11, title: "Reports & Insights", symbol: "chart.xyaxis.line", module: .reports),
+        GATIVXModuleItem(id: 12, title: "Community", symbol: "person.2.fill", module: nil),
+        GATIVXModuleItem(id: 13, title: "Challenges & Events", symbol: "trophy", module: .challenges),
+        GATIVXModuleItem(id: 14, title: "Settings", symbol: "gearshape", module: .settings),
+        GATIVXModuleItem(id: 15, title: "About", symbol: "info.circle", module: .about)
     ]
 
     private let orange = Color(red: 0.953, green: 0.420, blue: 0.086)
@@ -4025,10 +4184,18 @@ private struct GATIVXModuleDrawer: View {
                         .tracking(1.2)
                         .foregroundStyle(.white.opacity(0.62))
 
+                    ScrollView { VStack(alignment: .leading, spacing: 8) {
                     ForEach(items) { item in
                         Button {
                             withAnimation(.easeInOut(duration: 0.22)) {
-                                selectedTab = item.id
+                                if let module = item.module {
+                                    selectedModule = module
+                                } else if item.id == 10 {
+                                    selectedTab = 0
+                                    NotificationCenter.default.post(name: .gativxOpenGuru, object: nil)
+                                } else {
+                                    selectedTab = item.id == 3 ? 2 : item.id == 12 ? 3 : item.id == 14 ? 4 : item.id
+                                }
                                 isPresented = false
                             }
                         } label: {
@@ -4055,12 +4222,13 @@ private struct GATIVXModuleDrawer: View {
                             )
                         }
                         .buttonStyle(.plain)
-                        .accessibilityIdentifier("gativx-menu-\(item.title.lowercased())")
+                        .accessibilityIdentifier(item.id == 1 ? "gativx-menu-activity" : "gativx-menu-\(item.title.lowercased().replacingOccurrences(of: " & ", with: "-").replacingOccurrences(of: " ", with: "-"))")
+                    }
                     }
 
                     Spacer(minLength: 12)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("GOAL | ACTION | TRANSFORMATION | IMPROVEMENT | VITALITY | EXCELLENCE")
+                        Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | XCELLENCE")
                             .font(.system(size: 8, weight: .heavy, design: .rounded))
                             .minimumScaleFactor(0.7)
                             .lineLimit(1)
@@ -4072,6 +4240,7 @@ private struct GATIVXModuleDrawer: View {
                     .padding(.top, 14)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.16)).frame(height: 1) }
+                }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 30)
