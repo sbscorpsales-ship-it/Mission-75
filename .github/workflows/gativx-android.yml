@@ -1,9 +1,11 @@
 name: GATIVX Android CI
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "android/**"
+      - "supabase/migrations/**"
       - ".github/workflows/gativx-android.yml"
   push:
     branches: ["main", "feat/gativx/**"]
@@ -44,12 +46,60 @@ jobs:
           gradle-version: "8.11.1"
       - name: Verify WalkOn GPS, privacy and cloud-sync safeguards
         run: python android/scripts/check-walkon.py
-      - name: Build debug APK
-        run: gradle -p android :app:assembleDebug
-      - name: Upload debug APK
+      - name: Run Android member-profile unit tests
+        run: gradle -p android :app:testDebugUnitTest
+      - name: Run Android app launch instrumentation test
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 2
+          # Run the test with AndroidJUnitRunner directly to separate an
+          # Android Gradle Plugin UTP driver crash from app/test process crashes.
+          script: bash android/scripts/run-instrumentation-smoke.sh
+      - name: Preserve Android unit and instrumentation reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: GATIVX-Android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: GATIVX-Android-test-reports-${{ github.run_number }}-${{ github.sha }}
+          path: |
+            android/app/build/reports/tests/testDebugUnitTest/
+            android/app/build/test-results/testDebugUnitTest/
+            android/app/build/outputs/androidTest-results/direct/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Build debug APK
+        if: always() && !cancelled()
+        run: gradle -p android :app:assembleDebug
+      - name: Record exact Android APK identity
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          mkdir -p android/app/build/outputs/apk/debug
+          {
+            echo "product=GATIVX"
+            echo "applicationId=com.paramitsolutions.gativx"
+            echo "versionCode=$GITHUB_RUN_NUMBER"
+            echo "versionName=0.1.$GITHUB_RUN_NUMBER"
+            echo "gitCommit=$GITHUB_SHA"
+            echo "workflowRun=$GITHUB_RUN_ID"
+            echo "builtAtUtc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "apkSha256=$(sha256sum "$APK" | cut -d ' ' -f 1)"
+          } > android/app/build/outputs/apk/debug/GATIVX-Android-build-info.txt
+          cat android/app/build/outputs/apk/debug/GATIVX-Android-build-info.txt
+      - name: Upload debug APK and build identity
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GATIVX-Android-debug-${{ github.run_number }}-${{ github.sha }}
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/debug/GATIVX-Android-build-info.txt
           if-no-files-found: error
           retention-days: 14
