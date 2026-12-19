@@ -250,6 +250,10 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.textFields["gativx-guru-ikigai-answer"].exists)
         XCTAssertTrue(app.staticTexts["ONE PRACTICAL NEXT ACTION"].exists)
         XCTAssertTrue(app.staticTexts["TODAY'S PERSONAL PLAN"].exists)
+        XCTAssertTrue(app.buttons["gativx-guru-speak-guidance"].waitForExistence(timeout: 5),
+                      "Guru must expose an explicit spoken-guidance action, not only a static text page.")
+        XCTAssertTrue(app.buttons["gativx-guru-stop-voice"].exists,
+                      "Guru speech must be interruptible by the member.")
 
         let goalField = app.textFields["gativx-guru-goal-field"]
         for _ in 0..<12 where !goalField.isHittable {
