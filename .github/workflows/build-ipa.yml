@@ -1,16 +1,9 @@
 name: GATIVX unsigned iPhone IPA test candidate
 
 on:
+  # IPA packaging is manual-only. A source commit or passing compile must not
+  # automatically create another owner-installable candidate.
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "ios/GATIVX/**"
-      - "ios/GATIVXTests/**"
-      - "ios/GATIVXUITests/**"
-      - "ios/gativx-project.yml"
-      - "supabase/migrations/**"
-      - ".github/workflows/build-ipa.yml"
-      - ".github/workflows/gativx-ios.yml"
 
 permissions:
   contents: read
