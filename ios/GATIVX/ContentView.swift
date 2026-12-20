@@ -925,24 +925,11 @@ struct ContentView: View {
         return nil
     }
 
-    private var estimatedActiveCaloriesKcal: Int? {
-        MotionFitnessMetrics.estimatedActiveCalories(
-            distanceMeters: liveMotionDistanceMeters,
-            bodyWeightKg: profileWeightKilograms
-        )
-    }
-
+    /// The Active Calories ring represents Apple's measured all-source active-energy
+    /// aggregate only. A Core Motion estimate must never be presented as an Apple Health
+    /// measurement or silently substituted when HealthKit has no readable value.
     private var displayedActiveCaloriesKcal: Int? {
-        MotionFitnessMetrics.preferredActiveCalories(
-            measuredKcal: health.todayActiveEnergyKcal,
-            estimatedKcal: estimatedActiveCaloriesKcal
-        )
-    }
-
-    private var activeCaloriesExplanation: String {
-        MotionFitnessMetrics.activeCaloriesSourceDescription(
-            isMeasured: health.todayActiveEnergyKcal != nil
-        )
+        health.todayActiveEnergyKcal
     }
 
     private var displayedExerciseMinutes: Int? { health.todayExerciseMinutes ?? liveMotionActiveMinutes }
@@ -1178,7 +1165,6 @@ struct ContentView: View {
             displayedDailySteps: displayedDailySteps,
             displayedDailyDistanceKm: displayedDailyDistanceKm,
             displayedActiveCaloriesKcal: displayedActiveCaloriesKcal,
-            activeCaloriesExplanation: activeCaloriesExplanation,
             displayedExerciseMinutes: displayedExerciseMinutes,
             liveMotionFloorsAscended: liveMotionFloorsAscended,
             todayHeartRateBPM: health.todayAverageHeartRateBPM,
@@ -1237,7 +1223,6 @@ struct ContentView: View {
             displayedDailySteps: displayedDailySteps,
             displayedDailyDistanceKm: displayedDailyDistanceKm,
             displayedActiveCaloriesKcal: displayedActiveCaloriesKcal,
-            activeCaloriesExplanation: activeCaloriesExplanation,
             displayedExerciseMinutes: displayedExerciseMinutes,
             liveMotionFloorsAscended: liveMotionFloorsAscended,
             activeEnergyGoalKcal: activeEnergyGoalKcal,
