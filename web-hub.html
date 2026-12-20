@@ -1693,16 +1693,22 @@ function setMetricStatus(key,label,tone='awaiting'){
 }
 function sourceLabel(v){
   if(!v)return 'No measured source reading';const k=String(v).toLowerCase();
-  if(k==='core_motion'||k==='motion')return 'Core Motion (app-synced)';
-  if(k==='apple_health_shortcuts')return 'Apple Health Shortcut import (not live access)';
-  if(k==='apple_health')return 'Apple Health-labelled imported record (not live access)';
-  if(k==='health_connect')return 'Health Connect-labelled record';
-  if(k==='manual')return 'Manual log';return String(v).replace(/_/g,' ');
+  if(k==='apple_health')return 'Apple HealthKit measured data';
+  if(k==='health_connect')return 'Android Health Connect measured data';
+  return 'Unverified or unsupported source';
 }
-function motionForDay(day){return motion.find(x=>String(x.log_date)===String(day))||null}
-function effectiveSteps(row){const day=String(row?.log_date||todayKey()),m=motionForDay(day);if(row?.steps!=null&&['apple_health','apple_health_shortcuts'].includes(row.steps_source))return num(row.steps);if(m?.steps!=null)return num(m.steps);return row?.steps==null?null:num(row.steps)}
-function effectiveStepSource(row){const day=String(row?.log_date||todayKey()),m=motionForDay(day);if(row?.steps!=null&&['apple_health','apple_health_shortcuts'].includes(row.steps_source))return sourceLabel(row.steps_source);if(m?.steps!=null)return 'Core Motion (app-synced)';return row?.steps_source?sourceLabel(row.steps_source):'No measured source reading'}
-function combinedDailyRows(limit=365){const byDate=new Map(daily.map(r=>[String(r.log_date),{...r}]));for(const r of motion){const d=String(r.log_date);if(!byDate.has(d))byDate.set(d,{log_date:d})}return [...byDate.values()].sort((a,b)=>String(b.log_date).localeCompare(String(a.log_date))).slice(0,limit)}
+function effectiveSteps(row){
+  if(row?.steps==null)return null;
+  return ['apple_health','health_connect'].includes(String(row.steps_source||'').toLowerCase())?num(row.steps):null;
+}
+function effectiveStepSource(row){
+  if(row?.steps==null)return 'No measured source reading';
+  const source=String(row.steps_source||'').toLowerCase();
+  return ['apple_health','health_connect'].includes(source)?sourceLabel(source):'No HealthKit / Health Connect measurement';
+}
+function combinedDailyRows(limit=365){
+  return daily.slice().sort((a,b)=>String(b.log_date).localeCompare(String(a.log_date))).slice(0,limit)
+}
 function latestDaily(){return daily.find(r=>String(r.log_date)===todayKey())||null}
 function latestWeight(){if(profile?.current_weight_kg!=null)return num(profile.current_weight_kg);for(const r of daily){if(r.weight_kg!=null)return num(r.weight_kg)}return null}
 function latestWater(){const r=latestDaily();return r?.water_ml==null?null:num(r.water_ml)}
@@ -1792,13 +1798,13 @@ function updateData(){
   setText('vitalsUpdated','Last Updated: '+(lastRefresh?fmtTime(lastRefresh):'Awaiting Sync'));
   const cutoff=Date.now()-30*86400000;
   const recent=(items,dateField)=>items.filter(x=>{const d=new Date(x?.[dateField]||0).getTime();return Number.isFinite(d)&&d>=cutoff});
-  const iosFound=recent(motion,'measured_at').length>0||recent(activities,'started_at').some(a=>/core_motion|ios|apple/i.test(String(a.source||'')));
-  const androidFound=recent(activities,'started_at').some(a=>/android|health_connect/i.test(String(a.source||'')));
-  const iosStatus=sourceStatus.motion==='UNAVAILABLE'&&sourceStatus.activities==='UNAVAILABLE'?'Source unavailable':iosFound?'Records found (30 days)':'No recent records';
-  const androidStatus=sourceStatus.activities==='UNAVAILABLE'?'Source unavailable':androidFound?'Records found (30 days)':'No recent records';
+  const iosFound=recent(daily,'steps_updated_at').some(r=>r.steps_source==='apple_health')||recent(daily,'active_energy_updated_at').some(r=>r.active_energy_source==='apple_health');
+  const androidFound=recent(daily,'steps_updated_at').some(r=>r.steps_source==='health_connect')||recent(daily,'active_energy_updated_at').some(r=>r.active_energy_source==='health_connect');
+  const iosStatus=sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':iosFound?'HealthKit records found (30 days)':'No recent HealthKit records';
+  const androidStatus=sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':androidFound?'Health Connect records found (30 days)':'No recent Health Connect records';
   setText('statusIos',iosStatus);setText('statusAndroid',androidStatus);setText('statusWearable','Not verified');setText('statusWebSensor','Not connected to account sync');
   setText('syncStatusText',lastRefresh?'Account refreshed: '+fmtTime(lastRefresh):'Awaiting App Sync (iOS / Android)');
-  setText('syncAccountStatus',user?.email||'Not signed in');setText('syncIosStatus',iosFound?'Core Motion/app records found':'No verified app records');setText('syncAndroidStatus',androidFound?'Android-labelled records found':'No verified Android records');setText('syncLastRefresh',lastRefresh?fmtTime(lastRefresh):'—');
+  setText('syncAccountStatus',user?.email||'Not signed in');setText('syncIosStatus',iosFound?'HealthKit records found':'No verified HealthKit records');setText('syncAndroidStatus',androidFound?'Health Connect records found':'No verified Health Connect records');setText('syncLastRefresh',lastRefresh?fmtTime(lastRefresh):'—');
   const name=profile?.display_name||user?.user_metadata?.display_name||user?.user_metadata?.full_name||user?.email?.split('@')[0]||'GATIVX Member';setText('settingsProfileName',name);setText('profileName',name);
   const settingsLists=document.querySelectorAll('#view-settings .clean-list');
   if(settingsLists[0]){const st=settingsLists[0].querySelectorAll('strong');if(st[1])st[1].textContent=(profile?.height_cm!=null?profile.height_cm+' cm':'Height not set')+' / '+(profile?.target_weight_kg!=null?profile.target_weight_kg+' kg':'Goal weight not set')}
