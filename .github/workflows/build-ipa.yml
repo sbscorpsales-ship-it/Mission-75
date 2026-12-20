@@ -45,28 +45,30 @@ jobs:
           test "$(sips -g pixelWidth "$ASSET_DIR/AppIcon.png" | awk '/pixelWidth/ {print $2}')" = "1024"
           test "$(sips -g pixelHeight "$ASSET_DIR/AppIcon.png" | awk '/pixelHeight/ {print $2}')" = "1024"
 
-      - name: Verify free-sideload permissions and entitlements
+      - name: Verify native HealthKit permissions and entitlements
         run: |
+          set -euo pipefail
           python3 - <<'PY'
           import plistlib
           from pathlib import Path
 
           with Path("ios/GATIVX/GATIVX.entitlements").open("rb") as stream:
               entitlements = plistlib.load(stream)
-          if entitlements:
-              raise SystemExit(f"Free sideload candidate must not request privileged entitlements: {entitlements}")
+          if entitlements.get("com.apple.developer.healthkit") is not True:
+              raise SystemExit("Native HealthKit entitlement is missing")
           with Path("ios/GATIVX/Info.plist").open("rb") as stream:
               info = plistlib.load(stream)
           for key in (
+              "NSHealthShareUsageDescription",
+              "NSHealthUpdateUsageDescription",
               "NSMotionUsageDescription",
               "NSLocationWhenInUseUsageDescription",
               "NSLocationAlwaysAndWhenInUseUsageDescription",
           ):
               if not info.get(key):
                   raise SystemExit(f"Missing required permission description: {key}")
-          if any(key.startswith("NSHealth") for key in info):
-              raise SystemExit("HealthKit permission strings must not be present in the free-sideload candidate")
-          print("PASS: Core Motion and location purpose strings; no privileged HealthKit entitlement.")
+          print("PASS: native HealthKit read/write, Motion and Location purpose strings and source entitlement.")
+          print("NOTE: the unsigned IPA still requires a provisioning profile with HealthKit entitlement for device installation.")
           PY
 
       - name: Build unsigned iPhone Release app
