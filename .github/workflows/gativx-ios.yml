@@ -419,49 +419,47 @@ jobs:
           compression-level: 0
           retention-days: 14
 
-      - name: Verify free-sideload Core Motion configuration
+      - name: Verify native HealthKit capability and permissions
         id: healthkit
         if: always()
         run: |
-          python3 - <<'PY'
+          set -o pipefail
+          mkdir -p build
+          python3 - <<'PY' 2>&1 | tee build/verify-ios-entitlements.log
           from pathlib import Path
           import plistlib
 
           spec = Path("ios/gativx-project.yml").read_text()
-          view = Path("ios/GATIVX/ContentView.swift").read_text()
           manager = Path("ios/GATIVX/HealthKit/HealthKitManager.swift").read_text()
           with Path("ios/GATIVX/GATIVX.entitlements").open("rb") as stream:
               entitlements = plistlib.load(stream)
           with Path("ios/GATIVX/Info.plist").open("rb") as stream:
               info = plistlib.load(stream)
 
-          if "CODE_SIGN_ENTITLEMENTS" in spec or "entitlements:" in spec:
-              raise SystemExit("Free sideload target must not request a privileged entitlement file")
-          if entitlements:
-              raise SystemExit(f"Free sideload entitlement plist must be empty: {entitlements}")
-          if any(key.startswith("NSHealth") for key in info):
-              raise SystemExit("Free sideload target must not show unused HealthKit permission prompts")
-          if "private var displayedDailySteps: Int? { liveMotionSteps ?? health.todaySteps }" not in view:
-              raise SystemExit("Core Motion must be the primary daily step source")
-          if "#if GATIVX_ENABLE_HEALTHKIT" not in manager or "@Published private(set) var isAvailable = false" not in manager:
-              raise SystemExit("Optional HealthKit must be disabled in the default free-sideload build")
-          if "if health.isAvailable" not in view:
-              raise SystemExit("Optional HealthKit controls must be hidden when the entitlement build is disabled")
-          welcome_start = view.index("private var welcomeScreen")
-          welcome_end = view.index("private var normalizedMobileNumber", welcome_start)
-          welcome = view[welcome_start:welcome_end]
-          if "if health.isAvailable" not in welcome or "gativx-connect-apple-health" not in welcome:
-              raise SystemExit("Apple Health onboarding control must only exist in an explicitly enabled HealthKit build")
-          print("PASS: no HealthKit entitlement or permission prompt in the free-sideload target")
-          print("PASS: Core Motion is the primary daily step source")
-          print("PASS: optional HealthKit path is disabled and its controls are hidden")
+          if entitlements.get("com.apple.developer.healthkit") is not True:
+              raise SystemExit("HealthKit entitlement must be enabled for the native iOS target")
+          if "CODE_SIGN_ENTITLEMENTS: GATIVX/GATIVX.entitlements" not in spec:
+              raise SystemExit("XcodeGen must bind the HealthKit entitlement file")
+          for key in ("NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription",
+                      "NSMotionUsageDescription", "NSLocationWhenInUseUsageDescription"):
+              if not isinstance(info.get(key), str) or not info[key].strip():
+                  raise SystemExit(f"Missing required privacy usage description: {key}")
+          for token in ("HKHealthStore", "requestAuthorization", "HKObserverQuery",
+                        "HKStatisticsCollectionQuery", "saveActivityWorkout"):
+              if token not in manager:
+                  raise SystemExit(f"Native HealthKit implementation is missing: {token}")
+          print("PASS: HealthKit entitlement, XcodeGen binding and read/write privacy strings.")
+          print("PASS: Native HealthKit authorization, observer, aggregate query and workout export paths.")
+          print("NOTE: provisioning-profile entitlement and physical iPhone authorization require device validation.")
           PY
 
       - name: Verify real-time tracking safeguards
         id: tracking
         if: always()
         run: |
-          python3 - <<'PY'
+          set -o pipefail
+          mkdir -p build
+          python3 - <<'PY' 2>&1 | tee build/verify-real-time-tracking.log
           from pathlib import Path
 
           gps = Path("ios/GATIVX/GPSRouteRecorder.swift").read_text()
@@ -659,7 +657,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Verify simulator privacy strings and free-sideload entitlements
+      - name: Verify simulator HealthKit privacy and capability declarations
         id: simulator_privacy
         if: always()
         run: |
@@ -682,6 +680,8 @@ jobs:
           if not isinstance(launch_screen, dict) or launch_screen.get("UIImageName") != "GATIVXLogo":
               raise SystemExit("Built GATIVX Info.plist must include the GATIVXLogo launch screen; without it iPhone may use the legacy 3:2 compatibility viewport")
           for key in (
+              "NSHealthShareUsageDescription",
+              "NSHealthUpdateUsageDescription",
               "NSMotionUsageDescription",
               "NSLocationWhenInUseUsageDescription",
               "NSLocationAlwaysAndWhenInUseUsageDescription",
@@ -694,10 +694,10 @@ jobs:
           entitlements_path = Path(__import__("os").environ["GITHUB_WORKSPACE"]) / "ios/GATIVX/GATIVX.entitlements"
           with entitlements_path.open("rb") as stream:
               entitlements = plistlib.load(stream)
-          print("GATIVX source entitlements:", entitlements)
-          if entitlements:
-              raise SystemExit(f"Free sideload build must not request HealthKit entitlements: {entitlements}")
-          print("Simulator privacy strings validated; no privileged HealthKit entitlement is requested by the free-sideload target.")
+          if entitlements.get("com.apple.developer.healthkit") is not True:
+              raise SystemExit("Source HealthKit entitlement is missing from the simulator build configuration")
+          print("PASS: simulator Info.plist contains HealthKit read/write and Motion/Location privacy strings.")
+          print("PASS: source entitlement file declares HealthKit. Embedded signing entitlement is verified only on a signed device build.")
           PY
 
       - name: Upload simulator build
@@ -779,6 +779,19 @@ jobs:
 
       # Keep XCTest as a release gate, but evaluate it only after every independent
       # sensor-configuration, tracking, simulator and unsigned-IPA gate has been attempted.
+      - name: Upload GATIVX verification logs
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: GATIVX-iOS-Verification-Logs-${{ github.run_number }}-${{ github.sha }}
+          path: |
+            build/verify-ios-entitlements.log
+            build/verify-real-time-tracking.log
+            build/GATIVX-xctest.log
+            build/GATIVX-Full-xctest.log
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Enforce complete GATIVX release validation
         if: always()
         run: |
@@ -787,10 +800,10 @@ jobs:
           outcomes = {
               "Focused XCTest": "${{ steps.xctest.outcome }}",
               "Complete iOS unit and UI XCTest suite": "${{ steps.full_xctest.outcome }}",
-              "Free-sideload Core Motion configuration": "${{ steps.healthkit.outcome }}",
+              "Native HealthKit capability and permissions": "${{ steps.healthkit.outcome }}",
               "Tracking safeguards": "${{ steps.tracking.outcome }}",
               "iPhone Simulator build": "${{ steps.simulator_build.outcome }}",
-              "Simulator privacy and free-sideload validation": "${{ steps.simulator_privacy.outcome }}",
+              "Simulator HealthKit privacy and capability validation": "${{ steps.simulator_privacy.outcome }}",
               "Simulator artifact upload": "${{ steps.simulator_upload.outcome }}",
               "Unsigned iPhone Release build": "${{ steps.release_build.outcome }}",
               "Unsigned IPA packaging": "${{ steps.ipa_package.outcome }}",
