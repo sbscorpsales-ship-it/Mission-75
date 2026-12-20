@@ -1024,18 +1024,18 @@ final class SupabaseRESTClient: ObservableObject {
                 guard let steps = item.steps, steps >= 0 else {
                     status = "iPhone motion sync paused: the queued measured value is unavailable. The original queue item was retained."
                     continue
-                
+                }
+                _ = await syncMotionDailySteps(
+                    date: date, steps: steps, distanceMeters: item.distanceMeters,
+                    retryAfterRefresh: true, pendingItem: item,
+                    expectedOwnerID: ownerID, expectedSessionGeneration: generation
+                )
+
             case .waterIntake:
                 _ = await syncWaterIntakeEvent(
                     item: item,
                     expectedOwnerID: ownerID,
                     expectedSessionGeneration: generation
-                )
-            }
-                _ = await syncMotionDailySteps(
-                    date: date, steps: steps, distanceMeters: item.distanceMeters,
-                    retryAfterRefresh: true, pendingItem: item,
-                    expectedOwnerID: ownerID, expectedSessionGeneration: generation
                 )
             }
             guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
