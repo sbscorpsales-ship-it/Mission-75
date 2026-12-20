@@ -7,6 +7,7 @@ enum PendingHealthSyncKind: String, Codable {
     case healthSteps
     case activeEnergy
     case motionSteps
+    case waterIntake
 }
 
 struct PendingHealthSync: Codable, Identifiable {
@@ -17,8 +18,14 @@ struct PendingHealthSync: Codable, Identifiable {
     var steps: Int?
     var activeEnergyKcal: Int?
     var distanceMeters: Double?
+    var waterIntakeMillilitres: Int? = nil
     let queuedAt: Date
-    var id: String { ownerID + ":" + kind.rawValue + ":" + localDay }
+    var id: String {
+        if kind == .waterIntake {
+            return ownerID + ":" + kind.rawValue + ":" + localDay + ":" + revisionID.uuidString
+        }
+        return ownerID + ":" + kind.rawValue + ":" + localDay
+    }
 }
 
 
@@ -819,46 +826,79 @@ final class SupabaseRESTClient: ObservableObject {
         }
     }
 
-    /// Sync the member's daily water total using the existing owner-scoped
-    /// daily_logs row. The local water store remains authoritative for offline
-    /// recovery; this operation only uploads a verified signed-in member total.
+    /// Persist one uniquely identified water event before sending it to the
+    /// server. A lost response leaves the exact operation ID in the durable
+    /// health outbox, so a later retry cannot double-increment the total.
     @discardableResult
-    func syncDailyWaterIntake(date: Date, millilitres: Int) async -> Bool {
-        guard (0...20_000).contains(millilitres),
-              isSignedIn, let ownerID = authenticatedUserID,
+    func addWaterIntakeEvent(date: Date, millilitres: Int) async -> Bool {
+        guard (1...5_000).contains(millilitres),
+              isSignedIn, let ownerID = authenticatedUserID else { return false }
+        let item = PendingHealthSync(
+            ownerID: ownerID,
+            revisionID: UUID(),
+            kind: .waterIntake,
+            localDay: localDayString(date),
+            steps: nil,
+            activeEnergyKcal: nil,
+            distanceMeters: nil,
+            waterIntakeMillilitres: millilitres,
+            queuedAt: Date()
+        )
+        guard enqueueHealthSync(item) else {
+            status = "Water saved locally, but its cloud retry record could not be verified. Do not repeat the drink entry; contact support."
+            return false
+        }
+        return await syncWaterIntakeEvent(item: item, expectedOwnerID: ownerID, expectedSessionGeneration: sessionGeneration)
+    }
+
+    private func syncWaterIntakeEvent(
+        item: PendingHealthSync,
+        expectedOwnerID: String,
+        expectedSessionGeneration: UUID
+    ) async -> Bool {
+        guard item.kind == .waterIntake,
+              let millilitres = item.waterIntakeMillilitres,
+              (1...5_000).contains(millilitres),
+              item.ownerID == expectedOwnerID,
+              isCurrentSyncSession(expectedSessionGeneration, ownerID: expectedOwnerID),
               let token = accessToken else { return false }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone.current
-        formatter.dateFormat = "yyyy-MM-dd"
-        let row: [String: Any] = [
-            "user_id": ownerID,
-            "log_date": formatter.string(from: date),
-            "water_ml": millilitres,
-            "updated_at": ISO8601DateFormatter().string(from: Date())
+        let payload: [String: Any] = [
+            "p_operation_id": item.revisionID.uuidString.lowercased(),
+            "p_log_date": item.localDay,
+            "p_amount_ml": millilitres
         ]
         do {
-            var request = URLRequest(url: baseURL.appendingPathComponent("rest/v1/daily_logs")
-                .appending(queryItems: [URLQueryItem(name: "on_conflict", value: "user_id,log_date")]))
+            var request = URLRequest(url: baseURL.appendingPathComponent("rest/v1/rpc/add_water_intake"))
             request.httpMethod = "POST"
             request.setValue(publishableKey, forHTTPHeaderField: "apikey")
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue("resolution=merge-duplicates,return=minimal", forHTTPHeaderField: "Prefer")
-            request.httpBody = try JSONSerialization.data(withJSONObject: row)
+            request.httpBody = try JSONSerialization.data(withJSONObject: payload)
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else { return false }
             if http.statusCode == 401 {
+                guard isCurrentSyncSession(expectedSessionGeneration, ownerID: expectedOwnerID) else { return false }
                 try await refreshSession()
-                guard authenticatedUserID == ownerID, let refreshedToken = accessToken else { return false }
+                guard isCurrentSyncSession(expectedSessionGeneration, ownerID: expectedOwnerID),
+                      let refreshedToken = accessToken else { return false }
                 var retry = request
                 retry.setValue("Bearer " + refreshedToken, forHTTPHeaderField: "Authorization")
                 let (_, retryResponse) = try await URLSession.shared.data(for: retry)
-                guard let retryHTTP = retryResponse as? HTTPURLResponse else { return false }
-                return (200..<300).contains(retryHTTP.statusCode) && authenticatedUserID == ownerID
+                guard let retryHTTP = retryResponse as? HTTPURLResponse,
+                      (200..<300).contains(retryHTTP.statusCode),
+                      isCurrentSyncSession(expectedSessionGeneration, ownerID: expectedOwnerID) else { return false }
+            } else {
+                guard (200..<300).contains(http.statusCode),
+                      isCurrentSyncSession(expectedSessionGeneration, ownerID: expectedOwnerID) else { return false }
             }
-            return (200..<300).contains(http.statusCode) && authenticatedUserID == ownerID
+            guard acknowledgeHealthSync(item) else {
+                status = "Water reached the server, but local acknowledgement could not be verified. The same operation remains queued for safe retry."
+                return false
+            }
+            status = "Water intake synced to your GATIVX account."
+            return true
         } catch {
+            status = "Water sync pending: " + error.localizedDescription + ". The original event ID is retained for retry."
             return false
         }
     }
@@ -984,7 +1024,14 @@ final class SupabaseRESTClient: ObservableObject {
                 guard let steps = item.steps, steps >= 0 else {
                     status = "iPhone motion sync paused: the queued measured value is unavailable. The original queue item was retained."
                     continue
-                }
+                
+            case .waterIntake:
+                _ = await syncWaterIntakeEvent(
+                    item: item,
+                    expectedOwnerID: ownerID,
+                    expectedSessionGeneration: generation
+                )
+            }
                 _ = await syncMotionDailySteps(
                     date: date, steps: steps, distanceMeters: item.distanceMeters,
                     retryAfterRefresh: true, pendingItem: item,
