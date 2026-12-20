@@ -86,7 +86,6 @@ struct GATIVXModuleContext {
     let displayedDailySteps: Int?
     let displayedDailyDistanceKm: Double?
     let displayedActiveCaloriesKcal: Int?
-    let activeCaloriesExplanation: String
     let displayedExerciseMinutes: Int?
     let liveMotionFloorsAscended: Int?
     let todayHeartRateBPM: Int?
