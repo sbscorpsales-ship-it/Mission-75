@@ -6,7 +6,7 @@ const html=readFileSync("web-hub.html","utf8");
 const entry=readFileSync("index.html","utf8");
 const manifest=JSON.parse(readFileSync("manifest.webmanifest","utf8"));
 const script=(html.match(/<script>([\s\S]*?)<\/script>/)||[])[1]||"";
-assert.match(entry,/window\.location\.replace\("\.\/app-v2\.html"\+window\.location\.search\+window\.location\.hash\)/,"Existing root GATIVX app remains the public entry point");
+assert.match(entry,/window\.location\.replace\("\.\/web-hub\.html"\)/,"Root entry must open the canonical authenticated Web Hub");
 assert.equal(manifest.start_url,"./");
 assert.equal(manifest.id,"./");
 assert.equal((html.match(/<section[^>]*class="[^"]*view-section/g)||[]).length,15,"The uploaded 15-page design must remain intact");
