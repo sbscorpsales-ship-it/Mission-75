@@ -23,6 +23,7 @@ targets:
         UILaunchScreen:
           UIImageName: GATIVXLogo
         NSHealthShareUsageDescription: "GATIVX reads your health and fitness data from Apple Health, including data contributed by supported watches and companion apps, to show your activity across GATIVX."
+        NSHealthUpdateUsageDescription: "GATIVX saves completed workouts and measured activity data to Apple Health when you choose to export them."
         NSMotionUsageDescription: "GATIVX uses motion activity to display live step and walking-distance estimates while you use the app."
         NSLocationWhenInUseUsageDescription: "GATIVX records your GPS route only while you explicitly start an activity."
         NSLocationAlwaysAndWhenInUseUsageDescription: "GATIVX uses location during an active walk so route recording can continue when your iPhone screen is locked."
