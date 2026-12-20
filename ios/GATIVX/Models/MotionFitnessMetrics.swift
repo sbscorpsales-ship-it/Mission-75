@@ -3,19 +3,6 @@ import Foundation
 /// Estimates movement-derived fitness metrics from measured Core Motion data.
 /// These values are estimates, not Apple Health measurements or medical readings.
 enum MotionFitnessMetrics {
-    /// Prefer a measured HealthKit active-energy total when available; use the
-    /// movement estimate only as an explicitly labelled fallback.
-    static func preferredActiveCalories(measuredKcal: Int?, estimatedKcal: Int?) -> Int? {
-        if let measuredKcal, measuredKcal >= 0 { return measuredKcal }
-        return estimatedKcal
-    }
-
-    static func activeCaloriesSourceDescription(isMeasured: Bool) -> String {
-        isMeasured
-            ? "Measured Apple Health active energy; otherwise unavailable readings are shown as an estimate."
-            : "Estimate from Core Motion distance and your saved body weight; not a direct sensor measurement."
-    }
-
     /// Approximate walking energy expenditure: 0.75 kcal per kg per kilometre.
     /// A member's weight is required; no default body weight is invented.
     static func estimatedActiveCalories(distanceMeters: Double?, bodyWeightKg: Double?) -> Int? {
