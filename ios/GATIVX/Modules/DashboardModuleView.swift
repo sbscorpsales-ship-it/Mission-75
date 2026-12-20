@@ -24,7 +24,6 @@ struct DashboardModuleView: View {
     let displayedDailySteps: Int?
     let displayedDailyDistanceKm: Double?
     let displayedActiveCaloriesKcal: Int?
-    let activeCaloriesExplanation: String
     let displayedExerciseMinutes: Int?
     let liveMotionFloorsAscended: Int?
     let activeEnergyGoalKcal: Int
@@ -378,7 +377,7 @@ struct DashboardModuleView: View {
                 unit: "kcal",
                 symbol: "flame.fill",
                 tint: .orange,
-                explanation: activeCaloriesExplanation
+                explanation: "Measured Apple Health active energy; unavailable readings remain blank."
             )
             progressMeterCard(
                 title: "Heart Points",
