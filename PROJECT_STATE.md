@@ -36,7 +36,10 @@
 - iOS CI: `Verify free-sideload Core Motion configuration`, `Verify real-time tracking safeguards`, `Verify simulator privacy strings and free-sideload entitlements`, and `Enforce complete GATIVX release validation` failed. IPA/simulator uploads were skipped by the gate.
 - Focused iOS retest: `Run the GATIVX Guru Mode full-screen acceptance test` failed.
 - Web release: `Run existing mobile browser smoke test` failed; desktop smoke was skipped.
-- The workflow-job log download endpoint returned a GitHub BlobNotFound/404 for the requested log artifact. This is a confirmed log retrieval failure; the root causes of those tests remain unknown until fresh always-uploaded logs or result bundles are available.
+- GitHub workflow job-log download returned BlobNotFound/404, but the workflow uploaded usable XCTest evidence artifacts. Artifact `GATIVX-iOS-Full-XCTest-Evidence` (ID `17360409376`) contains `GATIVX-Full-xctest.log`; it ends `TEST SUCCEEDED`: 138 unit tests and 12 UI tests passed. This does not clear post-test static release gates.
+- Artifact `GATIVX-iOS-Focused-XCTest-Evidence` (ID `17359666042`) contains `GATIVX-Focused-xctest.log`; Guru full-screen test failed at `ios/GATIVXUITests/GATIVXDashboardUITests.swift:305`: the expectation that the field value contains `unsaved` timed out after typing. This is the confirmed failure; root cause in app vs simulator accessibility must be diagnosed before changing test logic.
+- The Core Motion configuration gate's failure cause is proven from its source assertion: it rejects any non-empty `ios/GATIVX/GATIVX.entitlements` and rejects all `NSHealth*` keys in `ios/GATIVX/Info.plist`. The current files contain HealthKit entitlements and `NSHealthShareUsageDescription`, intentionally contradicting the old free-sideload gate. The release gate must be redesigned around the real HealthKit capability requirement, not weakened to hide the conflict.
+- The separate `Verify real-time tracking safeguards` failure is still not attributed to a specific assertion; fresh captured script stdout/stderr is required before diagnosing it.
 
 ## Completion matrix
 
@@ -46,7 +49,7 @@ Status means evidence on the exact current release-branch base, not historical f
 |---|---|---|
 | Brand assets and iOS module foundation | PARTIAL | PR #210 changed `ios/GATIVX/Assets.xcassets/**`, `ios/GATIVX/Views/GATIVXBrand.swift`, `ios/GATIVX/Modules/**`; CI source checks exist, but failed release gate prevents acceptance. |
 | Registered mobile OTP-only auth | BROKEN | `ios/GATIVX/Cloud/SupabaseRESTClient.swift`, `ios/GATIVX/ContentView.swift`; current CI explicitly asserts email/password signup/token flow. |
-| iOS real HealthKit read/write | PARTIAL | `ios/GATIVX/HealthKit/HealthKitManager.swift`, `ios/GATIVX/Storage/HealthSyncOutboxStore.swift`, `ios/GATIVX/Storage/HealthKitWorkoutOutboxStore.swift`; current manager requests steps, energy, distance, exercise time, heart rate and workouts, and exports workouts/distance. Physical-device and full metric acceptance not proven. |
+| iOS real HealthKit read/write | BROKEN for release target / PARTIAL in source | `ios/GATIVX/HealthKit/HealthKitManager.swift`, `ios/GATIVX/GATIVX.entitlements`, `ios/GATIVX/Info.plist`, `ios/gativx-project.yml`; manager has real HealthKit code for steps, energy, distance, exercise time, heart rate and workout export, but CI enforces optional HealthKit disabled in the free-sideload target. Entitlements and privacy strings exist but CI rejects them. No physical-device acceptance. |
 | Blood pressure / SpO2 / broader HealthKit metrics | MISSING / UNVERIFIED | Not proven by current CI evidence; inspect HealthKit type allow-list, entitlements, UI bindings and real-device availability before claiming support. |
 | iOS motion/tracking release gate | BROKEN | `ios/GATIVX/Models/MotionFitnessMetrics.swift`, `ios/GATIVX/GPSRouteRecorder.swift`, `ios/GATIVX/ContentView.swift`; current Core Motion and tracking safeguards failed. |
 | Guru UI and voice | PARTIAL | `ios/GATIVX/Services/GATIVXGuruVoiceCoordinator.swift`, `ios/GATIVX/Modules/GuruModeModuleView.swift`, `ios/GATIVXUITests/GATIVXDashboardUITests.swift`; latest focused full-screen acceptance failed. Natural conversational provider and physical multilingual audio not proven. |
@@ -54,7 +57,7 @@ Status means evidence on the exact current release-branch base, not historical f
 | Server idempotent hydration bridge | PARTIAL / UNVERIFIED | PR #195 documents `add_water_intake` RPC; inspect current `supabase/functions/**/bridge.js` and migrations before accepting offline/replay/partial-batch semantics. |
 | Android real Health Connect | PARTIAL / UNVERIFIED | `android/**`; Android CI passed on PR #210 head, but Health Connect real-device authorization/read/write acceptance is not established by that CI result alone. |
 | Web Hub | PARTIAL | `web-hub.html`, `scripts/browser-smoke.mjs`, `scripts/check-web.mjs`; refinement checks passed, mobile browser smoke failed. |
-| Release artifacts | PARTIAL | PR #210 IPA package step completed but final validation failed and artifact upload was skipped; Android CI passed but this audit has not retrieved a fresh APK artifact; Web Hub source is present, no verified release package generated by this audit. |
+| Release artifacts | PARTIAL | PR #210 IPA package step completed but final validation failed and artifact upload was skipped. Android APK artifact ID `17358751077` retrieved; build info says versionCode 625/versionName 0.1.625, SHA-256 `cdfdec1179bda1a6fc65cbae9038aa965899ef8c72c4696b107495dad591103a`. Web Hub source exists; no fresh Web release package generated in this audit. |
 
 ## Keep / merge carefully
 
@@ -95,3 +98,10 @@ No source file or branch has been deleted or archived in this checkpoint.
 - Physical iPhone 11 Pro Max + AltStore install/permission/background tracking test is required; unsigned IPA cannot be installed as-is without a signing step.
 - Physical Android Health Connect test is required.
 - No production secrets, certificates or database credentials should be requested or copied into source. Any required secret must be identified by exact workflow/config reference first.
+
+## Recovered artifact inventory
+
+- iOS full XCTest artifact: `GATIVX-iOS-Full-XCTest-Evidence`, artifact ID `17360409376`; recovered `GATIVX-Full-xctest.log`, 138 unit tests + 12 UI tests passed.
+- iOS focused Guru artifact: `GATIVX-iOS-Focused-XCTest-Evidence`, artifact ID `17359666042`; recovered log confirms timeout at the unsaved-draft assertion in `GATIVXDashboardUITests.swift:305`.
+- Android APK artifact: `GATIVX-Android-debug-625-f1c0600419ab947406b032120ad75b3e1cfad7f0`, artifact ID `17358751077`; exact APK checksum recorded above.
+- iOS IPA candidate artifact was not uploaded because the release validation gate failed; there is no current IPA to hand off.
