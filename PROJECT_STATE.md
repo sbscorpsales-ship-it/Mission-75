@@ -105,3 +105,37 @@ No source file or branch has been deleted or archived in this checkpoint.
 - iOS focused Guru artifact: `GATIVX-iOS-Focused-XCTest-Evidence`, artifact ID `17359666042`; recovered log confirms timeout at the unsaved-draft assertion in `GATIVXDashboardUITests.swift:305`.
 - Android APK artifact: `GATIVX-Android-debug-625-f1c0600419ab947406b032120ad75b3e1cfad7f0`, artifact ID `17358751077`; exact APK checksum recorded above.
 - iOS IPA candidate artifact was not uploaded because the release validation gate failed; there is no current IPA to hand off.
+
+## Release-branch execution since the initial audit
+
+- Created one integration branch, `release/gativx-2026-12-27`, from the exact PR #210 head. No production branch was modified.
+- Ported PR #211's durable hydration event work selectively into the current PR #210 code: `ios/GATIVX/Cloud/SupabaseRESTClient.swift`, `ios/GATIVX/ContentView.swift`, and `ios/GATIVXTests/HealthSyncOutboxStoreTests.swift`. The event outbox uses a unique revision UUID per water event and calls `public.add_water_intake`; no absolute daily-total overwrite remains in that signed-in handler.
+- Deliberately did **not** port PR #211's Core Motion active-calorie estimate fallback. The release rule requires real measured sensor data only; active calories remain sourced from HealthKit and are blank when no HealthKit sample exists.
+- Added `NSHealthUpdateUsageDescription` to `ios/GATIVX/Info.plist` and `ios/gativx-project.yml`.
+- Replaced the old iOS CI assertions that required HealthKit to be disabled with checks for the HealthKit entitlement, XcodeGen binding, read/write privacy strings, authorization, observer and workout export. The real-time tracking check now captures stdout/stderr to `build/verify-real-time-tracking.log`; CI uploads diagnostic logs with `if: always()`.
+- Added `scripts/gativx` commands: `verify:logs`, `verify:ios-entitlements`, `verify:guru`, `verify:web-smoke`, `verify:outbox`, `build:all`. These are committed but have not yet run on a macOS/Android-capable runner.
+- Replaced the browser smoke tests to target `web-hub.html` directly without a Shortcut fixture or test-only auth bypass. The Web Hub root entry and PWA manifest now route to the canonical Web Hub and use the approved orange/navy tokens.
+- Rewrote `scripts/check-web.mjs` to enforce mobile OTP-only auth. This currently fails against the actual Web Hub implementation because `web-hub.html` still calls `signInWithPassword` and has email/password fields. That is a deliberately visible release blocker, not a passed check.
+
+## Live Supabase evidence (read-only inspection)
+
+- Repository client points to project `crarbbsvcczwmtvxyrxo` (`mission75-cloud`), which reports `ACTIVE_HEALTHY`.
+- Live Auth aggregate query returned 10 existing users, 0 with a phone number, 0 phone-confirmed, and 10 with email addresses. The current app's password-based login therefore cannot simply be replaced by phone OTP without mapping and verifying existing member phone numbers; silently creating new phone identities would orphan the current account-owned records.
+- Supabase documentation confirms phone OTP requires phone auth enabled and an SMS provider configured. The provider configuration could not be verified from the available project tools. Existing users' phone numbers must be verified and linked before registered-member-only phone OTP can replace email/password.
+- The live database contains `public.add_water_intake(uuid,date,integer)`. Its definition uses `auth.uid()`, a unique `(user_id, operation_id)` operation record, `ON CONFLICT DO NOTHING`, rejects reuse of an operation ID with different details, and atomically increments `daily_logs.water_ml`. This supports idempotent retry for the PR #211 client port.
+- The live database migration list currently ends at `20261215174518`; repository migration `supabase/migrations/20261219160000_gativx_release1_hydration_event_history.sql` is not applied. It adds `hydration_logs` history and an undo RPC. No migration was applied during this sprint.
+- `list_edge_functions` for the referenced live project returned an empty function list. No deployed Supabase Edge Function named `bridge` exists there; idempotency is currently provided by the SQL RPC, not a deployed `bridge.js` Edge Function.
+
+## Platform capability gaps still open
+
+- iOS `ios/GATIVX/HealthKit/HealthKitManager.swift` currently reads steps, active energy, walking/running distance, Apple Exercise Time and average heart rate, and exports workouts/distance. It does not yet read blood pressure, blood oxygen, weight, sleep, HRV, respiratory rate or body temperature.
+- Android `android/app/src/main/java/com/paramitsolutions/gativx/MainActivity.kt` uses Health Connect aggregates for `StepsRecord.COUNT_TOTAL` and `ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL`. Broader health metric coverage and physical-device permission tests are still missing.
+- The Web Hub reads account-owned `profiles`, `daily_logs`, `motion_daily_steps`, `walk_sessions` and `activity_sessions`; it does not itself collect phone sensor data. The app currently authenticates with email/password, not mobile OTP.
+- The unsigned IPA can be built without a signing identity, but installation with HealthKit requires a provisioning profile that carries the HealthKit entitlement. The current free AltStore/personal-signing path has not been proven to support that restricted entitlement. A real iPhone 11 Pro Max install/authorization test is mandatory before claiming HealthKit works on the device.
+
+## Current branch checkpoint
+
+- Latest branch commit after the above changes: `bbd81ad79a96b0f254ac80afdc5c247320fb25ea`.
+- No CI run has yet been triggered for this release branch; all earlier PR #210 evidence is historical evidence for its own head, not proof of this branch.
+- Current release artifacts: **none built from this release branch**. The previously recovered Android APK is from PR #210 head commit `f1c0600419ab947406b032120ad75b3e1cfad7f0` and is not a current release artifact. No verified unsigned IPA or Web Hub ZIP exists for this branch.
+- No production merge, deployment, database migration or live account mutation has been performed.
