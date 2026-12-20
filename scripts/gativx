@@ -58,7 +58,8 @@ PY
 }
 case "${1:-help}" in
   verify:logs)
-    mapfile -t logs < <(find build -type f -name '*.log' -size +0c 2>/dev/null | sort)
+    logs=()
+    while IFS= read -r line; do logs+=("$line"); done < <(find build -type f -name '*.log' -size +0c 2>/dev/null | sort)
     if (("${#logs[@]}" == 0)); then
       echo "FAIL: no non-empty build/*.log files found."
       exit 1
