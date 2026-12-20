@@ -24,6 +24,7 @@ struct DashboardModuleView: View {
     let displayedDailySteps: Int?
     let displayedDailyDistanceKm: Double?
     let displayedActiveCaloriesKcal: Int?
+    let activeCaloriesExplanation: String
     let displayedExerciseMinutes: Int?
     let liveMotionFloorsAscended: Int?
     let activeEnergyGoalKcal: Int
@@ -377,7 +378,7 @@ struct DashboardModuleView: View {
                 unit: "kcal",
                 symbol: "flame.fill",
                 tint: .orange,
-                explanation: "Estimate from Core Motion distance and your saved body weight; not a direct sensor measurement."
+                explanation: activeCaloriesExplanation
             )
             progressMeterCard(
                 title: "Heart Points",
