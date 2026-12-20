@@ -135,7 +135,10 @@ No source file or branch has been deleted or archived in this checkpoint.
 
 ## Current branch checkpoint
 
-- Latest branch commit after the above changes: `bbd81ad79a96b0f254ac80afdc5c247320fb25ea`.
+- The first consolidated implementation checkpoint was `bbd81ad79a96b0f254ac80afdc5c247320fb25ea`; this state document is subsequently updated in the release branch.
 - No CI run has yet been triggered for this release branch; all earlier PR #210 evidence is historical evidence for its own head, not proof of this branch.
 - Current release artifacts: **none built from this release branch**. The previously recovered Android APK is from PR #210 head commit `f1c0600419ab947406b032120ad75b3e1cfad7f0` and is not a current release artifact. No verified unsigned IPA or Web Hub ZIP exists for this branch.
 - No production merge, deployment, database migration or live account mutation has been performed.
+
+- Consolidated draft PR: [#213](https://github.com/sbscorpsales-ship-it/Mission-75/pull/213), head `release/gativx-2026-12-27`, base `main`. It remains draft and unmerged.
+- PR #210 and PR #211 were closed as superseded by PR #213; both source branches remain preserved. PR #212 regression checklist remains open.
