@@ -104,11 +104,16 @@ case "${1:-help}" in
     (cd build/GATIVX-IPA && zip -qry ../GATIVX-unsigned.ipa Payload)
     run_logged android-debug-build gradle -p android :app:assembleDebug
     run_logged web-static-check node scripts/check-web.mjs
+    run_logged web-hub-smoke node scripts/browser-smoke.mjs
+    mkdir -p build/GATIVX-Web-Hub
+    cp web-hub.html build/GATIVX-Web-Hub/web-hub.html
+    (cd build && zip -qry GATIVX-Web-Hub.zip GATIVX-Web-Hub)
     test -s build/GATIVX-unsigned.ipa
     test -s android/app/build/outputs/apk/debug/app-debug.apk
+    test -s build/GATIVX-Web-Hub.zip
     echo "BUILT: build/GATIVX-unsigned.ipa"
     echo "BUILT: android/app/build/outputs/apk/debug/app-debug.apk"
-    echo "WEB: source is validated in place; publish only through the approved Pages workflow."
+    echo "BUILT: build/GATIVX-Web-Hub.zip"
     ;;
   help|--help|-h)
     cat <<'HELP'
