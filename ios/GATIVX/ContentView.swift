@@ -925,12 +925,11 @@ struct ContentView: View {
         return nil
     }
 
-    /// Prefer measured Apple Health active energy; use the labelled estimate only as fallback.
+    /// The Active Calories ring represents Apple's measured all-source active-energy
+    /// aggregate only. A Core Motion estimate must never be presented as an Apple Health
+    /// measurement or silently substituted when HealthKit has no readable value.
     private var displayedActiveCaloriesKcal: Int? {
-        health.todayActiveEnergyKcal ?? MotionFitnessMetrics.estimatedActiveCalories(
-            distanceMeters: liveMotionDistanceMeters,
-            bodyWeightKg: profileWeightKilograms
-        )
+        health.todayActiveEnergyKcal
     }
 
     private var displayedExerciseMinutes: Int? { health.todayExerciseMinutes ?? liveMotionActiveMinutes }
@@ -2136,7 +2135,9 @@ struct ContentView: View {
         HStack(alignment: .top, spacing: 10) {
             progressMeterCard(title: "Active Calories", value: displayedActiveCaloriesKcal,
                 goal: max(activeEnergyGoalKcal, 1), unit: "kcal", symbol: "flame.fill", tint: .orange,
-                explanation: "Estimate from Core Motion distance and your saved body weight; not a direct sensor measurement.")
+                explanation: health.todayActiveEnergyKcal == nil
+                    ? "No measured Apple Health active-energy total is available. GATIVX will not substitute an estimate."
+                    : "Measured active energy from Apple Health's all-source daily total.")
             progressMeterCard(title: "Heart Points", value: displayedExerciseMinutes,
                 goal: max(heartPointsGoal, 1), unit: "pts", symbol: "heart.fill", tint: .pink,
                 explanation: "Cadence-detected active minutes from Core Motion. One GATIVX point per qualifying minute.")
