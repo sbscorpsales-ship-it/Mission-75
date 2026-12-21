@@ -22,7 +22,7 @@ await page.addInitScript(()=>{
   let releaseA;const waitA=new Promise(resolve=>{releaseA=resolve});window.__releaseA=releaseA;
   const rowsFor=(table,id)=>{
     if(table==="profiles")return [{id,display_name:"Member "+id,goal_type:"Goal "+id}];
-    if(table==="daily_logs")return [{log_date:new Date().toISOString().slice(0,10),steps:id==="user-a"?1111:2222,steps_source:"manual"}];
+    if(table==="daily_logs")return [{log_date:new Date().toISOString().slice(0,10),steps:id==="user-a"?1111:2222,steps_source:"apple_health"}];
     return [];
   };
   const client={
