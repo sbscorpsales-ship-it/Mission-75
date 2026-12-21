@@ -97,7 +97,7 @@ struct DashboardModuleView: View {
                         Image(systemName: "line.3.horizontal")
                             .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(.white)
-                            .frame(width: 30, height: 34)
+                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

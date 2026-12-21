@@ -915,9 +915,9 @@ struct ContentView: View {
         }
     }
 
-    /// Apple Health is the authoritative daily aggregate when available.
-    /// Core Motion remains a live iPhone-only fallback; never add it to HealthKit totals.
-    private var displayedDailySteps: Int? { health.todaySteps ?? liveMotionSteps }
+    /// iPhone Core Motion is the primary daily step source; Apple Health is the fallback.
+    /// Never add the two aggregates together or double-count HealthKit totals.
+    private var displayedDailySteps: Int? { liveMotionSteps ?? health.todaySteps }
 
     private var displayedDailyDistanceKm: Double? {
         if let distanceKm = health.todayWalkingRunningDistanceKm { return distanceKm }
@@ -1882,14 +1882,22 @@ struct ContentView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Picker("Gender", selection: $profileGender) {
-                    Text("Female").tag("Female")
-                    Text("Male").tag("Male")
-                    Text("Non-binary").tag("Non-binary")
-                    Text("Self-described").tag("Self-described")
-                    Text("Prefer not to say").tag("Prefer not to say")
+                Menu {
+                    ForEach(["Female", "Male", "Non-binary", "Self-described", "Prefer not to say"], id: \.self) { gender in
+                        Button(gender) { profileGender = gender }
+                    }
+                } label: {
+                    HStack {
+                        Text("Gender")
+                        Spacer()
+                        Text(profileGender).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
                 }
-                .pickerStyle(.menu)
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Gender")
                 .accessibilityValue(profileGender)
                 .accessibilityIdentifier("gativx-profile-gender")
