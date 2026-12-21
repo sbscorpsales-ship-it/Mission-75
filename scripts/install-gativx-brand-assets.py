@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Install the three approved GATIVX PNG assets without transforming their bytes.
+"""Install the three approved GATIVX PNG assets byte-for-byte.
 
-Run from the repository root only after branding/incoming contains the three
-original PNG files. This script intentionally changes asset files and the
-associated iOS image-set metadata only; it never edits application/auth/health
-telemetry source code, project settings, or service configuration.
+Run from the repository root. All sources are read from branding/. The script
+validates every source and every planned destination before changing anything.
+It stages all writes, then replaces files as one rollback-capable transaction.
+It never resizes, crops, re-encodes, recolours, redraws, or substitutes art.
+It does not edit authentication, Supabase, HealthKit, Health Connect, or
+telemetry code. The 1254x1254 master is installed as a brand image; it is NOT
+misrepresented as Apple's required 1024x1024 App Store icon.
 """
 from __future__ import annotations
 
@@ -12,184 +15,152 @@ import hashlib
 import json
 import os
 import struct
-import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST_PATH = ROOT / "branding" / "manifest.json"
-INCOMING = ROOT / "branding" / "incoming"
+MANIFEST = ROOT / "branding" / "manifest.json"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+EXPECTED = {"app_icon", "day_splash", "night_splash"}
 
 
-def fail(message: str) -> "NoReturn":
+def abort(message: str) -> None:
     raise SystemExit(f"ERROR: {message}")
 
 
-def load_and_validate():
-    if not MANIFEST_PATH.is_file():
-        fail(f"manifest missing: {MANIFEST_PATH}")
-    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+def read_sources():
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     assets = manifest.get("assets", {})
-    expected_keys = {"app_icon", "day_splash", "night_splash"}
-    if set(assets) != expected_keys:
-        fail(f"manifest assets must be exactly {sorted(expected_keys)}")
-
+    if set(assets) != EXPECTED:
+        abort(f"manifest must contain exactly {sorted(EXPECTED)}")
     validated = {}
-    for key in sorted(expected_keys):
+    for key in sorted(EXPECTED):
         spec = assets[key]
-        filename = spec["source"]
-        if Path(filename).name != filename:
-            fail(f"unsafe source filename in manifest: {filename!r}")
-        source = INCOMING / filename
+        rel = Path(spec["source"])
+        if rel.is_absolute() or ".." in rel.parts:
+            abort(f"unsafe source path: {rel}")
+        source = ROOT / rel
         if not source.is_file():
-            fail(f"missing source asset: {source}")
+            abort(f"missing source: {rel.as_posix()}")
         raw = source.read_bytes()
-        if not raw.startswith(PNG_SIGNATURE):
-            fail(f"{filename}: bytes are not a genuine PNG (signature mismatch)")
-        if len(raw) < 24 or raw[12:16] != b"IHDR":
-            fail(f"{filename}: invalid or truncated PNG IHDR")
+        if len(raw) < 24 or raw[:8] != PNG_SIGNATURE or raw[12:16] != b"IHDR":
+            abort(f"{rel}: invalid PNG signature/IHDR")
         width, height = struct.unpack(">II", raw[16:24])
-        if (width, height) != (int(spec["width"]), int(spec["height"])):
-            fail(
-                f"{filename}: dimensions {width}x{height}; expected "
-                f"{spec['width']}x{spec['height']}"
-            )
+        expected_size = (int(spec["width"]), int(spec["height"]))
+        if (width, height) != expected_size:
+            abort(f"{rel}: got {width}x{height}; expected {expected_size[0]}x{expected_size[1]}")
         digest = hashlib.sha256(raw).hexdigest()
-        if digest.lower() != str(spec["sha256"]).lower():
-            fail(f"{filename}: SHA-256 mismatch: {digest}")
-        validated[key] = (source, raw, digest)
+        if digest != spec["sha256"].lower():
+            abort(f"{rel}: SHA-256 mismatch; actual {digest}")
+        validated[key] = {"raw": raw, "sha256": digest, "width": width, "height": height}
+        print(f"PASS {key}: PNG {width}x{height} SHA-256 {digest}")
     return validated
 
 
-def atomic_copy(raw: bytes, destination: Path):
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp_name = tempfile.mkstemp(
-        prefix=f".{destination.name}.", suffix=".tmp", dir=str(destination.parent)
-    )
+def image_set(filename: str) -> bytes:
+    data = {
+        "images": [{"filename": filename, "idiom": "universal", "scale": "1x"}],
+        "info": {"author": "xcode", "version": 1}
+    }
+    return (json.dumps(data, indent=2) + "\n").encode("utf-8")
+
+
+def plan(validated):
+    writes = {}
+
+    # iOS: keep the 1254px master in the brand-logo image set. Do not put it
+    # into AppIcon.appiconset: that catalog is declared 1024x1024 by Xcode.
+    ios_assets = ROOT / "ios/GATIVX/Assets.xcassets"
+    writes[ios_assets / "GATIVXLogo.imageset/gativx-master.png"] = validated["app_icon"]["raw"]
+    writes[ios_assets / "GATIVXSplashDay.imageset/GATIVX_Splash_Day.png"] = validated["day_splash"]["raw"]
+    writes[ios_assets / "GATIVXSplashDay.imageset/Contents.json"] = image_set("GATIVX_Splash_Day.png")
+    writes[ios_assets / "GATIVXSplashNight.imageset/GATIVX_Splash_Night.png"] = validated["night_splash"]["raw"]
+    writes[ios_assets / "GATIVXSplashNight.imageset/Contents.json"] = image_set("GATIVX_Splash_Night.png")
+
+    # Android: place original bytes in the existing brand drawable directory.
+    android = ROOT / "android/app/src/main/res/drawable-nodpi"
+    writes[android / "gativx_logo.png"] = validated["app_icon"]["raw"]
+    writes[android / "gativx_splash_day.png"] = validated["day_splash"]["raw"]
+    writes[android / "gativx_splash_night.png"] = validated["night_splash"]["raw"]
+
+    # Web Hub: replace only the current brand image references and add splash
+    # art files. All expected old references are checked before staging.
+    web_manifest = ROOT / "manifest.webmanifest"
+    index_html = ROOT / "index.html"
+    hub_html = ROOT / "web-hub.html"
+    for path in (web_manifest, index_html, hub_html):
+        if not path.is_file():
+            abort(f"required Web Hub file missing: {path.relative_to(ROOT)}")
+    wm = web_manifest.read_text(encoding="utf-8")
+    ix = index_html.read_text(encoding="utf-8")
+    hub = hub_html.read_text(encoding="utf-8")
+    if "./gativx-logo.jpg" not in wm or "./gativx-logo.jpg" not in ix:
+        abort("Web Hub JPG icon references drifted; refusing replacement")
+    if 'src="gativx-logo.svg"' not in hub:
+        abort("Web Hub SVG logo reference drifted; refusing replacement")
+    wm = wm.replace("./gativx-logo.jpg", "./gativx-logo.png")
+    wm = wm.replace('"type": "image/jpeg"', '"type": "image/png"')
+    ix = ix.replace("./gativx-logo.jpg", "./gativx-logo.png")
+    hub = hub.replace('src="gativx-logo.svg"', 'src="gativx-logo.png"')
+    writes[web_manifest] = wm.encode("utf-8")
+    writes[index_html] = ix.encode("utf-8")
+    writes[hub_html] = hub.encode("utf-8")
+    writes[ROOT / "gativx-logo.png"] = validated["app_icon"]["raw"]
+    writes[ROOT / "gativx-splash-day.png"] = validated["day_splash"]["raw"]
+    writes[ROOT / "gativx-splash-night.png"] = validated["night_splash"]["raw"]
+    return writes
+
+
+def commit_transaction(writes):
+    staged = {}
+    backups = {}
+    replaced = []
     try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(raw)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temp_name, destination)
+        # Stage every output before replacing any destination.
+        for destination, content in writes.items():
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if destination.exists() and destination.is_dir():
+                abort(f"destination is a directory: {destination.relative_to(ROOT)}")
+            fd, name = tempfile.mkstemp(prefix=".gativx-stage-", dir=str(destination.parent))
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(content)
+                handle.flush()
+                os.fsync(handle.fileno())
+            staged[destination] = Path(name)
+
+        # Keep original bytes for rollback, then atomically replace each file.
+        for destination in writes:
+            backups[destination] = destination.read_bytes() if destination.exists() else None
+        for destination, temp_path in staged.items():
+            os.replace(temp_path, destination)
+            replaced.append(destination)
     except Exception:
-        try:
-            os.unlink(temp_name)
-        except FileNotFoundError:
-            pass
+        for destination in reversed(replaced):
+            old = backups[destination]
+            if old is None:
+                destination.unlink(missing_ok=True)
+            else:
+                fd, name = tempfile.mkstemp(prefix=".gativx-rollback-", dir=str(destination.parent))
+                with os.fdopen(fd, "wb") as handle:
+                    handle.write(old)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.replace(name, destination)
         raise
-
-
-def image_set_json(filename: str) -> str:
-    return json.dumps(
-        {
-            "images": [{"filename": filename, "idiom": "universal", "scale": "1x"}],
-            "info": {"author": "xcode", "version": 1},
-        },
-        indent=2,
-    ) + "\n"
+    finally:
+        for temp_path in staged.values():
+            temp_path.unlink(missing_ok=True)
 
 
 def main():
-    assets = load_and_validate()
-
-    # Destinations are intentionally limited to brand artwork. No source code,
-    # authentication, HealthKit, Health Connect, Supabase, or telemetry paths.
-    targets = {
-        "app_icon": [
-            "ios/GATIVX/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
-            "android/app/src/main/res/drawable-nodpi/gativx_logo.png",
-            "gativx-logo.png",
-        ],
-        "day_splash": [
-            "ios/GATIVX/Assets.xcassets/GATIVXSplashDay.imageset/GATIVX_Splash_Day.png",
-            "android/app/src/main/res/drawable-nodpi/gativx_splash_day.png",
-            "gativx-splash-day.png",
-        ],
-        "night_splash": [
-            "ios/GATIVX/Assets.xcassets/GATIVXSplashNight.imageset/GATIVX_Splash_Night.png",
-            "android/app/src/main/res/drawable-nodpi/gativx_splash_night.png",
-            "gativx-splash-night.png",
-        ],
-    }
-
-    # Preflight all output paths before writing anything.
-    destinations = []
-    for key, paths in targets.items():
-        for relative in paths:
-            destination = ROOT / relative
-            if destination.exists() and destination.is_dir():
-                fail(f"destination is a directory: {relative}")
-            destinations.append((key, destination))
-
-    # Point only the existing Web Hub brand-image references at the new PNG.
-    # Refuse to continue if the expected original references have drifted.
-    web_manifest_path = ROOT / "manifest.webmanifest"
-    index_path = ROOT / "index.html"
-    hub_path = ROOT / "web-hub.html"
-    for path in (web_manifest_path, index_path, hub_path):
-        if not path.is_file():
-            fail(f"required Web Hub branding file missing: {path.relative_to(ROOT)}")
-    web_manifest = web_manifest_path.read_text(encoding="utf-8")
-    index_html = index_path.read_text(encoding="utf-8")
-    hub_html = hub_path.read_text(encoding="utf-8")
-    if "./gativx-logo.jpg" not in web_manifest or "./gativx-logo.jpg" not in index_html:
-        fail("Web Hub icon references changed; refusing an unsafe text replacement")
-    if 'src="gativx-logo.svg"' not in hub_html:
-        fail("Web Hub logo reference changed; refusing an unsafe text replacement")
-    web_manifest = web_manifest.replace("./gativx-logo.jpg", "./gativx-logo.png")
-    web_manifest = web_manifest.replace('"type": "image/jpeg"', '"type": "image/png"')
-    index_html = index_html.replace("./gativx-logo.jpg", "./gativx-logo.png")
-    hub_html = hub_html.replace('src="gativx-logo.svg"', 'src="gativx-logo.png"')
-
-    # Copy original byte sequences unchanged.
-    for key, destination in destinations:
-        atomic_copy(assets[key][1], destination)
-
-    # Register the two new iOS splash image sets. AppIcon and the existing
-    # GATIVXLogo image set metadata are deliberately not rewritten.
-    for folder, filename in (
-        ("GATIVXSplashDay.imageset", "GATIVX_Splash_Day.png"),
-        ("GATIVXSplashNight.imageset", "GATIVX_Splash_Night.png"),
-    ):
-        metadata = ROOT / "ios/GATIVX/Assets.xcassets" / folder / "Contents.json"
-        metadata.parent.mkdir(parents=True, exist_ok=True)
-        metadata.write_text(image_set_json(filename), encoding="utf-8")
-
-    # Point only the existing Web Hub brand-image references at the new PNG.
-    # Refuse to continue if the expected original references have drifted.
-    web_manifest_path = ROOT / "manifest.webmanifest"
-    index_path = ROOT / "index.html"
-    hub_path = ROOT / "web-hub.html"
-    for path in (web_manifest_path, index_path, hub_path):
-        if not path.is_file():
-            fail(f"required Web Hub branding file missing: {path.relative_to(ROOT)}")
-    web_manifest = web_manifest_path.read_text(encoding="utf-8")
-    index_html = index_path.read_text(encoding="utf-8")
-    hub_html = hub_path.read_text(encoding="utf-8")
-    if "./gativx-logo.jpg" not in web_manifest or "./gativx-logo.jpg" not in index_html:
-        fail("Web Hub icon references changed; refusing an unsafe text replacement")
-    if 'src="gativx-logo.svg"' not in hub_html:
-        fail("Web Hub logo reference changed; refusing an unsafe text replacement")
-    web_manifest = web_manifest.replace("./gativx-logo.jpg", "./gativx-logo.png")
-    web_manifest = web_manifest.replace('"type": "image/jpeg"', '"type": "image/png"')
-    index_html = index_html.replace("./gativx-logo.jpg", "./gativx-logo.png")
-    hub_html = hub_html.replace('src="gativx-logo.svg"', 'src="gativx-logo.png"')
-    web_manifest_path.write_text(web_manifest, encoding="utf-8")
-    index_path.write_text(index_html, encoding="utf-8")
-    hub_path.write_text(hub_html, encoding="utf-8")
-
-    print("GATIVX branding assets installed (byte-for-byte copies):")
-    for key, destination in destinations:
-        print(f"  {key}: {destination.relative_to(ROOT)}")
-    print("Validated SHA-256 and PNG dimensions for all three source files.")
-    print("No authentication or health telemetry source files were modified.")
-    print(
-        "NOTE: the approved app icon is 1254x1254. Apple App Store icon "
-        "validation may require a separate 1024x1024 deliverable; this script "
-        "does not resize or alter the approved original."
-    )
+    validated = read_sources()
+    writes = plan(validated)
+    commit_transaction(writes)
+    print("INSTALL COMPLETE — original PNG bytes copied unchanged.")
+    for path in sorted(writes, key=lambda p: str(p)):
+        print(f"WROTE {path.relative_to(ROOT)}")
+    print("iOS AppIcon: NOT replaced; 1254x1254 does not match the catalog's declared 1024x1024 slot.")
+    print("No authentication, Supabase, HealthKit, Health Connect, or telemetry code changed.")
 
 
 if __name__ == "__main__":

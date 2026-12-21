@@ -13,19 +13,19 @@
   },
   "assets": {
     "app_icon": {
-      "source": "GATIVX_Master_Logo_HD.png",
+      "source": "branding/GATIVX_Master_Logo_HD.png",
       "width": 1254,
       "height": 1254,
       "sha256": "338c75ed43b1cf9d628729c3d4dc2bbe1cc0eb6ee94e7188a98495d0207e00f6"
     },
     "day_splash": {
-      "source": "GATIVX_Day_Splash_HD.png",
+      "source": "branding/GATIVX_Day_Splash_HD.png",
       "width": 1086,
       "height": 1448,
       "sha256": "e742a874a9cca1d0495775370a34d1af7ddd6f88f36825621b6e9265e6ee468d"
     },
     "night_splash": {
-      "source": "GATIVX_Night_Splash_HD.png",
+      "source": "branding/GATIVX_Night_Splash_HD.png",
       "width": 1086,
       "height": 1448,
       "sha256": "56b8de647785b153f3234f0914948fddcedef5a03aa892416a065889bc59f77d"
