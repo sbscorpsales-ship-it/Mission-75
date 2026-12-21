@@ -1,0 +1,10 @@
+<resources>
+    <style name="GativxLaunchTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/gativx_launch_splash_night</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">#061026</item>
+        <item name="android:statusBarColor">#061026</item>
+        <item name="android:windowSplashScreenBackground">#061026</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/gativx_logo</item>
+    </style>
+</resources>

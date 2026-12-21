@@ -561,8 +561,24 @@
     background-image: none !important;
   }
 </style>
+<style>
+#gativx-launch-splash { position:fixed; inset:0; z-index:10000; display:grid; place-items:center; background:#F7F7F5; }
+#gativx-launch-splash[hidden] { display:none !important; }
+#gativx-launch-splash img { width:100%; height:100%; object-fit:contain; display:block; }
+#gativx-launch-splash .launch-progress { position:absolute; bottom:max(24px,env(safe-area-inset-bottom)); width:24px; height:24px; border:3px solid rgba(243,107,22,.25); border-top-color:#F36B16; border-radius:50%; animation:gativx-spin .8s linear infinite; }
+@keyframes gativx-spin { to { transform:rotate(360deg); } }
+@media (prefers-color-scheme:dark) { #gativx-launch-splash { background:#061026; } }
+</style>
 </head>
 <body>
+<div id="gativx-launch-splash" role="status" aria-label="Loading GATIVX">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="./gativx-splash-night.png">
+<source media="(prefers-color-scheme: light)" srcset="./gativx-splash-day.png">
+<img src="./gativx-splash-day.png" alt="GATIVX launch artwork">
+</picture>
+<span class="launch-progress" aria-hidden="true"></span>
+</div>
 <div hidden="" id="appShell" style="display:flex;width:100%;min-height:100vh;">
 <!-- LEFT NAVIGATION SIDEBAR (ALL 15 HEADS FROM REFERENCE) -->
 <aside class="sidebar">
@@ -1670,7 +1686,9 @@ function setText(id,value){const el=$(id);if(el)el.textContent=value==null?'—'
 function showMessage(message){const el=$('authStatus');if(el)el.textContent=message||''}
 function openAuth(){$('authModal')?.classList.add('open');setTimeout(()=>$('authPhone')?.focus(),30)}
 function closeAuth(){if(user)$('authModal')?.classList.remove('open')}
+function hideLaunchSplash(){const splash=$('gativx-launch-splash');if(splash)splash.hidden=true;}
 function showApp(){
+  hideLaunchSplash();
   $('appShell').hidden=false;$('authModal')?.classList.remove('open');
   const display=user?.user_metadata?.display_name||user?.user_metadata?.full_name||user?.phone||'GATIVX Member';
   setText('profileName',display);setText('settingsProfileName',display);
@@ -1678,7 +1696,7 @@ function showApp(){
   document.querySelectorAll('.avatar-circle').forEach(el=>{el.textContent=initials});
   const b=$('authButton');if(b)b.textContent='Sign out';
 }
-function showLogin(message){stopAutoRefresh();$('appShell').hidden=true;$('authModal')?.classList.add('open');if(message)showMessage(message);const b=$('authButton');if(b)b.textContent='Sign in to sync'}
+function showLogin(message){hideLaunchSplash();stopAutoRefresh();$('appShell').hidden=true;$('authModal')?.classList.add('open');if(message)showMessage(message);const b=$('authButton');if(b)b.textContent='Sign in to sync'}
 function clearAccountData(){profile=null;daily=[];motion=[];walks=[];activities=[];sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING'};lastRefresh=null}
 function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',heartPoints:'—',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationRem:'— L',hydrationTime:'—',stepsGoal:null};return m[key]??'—'}
 function clearSignedOutView(){
@@ -1961,7 +1979,7 @@ function init(){
 }
 window.GATIVX_Cloud={handleAuthButton,closeAuthModal:closeAuth,openSyncModal,closeSyncModal};
 window.switchView=switchView;window.selectSubTab=selectSubTab;window.requestLiveGPS=requestLiveGPS;window.exportTelemetryJSON=exportTelemetryJSON;window.sendGuruPrompt=sendGuruPrompt;window.sendGuruMessage=sendGuruMessage;window.publishPost=publishPost;window.openSyncModal=openSyncModal;window.closeSyncModal=closeSyncModal;
-init();
+try { init(); } catch (error) { hideLaunchSplash(); showLogin(error?.message || 'GATIVX could not finish loading. Please refresh.'); }
 })();
 
 </script>

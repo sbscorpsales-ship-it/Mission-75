@@ -11,8 +11,16 @@
 <link rel="apple-touch-icon" href="./gativx-logo.png">
 <link rel="canonical" href="./web-hub.html">
 <title>GATIVX™ — Web Hub</title>
+<style>
+:root { color-scheme: light dark; }
+#gativx-entry-splash { position:fixed; inset:0; z-index:9999; display:grid; place-items:center; background:#F7F7F5; }
+#gativx-entry-splash img { display:block; width:100%; height:100%; object-fit:contain; }
+@media (prefers-color-scheme:dark) { #gativx-entry-splash { background:#061026; } #gativx-entry-splash img { content:url("./gativx-splash-night.png"); } }
+@media (prefers-color-scheme:light) { #gativx-entry-splash img { content:url("./gativx-splash-day.png"); } }
+</style>
 </head>
 <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0A1A3A;color:#FFFFFF;font:16px system-ui,sans-serif">
+<div id="gativx-entry-splash" role="status" aria-label="Loading GATIVX"><img src="./gativx-splash-day.png" alt="GATIVX launch artwork"></div>
 <main style="text-align:center;padding:24px">
 <img src="./gativx-logo.png" alt="GATIVX™" width="96" height="96" style="object-fit:contain">
 <h1>GATIVX™</h1>

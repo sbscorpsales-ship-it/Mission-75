@@ -2931,7 +2931,6 @@ private struct GATIVXSplashEnergyTrails: View {
 private struct GATIVXLaunchSplashView: View {
     @AppStorage("gativx.appearance") private var appearanceMode = "system"
     @Environment(\.colorScheme) private var systemColorScheme
-    @State private var logoRevealed = false
 
     private var isNight: Bool {
         switch appearanceMode {
@@ -2942,72 +2941,37 @@ private struct GATIVXLaunchSplashView: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                (isNight ? Color(red: 0.025, green: 0.055, blue: 0.12) : Color(red: 0.985, green: 0.985, blue: 0.975))
-                    .ignoresSafeArea()
+        ZStack {
+            (isNight ? Color(red: 0.025, green: 0.055, blue: 0.12) : Color(red: 0.985, green: 0.985, blue: 0.975))
+                .ignoresSafeArea()
 
-                Circle()
-                    .fill(Color(red: 1.0, green: 0.43, blue: 0.04).opacity(isNight ? 0.22 : 0.12))
-                    .frame(width: geometry.size.width * 1.05, height: geometry.size.width * 1.05)
-                    .blur(radius: isNight ? 54 : 72)
-                    .offset(y: -geometry.size.height * 0.04)
-
-                GATIVXSplashEnergyTrails()
-                    .opacity(isNight ? 0.9 : 0.42)
-                    .ignoresSafeArea()
-
-                VStack(spacing: 26) {
-                    Image("GATIVXLogo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(
-                            width: min(geometry.size.width * 0.88, 420),
-                            height: min(geometry.size.width * 0.88, 420)
-                        )
-                        .accessibilityLabel("Approved GATIVX master logo")
-                        .accessibilityIdentifier("gativx-splash-approved-logo")
-                        .scaleEffect(logoRevealed ? 1 : 0.72)
-                        .opacity(logoRevealed ? 1 : 0.25)
-                        .shadow(color: Color(red: 1.0, green: 0.42, blue: 0.04).opacity(isNight ? 0.28 : 0.12), radius: 22, x: 0, y: 10)
-
-                    VStack(spacing: 12) {
-                        ProgressView()
-                            .tint(Color(red: 1.0, green: 0.43, blue: 0.04))
-                            .scaleEffect(1.12)
-                        Text("Loading GATIVX…")
-                            .accessibilityIdentifier("gativx-splash-loading-status")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
-                            .tracking(0.4)
-                            .foregroundStyle(isNight ? Color.white.opacity(0.94) : Color(red: 0.10, green: 0.14, blue: 0.20))
-                    }
-                    .padding(.top, 8)
-
-                    GATIVXAcronymText(
-                        fontSize: 8.5,
-                        weight: .bold,
-                        tracking: 0.3,
-                        minimumScaleFactor: 0.62,
-                        baseColor: Color(red: 0.18, green: 0.23, blue: 0.30),
-                        onDarkSurface: isNight
-                    )
-                    .padding(.horizontal, 18)
-                    .accessibilityIdentifier("gativx-splash-acronym")
-
-                    Text("Param IT Solutions™, Belgaum")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(isNight ? Color.white.opacity(0.78) : Color(red: 0.22, green: 0.27, blue: 0.34))
-                        .padding(.horizontal, 18)
-                        .accessibilityIdentifier("gativx-splash-attribution")
-                }
+            Image(isNight ? "GATIVXSplashNight" : "GATIVXSplashDay")
+                .resizable()
+                .aspectRatio(contentMode: .fit)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityLabel("GATIVX \(isNight ? "night" : "day") launch artwork")
+                .accessibilityIdentifier("gativx-splash-approved-logo")
+
+            // The approved artwork already contains the visible loading copy,
+            // acronym and attribution. Keep the live activity indicator, but
+            // expose stable UI-test/accessibility hooks without drawing them twice.
+            ProgressView()
+                .tint(Color(red: 1.0, green: 0.43, blue: 0.04))
+                .scaleEffect(1.12)
+                .accessibilityLabel("Loading GATIVX")
+                .accessibilityIdentifier("gativx-splash-loading-status")
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, 34)
+
+            VStack(spacing: 0) {
+                Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE")
+                    .accessibilityIdentifier("gativx-splash-acronym")
+                Text("Param IT Solutions™, Belgaum")
+                    .accessibilityIdentifier("gativx-splash-attribution")
             }
-            .onAppear {
-                withAnimation(.spring(response: 1.15, dampingFraction: 0.78)) {
-                    logoRevealed = true
-                }
-            }
+            .font(.system(size: 1))
+            .opacity(0.01)
+            .accessibilityElement(children: .contain)
         }
         .accessibilityElement(children: .contain)
         .preferredColorScheme(isNight ? .dark : .light)
