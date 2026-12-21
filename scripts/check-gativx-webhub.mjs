@@ -42,14 +42,19 @@ assert.doesNotMatch(script,/client\.from\([^)]*\)\.(insert|upsert|update|delete)
 assert.doesNotMatch(script,/auth\.signUp/,"Web Hub signs in existing registered accounts only");
 assert.doesNotMatch(html,/8420|465 kcal|6\.1 km|118 \/ 76|spo2: 98/i,"Illustrative health payload values must not be present");
 
-const stepStart=script.indexOf("function motionForDay(");
-const stepEnd=script.indexOf("function latestDaily()",stepStart);
-assert.ok(stepStart>=0&&stepEnd>stepStart,"Core Motion/day-step helpers must exist");
-const stepContext={daily:[{log_date:"2026-12-08",steps:1200,steps_source:"manual"}],motion:[{log_date:"2026-12-09",steps:4321}],todayKey:()=>"2026-12-09",num:v=>Number.isFinite(Number(v))?Number(v):null,sourceLabel:v=>v};
+const stepStart=script.indexOf("function effectiveSteps(row)");
+const stepEnd=script.indexOf("function combinedDailyRows(",stepStart);
+assert.ok(stepStart>=0&&stepEnd>stepStart,"Canonical measured-step helpers must exist");
+const stepContext={num:v=>Number.isFinite(Number(v))?Number(v):null,sourceLabel:v=>({apple_health:"Apple Health",health_connect:"Health Connect"}[v]||v)};
 vm.runInNewContext(script.slice(stepStart,stepEnd),stepContext);
-assert.equal(stepContext.effectiveSteps(null),4321);
-assert.equal(stepContext.effectiveSteps({log_date:"2026-12-09",steps:300,steps_source:"manual"}),4321);
-assert.equal(stepContext.effectiveSteps({log_date:"2026-12-09",steps:5100,steps_source:"apple_health"}),5100);
+assert.equal(stepContext.effectiveSteps({steps:5100,steps_source:"apple_health"}),5100,"Apple Health measured steps must be exposed");
+assert.equal(stepContext.effectiveStepSource({steps:5100,steps_source:"apple_health"}),"Apple Health","Apple Health source label must be exposed");
+assert.equal(stepContext.effectiveSteps({steps:4321,steps_source:"health_connect"}),4321,"Health Connect measured steps must be exposed");
+assert.equal(stepContext.effectiveStepSource({steps:4321,steps_source:"health_connect"}),"Health Connect","Health Connect source label must be exposed");
+assert.equal(stepContext.effectiveSteps({steps:1200,steps_source:"manual"}),null,"Manual steps must not be represented as a measured HealthKit/Health Connect source");
+assert.equal(stepContext.effectiveStepSource({steps:1200,steps_source:"manual"}),"No HealthKit / Health Connect measurement");
+assert.equal(stepContext.effectiveSteps(null),null);
+assert.equal(stepContext.effectiveStepSource(null),"No measured source reading");
 
 const sessionStart=script.indexOf("function routeDistanceMeters(");
 const sessionEnd=script.indexOf("function activeStreak()",sessionStart);
