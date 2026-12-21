@@ -29,7 +29,8 @@ await page.addInitScript(()=>{
     auth:{
       getSession:async()=>({data:{session:null},error:null}),
       onAuthStateChange(callback){window.__emitAuth=callback;return {data:{subscription:{unsubscribe(){}}}}},
-      async signInWithPassword({email}){const user=email.startsWith("a-")?{id:"user-a",email,user_metadata:{}}:{id:"user-b",email,user_metadata:{}};window.__emitAuth?.("SIGNED_IN",{user});return {data:{user},error:null}},
+      async signInWithOtp({phone,options}){window.__lastOtpRequest={phone,options};return {data:{messageId:"test-message"},error:null}},
+      async verifyOtp({phone,token,type}){window.__lastOtpVerification={phone,token,type};const user={id:"user-a",phone,user_metadata:{}};return {data:{user,session:{user}},error:null}},
       async signOut(){window.__emitAuth?.("SIGNED_OUT",null);return {error:null}}
     },
     from(table){
@@ -45,11 +46,17 @@ await page.addInitScript(()=>{
 try{
   await page.goto(origin+"/web-hub.html",{waitUntil:"domcontentloaded"});
   assert(await page.locator("#appShell").isHidden(),"Private app shell must be hidden before sign-in");
-  await page.locator("#authEmail").fill("a-member@example.test");
-  await page.locator("#authPassword").fill("not-a-real-password");
-  await page.locator("#authModal button[type=submit]").click();
+  await page.locator("#authPhone").fill("+919999000001");
+  await page.locator("#authSubmitButton").click();
+  await page.locator("#otpEntry").waitFor({state:"visible"});
+  await page.locator("#authOtp").fill("123456");
+  await page.locator("#authSubmitButton").click();
   await page.waitForFunction(()=>window.__queriesStarted["user-a"]===true);
-  await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-b",email:"b-member@example.test",user_metadata:{}}}));
+  const otpRequest=await page.evaluate(()=>window.__lastOtpRequest);
+  const otpVerification=await page.evaluate(()=>window.__lastOtpVerification);
+  assert.deepEqual(otpRequest,{phone:"+919999000001",options:{channel:"sms",shouldCreateUser:false}},"OTP requests must target a registered phone and prohibit account creation");
+  assert.deepEqual(otpVerification,{phone:"+919999000001",token:"123456",type:"sms"},"Member session must follow SMS OTP verification");
+  await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-b",phone:"+919999000002",user_metadata:{}}}));
   await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=5);
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Second account data must replace the first account view");
   await page.evaluate(()=>window.__releaseA());
