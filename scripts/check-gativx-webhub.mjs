@@ -14,7 +14,13 @@ assert.equal((html.match(/class="nav-item/g)||[]).length,15,"All 15 navigation d
 assert.match(html,/id="appShell"/,"Private app shell must exist");
 assert.match(html,/hidden="" id="appShell"/,"Private app shell must be hidden before authentication");
 assert.match(html,/id="authModal"/,"Registered-member sign-in modal must exist");
-assert.match(script,/signInWithPassword/,"Use existing GATIVX email/password authentication");
+assert.match(html,/id="authPhone"/,"Registered mobile number field must exist");
+assert.match(html,/id="authOtp"/,"SMS verification code field must exist");
+assert.match(script,/signInWithOtp/,"Request an SMS OTP for a registered member");
+assert.match(script,/verifyOtp/,"Verify the SMS OTP before activating a member session");
+assert.match(script,/shouldCreateUser:false/,"OTP sign-in must never create a new or guest account");
+assert.match(script,/channel:'sms'/,"Use the SMS OTP channel");
+assert.doesNotMatch(script,/signInWithPassword|signUp\(|signInAnonymously|authEmail|authPassword/,"No password, signup or anonymous fallback is allowed");
 assert.match(script,/onAuthStateChange/,"Observe Supabase auth state");
 assert.match(script,/auth\.getSession/,"Restore an existing session");
 assert.match(script,/https:\/\/crarbbsvcczwmtvxyrxo\.supabase\.co/,"Use mission75-cloud");
