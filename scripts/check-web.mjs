@@ -13,7 +13,7 @@ const checks = [
   ["No Apple Shortcuts import or manual sensor fallback remains in the Web Hub", !/shortcuts:\/\/run-shortcut|apple_health_shortcuts|gativx_steps=/.test(hub)],
   ["Installed web app opens the canonical Web Hub", manifest.start_url === "./web-hub.html" && manifest.id === "./web-hub.html"],
   ["Installed web app uses the approved orange and navy", manifest.theme_color === "#F36B16" && manifest.background_color === "#0A1A3A"],
-  ["Authentication is registered mobile OTP only", hub.includes("signInWithOtp") && hub.includes("verifyOtp") && !hub.includes("signInWithPassword") && !hub.includes("authEmail") && !hub.includes("authPassword")]
+  ["Authentication is registered mobile SMS OTP only with no account creation or guest fallback", hub.includes('id="authPhone"') && hub.includes('id="authOtp"') && hub.includes("signInWithOtp") && hub.includes("verifyOtp") && hub.includes("shouldCreateUser:false") && hub.includes("type:'sms'") && !hub.includes("signInWithPassword") && !hub.includes("authEmail") && !hub.includes("authPassword") && !hub.includes("signInAnonymously") && !hub.includes("signUp(")]
 ];
 let failed = false;
 for (const [label, ok] of checks) {
