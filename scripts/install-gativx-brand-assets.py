@@ -123,6 +123,26 @@ def main():
                 fail(f"destination is a directory: {relative}")
             destinations.append((key, destination))
 
+    # Point only the existing Web Hub brand-image references at the new PNG.
+    # Refuse to continue if the expected original references have drifted.
+    web_manifest_path = ROOT / "manifest.webmanifest"
+    index_path = ROOT / "index.html"
+    hub_path = ROOT / "web-hub.html"
+    for path in (web_manifest_path, index_path, hub_path):
+        if not path.is_file():
+            fail(f"required Web Hub branding file missing: {path.relative_to(ROOT)}")
+    web_manifest = web_manifest_path.read_text(encoding="utf-8")
+    index_html = index_path.read_text(encoding="utf-8")
+    hub_html = hub_path.read_text(encoding="utf-8")
+    if "./gativx-logo.jpg" not in web_manifest or "./gativx-logo.jpg" not in index_html:
+        fail("Web Hub icon references changed; refusing an unsafe text replacement")
+    if 'src="gativx-logo.svg"' not in hub_html:
+        fail("Web Hub logo reference changed; refusing an unsafe text replacement")
+    web_manifest = web_manifest.replace("./gativx-logo.jpg", "./gativx-logo.png")
+    web_manifest = web_manifest.replace('"type": "image/jpeg"', '"type": "image/png"')
+    index_html = index_html.replace("./gativx-logo.jpg", "./gativx-logo.png")
+    hub_html = hub_html.replace('src="gativx-logo.svg"', 'src="gativx-logo.png"')
+
     # Copy original byte sequences unchanged.
     for key, destination in destinations:
         atomic_copy(assets[key][1], destination)
