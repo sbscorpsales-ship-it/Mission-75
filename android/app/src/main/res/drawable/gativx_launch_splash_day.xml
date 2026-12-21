@@ -1,5 +1,5 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="#F7F7F5" />
+    <item><color android:color="#F7F7F5" /></item>
     <item>
         <bitmap android:src="@drawable/gativx_splash_day" android:gravity="center" />
     </item>
