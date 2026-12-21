@@ -44,9 +44,9 @@ try {
     const css = getComputedStyle(document.documentElement);
     return {
       title: document.title,
-      acronym: document.body.innerText.includes(
+      acronymInPrivateWorkspace: document.querySelector("#appShell")?.textContent.includes(
         "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE"
-      ),
+      ) === true,
       attribution: document.body.innerText.includes("A Product of Param IT Solutions, Belgaum"),
       brand: {
         orange: css.getPropertyValue("--orange").trim(),
@@ -66,7 +66,7 @@ try {
     if (!condition) throw new Error(message);
   };
   assert(result.title.includes("GATIVX™"), "Web Hub title must carry the GATIVX™ identity.");
-  assert(result.acronym, "The six approved GATIVX pillars are missing.");
+  assert(result.acronymInPrivateWorkspace, "The six approved GATIVX pillars are missing from the private workspace.");
   assert(result.attribution, "Param IT Solutions, Belgaum attribution is missing.");
   assert(result.brand.orange === "#F36B16", "Approved orange token is incorrect.");
   assert(result.brand.navy === "#0A1A3A", "Approved midnight navy token is incorrect.");
