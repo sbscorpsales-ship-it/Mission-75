@@ -1885,12 +1885,12 @@ function activateAccount(nextUser){
   user=nextUser;showApp();startAutoRefresh();void loadAccountData(false);
 }
 function normalizedMobileNumber(){
-  return $('authPhone').value.trim().replace(/[\\s().-]/g,'');
+  return $('authPhone').value.trim().replace(/[\s().-]/g,'');
 }
 async function requestMobileOtp(){
   if(!client){showMessage('Secure sign-in is unavailable. Open the hosted HTTPS Web Hub.');return}
   const phone=normalizedMobileNumber();
-  if(!/^\\+[1-9]\\d{7,14}$/.test(phone)){showMessage('Enter your registered mobile number in international format, for example +919876543210.');return}
+  if(!/^\+[1-9]\d{7,14}$/.test(phone)){showMessage('Enter your registered mobile number in international format, for example +919876543210.');return}
   const r=await client.auth.signInWithOtp({phone,options:{channel:'sms',shouldCreateUser:false}});
   if(r.error)throw r.error;
   otpRequested=true;$('otpEntry').hidden=false;$('resendOtpButton').hidden=false;$('changePhoneButton').hidden=false;
@@ -1904,7 +1904,7 @@ async function signIn(e){
   try{
     if(!otpRequested){button.textContent='Sending…';await requestMobileOtp();return}
     const phone=normalizedMobileNumber(),token=$('authOtp').value.trim();
-    if(!/^\\d{6}$/.test(token)){showMessage('Enter the 6-digit SMS verification code.');return}
+    if(!/^\d{6}$/.test(token)){showMessage('Enter the 6-digit SMS verification code.');return}
     button.textContent='Verifying…';
     const r=await client.auth.verifyOtp({phone,token,type:'sms'});if(r.error)throw r.error;
     const verifiedUser=r.data?.user||r.data?.session?.user;if(!verifiedUser)throw new Error('OTP verification did not return an authenticated member session.');
