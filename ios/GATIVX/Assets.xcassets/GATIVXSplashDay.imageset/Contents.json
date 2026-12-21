@@ -1,0 +1,13 @@
+{
+  "images": [
+    {
+      "filename": "GATIVX_Splash_Day.png",
+      "idiom": "universal",
+      "scale": "1x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

@@ -12,9 +12,9 @@
   "description": "A Product of Param IT Solutions, Belgaum.",
   "icons": [
     {
-      "src": "./gativx-logo.jpg",
+      "src": "./gativx-logo.png",
       "sizes": "256x256",
-      "type": "image/jpeg",
+      "type": "image/png",
       "purpose": "any"
     }
   ]
