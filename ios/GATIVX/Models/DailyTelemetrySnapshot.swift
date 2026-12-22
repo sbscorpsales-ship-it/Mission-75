@@ -43,13 +43,19 @@ struct DailyTelemetrySnapshot: Codable, Equatable, Identifiable {
         return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
     }
 
-    /// Identity is stable across refreshes within one attribution/day partition.
-    var deduplicationKey: String {
+    /// Refresh provenance key: one provider's refreshes for one attribution/day.
+    var refreshProvenanceKey: String {
         [accountId, subAccountOrMemberId ?? "", deviceId, source.rawValue, dayKey]
             .joined(separator: "|")
     }
 
-    var id: String { deduplicationKey }
+    /// Cross-source reconciliation key: intentionally excludes provider.
+    var reconciliationKey: String {
+        [accountId, subAccountOrMemberId ?? "", deviceId, dayKey].joined(separator: "|")
+    }
+
+    var deduplicationKey: String { refreshProvenanceKey }
+    var id: String { refreshProvenanceKey }
 
     var hasValidMeasuredValues: Bool {
         [activeEnergyKcal, exerciseMinutes, walkingRunningDistanceKm,
@@ -59,22 +65,31 @@ struct DailyTelemetrySnapshot: Codable, Equatable, Identifiable {
         && (steps.map { $0 >= 0 } ?? true)
     }
 
-    /// Select one snapshot per account/member/device/source/day. Prefer the
-    /// higher-precedence source, then the newest sample, with stable tie-breaks.
+    /// Collapse repeated refreshes from the same provider without losing provenance.
     static func deduplicated(_ snapshots: [DailyTelemetrySnapshot]) -> [DailyTelemetrySnapshot] {
         var winners: [String: DailyTelemetrySnapshot] = [:]
         for candidate in snapshots where candidate.hasValidMeasuredValues {
-            guard let current = winners[candidate.deduplicationKey] else {
-                winners[candidate.deduplicationKey] = candidate
-                continue
-            }
-            if candidate.source.precedence > current.source.precedence ||
-                (candidate.source.precedence == current.source.precedence &&
-                 candidate.asOfTimestamp > current.asOfTimestamp) {
-                winners[candidate.deduplicationKey] = candidate
-            }
+            if let current = winners[candidate.refreshProvenanceKey],
+               current.asOfTimestamp >= candidate.asOfTimestamp { continue }
+            winners[candidate.refreshProvenanceKey] = candidate
         }
-        return winners.values.sorted { $0.deduplicationKey < $1.deduplicationKey }
+        return winners.values.sorted { $0.refreshProvenanceKey < $1.refreshProvenanceKey }
+    }
+
+    /// Reconcile provider snapshots for one account/member/device/day.
+    /// Source precedence selects the provider first; freshness breaks same-source ties.
+    static func reconciled(_ snapshots: [DailyTelemetrySnapshot]) -> [DailyTelemetrySnapshot] {
+        let refreshed = deduplicated(snapshots)
+        var winners: [String: DailyTelemetrySnapshot] = [:]
+        for candidate in refreshed {
+            if let current = winners[candidate.reconciliationKey] {
+                if candidate.source.precedence < current.source.precedence { continue }
+                if candidate.source.precedence == current.source.precedence &&
+                    candidate.asOfTimestamp <= current.asOfTimestamp { continue }
+            }
+            winners[candidate.reconciliationKey] = candidate
+        }
+        return winners.values.sorted { $0.reconciliationKey < $1.reconciliationKey }
     }
 }
 
