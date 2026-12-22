@@ -33,9 +33,16 @@ data class DailyTelemetrySnapshot(
     val dayKey: String
         get() = Instant.parse(asOfTimestamp).atZone(ZoneOffset.UTC).toLocalDate().toString()
 
-    val deduplicationKey: String
+    /** Provider-specific refresh provenance identity. */
+    val refreshProvenanceKey: String
         get() = listOf(accountId, subAccountOrMemberId.orEmpty(), deviceId,
             source.wireValue, dayKey).joinToString("|")
+
+    /** Cross-provider identity used only for reconciliation. */
+    val reconciliationKey: String
+        get() = listOf(accountId, subAccountOrMemberId.orEmpty(), deviceId, dayKey).joinToString("|")
+
+    val deduplicationKey: String get() = refreshProvenanceKey
 
     fun hasValidMeasuredValues(): Boolean =
         (steps == null || steps >= 0) &&
@@ -43,19 +50,32 @@ data class DailyTelemetrySnapshot(
             averageHeartRateBpm, restingEnergyKcal).all { it.isFinite() && it >= 0.0 }
 
     companion object {
-        /** One record per attribution/source/day; newest valid refresh wins. */
+        /** Preserve provider provenance while collapsing repeated same-provider refreshes. */
         fun deduplicated(values: List<DailyTelemetrySnapshot>): List<DailyTelemetrySnapshot> {
             val winners = linkedMapOf<String, DailyTelemetrySnapshot>()
             values.filter { it.hasValidMeasuredValues() }.forEach { candidate ->
-                val current = winners[candidate.deduplicationKey]
+                val current = winners[candidate.refreshProvenanceKey]
+                if (current == null ||
+                    Instant.parse(candidate.asOfTimestamp).isAfter(Instant.parse(current.asOfTimestamp))) {
+                    winners[candidate.refreshProvenanceKey] = candidate
+                }
+            }
+            return winners.values.sortedBy { it.refreshProvenanceKey }
+        }
+
+        /** Provider precedence reconciles sources only after refresh provenance is retained. */
+        fun reconciled(values: List<DailyTelemetrySnapshot>): List<DailyTelemetrySnapshot> {
+            val winners = linkedMapOf<String, DailyTelemetrySnapshot>()
+            deduplicated(values).forEach { candidate ->
+                val current = winners[candidate.reconciliationKey]
                 if (current == null ||
                     candidate.source.precedence > current.source.precedence ||
                     (candidate.source.precedence == current.source.precedence &&
                         Instant.parse(candidate.asOfTimestamp).isAfter(Instant.parse(current.asOfTimestamp)))) {
-                    winners[candidate.deduplicationKey] = candidate
+                    winners[candidate.reconciliationKey] = candidate
                 }
             }
-            return winners.values.sortedBy { it.deduplicationKey }
+            return winners.values.sortedBy { it.reconciliationKey }
         }
     }
 }
