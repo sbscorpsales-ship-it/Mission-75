@@ -26,6 +26,16 @@ class DailyTelemetrySnapshotTest {
         assertNotEquals(base.deduplicationKey, sample(timestamp = "2026-12-23T00:00:00Z").deduplicationKey)
     }
 
+    @Test fun higherPrecedenceSourceWinsAfterRefreshProvenanceIsRetained() {
+        val android = sample(source = DailyTelemetrySource.ANDROID_HEALTH_CONNECT, steps = 200)
+        val apple = sample(source = DailyTelemetrySource.APPLE_HEALTH_KIT, steps = 100)
+        assertEquals(2, DailyTelemetrySnapshot.deduplicated(listOf(android, apple)).size)
+        val reconciled = DailyTelemetrySnapshot.reconciled(listOf(android, apple))
+        assertEquals(1, reconciled.size)
+        assertEquals(DailyTelemetrySource.APPLE_HEALTH_KIT, reconciled.single().source)
+        assertEquals(100L, reconciled.single().steps)
+    }
+
     @Test fun newestValidRefreshWinsWithinSamePartition() {
         val older = sample(timestamp = "2026-12-22T09:00:00Z", steps = 100)
         val newer = sample(timestamp = "2026-12-22T10:00:00Z", steps = 200)
