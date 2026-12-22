@@ -1,8 +1,11 @@
 package com.paramitsolutions.gativx
 
-enum class DailyTelemetrySource(val wireValue: String) {
-    APPLE_HEALTH_KIT("apple_healthkit"),
-    ANDROID_HEALTH_CONNECT("android_health_connect")
+import java.time.Instant
+import java.time.ZoneOffset
+
+enum class DailyTelemetrySource(val wireValue: String, val precedence: Int) {
+    APPLE_HEALTH_KIT("apple_healthkit", 20),
+    ANDROID_HEALTH_CONNECT("android_health_connect", 10)
 }
 
 enum class DailyTelemetryConnectionState(val wireValue: String) {
@@ -27,14 +30,12 @@ data class DailyTelemetrySnapshot(
     val averageHeartRateBpm: Double? = null,
     val restingEnergyKcal: Double? = null
 ) {
+    val dayKey: String
+        get() = Instant.parse(asOfTimestamp).atZone(ZoneOffset.UTC).toLocalDate().toString()
+
     val deduplicationKey: String
-        get() = listOf(
-            accountId,
-            subAccountOrMemberId.orEmpty(),
-            deviceId,
-            source.wireValue,
-            asOfTimestamp
-        ).joinToString("|")
+        get() = listOf(accountId, subAccountOrMemberId.orEmpty(), deviceId,
+            source.wireValue, dayKey).joinToString("|")
 
     fun hasValidMeasuredValues(): Boolean =
         (steps == null || steps >= 0) &&
@@ -42,9 +43,19 @@ data class DailyTelemetrySnapshot(
             averageHeartRateBpm, restingEnergyKcal).all { it.isFinite() && it >= 0.0 }
 
     companion object {
+        /** One record per attribution/source/day; newest valid refresh wins. */
         fun deduplicated(values: List<DailyTelemetrySnapshot>): List<DailyTelemetrySnapshot> {
-            val seen = HashSet<String>()
-            return values.filter { seen.add(it.deduplicationKey) }
+            val winners = linkedMapOf<String, DailyTelemetrySnapshot>()
+            values.filter { it.hasValidMeasuredValues() }.forEach { candidate ->
+                val current = winners[candidate.deduplicationKey]
+                if (current == null ||
+                    candidate.source.precedence > current.source.precedence ||
+                    (candidate.source.precedence == current.source.precedence &&
+                        Instant.parse(candidate.asOfTimestamp).isAfter(Instant.parse(current.asOfTimestamp)))) {
+                    winners[candidate.deduplicationKey] = candidate
+                }
+            }
+            return winners.values.sortedBy { it.deduplicationKey }
         }
     }
 }
