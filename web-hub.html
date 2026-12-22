@@ -584,7 +584,7 @@
 <aside class="sidebar">
 <div class="brand-header">
 <div class="brand-logo-row">
-<img class="brand-g-icon" src="gativx-logo.png" alt="GATIVX logo"/>
+<img class="brand-g-icon" src="./gativx-logo.png" alt="GATIVX logo"/>
 <div class="brand-wordmark"><span class="gati">GATI</span><span class="vx">VX</span><sup>™</sup></div>
 </div>
 <div class="brand-tagline" style="background:rgba(255,255,255,0.92);color:#1E293B;padding:3px 7px;border-radius:999px;font-size:8px;font-weight:800;letter-spacing:.2px;display:inline-block;margin-top:4px;">GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | E<span style="color:#0A1A3A;font-size:9.5px;font-weight:950;">X</span>CELLENCE</div>
@@ -667,7 +667,7 @@
 </div>
 <div class="search-box">
 <svg viewbox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line></svg>
-<input id="globalSearch" placeholder="Search GATIVX™ modules, vitals, tools..." type="text"/>
+<input id="globalSearch" placeholder="Search GATIVX™ modules, vitals, tools.." type="text"/>
 </div>
 <div class="topbar-right">
 <button class="q-btn soft-blue" id="authButton" type="button">Sign in to sync</button>
@@ -1540,11 +1540,11 @@
 <div class="hero-banner">
 <div>
 <div style="font-size:32px;font-weight:900;letter-spacing:0.5px;">GATI<span style="color:var(--orange);">VX</span><sup style="font-size:14px;">™</sup></div>
-<div style="font-size:14px;font-weight:700;color:#FACC15;margin-bottom:8px;">Move • Track • Transform</div>
-<p class="sub" style="max-width:560px;">A holistic fitness, health and personal growth platform that guides you from setting a goal to achieving it — with purpose, consistency and community support.</p>
+<div style="font-size:14px;font-weight:700;color:#FACC15;margin-bottom:8px;">GOAL • ACTIVITY • TRACKING • INSIGHT • VITALITY • EXCELLENCE</div>
+<p class="sub" style="max-width:560px;">A holistic Fitness, health and personal growth platform that guides you from setting a goal to achieving it — with purpose, consistency and community support.</p>
 </div>
 <div class="hero-checklist">
-<div><span class="check-orange">✓</span> Fitness &amp; Health</div>
+<div><span class="check-orange">✓</span> Fitness</div>
 <div><span class="check-orange">✓</span> Habits &amp; Mindset</div>
 <div><span class="check-orange">✓</span> Guided by Guru (AI)</div>
 <div><span class="check-orange">✓</span> Community Support</div>
@@ -1554,7 +1554,7 @@
 <div class="grid-3">
 <div class="card">
 <div class="card-header"><span class="card-title">👁️ Our Vision</span></div>
-<p style="font-size:13px; line-height:1.55; color:var(--text);">To build a healthier, more active and purpose-driven community, where individuals improve their fitness, wellbeing and quality of life.</p>
+<p style="font-size:13px; line-height:1.55; color:var(--text);">To build a healthier, more active and purpose-driven community, where individuals improve their Fitness, wellbeing and quality of life.</p>
 </div>
 <div class="card">
 <div class="card-header"><span class="card-title">🎯 Our Mission</span></div>
@@ -1572,7 +1572,7 @@
 <div class="grid-3">
 <div class="card">
 <div class="card-header"><span class="card-title">📖 Our Story</span></div>
-<p style="font-size:13px; line-height:1.55; color:var(--text);">GATIVX™ was born from a simple belief — that lasting change happens when a clear goal is connected to a deeper purpose. It brings together fitness, health, habits, mindset and community support in one guided platform for real, sustainable transformation.</p>
+<p style="font-size:13px; line-height:1.55; color:var(--text);">GATIVX™ was born from a simple belief — that lasting change happens when a clear goal is connected to a deeper purpose. It brings together Fitness, health, habits, mindset and community support in one guided platform for real, sustainable transformation.</p>
 </div>
 <div class="card">
 <div class="card-header"><span class="card-title">📚 Meaning of GATIVX™</span></div>
@@ -1647,7 +1647,7 @@
 <span style="font-size:11px;color:var(--muted);font-weight:600;">A Product of Param IT Solutions, Belgaum</span>
 </div>
 <h3 id="authTitle">Sign in to sync your WebHub</h3>
-<p style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:14px;">Use the same account on IIS, iPhone, and Android to keep your dashboard in sync.</p>
+<p style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:14px;">Use the same account on Web Hub, iPhone, and Android to keep your dashboard in sync.</p>
 <form id="authForm">
 <label for="authPhone" style="display:block;font-size:13px;font-weight:700;margin:10px 0 5px;">Registered mobile number (include country code)</label>
 <input autocomplete="tel" id="authPhone" inputmode="tel" placeholder="+919876543210" required="" style="width:100%;padding:11px;border:1px solid var(--border);border-radius:8px;" type="tel"/>
@@ -1683,6 +1683,7 @@ let sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAIT
 let lastRefresh=null,activeAccountLoads=new Set(),autoRefreshTimer=null,otpRequested=false;
 const pages=['dashboard','journey','goals','activity','vitals','nutrition','sleep','hydration','media','guru','reports','community','challenges','settings','about'];
 function setText(id,value){const el=$(id);if(el)el.textContent=value==null?'—':String(value)}
+function replaceListText(list,items){if(!list)return;list.replaceChildren(...items.map(value=>{const li=document.createElement('li');li.textContent=value;return li}))}
 function showMessage(message){const el=$('authStatus');if(el)el.textContent=message||''}
 function openAuth(){$('authModal')?.classList.add('open');setTimeout(()=>$('authPhone')?.focus(),30)}
 function closeAuth(){if(user)$('authModal')?.classList.remove('open')}
@@ -1766,6 +1767,7 @@ function renderGuruPersonalAnchor(){
   setText('guruTodayEnergy',energy==null?'No recorded value':fmt(energy)+' kcal');
   setText('guruMissionStatus',profile?'Measured records are shown as evidence; Guru prescriptions will be separate and require an approved plan.':'Sign in with your registered member account to load personal context and measured activity.');
 }
+function setVerifiedRing(id,metric,goal){const ring=$(id);if(!ring)return;const circumference=314;const valid=Number.isFinite(metric)&&metric>=0&&Number.isFinite(goal)&&goal>0;if(!valid){ring.style.strokeDashoffset=String(circumference);return}const percent=Math.max(0,Math.min(100,metric/goal*100));ring.style.strokeDashoffset=String(circumference-(circumference*percent/100))}
 function updateData(){
   const today=latestDaily(),steps=effectiveSteps(today),energy=today?.active_energy_kcal==null?null:num(today.active_energy_kcal),water=latestWater(),weight=latestWeight();
   const sessions=allWorkouts(),todaySessions=sessions.filter(w=>String(w.started_at||'').slice(0,10)===todayKey());
@@ -1802,6 +1804,7 @@ function updateData(){
     hydrationRem:null,hydrationTime:null,stepsGoal:'Awaiting Guru plan'
   };
   applyBindings(values);
+  setVerifiedRing('ringHeartPoints',null,null);setVerifiedRing('ringHealthScore',null,null);setVerifiedRing('ringNutrition',null,null);setVerifiedRing('ringSleep',null,null);setVerifiedRing('ringHydration',null,null);
   const calorieRecord=today?.active_energy_kcal!=null;
   setMetricStatus('calories',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':calorieRecord?'Synced':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':calorieRecord?'live':'awaiting');
   setMetricStatus('hydration',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':water!=null?'Recorded today':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':water!=null?'live':'awaiting');
@@ -1833,7 +1836,7 @@ function updateData(){
   const settingsLists=document.querySelectorAll('#view-settings .clean-list');
   if(settingsLists[0]){const st=settingsLists[0].querySelectorAll('strong');if(st[1])st[1].textContent=(profile?.height_cm!=null?profile.height_cm+' cm':'Height not set')+' / '+(profile?.target_weight_kg!=null?profile.target_weight_kg+' kg':'Goal weight not set')}
   if(settingsLists[1]){const st=settingsLists[1].querySelectorAll('strong');if(st[0])st[0].textContent=profile?.primary_wellness_goal||profile?.goal_type||'Not set';if(st[1])st[1].textContent=profile?.activity_level||'Not set';if(st[2])st[2].textContent='Not available in shared profile';if(st[3])st[3].textContent='Not set';if(st[4])st[4].textContent='Not set'}
-  const insights=$('healthInsightsList');if(insights)insights.innerHTML='<li>Only measurements saved to your GATIVX account are displayed.</li><li>Heart rate, SpO₂, blood pressure and sleep stages are not in the current shared data contract.</li><li>Core Motion records are distinct from Apple Health data.</li>';
+  const insights=$('healthInsightsList');replaceListText(insights,['Only measurements saved to your GATIVX account are displayed.','Heart rate, SpO₂, blood pressure and sleep stages are not in the current shared data contract.','Core Motion records are distinct from Apple Health data.']);
   renderGuruPersonalAnchor();
   renderActivityHistory();renderJourney();renderNutrition();renderSleep();renderHydration();renderReports();
 }
@@ -1860,7 +1863,7 @@ function renderJourney(){
   list.replaceChildren();[['Account',user?.email||'Authenticated account'],['Personal goal',profile?.goal_type||'Not set'],['Mobile activity sync',sourceStatus.motion==='CONNECTED'||sourceStatus.activities==='CONNECTED'?'Records found':'Awaiting records']].forEach(([a,b])=>{const li=document.createElement('li'),span=document.createElement('span'),strong=document.createElement('strong');span.textContent=a;strong.textContent=b;li.append(span,strong);list.append(li)});
 }
 function renderNutrition(){
-  const root=$('#view-nutrition');if(!root)return;const insight=root.querySelector('.card:last-child .clean-list');if(insight)insight.innerHTML='<li>Protein is displayed only when a saved daily_logs.protein_g value exists.</li><li>Calories, carbohydrates, fats, fibre and meal diary are not in the current shared data contract.</li>';
+  const root=$('#view-nutrition');if(!root)return;const insight=root.querySelector('.card:last-child .clean-list');replaceListText(insight,['Protein is displayed only when a saved daily_logs.protein_g value exists.','Calories, carbohydrates, fats, fibre and meal diary are not in the current shared data contract.']);
 }
 function renderSleep(){
   const root=$('#view-sleep');if(!root)return;const cards=root.querySelectorAll('.card'),row=daily.find(r=>r.sleep_hours!=null);
@@ -1875,8 +1878,8 @@ function renderHydration(){
 }
 function renderReports(){
   const root=$('#view-reports');if(!root)return;const cards=root.querySelectorAll('.card');
-  if(cards[1]){const list=cards[1].querySelector('.clean-list');if(list)list.innerHTML='<li>Reports use authenticated activity and daily-log records only.</li><li>Unavailable health metrics are not estimated or fabricated.</li>'}
-  if(cards[2]){const list=cards[2].querySelector('.clean-list');if(list)list.innerHTML='<li>Recommendations are not generated from unsupported measurements.</li><li>Use synced records to review your progress.</li>'}
+  if(cards[1]){const list=cards[1].querySelector('.clean-list');replaceListText(list,['Reports use authenticated activity and daily-log records only.','Unavailable health metrics are not estimated or fabricated.'])}
+  if(cards[2]){const list=cards[2].querySelector('.clean-list');replaceListText(list,['Recommendations are not generated from unsupported measurements.','Use synced records to review your progress.'])}
 }
 async function queryAccountData(uid){
   const specs=[
@@ -1950,7 +1953,7 @@ function switchView(viewKey){
   document.querySelectorAll('#sidebarNav .nav-item').forEach(item=>{const active=item.dataset.view===viewKey;item.classList.toggle('active',active);if(active){setText('topPageTitle',item.dataset.title);setText('topPageSub',item.dataset.sub)}});
   document.querySelectorAll('.view-section').forEach(sec=>sec.classList.toggle('active',sec.id==='view-'+viewKey));window.scrollTo({top:0,behavior:'smooth'});
 }
-function selectSubTab(btn){const group=btn.parentElement;group.querySelectorAll('.sub-tab').forEach(t=>t.classList.remove('active'));btn.classList.add('active')}
+function selectSubTab(){return false}
 function requestLiveGPS(){
   const label=$('gpsCoords');if(!label)return;if(!navigator.geolocation){label.textContent='Geolocation unsupported on this browser';return}
   label.textContent='Requesting a one-time browser GPS fix (not saved to activity)…';
@@ -1960,7 +1963,7 @@ function exportTelemetryJSON(){
   const data={exportedAt:new Date().toISOString(),account:user?.phone||null,profile,daily,motion,walkSessions:walks,activitySessions:activities,notice:'Read-only export of records returned for the authenticated account. Unsupported metrics are excluded.'};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='gativx-account-data-export.json';a.click();URL.revokeObjectURL(url);
 }
-function sendGuruPrompt(){showMessage('Web Hub Guru chat is not connected to a live AI service. Use the GATIVX mobile Guru experience for conversations.')}
+function sendGuruPrompt(){const notice=$('guruStatus')||$('guruNotice');if(notice)notice.textContent='Guru conversations require the GATIVX mobile app. Web Hub is read-only.';}
 function sendGuruMessage(){sendGuruPrompt()}
 function publishPost(){showMessage('Community posting is not connected to a shared data contract yet. No post was saved.')}
 function init(){
