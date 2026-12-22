@@ -667,7 +667,7 @@
 </div>
 <div class="search-box">
 <svg viewbox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line></svg>
-<input id="globalSearch" placeholder="Search GATIVX™ modules, vitals, tools.." type="text"/>
+<input id="globalSearch" placeholder="Search GATIVX™ modules, vitals, tools." type="text"/>
 </div>
 <div class="topbar-right">
 <button class="q-btn soft-blue" id="authButton" type="button">Sign in to sync</button>
@@ -1201,7 +1201,7 @@
 <div class="card-header"><span class="card-title">📊 Hydration Insights</span></div>
 <ul class="clean-list">
 <li><span><span class="check-green">✓</span> Keep a water bottle handy during morning walks and workouts.</span></li>
-<li><span><span class="check-green">✓</span> Aim for Use a target set in your personal plan; no target is synced here..</span></li>
+<li><span><span class="check-green">✓</span> Aim for Use a target set in your personal plan; no target is synced here.</span></li>
 </ul>
 </div>
 </div>
@@ -1427,7 +1427,7 @@
 <div class="card" style="margin-bottom:16px;">
 <div style="display:flex; gap:10px; align-items:center;">
 <div class="avatar-circle">RR</div>
-<input disabled="" id="communityPostInput" placeholder="Community posting is not connected in this Web Hub release..." style="flex:1;padding:10px 14px;border-radius:999px;border:1px solid var(--border);" type="text"/>
+<input disabled="" id="communityPostInput" placeholder="Community posting is not connected in this Web Hub release." style="flex:1;padding:10px 14px;border-radius:999px;border:1px solid var(--border);" type="text"/>
 <button class="q-btn orange" disabled="" title="Community sync is not yet connected" type="button">➤ Post</button>
 </div>
 </div>
@@ -1966,7 +1966,9 @@ function exportTelemetryJSON(){
 function sendGuruPrompt(){const notice=$('guruStatus')||$('guruNotice');if(notice)notice.textContent='Guru conversations require the GATIVX mobile app. Web Hub is read-only.';}
 function sendGuruMessage(){sendGuruPrompt()}
 function publishPost(){showMessage('Community posting is not connected to a shared data contract yet. No post was saved.')}
+function markReadOnlyControls(){document.querySelectorAll('button[disabled]').forEach(button=>{if(!button.textContent.includes('Read-Only Mobile-App Required'))button.textContent=button.textContent.trim()+' — Read-Only Mobile-App Required';button.title='Read-Only Mobile-App Required';button.setAttribute('aria-label',button.textContent.trim())})}
 function init(){
+  markReadOnlyControls();
   document.querySelectorAll('#sidebarNav .nav-item').forEach(item=>item.addEventListener('click',()=>switchView(item.dataset.view)));
   document.querySelectorAll('.sub-tab').forEach(btn=>btn.addEventListener('click',()=>selectSubTab(btn)));
   $('globalSearch')?.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=e.target.value.trim().toLowerCase();const item=[...document.querySelectorAll('#sidebarNav .nav-item')].find(x=>(x.dataset.title||'').toLowerCase().includes(q)||(x.dataset.view||'').includes(q));if(item)switchView(item.dataset.view)});
