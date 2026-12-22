@@ -2958,10 +2958,18 @@ private struct GATIVXLaunchSplashView: View {
             ProgressView()
                 .tint(Color(red: 1.0, green: 0.43, blue: 0.04))
                 .scaleEffect(1.12)
-                .accessibilityLabel("Loading GATIVX")
-                .accessibilityIdentifier("gativx-splash-loading-status")
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .padding(.bottom, 34)
+
+            // Keep the approved PNG artwork untouched; expose the loading copy
+            // as a real static-text accessibility node without drawing it again.
+            Text("Loading GATIVX...")
+                .font(.system(size: 1))
+                .opacity(0.01)
+                .frame(width: 1, height: 1)
+                .accessibilityLabel("Loading GATIVX...")
+                .accessibilityIdentifier("gativx-splash-loading-status")
+                .accessibilityHidden(false)
 
             VStack(spacing: 0) {
                 Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE")
