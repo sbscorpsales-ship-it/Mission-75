@@ -34,9 +34,12 @@ final class DailyTelemetrySnapshotTests: XCTestCase {
     func testHigherPrecedenceSourceWinsForSameAttributionAndDay() {
         let android = snapshot(source: .androidHealthConnect, steps: 200)
         let apple = snapshot(source: .appleHealthKit, steps: 100)
-        let result = DailyTelemetrySnapshot.deduplicated([android, apple])
-        XCTAssertEqual(result.count, 2, "Source remains part of the deduplication partition.")
-        XCTAssertEqual(result.first(where: { $0.source == .appleHealthKit })?.steps, 100)
+        XCTAssertEqual(DailyTelemetrySnapshot.deduplicated([android, apple]).count, 2,
+                       "Refresh provenance retains both providers.")
+        let reconciled = DailyTelemetrySnapshot.reconciled([android, apple])
+        XCTAssertEqual(reconciled.count, 1)
+        XCTAssertEqual(reconciled.first?.source, .appleHealthKit)
+        XCTAssertEqual(reconciled.first?.steps, 100)
     }
 
     func testMissingMetricsRemainUnknownAndInvalidValuesAreRejected() {
