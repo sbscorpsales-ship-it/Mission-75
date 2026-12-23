@@ -1053,6 +1053,18 @@ private fun GativxAndroidScreen() {
                 }
                 if (selectedFeature == "Home") Text("YOUR DAILY MOVEMENT", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 if (selectedFeature == "Home") {
+                    Card(modifier = Modifier.fillMaxWidth().clickable { selectedFeature = "Mission" }, colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            GativxProgressRing(progress = missionProgress / 100f, color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), centerText = "$missionProgress%")
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("ACTIVE MISSION · ${missionProfile.missionTitle}", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontWeight = FontWeight.Bold)
+                                Text(missionWeightStatus, color = Color.White, fontSize = 12.sp)
+                                Text("Open Missions", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+                if (selectedFeature == "Home") {
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable { selectedFeature = "Guru" },
                         shape = RoundedCornerShape(16.dp),

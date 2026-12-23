@@ -35,9 +35,23 @@ internal object GativxGuruResponder {
         what: String,
         steps: Long?,
         waterMl: Int,
-        waterGoalMl: Int
+        waterGoalMl: Int,
+        missionTitle: String = GativxMissionProfile.DEFAULT_CODENAME,
+        measuredWeightKg: Double? = null,
+        weightProgressPercent: Int = 0,
+        weightEmptyState: String = "No log yet"
     ): String {
         val lower = prompt.trim().lowercase()
+        val asksMission = listOf("mission", "progress", "weight", "75", "मिशन", "प्रगति", "वजन", "ध्येय", "ಮಿಷನ್", "ತೂಕ").any { lower.contains(it) }
+        if (asksMission) {
+            val weightSummary = measuredWeightKg?.let { "%.1f kg measured; progress $weightProgressPercent%".format(it) } ?: "$weightProgressPercent% · $weightEmptyState"
+            return when (language) {
+                GativxGuruLanguage.ENGLISH -> "Your active mission is $missionTitle. Weight status: $weightSummary. Progress uses measured records or manual logs only."
+                GativxGuruLanguage.HINDI -> "आपका सक्रिय मिशन $missionTitle है। वजन की स्थिति: $weightSummary। प्रगति केवल माप या मैन्युअल लॉग पर आधारित है।"
+                GativxGuruLanguage.MARATHI -> "तुमचे सक्रिय मिशन $missionTitle आहे. वजन स्थिती: $weightSummary. प्रगती फक्त मोजमाप किंवा मॅन्युअल नोंदीवर आधारित आहे."
+                GativxGuruLanguage.KANNADA -> "ನಿಮ್ಮ ಸಕ್ರಿಯ ಮಿಷನ್ $missionTitle. ತೂಕದ ಸ್ಥಿತಿ: $weightSummary. ಪ್ರಗತಿ ಅಳತೆ ಅಥವಾ ಕೈಯಾರೆ ದಾಖಲಿಸಿದ ಮಾಹಿತಿಯ ಮೇರೆಗೆ ಮಾತ್ರ."
+            }
+        }
         val greeting = lower.trimEnd('.', '!', ',', ' ').replace(Regex("\\s+"), " ")
         if (greeting in setOf("hi", "hello", "hey", "hi guru", "hello guru", "hey guru", "he guru", "नमस्ते गुरु", "नमस्कार गुरु", "ನಮಸ್ಕಾರ ಗುರು")) {
             return when (language) {
