@@ -1,0 +1,17 @@
+﻿# Local SDK & IDE configuration
+local.properties
+android/local.properties
+.idea/
+*.iml
+
+# Gradle & Android build outputs
+.gradle/
+android/.gradle/
+**/build/
+android/build/
+android/app/build/
+
+# macOS / Xcode artifacts
+.DS_Store
+xcuserdata/
+DerivedData/
