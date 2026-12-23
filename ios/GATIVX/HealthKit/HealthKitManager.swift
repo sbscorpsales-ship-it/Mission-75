@@ -230,7 +230,7 @@ final class HealthKitManager: ObservableObject {
                 self.todaySteps = statistics?.sumQuantity().map { max(0, Int($0.doubleValue(for: .count()).rounded())) }
                 self.lastStepSync = Date()
                 self.lastRefresh = self.lastStepSync
-                self.statusMessage = self.todaySteps.map { "Today's Apple Health all-source step total: \\($0.formatted())" } ?? "No measured Apple Health steps are available today. No zero has been assumed."
+                self.statusMessage = self.todaySteps.map { "Today's Apple Health all-source step total: \($0.formatted())" } ?? "No measured Apple Health steps are available today. No zero has been assumed."
                 self.refreshStepSourceDiagnostics(start: start, end: now, generation: generation)
                 onComplete?()
             }
@@ -249,7 +249,7 @@ final class HealthKitManager: ObservableObject {
                 let grouped = Dictionary(grouping: samples, by: { $0.sourceRevision.source.name })
                 self.stepSourceBreakdown = grouped.keys.sorted().map { name in
                     let raw = grouped[name, default: []].reduce(0) { $0 + $1.quantity.doubleValue(for: .count()) }
-                    return "\\(name): \\(Int(raw.rounded()).formatted()) raw sample steps"
+                    return "\(name): \(Int(raw.rounded()).formatted()) raw sample steps"
                 }.joined(separator: " · ")
                 if self.stepSourceBreakdown.isEmpty { self.stepSourceBreakdown = "No source samples returned" }
             }
