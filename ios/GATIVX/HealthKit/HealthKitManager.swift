@@ -11,6 +11,7 @@ final class HealthKitManager: ObservableObject {
     @Published private(set) var todayWalkingRunningDistanceKm: Double?
     @Published private(set) var todayExerciseMinutes: Int?
     @Published private(set) var todayAverageHeartRateBPM: Int?
+    @Published private(set) var latestWeightKg: Double?
     @Published private(set) var isAvailable = HKHealthStore.isHealthDataAvailable()
     @Published private(set) var isRefreshing = false
     private var accountGeneration = UUID()
@@ -45,6 +46,7 @@ final class HealthKitManager: ObservableObject {
     private let distanceType = HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning)!
     private let exerciseType = HKObjectType.quantityType(forIdentifier: .appleExerciseTime)!
     private let heartRateType = HKObjectType.quantityType(forIdentifier: .heartRate)!
+    private let bodyMassType = HKObjectType.quantityType(forIdentifier: .bodyMass)!
     private var observers: [HKObserverQuery] = []
     private var refreshAgain = false
     private var pendingCompletions: [() -> Void] = []
@@ -152,6 +154,7 @@ final class HealthKitManager: ObservableObject {
         refreshRecentDays()
         refreshTodayEnergy()
         refreshTodayMetrics()
+        refreshLatestWeight()
         retryPendingWorkoutExports()
     }
 
@@ -174,7 +177,7 @@ final class HealthKitManager: ObservableObject {
         // HealthKit does not disclose whether read or write access was individually denied.
         let workoutType = HKObjectType.workoutType()
         let shareTypes: Set<HKSampleType> = [workoutType, distanceType]
-        let readTypes: Set<HKObjectType> = [stepType, energyType, distanceType, exerciseType, heartRateType, workoutType]
+        let readTypes: Set<HKObjectType> = [stepType, energyType, distanceType, exerciseType, heartRateType, bodyMassType, workoutType]
         store.requestAuthorization(toShare: shareTypes, read: readTypes) { [weak self] _, error in
             Task { @MainActor in
                 guard let self else { return }
@@ -200,6 +203,7 @@ final class HealthKitManager: ObservableObject {
                 self.refreshRecentDays()
                 self.refreshTodayEnergy()
                 self.refreshTodayMetrics()
+                self.refreshLatestWeight()
                 self.retryPendingWorkoutExports()
             }
         }
@@ -390,11 +394,30 @@ final class HealthKitManager: ObservableObject {
         group.notify(queue: .main) { onComplete?() }
     }
 
+    /// Read the newest measured body-mass sample. Missing values remain nil.
+    func refreshLatestWeight(onComplete: (() -> Void)? = nil) {
+        guard isActiveForCurrentAccount, isAvailable else { onComplete?(); return }
+        let generation = accountGeneration
+        latestWeightKg = nil
+        let query = HKSampleQuery(sampleType: bodyMassType, predicate: nil, limit: 1,
+            sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)]) { [weak self] _, samples, error in
+            Task { @MainActor in
+                guard let self, self.isActiveForCurrentAccount, self.accountGeneration == generation else { onComplete?(); return }
+                if error == nil, let sample = samples?.first as? HKQuantitySample {
+                    let kilograms = sample.quantity.doubleValue(for: .gramUnit(with: .kilo))
+                    self.latestWeightKg = kilograms.isFinite && kilograms > 0 ? kilograms : nil
+                }
+                onComplete?()
+            }
+        }
+        store.execute(query)
+    }
+
     func startObserving() {
         guard observers.isEmpty, isAvailable else { return }
         // Observe every quantity shown on the dashboard so each metric can
         // refresh independently when HealthKit reports a change.
-        for type in [stepType, energyType, distanceType, exerciseType, heartRateType] {
+        for type in [stepType, energyType, distanceType, exerciseType, heartRateType, bodyMassType] {
             let observedType = type
             let query = HKObserverQuery(sampleType: observedType, predicate: nil) { [weak self] _, completion, error in
                 guard let self else { completion(); return }
@@ -405,6 +428,8 @@ final class HealthKitManager: ObservableObject {
                         self.refreshRecentDays(onComplete: completion)
                     case HKQuantityTypeIdentifier.activeEnergyBurned.rawValue:
                         self.refreshTodayEnergy(onComplete: completion)
+                    case HKQuantityTypeIdentifier.bodyMass.rawValue:
+                        self.refreshLatestWeight(onComplete: completion)
                     default:
                         self.refreshTodayMetrics(onComplete: completion)
                     }
@@ -426,6 +451,7 @@ final class HealthKitManager: ObservableObject {
         refreshRecentDays()
         refreshTodayEnergy()
         refreshTodayMetrics()
+        refreshLatestWeight()
     }
 
     /// Export one completed activity to Apple Health. The GATIVX local record is saved first,
@@ -463,7 +489,7 @@ final class HealthKitManager: ObservableObject {
         let shareTypes: Set<HKSampleType> = [workoutType, distanceType]
         // Request workout read access as well as write access so the stable
         // sync identifier can be checked before attempting an export retry.
-        let readTypes: Set<HKObjectType> = [stepType, energyType, distanceType, exerciseType, heartRateType, workoutType]
+        let readTypes: Set<HKObjectType> = [stepType, energyType, distanceType, exerciseType, heartRateType, bodyMassType, workoutType]
         store.requestAuthorization(toShare: shareTypes, read: readTypes) { [weak self] _, error in
             guard let self else { return }
             if let error { DispatchQueue.main.async { completion(.failure(error)) }; return }
@@ -628,7 +654,7 @@ final class HealthKitManager: ObservableObject {
         observers.forEach { store.stop($0) }
         observers.removeAll()
         invalidateActiveQueries()
-        for type in [stepType, energyType, distanceType, exerciseType, heartRateType] {
+        for type in [stepType, energyType, distanceType, exerciseType, heartRateType, bodyMassType] {
             store.disableBackgroundDelivery(for: type) { _, _ in }
         }
         todaySteps = nil
@@ -636,6 +662,7 @@ final class HealthKitManager: ObservableObject {
         todayWalkingRunningDistanceKm = nil
         todayExerciseMinutes = nil
         todayAverageHeartRateBPM = nil
+        latestWeightKg = nil
         lastRefresh = nil
         pendingWorkoutExportCount = 0
         statusMessage = hasRequestedAccess
@@ -655,7 +682,7 @@ final class HealthKitManager: ObservableObject {
         // Stop background delivery for every quantity registered by startObserving().
         // Disabling only steps and energy leaves three HealthKit delivery registrations
         // active after the member disconnects GATIVX.
-        for type in [stepType, energyType, distanceType, exerciseType, heartRateType] {
+        for type in [stepType, energyType, distanceType, exerciseType, heartRateType, bodyMassType] {
             store.disableBackgroundDelivery(for: type) { _, _ in }
         }
         todaySteps = nil
@@ -663,6 +690,7 @@ final class HealthKitManager: ObservableObject {
         todayWalkingRunningDistanceKm = nil
         todayExerciseMinutes = nil
         todayAverageHeartRateBPM = nil
+        latestWeightKg = nil
         lastRefresh = nil
         statusMessage = "Apple Health disconnected in GATIVX."
     }
