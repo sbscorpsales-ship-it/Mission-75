@@ -132,7 +132,8 @@ private fun GativxAndroidScreen() {
     val healthPermissions = remember {
         setOf(
             HealthPermission.getReadPermission(StepsRecord::class),
-            HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)
+            HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
+            HealthPermission.getReadPermission(WeightRecord::class)
         )
     }
     var healthClient by remember { mutableStateOf<HealthConnectClient?>(null) }
