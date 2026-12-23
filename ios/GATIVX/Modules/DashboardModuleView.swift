@@ -19,6 +19,10 @@ struct DashboardModuleView: View {
     let effectiveWeightGoalKg: Double?
     let weightGoalProgress: Double?
     let guruGoal: String
+    let missionCodename: String
+    let missionDisplayTitle: String
+    let missionWeightKg: Double?
+    let missionWeightProgress: Double
     let guruPurpose: String
     let dailyStepGoal: Int
     let displayedDailySteps: Int?
@@ -190,11 +194,26 @@ struct DashboardModuleView: View {
                 .font(.caption.weight(.heavy))
                 .tracking(0.8)
                 .foregroundStyle(.white.opacity(0.96))
-            Text(mission.isEmpty ? "Set your personal mission in Guru" : mission)
+            Text(missionCodename)
                 .font(.system(size: 27, weight: .black, design: .rounded))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("gativx-member-mission-title")
+            if missionDisplayTitle != missionCodename {
+                Text(missionDisplayTitle).font(.subheadline.weight(.bold)).foregroundStyle(.white.opacity(0.95))
+            }
+            HStack(spacing: 10) {
+                ZStack {
+                    Circle().stroke(.white.opacity(0.25), lineWidth: 5)
+                    Circle().trim(from: 0, to: min(max(missionWeightProgress, 0), 1))
+                        .stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
+                    Text("\(Int((missionWeightProgress * 100).rounded()))%").font(.system(size: 11, weight: .black, design: .rounded)).foregroundStyle(.white)
+                }.frame(width: 46, height: 46)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(missionWeightKg.map { String(format: "%.1f kg", $0) } ?? "No log yet").font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                    Text(missionWeightKg == nil ? "Add a measured weight to begin" : "Measured weight progress").font(.caption2).foregroundStyle(.white.opacity(0.9))
+                }
+            }
             Text("My journey to a fitter, stronger & healthier me")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white.opacity(0.94))

@@ -19,6 +19,11 @@ struct MyGoalsMissionsModuleView: View {
     @Binding var stretchCompleted: Bool
     @Binding var sleepRoutineCompleted: Bool
     let authenticatedUserID: String?
+    @Binding var missionProfile: GATIVXMissionProfile
+    let missionProfileStatus: String
+    let onSaveManualMissionWeight: (String) -> Void
+    let onRefreshMissionWeight: () -> Void
+    @State private var manualWeightDraft = ""
     let onBeginWalkingMission: () -> Void
     let onAdjustWaterIntake: (Int) -> Void
     let onUpdateWaterGoal: (Int) -> Void
@@ -40,6 +45,38 @@ struct MyGoalsMissionsModuleView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Missions").font(.largeTitle.weight(.bold))
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("YOUR ACTIVE MISSION").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                    Picker("Mission codename", selection: $missionProfile.codename) {
+                        ForEach(GATIVXMissionProfile.codenames, id: \\.self) { Text($0).tag($0) }
+                    }.accessibilityIdentifier("gativx-mission-codename-picker")
+                    TextField("Custom mission title (optional)", text: $missionProfile.customTitle)
+                        .textFieldStyle(.roundedBorder).accessibilityIdentifier("gativx-mission-custom-title")
+                    HStack(spacing: 12) {
+                        GATIVXProgressRing(progress: Double(missionProfile.weightProgressPercent) / 100, tint: neon, lineWidth: 8,
+                            centerValue: "\(missionProfile.weightProgressPercent)%", centerLabel: "WEIGHT").frame(width: 76, height: 76)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(missionProfile.latestWeightKg.map { String(format: "%.1f kg", $0) } ?? "No log yet").font(.headline)
+                            Text("Measured weight progress").font(.caption).foregroundStyle(.secondary)
+                            Button("Refresh from Apple Health", action: onRefreshMissionWeight).font(.caption.weight(.semibold))
+                        }
+                    }
+                    HStack {
+                        TextField("Starting kg", text: Binding(
+                            get: { missionProfile.startingWeightKg.map { String($0) } ?? "" },
+                            set: { missionProfile.startingWeightKg = Double($0) }
+                        )).keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
+                        TextField("Target kg", text: Binding(
+                            get: { missionProfile.targetWeightKg.map { String($0) } ?? "" },
+                            set: { missionProfile.targetWeightKg = Double($0) }
+                        )).keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
+                    }
+                    HStack {
+                        TextField("Manual weight (kg)", text: $manualWeightDraft).keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
+                        Button("Log weight") { onSaveManualMissionWeight(manualWeightDraft) }.buttonStyle(.borderedProminent).tint(neon)
+                    }
+                    if !missionProfileStatus.isEmpty { Text(missionProfileStatus).font(.caption).foregroundStyle(.secondary) }
+                }.padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
                 VStack(alignment: .leading, spacing: 10) {
                     Text("TODAY · CONSISTENCY").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     Text("A little progress, every day.").font(.title2.weight(.bold))

@@ -104,6 +104,9 @@ struct GATIVXGuruConversationContext {
     let dailyStepGoal: Int
     let waterIntakeMillilitres: Int?
     let waterGoalMillilitres: Int
+    let missionCodename: String
+    let measuredWeightKg: Double?
+    let missionWeightProgressPercent: Int
 }
 
 enum GATIVXGuruVoiceResponder {
@@ -119,6 +122,18 @@ enum GATIVXGuruVoiceResponder {
         let purpose = context.profile.purpose.trimmingCharacters(in: .whitespacesAndNewlines)
         let emotion = context.profile.emotion.trimmingCharacters(in: .whitespacesAndNewlines)
         let concern = context.profile.currentConcern.trimmingCharacters(in: .whitespacesAndNewlines)
+        let mission = context.missionCodename
+        let weightSummary = context.measuredWeightKg.map { String(format: "%.1f kg", $0) } ?? "No log yet"
+        let weightProgress = context.measuredWeightKg == nil ? 0 : context.missionWeightProgressPercent
+        let asksMission = ["mission", "weight", "body mass", "वजन", "ध्येय", "ತೂಕ", "ಗುರಿ"].contains { lower.contains($0) }
+        if asksMission {
+            switch language {
+            case .english: return "Your active mission is \\(mission). Measured weight: \\(weightSummary). Weight progress: \\(weightProgress)%. No unlogged progress is assumed."
+            case .hindi: return "आपका सक्रिय मिशन \\(mission) है। दर्ज वजन: \\(weightSummary)। वजन की प्रगति: \\(weightProgress)%. बिना दर्ज माप के प्रगति नहीं मानी जाती।"
+            case .marathi: return "तुमचे सक्रिय मिशन \\(mission) आहे. नोंदवलेले वजन: \\(weightSummary). वजन प्रगती: \\(weightProgress)%. नोंद नसताना प्रगती गृहीत धरली जात नाही."
+            case .kannada: return "ನಿಮ್ಮ ಸಕ್ರಿಯ ಮಿಷನ್ \\(mission). ದಾಖಲಾದ ತೂಕ: \\(weightSummary). ತೂಕದ ಪ್ರಗತಿ: \\(weightProgress)%. ದಾಖಲೆಯಿಲ್ಲದ ಪ್ರಗತಿಯನ್ನು ಊಹಿಸಲಾಗುವುದಿಲ್ಲ."
+            }
+        }
 
         let greetingTokens: Set<String> = ["hi", "hello", "hey", "hi guru", "hello guru", "hey guru", "he guru", "नमस्ते गुरु", "नमस्कार गुरु", "ನಮಸ್ಕಾರ ಗುರು"]
         let normalizedGreeting = lower.trimmingCharacters(in: CharacterSet(charactersIn: " .,!"))

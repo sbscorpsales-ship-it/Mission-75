@@ -57,6 +57,10 @@ struct ContentView: View {
     }
     private let memberProfileLocalStore = GATIVXMemberProfileLocalStore()
     private let guruProfileStore = GATIVXGuruProfileStore()
+    private let missionProfileStore = GATIVXMissionProfileStore()
+    @State private var missionProfile = GATIVXMissionProfile()
+    @State private var manualMissionWeightDraft = ""
+    @State private var missionProfileStatus = ""
     @State private var email = ""
     @State private var mobileNumber = ""
     @State private var password = ""
@@ -384,6 +388,7 @@ struct ContentView: View {
         selectedTab = 0
         activityHistory = []
         loadGuruProfile(for: demoSessionID)
+        loadMissionProfile(for: demoSessionID)
         loadMemberProfilePhoto()
         loadActivityHistory()
     }
@@ -400,6 +405,7 @@ struct ContentView: View {
         profileWeightInput = formattedProfileMeasurement(profileWeightKilograms)
         profileTargetWeightInput = formattedProfileMeasurement(profileTargetWeightKilograms)
         loadGuruProfile(for: cloud.authenticatedUserID)
+        loadMissionProfile(for: cloud.authenticatedUserID)
         loadMemberProfilePhoto()
         loadActivityHistory()
     }
@@ -1037,6 +1043,34 @@ struct ContentView: View {
         guruIkigaiDraft = profile.ikigaiAnswers[guruIkigaiPrompts[guruIkigaiStep].key] ?? ""
     }
 
+    private func loadMissionProfile(for accountID: String?) {
+        let scope = isGuestDemoMode ? Optional(demoSessionID) : accountID
+        guard !cloud.isSignedIn || scope != nil else { missionProfile = GATIVXMissionProfile(); return }
+        do {
+            missionProfile = try missionProfileStore.load(for: scope)
+            manualMissionWeightDraft = missionProfile.latestWeightKg.map { String(format: "%.1f", $0) } ?? ""
+            missionProfileStatus = ""
+            if let measured = health.latestWeightKg { missionProfileStore.updateHealthKitWeight(measured, in: &missionProfile) }
+        } catch {
+            missionProfile = GATIVXMissionProfile()
+            missionProfileStatus = "Mission profile could not be loaded safely. Existing data was preserved."
+        }
+    }
+
+    private func saveMissionProfile() {
+        guard !cloud.isSignedIn || cloud.authenticatedUserID != nil || isGuestDemoMode else {
+            missionProfileStatus = "Mission profile was not saved because the signed-in account could not be verified."; return
+        }
+        do { try missionProfileStore.save(missionProfile, for: isGuestDemoMode ? demoSessionID : cloud.authenticatedUserID); missionProfileStatus = "" }
+        catch { missionProfileStatus = error.localizedDescription }
+    }
+
+    private func saveManualMissionWeight(_ draft: String) {
+        guard let value = Double(draft) else { missionProfileStatus = "Enter a valid weight in kilograms."; return }
+        do { try missionProfileStore.saveManualWeight(value, to: &missionProfile); saveMissionProfile() }
+        catch { missionProfileStatus = error.localizedDescription }
+    }
+
     private func loadGuruProfile(for accountID: String?) {
         guard !cloud.isSignedIn || accountID != nil else {
             guruProfile = GATIVXGuruProfile()
@@ -1218,6 +1252,10 @@ struct ContentView: View {
             effectiveWeightGoalKg: effectiveWeightGoalKg,
             weightGoalProgress: weightGoalProgress,
             guruGoal: guruProfile.goal,
+            missionCodename: missionProfile.codename,
+            missionDisplayTitle: missionProfile.missionTitle,
+            missionWeightKg: missionProfile.latestWeightKg,
+            missionWeightProgress: Double(missionProfile.weightProgressPercent) / 100,
             guruPurpose: guruProfile.purpose,
             dailyStepGoal: dailyStepGoal,
             displayedDailySteps: displayedDailySteps,
@@ -1400,6 +1438,10 @@ struct ContentView: View {
             stretchCompleted: $stretchCompleted,
             sleepRoutineCompleted: $sleepRoutineCompleted,
             authenticatedUserID: cloud.authenticatedUserID,
+            missionProfile: $missionProfile,
+            missionProfileStatus: missionProfileStatus,
+            onSaveManualMissionWeight: { saveManualMissionWeight($0) },
+            onRefreshMissionWeight: { health.refreshLatestWeight() },
             onBeginWalkingMission: { selectedTab = 1 },
             onAdjustWaterIntake: { adjustWaterIntake(by: $0) },
             onUpdateWaterGoal: { newValue in
@@ -1504,6 +1546,9 @@ struct ContentView: View {
             dailyStepGoal: dailyStepGoal,
             waterIntakeMillilitres: waterIntakeMillilitres,
             waterGoalMillilitres: waterGoalMillilitres,
+            missionCodename: missionProfile.codename,
+            measuredWeightKg: missionProfile.latestWeightKg,
+            missionWeightProgressPercent: missionProfile.weightProgressPercent,
             guruProfile: $guruProfile,
             isGuruFieldFocused: $isGuruFieldFocused,
             voiceCoordinator: guruVoiceCoordinator,
@@ -2704,6 +2749,7 @@ struct ContentView: View {
                 refreshMemberProfileFromCloud(for: accountID)
             }
             loadGuruProfile(for: isGuestDemoMode ? Optional(demoSessionID) : cloud.authenticatedUserID)
+            loadMissionProfile(for: isGuestDemoMode ? Optional(demoSessionID) : cloud.authenticatedUserID)
             // Migrate existing journeys once, preserving the duration they were already using.
             if guruProfile.journeyStartedAt > 0 && guruProfile.activeJourneyDurationDays <= 0 {
                 guruProfile.activeJourneyDurationDays = guruProfile.journeyDurationDays
@@ -2777,10 +2823,16 @@ struct ContentView: View {
             }
             // Load a distinct local Guru profile and voice/chat scope whenever the signed-in member changes.
             loadGuruProfile(for: accountID)
+            loadMissionProfile(for: accountID)
             guruVoiceCoordinator.bindAccountScope(accountID)
         }
         .onChange(of: guruProfile) { _, profile in
             saveGuruProfile(profile)
+        }
+        .onChange(of: missionProfile) { _, _ in saveMissionProfile() }
+        .onChange(of: health.latestWeightKg) { _, kilograms in
+            guard let kilograms, kilograms.isFinite, kilograms > 0 else { return }
+            missionProfileStore.updateHealthKitWeight(kilograms, in: &missionProfile)
         }
         .onChange(of: cloud.isSignedIn) { _, signedIn in
             resetLiveMotionSnapshotForAccountChange()

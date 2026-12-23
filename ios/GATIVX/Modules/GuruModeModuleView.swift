@@ -15,6 +15,9 @@ struct GuruModeModuleView: View {
     let dailyStepGoal: Int
     let waterIntakeMillilitres: Int?
     let waterGoalMillilitres: Int
+    let missionCodename: String
+    let measuredWeightKg: Double?
+    let missionWeightProgressPercent: Int
     @Binding var guruProfile: GATIVXGuruProfile
     @FocusState.Binding var isGuruFieldFocused: Bool
     @ObservedObject var voiceCoordinator: GATIVXGuruVoiceCoordinator
@@ -44,7 +47,10 @@ struct GuruModeModuleView: View {
             dailySteps: dailySteps,
             dailyStepGoal: dailyStepGoal,
             waterIntakeMillilitres: waterIntakeMillilitres,
-            waterGoalMillilitres: waterGoalMillilitres
+            waterGoalMillilitres: waterGoalMillilitres,
+            missionCodename: missionCodename,
+            measuredWeightKg: measuredWeightKg,
+            missionWeightProgressPercent: missionWeightProgressPercent
         )
     }
 
