@@ -120,6 +120,17 @@ enum GATIVXGuruVoiceResponder {
         let emotion = context.profile.emotion.trimmingCharacters(in: .whitespacesAndNewlines)
         let concern = context.profile.currentConcern.trimmingCharacters(in: .whitespacesAndNewlines)
 
+        let greetingTokens: Set<String> = ["hi", "hello", "hey", "hi guru", "hello guru", "hey guru", "he guru", "नमस्ते गुरु", "नमस्कार गुरु", "ನಮಸ್ಕಾರ ಗುರು"]
+        let normalizedGreeting = lower.trimmingCharacters(in: CharacterSet(charactersIn: " .,!"))
+        if greetingTokens.contains(normalizedGreeting) {
+            switch language {
+            case .english: return "Hello! I'm Guru Gati. What would you like to work on today?"
+            case .hindi: return "नमस्ते! मैं गुरु गति हूँ। आज आप किस विषय पर बात करना चाहेंगे?"
+            case .marathi: return "नमस्कार! मी गुरु गती आहे. आज तुम्हाला कशाबद्दल बोलायचे आहे?"
+            case .kannada: return "ನಮಸ್ಕಾರ! ನಾನು ಗುರು ಗತಿ. ಇಂದು ನೀವು ಯಾವ ವಿಷಯದ ಬಗ್ಗೆ ಮಾತನಾಡಲು ಬಯಸುತ್ತೀರಿ?"
+            }
+        }
+
         let asksHydration = ["water", "hydra", "ml", "drink", "पानी", "पाणी", "ನೀರು", "जल"].contains { lower.contains($0) }
         let asksSteps = ["step", "walk", "move", "progress", "कदम", "चाल", "पावले", "ಹೆಜ್ಜೆ", "ನಡಿಗೆ"].contains { lower.contains($0) }
         let asksWhy = ["why", "purpose", "motivat", "goal", "कारण", "लक्ष्य", "ध्येय", "गुरी", "ಕಾರಣ", "उद्देश"].contains { lower.contains($0) }

@@ -1,10 +1,10 @@
 import SwiftUI
 
 enum GATIVXBrand {
-    static let acronymPrefix = "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | E"
+    static let acronymPrefix = "GOAL | ACTION | TRAINING | IMPROVE | VITALITY | e"
     static let acronymAccentLetter = "X"
-    static let acronymSuffix = "CELLENCE"
-    static let acronym = "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE"
+    static let acronymSuffix = "XCELLENCE"
+    static let acronym = "GOAL | ACTION | TRAINING | IMPROVE | VITALITY | eXCELLENCE"
     static let midnightNavy = Color(red: 0.039, green: 0.102, blue: 0.227) // #0A1A3A
     static let darkSurfacePillText = Color(red: 0.15, green: 0.21, blue: 0.32)
 }
@@ -30,7 +30,7 @@ struct GATIVXAcronymText: View {
             .foregroundColor(effectiveBaseColor)
         + Text(GATIVXBrand.acronymAccentLetter)
             .font(.system(size: fontSize + 1, weight: .black, design: .rounded))
-            .foregroundColor(GATIVXBrand.midnightNavy)
+            .foregroundColor(Color(red: 0.953, green: 0.420, blue: 0.086))
         + Text(GATIVXBrand.acronymSuffix)
             .font(.system(size: fontSize, weight: weight, design: .rounded))
             .foregroundColor(effectiveBaseColor)
@@ -66,6 +66,8 @@ struct GATIVXBrandSignatureView: View {
                 baseColor: .primary,
                 onDarkSurface: isNight
             )
+            Text("Gati = movement, speed, progress")
+                .font(.system(size: 9, weight: .medium, design: .rounded))
             Text("Param IT Solutions™, Belgaum")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
         }

@@ -233,6 +233,15 @@ private fun GativxAndroidScreen() {
             guruVoiceStatus = "Microphone permission denied. Type your question below."
         }
     }
+    val guruVoiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) {
+            guruVoiceStatus = "Heard: $spoken"
+            submitGuruPrompt(spoken)
+        } else {
+            guruVoiceStatus = "No voice input captured. Type your question below."
+        }
+    }
     fun launchGuruVoiceWithPermission() {
         val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (!hasMic) {
@@ -244,15 +253,6 @@ private fun GativxAndroidScreen() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, guruLanguage.localeTag)
         }
         guruVoiceLauncher.launch(intent)
-    }
-    val guruVoiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!spoken.isNullOrBlank()) {
-            guruVoiceStatus = "Heard: $spoken"
-            submitGuruPrompt(spoken)
-        } else {
-            guruVoiceStatus = "No voice input captured. Type your question below."
-        }
     }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Connect Health Connect to read today's measured activity.") }

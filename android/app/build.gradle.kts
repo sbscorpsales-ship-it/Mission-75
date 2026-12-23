@@ -15,7 +15,7 @@ android {
         minSdk = 28
         targetSdk = 36
         versionCode = gativxBuildNumber
-        versionName = "0.1.$gativxBuildNumber"
+        versionName = "0.2.0-beta.1+$gativxBuildNumber"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

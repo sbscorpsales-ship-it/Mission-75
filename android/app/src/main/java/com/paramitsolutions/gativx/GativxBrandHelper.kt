@@ -1,11 +1,11 @@
 package com.paramitsolutions.gativx
 
 internal object GativxBrand {
-    const val ACRONYM_PREFIX = "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | E"
+    const val ACRONYM_PREFIX = "GOAL | ACTION | TRAINING | IMPROVE | VITALITY | e"
     const val ACRONYM_ACCENT_LETTER = "X"
-    const val ACRONYM_SUFFIX = "CELLENCE"
+    const val ACRONYM_SUFFIX = "XCELLENCE"
     const val ACRONYM = "$ACRONYM_PREFIX$ACRONYM_ACCENT_LETTER$ACRONYM_SUFFIX"
-    const val ATTRIBUTION = "Param IT Solutions™, Belgaum"
+    const val ATTRIBUTION = "Gati = movement, speed, progress · Param IT Solutions™, Belgaum"
     const val DARK_BLUE_HEX = 0xFF0A1A3A
 }
 
@@ -38,6 +38,15 @@ internal object GativxGuruResponder {
         waterGoalMl: Int
     ): String {
         val lower = prompt.trim().lowercase()
+        val greeting = lower.trimEnd('.', '!', ',', ' ').replace(Regex("\\s+"), " ")
+        if (greeting in setOf("hi", "hello", "hey", "hi guru", "hello guru", "hey guru", "he guru", "नमस्ते गुरु", "नमस्कार गुरु", "ನಮಸ್ಕಾರ ಗುರು")) {
+            return when (language) {
+                GativxGuruLanguage.ENGLISH -> "Hello! I'm Guru Gati. What would you like to work on today?"
+                GativxGuruLanguage.HINDI -> "नमस्ते! मैं गुरु गति हूँ। आज आप किस विषय पर बात करना चाहेंगे?"
+                GativxGuruLanguage.MARATHI -> "नमस्कार! मी गुरु गती आहे. आज तुम्हाला कशाबद्दल बोलायचे आहे?"
+                GativxGuruLanguage.KANNADA -> "ನಮಸ್ಕಾರ! ನಾನು ಗುರು ಗತಿ. ಇಂದು ನೀವು ಯಾವ ವಿಷಯದ ಬಗ್ಗೆ ಮಾತನಾಡಲು ಬಯಸುತ್ತೀರಿ?"
+            }
+        }
         val asksWater = listOf("water", "hydra", "ml", "drink", "पानी", "पाणी", "ನೀರು").any { lower.contains(it) }
         val asksSteps = listOf("step", "walk", "move", "कदम", "पावले", "ಹೆಜ್ಜೆ").any { lower.contains(it) }
         val asksWhy = listOf("why", "goal", "purpose", "लक्ष्य", "ध्येय", "ಕಾರಣ", "ಗುರಿ").any { lower.contains(it) }

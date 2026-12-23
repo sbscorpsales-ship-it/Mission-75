@@ -9,7 +9,7 @@ class GativxBrandRulesTest {
     @Test
     fun universalAcronymUsesExcellenceAndDarkBlueX() {
         assertEquals(
-            "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE",
+            "GOAL | ACTION | TRAINING | IMPROVE | VITALITY | eXCELLENCE",
             GativxBrand.ACRONYM
         )
         assertEquals(
@@ -20,6 +20,14 @@ class GativxBrandRulesTest {
         assertFalse(GativxBrand.ACRONYM.endsWith("| EXCEL"))
         assertTrue(GativxBrand.ACRONYM.endsWith("EXCELLENCE"))
         assertEquals("Param IT Solutions™, Belgaum", GativxBrand.ATTRIBUTION)
+    }
+
+    @Test
+    fun guruGreetingIsNotRoutedToMetrics() {
+        val reply = GativxGuruResponder.reply("Hi Guru", GativxGuruLanguage.ENGLISH, "Health", "Walk daily", null, 0, 2000)
+        assertTrue(reply.startsWith("Hello!"))
+        assertFalse(reply.contains("steps"))
+        assertFalse(reply.contains("2000 ml"))
     }
 
     @Test

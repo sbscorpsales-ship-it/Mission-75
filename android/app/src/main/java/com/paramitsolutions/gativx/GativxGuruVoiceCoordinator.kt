@@ -11,13 +11,6 @@ import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import java.util.UUID
 
-enum class GativxGuruLanguage(val code: String, val localeTag: String) {
-    ENGLISH("en", "en-IN"),
-    HINDI("hi", "hi-IN"),
-    MARATHI("mr", "mr-IN"),
-    KANNADA("kn", "kn-IN")
-}
-
 enum class GativxGuruAvatarState {
     IDLE,
     LISTENING,

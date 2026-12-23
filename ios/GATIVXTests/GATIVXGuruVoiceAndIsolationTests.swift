@@ -2,6 +2,18 @@ import XCTest
 @testable import GATIVX
 
 final class GATIVXGuruVoiceAndIsolationTests: XCTestCase {
+    func testGuruGreetingsAreRoutedSeparatelyFromMetricLookupsInAllLanguages() {
+        let profile = GATIVXGuruProfile(goal: "Walk daily", purpose: "Health", emotion: "Confident", dietPreference: "Vegetarian", fitnessLevel: "Beginner")
+        let plan = GATIVXGuruGuidance.dailyPlan(goal: profile.goal, dietPreference: profile.dietPreference, fitnessLevel: profile.fitnessLevel, weightKilograms: nil, targetWeightKilograms: nil)
+        let context = GATIVXGuruConversationContext(memberName: "Asha", profile: profile, dailyPlan: plan, dailySteps: nil, dailyStepGoal: 8_000, waterIntakeMillilitres: nil, waterGoalMillilitres: 2_000)
+        for language in GATIVXGuruLanguage.allCases {
+            let reply = GATIVXGuruVoiceResponder.reply(to: "Hi Guru", language: language, context: context)
+            XCTAssertFalse(reply.contains("steps today"), "Greeting must not fall through to metric response.")
+            XCTAssertFalse(reply.contains("2,000 ml"), "Greeting must not fall through to hydration.")
+        }
+        XCTAssertEqual(GATIVXGuruVoiceResponder.reply(to: "He Guru", language: .english, context: context), "Hello! I'm Guru Gati. What would you like to work on today?")
+    }
+
     func testAllFourGuruLanguagesRespondWithRealContextAndHonestUnmeasuredState() {
         let profile = GATIVXGuruProfile(
             goal: "Walk 30 minutes daily",
