@@ -26,6 +26,8 @@ struct DashboardModuleView: View {
     let guruPurpose: String
     let dailyStepGoal: Int
     let displayedDailySteps: Int?
+    let lastStepSync: Date?
+    let stepSourceBreakdown: String
     let displayedDailyDistanceKm: Double?
     let displayedActiveCaloriesKcal: Int?
     let displayedExerciseMinutes: Int?
@@ -281,6 +283,10 @@ struct DashboardModuleView: View {
             Text("Daily movement").font(.title3.weight(.bold))
             Text(max(dailyStepGoal, 1).formatted() + " step goal")
                 .font(.subheadline.weight(.semibold))
+            Text(lastStepSync.map { "Last synced " + $0.formatted(date: .omitted, time: .shortened) } ?? "Apple Health step sync pending")
+                .font(.caption2).foregroundStyle(.secondary)
+            Text("Sources (raw, not additive): " + stepSourceBreakdown)
+                .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text(displayedDailySteps.map {
                 $0 >= dailyStepGoal
                     ? "Goal achieved. Brilliant work!"

@@ -7,6 +7,8 @@ import Combine
 @MainActor
 final class HealthKitManager: ObservableObject {
     @Published private(set) var todaySteps: Int?
+    @Published private(set) var lastStepSync: Date?
+    @Published private(set) var stepSourceBreakdown = "Not queried"
     @Published private(set) var todayActiveEnergyKcal: Int?
     @Published private(set) var todayWalkingRunningDistanceKm: Double?
     @Published private(set) var todayExerciseMinutes: Int?
@@ -151,7 +153,7 @@ final class HealthKitManager: ObservableObject {
         isActiveForCurrentAccount = true
         _ = loadPendingWorkouts()
         startObserving()
-        refreshRecentDays()
+        refreshTodaySteps()
         refreshTodayEnergy()
         refreshTodayMetrics()
         refreshLatestWeight()
@@ -200,13 +202,59 @@ final class HealthKitManager: ObservableObject {
                 _ = self.loadPendingWorkouts()
                 self.statusMessage = "Apple Health is connected for this GATIVX account. Checking measured health data…"
                 self.startObserving()
-                self.refreshRecentDays()
+                self.refreshTodaySteps()
                 self.refreshTodayEnergy()
                 self.refreshTodayMetrics()
                 self.refreshLatestWeight()
                 self.retryPendingWorkoutExports()
             }
         }
+    }
+
+    /// Read today's authoritative, HealthKit-deduplicated aggregate directly.
+    /// The local calendar boundary follows the iPhone's current timezone.
+    func refreshTodaySteps(onComplete: (() -> Void)? = nil) {
+        guard isActiveForCurrentAccount, isAvailable else { onComplete?(); return }
+        let generation = accountGeneration
+        let now = Date()
+        let start = Calendar.current.startOfDay(for: now)
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: now, options: .strictStartDate)
+        let query = HKStatisticsQuery(quantityType: stepType, quantitySamplePredicate: predicate, options: .cumulativeSum) { [weak self] _, statistics, error in
+            Task { @MainActor in
+                guard let self, self.isActiveForCurrentAccount, self.accountGeneration == generation else { onComplete?(); return }
+                if let error {
+                    self.statusMessage = "Apple Health step read failed: " + error.localizedDescription
+                    onComplete?()
+                    return
+                }
+                self.todaySteps = statistics?.sumQuantity().map { max(0, Int($0.doubleValue(for: .count()).rounded())) }
+                self.lastStepSync = Date()
+                self.lastRefresh = self.lastStepSync
+                self.statusMessage = self.todaySteps.map { "Today's Apple Health all-source step total: \\($0.formatted())" } ?? "No measured Apple Health steps are available today. No zero has been assumed."
+                self.refreshStepSourceDiagnostics(start: start, end: now, generation: generation)
+                onComplete?()
+            }
+        }
+        store.execute(query)
+    }
+
+    /// Diagnostic-only raw sample sums by source. These may overlap and are NOT
+    /// added together; today's ring always uses the deduplicated HKStatisticsQuery.
+    private func refreshStepSourceDiagnostics(start: Date, end: Date, generation: UUID) {
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        let query = HKSampleQuery(sampleType: stepType, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { [weak self] _, samples, error in
+            Task { @MainActor in
+                guard let self, self.isActiveForCurrentAccount, self.accountGeneration == generation else { return }
+                guard error == nil, let samples = samples as? [HKQuantitySample] else { self.stepSourceBreakdown = "Source detail unavailable"; return }
+                let grouped = Dictionary(grouping: samples, by: { $0.sourceRevision.source.name })
+                self.stepSourceBreakdown = grouped.keys.sorted().map { name in
+                    let raw = grouped[name, default: []].reduce(0) { $0 + $1.quantity.doubleValue(for: .count()) }
+                    return "\\(name): \\(Int(raw.rounded()).formatted()) raw sample steps"
+                }.joined(separator: " · ")
+                if self.stepSourceBreakdown.isEmpty { self.stepSourceBreakdown = "No source samples returned" }
+            }
+        }
+        store.execute(query)
     }
 
     /// Import measured daily aggregates for the requested local-calendar window.
@@ -425,7 +473,7 @@ final class HealthKitManager: ObservableObject {
                 Task { @MainActor in
                     switch observedType.identifier {
                     case HKQuantityTypeIdentifier.stepCount.rawValue:
-                        self.refreshRecentDays(onComplete: completion)
+                        self.refreshTodaySteps(onComplete: completion)
                     case HKQuantityTypeIdentifier.activeEnergyBurned.rawValue:
                         self.refreshTodayEnergy(onComplete: completion)
                     case HKQuantityTypeIdentifier.bodyMass.rawValue:
@@ -448,7 +496,7 @@ final class HealthKitManager: ObservableObject {
 
     func refreshOnForeground() {
         guard isActiveForCurrentAccount else { return }
-        refreshRecentDays()
+        refreshTodaySteps()
         refreshTodayEnergy()
         refreshTodayMetrics()
         refreshLatestWeight()
@@ -664,6 +712,8 @@ final class HealthKitManager: ObservableObject {
         todayAverageHeartRateBPM = nil
         latestWeightKg = nil
         lastRefresh = nil
+        lastStepSync = nil
+        stepSourceBreakdown = "Not queried"
         pendingWorkoutExportCount = 0
         statusMessage = hasRequestedAccess
             ? "Apple Health is connected to a different GATIVX account. Connect it for this account to resume syncing."
@@ -692,6 +742,8 @@ final class HealthKitManager: ObservableObject {
         todayAverageHeartRateBPM = nil
         latestWeightKg = nil
         lastRefresh = nil
+        lastStepSync = nil
+        stepSourceBreakdown = "Not queried"
         statusMessage = "Apple Health disconnected in GATIVX."
     }
 }

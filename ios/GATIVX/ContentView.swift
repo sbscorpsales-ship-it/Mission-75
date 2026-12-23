@@ -921,9 +921,9 @@ struct ContentView: View {
         }
     }
 
-    /// iPhone Core Motion is the primary daily step source; Apple Health is the fallback.
-    /// Never add the two aggregates together or double-count HealthKit totals.
-    private var displayedDailySteps: Int? { liveMotionSteps ?? health.todaySteps }
+    /// Apple Health owns the all-source, deduplicated daily total. Core Motion is
+    /// used only when HealthKit has no readable total; the two are never added.
+    private var displayedDailySteps: Int? { health.todaySteps ?? liveMotionSteps }
 
     private var displayedDailyDistanceKm: Double? {
         if let distanceKm = health.todayWalkingRunningDistanceKm { return distanceKm }
@@ -1429,6 +1429,8 @@ struct ContentView: View {
             neon: neon,
             stepProgress: stepProgress,
             displayedDailySteps: displayedDailySteps,
+            lastStepSync: health.lastStepSync,
+            stepSourceBreakdown: health.stepSourceBreakdown,
             dailyStepGoal: dailyStepGoal,
             stepGoalStreak: motionActiveMinuteStore.stepGoalStreak(goal: dailyStepGoal, endingAt: Date()),
             weeklyStepTotal: motionActiveMinuteStore.weeklyStepTotal(endingAt: Date()),
