@@ -1,4 +1,4 @@
-﻿package com.paramitsolutions.gativx
+package com.paramitsolutions.gativx
 
 import android.Manifest
 import android.content.BroadcastReceiver
@@ -335,7 +335,7 @@ private fun GativxAndroidScreen() {
         if (locationGranted || activityGranted) {
             startWalkOnService(context)
             walkStatus = if (locationGranted) {
-                "Starting WalkOn GPS and hardware step trackingâ€¦"
+                "Starting WalkOn GPS and hardware step tracking…"
             } else {
                 "Starting WalkOn hardware step-only tracking. GPS permission was not granted."
             }
@@ -366,7 +366,7 @@ private fun GativxAndroidScreen() {
         }
         if (requested.isEmpty()) {
             startWalkOnService(context)
-            walkStatus = "Starting WalkOn GPS and measured hardware step trackingâ€¦"
+            walkStatus = "Starting WalkOn GPS and measured hardware step tracking…"
         } else {
             locationPermissionLauncher.launch(requested.toTypedArray())
         }
@@ -376,7 +376,7 @@ private fun GativxAndroidScreen() {
         context.startService(
             Intent(context, WalkOnLocationService::class.java).setAction(WalkOnLocationService.ACTION_STOP)
         )
-        walkStatus = "Finishing and saving your WalkOn activityâ€¦"
+        walkStatus = "Finishing and saving your WalkOn activity…"
     }
 
     fun syncWalkOnRoutes() {
@@ -462,7 +462,7 @@ private fun GativxAndroidScreen() {
     suspend fun refreshMemberProfile(userId: String) {
         val currentSession = session ?: return
         if (currentSession.userId != userId) return
-        profileSyncStatus = "Loading your shared GATIVX profileâ€¦"
+        profileSyncStatus = "Loading your shared GATIVX profile…"
         try {
             val (activeSession, remote) = SupabaseApi.fetchMemberProfile(context, currentSession)
             if (session?.userId != userId) return
@@ -528,7 +528,7 @@ private fun GativxAndroidScreen() {
         }
         scope.launch {
             busy = true
-            profileSyncStatus = "Saving your profile to the shared GATIVX accountâ€¦"
+            profileSyncStatus = "Saving your profile to the shared GATIVX account…"
             try {
                 val activeSession = SupabaseApi.saveMemberProfile(context, currentSession, profile)
                 if (session?.userId != currentSession.userId) return@launch
@@ -554,7 +554,7 @@ private fun GativxAndroidScreen() {
             hydrationSyncStatus = "Sign in to sync hydration across devices."
             return@LaunchedEffect
         }
-        hydrationSyncStatus = "Loading shared hydration totalâ€¦"
+        hydrationSyncStatus = "Loading shared hydration total…"
         try {
             val result = SupabaseApi.fetchWaterIntake(context, activeSession, LocalDate.now().toString())
             session = result.first
@@ -573,7 +573,7 @@ private fun GativxAndroidScreen() {
         }
         if (hydrationSaving) return
         hydrationSaving = true
-        hydrationSyncStatus = "Saving hydration entryâ€¦"
+        hydrationSyncStatus = "Saving hydration entry…"
         scope.launch {
             try {
                 val result = SupabaseApi.addWaterIntake(context, activeSession, LocalDate.now().toString(), amountMl)
@@ -938,7 +938,7 @@ private fun GativxAndroidScreen() {
                 when (selectedFeature) {
                     "Guru" -> Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("GATI GURU Â· TALKING COACH", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Black, fontSize = 18.sp)
+                            Text("GATI GURU · TALKING COACH", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Black, fontSize = 18.sp)
                             Text("Voice input, spoken replies, and text fallback in English, à¤¹à¤¿à¤¨à¥à¤¦à¥€, à¤®à¤°à¤¾à¤ à¥€, or à²•à²¨à³à²¨à²¡. Data is isolated per member.", color = Color.White, fontSize = 12.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 GativxGuruLanguage.entries.forEach { lang ->
@@ -1019,10 +1019,10 @@ private fun GativxAndroidScreen() {
                                 Button(onClick = { guruImportant = !guruImportant; guruPreferences.edit().putBoolean("important_$missionScope", guruImportant).apply() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (guruImportant) Color(GativxAndroidPalette.BRAND_LIME_ARGB) else Color(0xFF34434B), contentColor = if (guruImportant) Color(0xFF101820) else Color.White)) { Text(if (guruImportant) "IMPORTANT" else "NOT IMPORTANT", fontSize = 10.sp) }
                             }
                             val priorityAdvice = when {
-                                guruUrgent && guruImportant -> "DO FIRST Â· Give this your next focused block."
-                                guruImportant && !guruUrgent -> "SCHEDULE Â· Protect time for this before it becomes urgent."
-                                guruUrgent && !guruImportant -> "SIMPLIFY Â· Handle briefly or seek help; protect your priorities."
-                                else -> "LATER Â· Defer or remove if it does not support your purpose."
+                                guruUrgent && guruImportant -> "DO FIRST · Give this your next focused block."
+                                guruImportant && !guruUrgent -> "SCHEDULE · Protect time for this before it becomes urgent."
+                                guruUrgent && !guruImportant -> "SIMPLIFY · Handle briefly or seek help; protect your priorities."
+                                else -> "LATER · Defer or remove if it does not support your purpose."
                             }
                             Text(priorityAdvice, color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             OutlinedTextField(value = guruNextAction, onValueChange = { guruNextAction = it; guruPreferences.edit().putString("next_$missionScope", it).apply() }, label = { Text("ONE SMALL NEXT ACTION") }, minLines = 2, modifier = Modifier.fillMaxWidth(), colors = gativxOutlinedTextFieldColors())
@@ -1050,7 +1050,7 @@ private fun GativxAndroidScreen() {
                                     )
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("WATER INTAKE Â· $waterMl / $waterGoalMl ml", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text("WATER INTAKE · $waterMl / $waterGoalMl ml", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     Text("Tap ring for details", color = Color(0xFF38BDF8), fontSize = 10.sp)
                                     Text(hydrationSyncStatus, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1068,13 +1068,13 @@ private fun GativxAndroidScreen() {
                                 value = memberMission,
                                 onValueChange = { value -> memberMission = value; missionPreferences.edit().putString("mission_$missionScope", value).apply() },
                                 label = { Text("What is your mission?") },
-                                placeholder = { Text("e.g. Build confidence, improve fitness, learn a skillâ€¦") },
+                                placeholder = { Text("e.g. Build confidence, improve fitness, learn a skill…") },
                                 singleLine = false,
                                 minLines = 3,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = gativxOutlinedTextFieldColors()
                             )
-                            Text(if (profileTargetWeightKg.isNotBlank()) "MEASURABLE TARGET Â· ${profileTargetWeightKg} kg" else "Measurable targets are optional and remain separate from your mission.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
+                            Text(if (profileTargetWeightKg.isNotBlank()) "MEASURABLE TARGET · ${profileTargetWeightKg} kg" else "Measurable targets are optional and remain separate from your mission.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                         }
                     }
                     "Profile" -> Text("Your shared profile and account details are below.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
@@ -1136,7 +1136,7 @@ private fun GativxAndroidScreen() {
                             colors = ButtonDefaults.buttonColors(containerColor = Color(GativxAndroidPalette.BRAND_LIME_ARGB), contentColor = Color(0xFF111820))
                         ) { Text("Connect / refresh Health Connect", fontWeight = FontWeight.Bold) }
                         Text(
-                            if (healthReady) "SOURCE: HEALTH CONNECT Â· AGGREGATED" else "SOURCE: NOT CONNECTED",
+                            if (healthReady) "SOURCE: HEALTH CONNECT · AGGREGATED" else "SOURCE: NOT CONNECTED",
                             color = if (healthReady) Color(GativxAndroidPalette.BRAND_LIME_ARGB) else Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
@@ -1149,7 +1149,7 @@ private fun GativxAndroidScreen() {
                 if (selectedFeature == "Activity") {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("WalkOn Â· GPS + STEP ACTIVITY TRACKING", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("WalkOn · GPS + STEP ACTIVITY TRACKING", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         val foreignActiveWalk = hasForeignActiveWalk && activeWalk == null
                         if (foreignActiveWalk) {
                             Text("A WalkOn route from another account or an offline session is active. Its route details are hidden here.", color = Color(0xFFFFC66D), fontSize = 12.sp)
@@ -1157,7 +1157,7 @@ private fun GativxAndroidScreen() {
                                 Text("Finish active device route")
                             }
                         } else if (activeWalk != null) {
-                            Text("ACTIVE WALK Â· %.2f km Â· %d GPS points Â· %d measured steps".format(activeWalk!!.distanceMeters / 1000.0, activeWalk!!.points.size, activeWalk!!.sessionSteps), color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("ACTIVE WALK · %.2f km · %d GPS points · %d measured steps".format(activeWalk!!.distanceMeters / 1000.0, activeWalk!!.points.size, activeWalk!!.sessionSteps), color = Color.White, fontWeight = FontWeight.Bold)
                             OutlinedButton(
                                 onClick = { startWalkOn() },
                                 enabled = !busy && !walkSyncBusy,
@@ -1181,16 +1181,16 @@ private fun GativxAndroidScreen() {
                             ?: latestWalk?.points?.takeIf { it.isNotEmpty() }
                         if (routePreviewPoints != null) {
                             WalkOnRoutePreview(routePreviewPoints)
-                            Text("GPS route trace preview Â· not a street map", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
+                            Text("GPS route trace preview · not a street map", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
                         }
                         latestWalk?.let { walk ->
                             Text(
-                                (if (walk.points.isEmpty()) "Last step activity" else "Last GPS route") + " Â· %.2f km Â· %d seconds Â· %d measured steps".format(walk.distanceMeters / 1000.0, walk.durationSeconds, walk.sessionSteps),
+                                (if (walk.points.isEmpty()) "Last step activity" else "Last GPS route") + " · %.2f km · %d seconds · %d measured steps".format(walk.distanceMeters / 1000.0, walk.durationSeconds, walk.sessionSteps),
                                 color = Color.White,
                                 fontSize = 12.sp
                             )
                             Text(
-                                if (walk.synced) "CLOUD BACKUP Â· COMPLETE" else "SAVED ON DEVICE Â· BACKUP PENDING",
+                                if (walk.synced) "CLOUD BACKUP · COMPLETE" else "SAVED ON DEVICE · BACKUP PENDING",
                                 color = if (walk.synced) Color(GativxAndroidPalette.BRAND_LIME_ARGB) else Color(0xFFFFC66D),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
@@ -1223,7 +1223,7 @@ private fun GativxAndroidScreen() {
                                 enabled = session != null && !busy && !walkSyncBusy && activeWalk == null && !foreignActiveWalk,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(if (walkSyncBusy) "Backing up activitiesâ€¦" else "Sync saved activities ($pendingWalkCount)")
+                                Text(if (walkSyncBusy) "Backing up activities…" else "Sync saved activities ($pendingWalkCount)")
                             }
                         }
                         Text(walkStatus, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
@@ -1289,7 +1289,7 @@ private fun GativxAndroidScreen() {
                                 colors = gativxOutlinedTextFieldColors(),
                                 value = confirmPassword, onValueChange = { confirmPassword = it }, label = { Text("Confirm password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                                 Button(onClick = { register() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                                    Text(if (busy) "Creating accountâ€¦" else "Create GATIVX Account")
+                                    Text(if (busy) "Creating account…" else "Create GATIVX Account")
                                 }
                                 TextButtonCompat(
                                     text = "Already have an account? Sign in",
@@ -1297,7 +1297,7 @@ private fun GativxAndroidScreen() {
                                     onClick = { isRegistering = false; password = ""; confirmPassword = "" }
                                 )
                             } else {
-                                Button(onClick = { signIn() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Signing inâ€¦" else "Sign in to GATIVX") }
+                                Button(onClick = { signIn() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Signing in…" else "Sign in to GATIVX") }
                                 TextButtonCompat(
                                     text = "New to GATIVX? Create a free account",
                                     enabled = !busy,
@@ -1305,7 +1305,7 @@ private fun GativxAndroidScreen() {
                                 )
                             }
                         } else {
-                            Text("Signed in Â· ${session?.userId?.take(8)}â€¦", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB))
+                            Text("Signed in · ${session?.userId?.take(8)}…", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(onClick = { syncToCloud() }, enabled = !busy && healthReady) { Text("Sync measured data") }
                                 Button(
@@ -1370,7 +1370,7 @@ private fun GativxAndroidScreen() {
                                     Text("Refresh profile")
                                 }
                                 Button(onClick = { saveMemberProfile() }, enabled = !busy) {
-                                    Text(if (busy) "Savingâ€¦" else "Save & sync")
+                                    Text(if (busy) "Saving…" else "Save & sync")
                                 }
                             }
                             Text(profileSyncStatus, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
