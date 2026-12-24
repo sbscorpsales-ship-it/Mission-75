@@ -73,7 +73,7 @@ class GativxGuruVoiceCoordinator(
         onStatusChanged("Private Guru conversation loaded for this member.")
     }
 
-    fun setLanguage(language: GativxGuruLanguage) {
+    internal fun setLanguage(language: GativxGuruLanguage) {
         selectedLanguage = language
         if (isListening) stopListening()
         if (isSpeaking) stopSpeaking()
@@ -155,7 +155,7 @@ class GativxGuruVoiceCoordinator(
         speechRecognizer = null
     }
 
-    fun speak(text: String, language: GativxGuruLanguage = selectedLanguage) {
+    internal fun speak(text: String, language: GativxGuruLanguage = selectedLanguage) {
         val clean = text.trim()
         if (clean.isEmpty() || !isTtsReady) return
         stopSpeaking()
