@@ -86,6 +86,7 @@ import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import kotlinx.coroutines.Dispatchers
@@ -161,6 +162,21 @@ private fun GativxAndroidScreen() {
     var sessionLoaded by remember { mutableStateOf(false) }
     val missionPreferences = remember { context.getSharedPreferences("gativx_member_missions", Context.MODE_PRIVATE) }
     val missionScope = session?.userId ?: "guest"
+    val missionProfileStore = remember { GativxMissionProfileStore(context) }
+    var missionProfile by remember(missionScope) {
+        mutableStateOf(session?.userId?.let { missionProfileStore.load(it) })
+    }
+    val hasWeightProgress = missionProfile?.let {
+        it.startingWeightKg != null && it.targetWeightKg != null && it.latestWeightKg != null
+    } == true
+    val missionProgress = if (hasWeightProgress) missionProfile?.weightProgressPercent ?: 0 else 0
+    val missionWeightStatus = missionProfile?.let { profile ->
+        when {
+            profile.latestWeightKg != null -> "HEALTH CONNECT · ${"%.1f".format(Locale.US, profile.latestWeightKg)} kg measured"
+            profile.targetWeightKg != null -> "Target ${"%.1f".format(Locale.US, profile.targetWeightKg)} kg · awaiting Health Connect weight"
+            else -> "Set starting and target weight in your shared profile"
+        }
+    } ?: "Sign in to load your private mission profile"
     var memberMission by remember(missionScope) { mutableStateOf(missionPreferences.getString("mission_$missionScope", "").orEmpty()) }
     val hydrationKey = "water_ml_${missionScope}_${LocalDate.now()}"
     var waterMl by remember(missionScope) { mutableStateOf(0) }
@@ -460,6 +476,8 @@ private fun GativxAndroidScreen() {
                 profileCurrentWeightKg = ""
                 profileTargetWeightKg = ""
                 profileStartingWeightKg = ""
+                missionProfileStore.saveWeightTargets(userId, null, null)
+                missionProfile = missionProfileStore.load(userId)
                 profileSyncStatus = "No shared profile found yet. Enter your details and save them to this account."
             } else {
                 profileName = remote.displayName.orEmpty()
@@ -469,6 +487,8 @@ private fun GativxAndroidScreen() {
                 profileCurrentWeightKg = remote.currentWeightKg?.toString().orEmpty()
                 profileTargetWeightKg = remote.targetWeightKg?.toString().orEmpty()
                 profileStartingWeightKg = remote.startingWeightKg?.toString().orEmpty()
+                missionProfileStore.saveWeightTargets(userId, remote.startingWeightKg, remote.targetWeightKg)
+                missionProfile = missionProfileStore.load(userId)
                 profileSyncStatus = "Shared member profile loaded from your GATIVX account."
             }
         } catch (error: Exception) {
@@ -514,6 +534,8 @@ private fun GativxAndroidScreen() {
                 if (session?.userId != currentSession.userId) return@launch
                 SessionVault.save(context, activeSession)
                 session = activeSession
+                missionProfileStore.saveWeightTargets(currentSession.userId, startingWeight, targetWeight)
+                missionProfile = missionProfileStore.load(currentSession.userId)
                 profileSyncStatus = "Member profile saved. Your other GATIVX devices can now load these details."
             } catch (error: Exception) {
                 if (session?.userId == currentSession.userId) {
@@ -590,7 +612,8 @@ private fun GativxAndroidScreen() {
         val granted = client.permissionController.getGrantedPermissions()
         val canReadSteps = HealthPermission.getReadPermission(StepsRecord::class) in granted
         val canReadEnergy = HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in granted
-        if (!canReadSteps && !canReadEnergy) {
+        val canReadWeight = HealthPermission.getReadPermission(WeightRecord::class) in granted
+        if (!canReadSteps && !canReadEnergy && !canReadWeight) {
             healthReady = false
             status = "No Health Connect read permission is enabled. Grant Steps or Active Calories to continue."
             return
@@ -614,6 +637,13 @@ private fun GativxAndroidScreen() {
         measuredDate = today.toString()
         measuredAt = Instant.now().toString()
         healthReady = true
+        val activeMemberId = session?.userId
+        if (canReadWeight && activeMemberId != null) {
+            missionProfileStore.readLatestHealthConnectWeight(activeMemberId, client)
+            if (session?.userId == activeMemberId) {
+                missionProfile = missionProfileStore.load(activeMemberId)
+            }
+        }
         status = when {
             steps == null && activeEnergy == null -> "Health Connect is connected, but it has no measured values for the permitted data types today."
             !canReadSteps || !canReadEnergy -> "Partial Health Connect access. Available measured values were refreshed; denied metrics remain unknown."
@@ -1055,9 +1085,9 @@ private fun GativxAndroidScreen() {
                 if (selectedFeature == "Home") {
                     Card(modifier = Modifier.fillMaxWidth().clickable { selectedFeature = "Mission" }, colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            GativxProgressRing(progress = missionProgress / 100f, color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), centerText = "$missionProgress%")
+                            GativxProgressRing(progress = missionProgress / 100f, color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), centerText = if (hasWeightProgress) "$missionProgress%" else "—")
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("ACTIVE MISSION · ${missionProfile.missionTitle}", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontWeight = FontWeight.Bold)
+                                Text("ACTIVE MISSION · ${missionProfile?.missionTitle ?: GativxMissionProfile.DEFAULT_CODENAME}", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontWeight = FontWeight.Bold)
                                 Text(missionWeightStatus, color = Color.White, fontSize = 12.sp)
                                 Text("Open Missions", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
                             }
