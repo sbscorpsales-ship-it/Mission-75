@@ -88,6 +88,7 @@ final class SupabaseRESTClient: ObservableObject {
     @Published private(set) var isActivityOutboxReadable = true
     @Published private(set) var profileSyncStatus = "Sign in to sync your member profile across devices."
     @Published private(set) var bodyMeasurementsSyncStatus = "Sign in to sync body measurements across GATIVX."
+    @Published private(set) var activeEnergySyncStatus = "Waiting for measured Apple Health active-energy data."
 
     private let baseURL = URL(string: "https://crarbbsvcczwmtvxyrxo.supabase.co")!
     // Supabase publishable key is a client-side key. Never place a service-role key in the app.
@@ -714,6 +715,7 @@ final class SupabaseRESTClient: ObservableObject {
         }
     }
 
+    @discardableResult
     func syncActiveEnergy(
         date: Date,
         kilocalories: Int,
@@ -721,25 +723,31 @@ final class SupabaseRESTClient: ObservableObject {
         pendingItem: PendingHealthSync? = nil,
         expectedOwnerID: String? = nil,
         expectedSessionGeneration: UUID? = nil
-    ) async {
-        guard kilocalories >= 0 else { return }
-        guard let ownerID = authenticatedUserID else {
-            status = "Active-energy sync pending until a valid account session is available."
-            return
+    ) async -> Bool {
+        guard kilocalories >= 0 else {
+            activeEnergySyncStatus = "Active-energy sync skipped: invalid negative value."
+            return false
         }
-        guard expectedOwnerID == nil || expectedOwnerID == ownerID else { return }
+        guard let ownerID = authenticatedUserID else {
+            activeEnergySyncStatus = "Active-energy sync pending until a valid account session is available."
+            status = activeEnergySyncStatus
+            return false
+        }
+        guard expectedOwnerID == nil || expectedOwnerID == ownerID else { return false }
         let generation = expectedSessionGeneration ?? sessionGeneration
-        guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
+        guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
         let item = pendingItem ?? PendingHealthSync(
             ownerID: ownerID, revisionID: UUID(), kind: .activeEnergy,
             localDay: localDayString(date), steps: nil, activeEnergyKcal: kilocalories,
             distanceMeters: nil, queuedAt: Date()
         )
-        guard item.ownerID == ownerID else { return }
+        guard item.ownerID == ownerID else { return false }
         if pendingItem == nil && !enqueueHealthSync(item) {
-            status = "Active-energy sync paused: the on-device retry queue could not be verified, so no network request was sent."
-            return
+            activeEnergySyncStatus = "Active-energy sync paused: retry queue could not be verified; no network request was sent."
+            status = activeEnergySyncStatus
+            return false
         }
+        activeEnergySyncStatus = "Sending measured Apple Health active energy to the account..."
         do {
             guard let token = accessToken else { throw ClientError.notSignedIn }
             var request = URLRequest(url: baseURL.appendingPathComponent("rest/v1/rpc/sync_healthkit_daily_energy"))
@@ -759,27 +767,30 @@ final class SupabaseRESTClient: ObservableObject {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
             if http.statusCode == 401 && retryAfterRefresh {
-                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
                 try await refreshSession()
-                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
-                await syncActiveEnergy(
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+                return await syncActiveEnergy(
                     date: date, kilocalories: kilocalories, retryAfterRefresh: false,
                     pendingItem: item, expectedOwnerID: ownerID, expectedSessionGeneration: generation
                 )
-                return
             }
             guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
-            guard isCurrentSyncSession(generation, ownerID: ownerID) else { return }
+            guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
             guard acknowledgeHealthSync(item) else {
-                status = "Apple Health active calories reached the server, but local queue acknowledgement could not be verified. A safe retry remains possible."
-                return
+                activeEnergySyncStatus = "Server accepted active calories; local acknowledgement is pending a safe retry."
+                status = activeEnergySyncStatus
+                return false
             }
-            status = "Apple Health active calories synced to your GATIVX account."
+            activeEnergySyncStatus = "Apple Health active energy synced: \(kilocalories.formatted()) kcal."
+            status = activeEnergySyncStatus
+            return true
         } catch {
-            status = "Active calorie sync pending: " + error.localizedDescription + ". Open the app later to retry."
+            activeEnergySyncStatus = "Active-energy sync pending: " + error.localizedDescription + ". The original value remains queued for retry."
+            status = activeEnergySyncStatus
+            return false
         }
     }
-
 
     /// Read the authenticated member's water total for one local calendar day.
     /// A nil result means no shared value exists; it never implies zero intake.
