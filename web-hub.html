@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>GATIVX™ — GOAL | ACTION | TRAINING | IMPROVE | VITALITY | EXCELLENCE | A Product of Param IT Solutions, Belgaum</title>
+<title>GATIVX™ — GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE | A Product of Param IT Solutions, Belgaum</title>
 <style>
   :root {
     --navy: #0A1A3A;
@@ -1738,9 +1738,10 @@ function latestDaily(){return daily.find(r=>String(r.log_date)===todayKey())||nu
 function latestWeight(){const measured=latestHealthMeasurement('weight');if(measured?.numeric_value!=null)return num(measured.numeric_value);if(profile?.current_weight_kg!=null)return num(profile.current_weight_kg);for(const r of daily){if(r.weight_kg!=null)return num(r.weight_kg)}return null}
 function latestWater(){const r=latestDaily();return r?.water_ml==null?null:num(r.water_ml)}
 function latestProtein(){const r=latestDaily();return r?.protein_g==null?null:num(r.protein_g)}
+function localDayKey(value){const d=new Date(value);return Number.isNaN(d.getTime())?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function measurementsFor(metric){return healthMeasurements.filter(r=>r.metric_key===metric).sort((a,b)=>String(b.measured_at).localeCompare(String(a.measured_at)))}
 function latestHealthMeasurement(metric){return measurementsFor(metric)[0]||null}
-function todayHealthMeasurements(metric){return measurementsFor(metric).filter(r=>String(r.measured_at||'').slice(0,10)===todayKey())}
+function todayHealthMeasurements(metric){return measurementsFor(metric).filter(r=>localDayKey(r.measured_at)===todayKey())}
 function todayHealthTotal(metric){const rows=todayHealthMeasurements(metric).filter(r=>r.numeric_value!=null);return rows.length?rows.reduce((sum,r)=>sum+Number(r.numeric_value),0):null}
 function sleepStageHours(stage){return healthMeasurements.filter(r=>r.metric_key==='sleep_stage'&&r.text_value===stage).reduce((sum,r)=>{const a=new Date(r.measured_at).getTime(),b=new Date(r.ended_at).getTime();return Number.isFinite(a)&&Number.isFinite(b)&&b>=a?sum+(b-a)/3600000:sum},0)}
 function latestHealthTimestamp(){const times=healthMeasurements.map(r=>new Date(r.measured_at).getTime()).filter(Number.isFinite);return times.length?new Date(Math.max(...times)):null}
@@ -1821,6 +1822,11 @@ function updateData(){
   setMetricStatus('calories',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':calorieRecord?'Synced':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':calorieRecord?'live':'awaiting');
   setMetricStatus('hydration',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':water!=null?'Recorded today':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':water!=null?'live':'awaiting');
   setMetricStatus('heartRate',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':hr?'Measured '+fmtDate(hr.measured_at):'No measured record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':hr?'live':'awaiting');
+  setMetricStatus('spo2',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':spo2?'Apple Health · '+fmtDate(spo2.measured_at)+' '+fmtTime(spo2.measured_at):'No measured record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':spo2?'live':'awaiting');
+  setMetricStatus('bp',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':sys||dia?'Apple Health · '+fmtDate((sys||dia).measured_at)+' '+fmtTime((sys||dia).measured_at):'No measured record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':sys||dia?'live':'awaiting');
+  setMetricStatus('respRate',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':resp?'Apple Health · '+fmtDate(resp.measured_at)+' '+fmtTime(resp.measured_at):'No measured record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':resp?'live':'awaiting');
+  setMetricStatus('activeMinutes',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measuredExercise!=null?'Apple Exercise Minutes · '+fmtDate(todayKey()):'No measured exercise record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':measuredExercise!=null?'live':'awaiting');
+
   setMetricStatus('steps',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'Sources unavailable':steps!=null?'Recorded today':'No record today',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'warn':steps!=null?'live':'awaiting');
   const goalStart=num(profile?.starting_weight_kg),goalTarget=num(profile?.target_weight_kg),goalCurrent=weight;
   setText('goalStartingWeight',goalStart==null?'— kg':goalStart.toFixed(1)+' kg');
