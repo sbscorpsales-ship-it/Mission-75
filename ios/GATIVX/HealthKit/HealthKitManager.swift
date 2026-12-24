@@ -11,6 +11,17 @@ struct HealthKitMeasurementSample: Codable {
     let endedAt: Date
     let source: String
     let sourceRecordID: String
+
+    enum CodingKeys: String, CodingKey {
+        case metricKey = "metric_key"
+        case numericValue = "numeric_value"
+        case textValue = "text_value"
+        case unit
+        case measuredAt = "measured_at"
+        case endedAt = "ended_at"
+        case source
+        case sourceRecordID = "source_record_id"
+    }
 }
 
 
@@ -170,6 +181,7 @@ final class HealthKitManager: ObservableObject {
         refreshTodayEnergy()
         refreshTodayMetrics()
         refreshLatestWeight()
+        refreshExtendedMeasurements()
         retryPendingWorkoutExports()
     }
 
@@ -243,20 +255,20 @@ final class HealthKitManager: ObservableObject {
         let start = Calendar.current.date(byAdding: .day, value: -max(1, min(days, 365)), to: Date()) ?? Date()
         Task { @MainActor in
             var records: [HealthKitMeasurementSample] = []
-            let quantitySpecs: [(HKQuantityTypeIdentifier, String, HKUnit)] = [
-                (.heartRate, "heart_rate", HKUnit.count().unitDivided(by: .minute())),
-                (.appleExerciseTime, "exercise_minutes", .minute()),
-                (.distanceWalkingRunning, "walking_running_distance", .meter()),
-                (.bodyMass, "weight", .gramUnit(with: .kilo)),
-                (.bloodPressureSystolic, "blood_pressure_systolic", .millimeterOfMercury()),
-                (.bloodPressureDiastolic, "blood_pressure_diastolic", .millimeterOfMercury()),
-                (.oxygenSaturation, "oxygen_saturation", .percent()),
-                (.heartRateVariabilitySDNN, "heart_rate_variability_sdnn", .secondUnit(with: .milli)),
-                (.respiratoryRate, "respiratory_rate", HKUnit.count().unitDivided(by: .minute())),
-                (.bodyTemperature, "body_temperature", .degreeCelsius())
+            let quantitySpecs: [(HKQuantityTypeIdentifier, String, HKUnit, String)] = [
+                (.heartRate, "heart_rate", HKUnit.count().unitDivided(by: .minute()), "count/min"),
+                (.appleExerciseTime, "exercise_minutes", .minute(), "min"),
+                (.distanceWalkingRunning, "walking_running_distance", .meter(), "m"),
+                (.bodyMass, "weight", .gramUnit(with: .kilo), "kg"),
+                (.bloodPressureSystolic, "blood_pressure_systolic", .millimeterOfMercury(), "mmHg"),
+                (.bloodPressureDiastolic, "blood_pressure_diastolic", .millimeterOfMercury(), "mmHg"),
+                (.oxygenSaturation, "oxygen_saturation", .percent(), "percent"),
+                (.heartRateVariabilitySDNN, "heart_rate_variability_sdnn", .secondUnit(with: .milli), "ms"),
+                (.respiratoryRate, "respiratory_rate", HKUnit.count().unitDivided(by: .minute()), "count/min"),
+                (.bodyTemperature, "body_temperature", .degreeCelsius(), "degC")
             ]
             let predicate = HKQuery.predicateForSamples(withStart: start, end: Date(), options: .strictStartDate)
-            for (identifier, key, unit) in quantitySpecs {
+            for (identifier, key, unit, unitLabel) in quantitySpecs {
                 guard self.isActiveForCurrentAccount, self.accountGeneration == generation,
                       let type = HKObjectType.quantityType(forIdentifier: identifier) else { return }
                 let samples = await self.fetchSamples(type: type, predicate: predicate)
@@ -268,7 +280,7 @@ final class HealthKitManager: ObservableObject {
                     guard value.isFinite else { continue }
                     records.append(HealthKitMeasurementSample(
                         metricKey: key, numericValue: value, textValue: nil,
-                        unit: identifier == .oxygenSaturation ? "percent" : unit.unitString,
+                        unit: unitLabel,
                         measuredAt: sample.startDate, endedAt: sample.endDate,
                         source: sample.sourceRevision.source.name, sourceRecordID: sample.uuid.uuidString
                     ))

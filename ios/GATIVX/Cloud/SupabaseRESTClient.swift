@@ -810,6 +810,7 @@ final class SupabaseRESTClient: ObservableObject {
         do {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
+            encoder.keyEncodingStrategy = .convertToSnakeCase
             let sampleData = try encoder.encode(samples)
             let sampleJSON = try JSONSerialization.jsonObject(with: sampleData)
             let body = try JSONSerialization.data(withJSONObject: ["p_samples": sampleJSON])

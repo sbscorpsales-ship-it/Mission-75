@@ -2033,6 +2033,7 @@ struct ContentView: View {
             Section("Optional Apple Health") {
                 Label(health.isActiveForCurrentAccount ? "Connected for this account" : "Not connected for this account", systemImage: "heart.text.square")
                 Text(health.statusMessage).font(.caption).foregroundStyle(.secondary)
+                Text(cloud.extendedHealthSyncStatus).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("gativx-extended-health-sync-status")
                 Text(cloud.activeEnergySyncStatus).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("gativx-active-energy-sync-status")
                 if !health.isWorkoutOutboxReadable {
                     Text("Apple Health workout export queue unreadable. Pending export count is unknown; local activity history remains saved.")
