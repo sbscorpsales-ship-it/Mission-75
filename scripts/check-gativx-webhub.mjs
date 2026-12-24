@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const html=readFileSync("web-hub.html","utf8");
+assert.ok(html.includes("GOAL | ACTION | TRAINING | IMPROVE | VITALITY | EXCELLENCE"),"Web Hub must use the finalized universal GATIVX acronym");
+assert.ok(!/GOAL\\s*\\|\\s*ACTIVITY\\s*\\|\\s*TRACKING\\s*\\|\\s*INSIGHT\\s*\\|\\s*VITALITY/i.test(html),"Legacy GATIVX acronym must not reappear");
+assert.ok(!html.includes("eXCELLENCE"),"GATIVX EXCELLENCE must use the canonical uppercase spelling");
 const entry=readFileSync("index.html","utf8");
 const manifest=JSON.parse(readFileSync("manifest.webmanifest","utf8"));
 const script=(html.match(/<script>([\s\S]*?)<\/script>/)||[])[1]||"";
