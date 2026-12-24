@@ -9,7 +9,7 @@ class GativxBrandRulesTest {
     @Test
     fun universalAcronymUsesExcellenceAndDarkBlueX() {
         assertEquals(
-            "GOAL | ACTION | TRAINING | IMPROVE | VITALITY | eXCELLENCE",
+            "GOAL | ACTION | TRAINING | IMPROVE | VITALITY | EXCELLENCE",
             GativxBrand.ACRONYM
         )
         assertEquals(
