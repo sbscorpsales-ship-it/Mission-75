@@ -2768,6 +2768,17 @@ struct ContentView: View {
                     await cloud.syncSteps(date: day, steps: total)
                 }
             }
+            health.onMeasuredSamples = { samples in
+                guard cloud.isSignedIn,
+                      let ownerID = cloud.authenticatedUserID,
+                      health.isActiveForCurrentAccount else { return }
+                Task {
+                    guard cloud.isSignedIn,
+                          cloud.authenticatedUserID == ownerID,
+                          health.isActiveForCurrentAccount else { return }
+                    _ = await cloud.syncHealthKitMeasurements(samples, expectedOwnerID: ownerID)
+                }
+            }
             health.onActiveEnergy = { day, total in
                 guard cloud.isSignedIn,
                       let ownerID = cloud.authenticatedUserID,

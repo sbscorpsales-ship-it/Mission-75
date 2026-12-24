@@ -89,6 +89,7 @@ final class SupabaseRESTClient: ObservableObject {
     @Published private(set) var profileSyncStatus = "Sign in to sync your member profile across devices."
     @Published private(set) var bodyMeasurementsSyncStatus = "Sign in to sync body measurements across GATIVX."
     @Published private(set) var activeEnergySyncStatus = "Waiting for measured Apple Health active-energy data."
+    @Published private(set) var extendedHealthSyncStatus = "Waiting for supported Apple Health measurements."
 
     private let baseURL = URL(string: "https://crarbbsvcczwmtvxyrxo.supabase.co")!
     // Supabase publishable key is a client-side key. Never place a service-role key in the app.
@@ -788,6 +789,45 @@ final class SupabaseRESTClient: ObservableObject {
         } catch {
             activeEnergySyncStatus = "Active-energy sync pending: " + error.localizedDescription + ". The original value remains queued for retry."
             status = activeEnergySyncStatus
+            return false
+        }
+    }
+
+
+    @discardableResult
+    func syncHealthKitMeasurements(
+        _ samples: [HealthKitMeasurementSample],
+        expectedOwnerID: String,
+        expectedSessionGeneration: UUID? = nil
+    ) async -> Bool {
+        guard !samples.isEmpty else {
+            extendedHealthSyncStatus = "No measured Apple Health samples were returned for this period."
+            return true
+        }
+        guard let ownerID = authenticatedUserID, ownerID == expectedOwnerID else { return false }
+        let generation = expectedSessionGeneration ?? sessionGeneration
+        guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+        do {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let sampleData = try encoder.encode(samples)
+            let sampleJSON = try JSONSerialization.jsonObject(with: sampleData)
+            let body = try JSONSerialization.data(withJSONObject: ["p_samples": sampleJSON])
+            guard isCurrentSyncSession(generation, ownerID: ownerID), let token = accessToken else { return false }
+            var request = URLRequest(url: baseURL.appendingPathComponent("rest/v1/rpc/sync_healthkit_measurements"))
+            request.httpMethod = "POST"
+            request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = body
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
+            guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
+            guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+            extendedHealthSyncStatus = "Synced \(samples.count.formatted()) measured Apple Health records to this account."
+            return true
+        } catch {
+            extendedHealthSyncStatus = "Apple Health measurement sync pending: \(error.localizedDescription). It will retry on the next refresh."
             return false
         }
     }

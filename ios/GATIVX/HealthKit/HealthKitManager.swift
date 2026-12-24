@@ -2,6 +2,18 @@ import Foundation
 import HealthKit
 import Combine
 
+struct HealthKitMeasurementSample: Codable {
+    let metricKey: String
+    let numericValue: Double?
+    let textValue: String?
+    let unit: String
+    let measuredAt: Date
+    let endedAt: Date
+    let source: String
+    let sourceRecordID: String
+}
+
+
 /// Apple Health integration. HealthKit provides the all-source daily aggregate;
 /// Core Motion remains a separate iPhone-only live reading.
 @MainActor
@@ -23,6 +35,7 @@ final class HealthKitManager: ObservableObject {
     @Published private(set) var statusMessage = "Apple Health is not connected."
     var onDailyTotal: ((Date, Int) -> Void)?
     var onActiveEnergy: ((Date, Int) -> Void)?
+    var onMeasuredSamples: (([HealthKitMeasurementSample]) -> Void)?
 
     private let store = HKHealthStore()
     private let connectionRequestedKey = "gativx.healthkit.connectionRequested"
@@ -179,7 +192,16 @@ final class HealthKitManager: ObservableObject {
         // HealthKit does not disclose whether read or write access was individually denied.
         let workoutType = HKObjectType.workoutType()
         let shareTypes: Set<HKSampleType> = [workoutType, distanceType]
-        let readTypes: Set<HKObjectType> = [stepType, energyType, distanceType, exerciseType, heartRateType, bodyMassType, workoutType]
+        let extendedReadTypes: Set<HKObjectType> = [
+            HKObjectType.quantityType(forIdentifier: .bloodPressureSystolic),
+            HKObjectType.quantityType(forIdentifier: .bloodPressureDiastolic),
+            HKObjectType.quantityType(forIdentifier: .oxygenSaturation),
+            HKObjectType.quantityType(forIdentifier: .heartRateVariabilitySDNN),
+            HKObjectType.quantityType(forIdentifier: .respiratoryRate),
+            HKObjectType.quantityType(forIdentifier: .bodyTemperature),
+            HKObjectType.categoryType(forIdentifier: .sleepAnalysis)
+        ].compactMap { $0 }
+        let readTypes: Set<HKObjectType> = [stepType, energyType, distanceType, exerciseType, heartRateType, bodyMassType, workoutType].union(extendedReadTypes)
         store.requestAuthorization(toShare: shareTypes, read: readTypes) { [weak self] _, error in
             Task { @MainActor in
                 guard let self else { return }
@@ -206,8 +228,85 @@ final class HealthKitManager: ObservableObject {
                 self.refreshTodayEnergy()
                 self.refreshTodayMetrics()
                 self.refreshLatestWeight()
+                self.refreshExtendedMeasurements()
                 self.retryPendingWorkoutExports()
             }
+        }
+    }
+
+
+    /// Import measured Apple Health samples for account-scoped sync. Empty and
+    /// unavailable types are omitted; no health values are inferred or fabricated.
+    func refreshExtendedMeasurements(days: Int = 30) {
+        guard isActiveForCurrentAccount, isAvailable else { return }
+        let generation = accountGeneration
+        let start = Calendar.current.date(byAdding: .day, value: -max(1, min(days, 365)), to: Date()) ?? Date()
+        Task { @MainActor in
+            var records: [HealthKitMeasurementSample] = []
+            let quantitySpecs: [(HKQuantityTypeIdentifier, String, HKUnit)] = [
+                (.heartRate, "heart_rate", HKUnit.count().unitDivided(by: .minute())),
+                (.appleExerciseTime, "exercise_minutes", .minute()),
+                (.distanceWalkingRunning, "walking_running_distance", .meter()),
+                (.bodyMass, "weight", .gramUnit(with: .kilo)),
+                (.bloodPressureSystolic, "blood_pressure_systolic", .millimeterOfMercury()),
+                (.bloodPressureDiastolic, "blood_pressure_diastolic", .millimeterOfMercury()),
+                (.oxygenSaturation, "oxygen_saturation", .percent()),
+                (.heartRateVariabilitySDNN, "heart_rate_variability_sdnn", .secondUnit(with: .milli)),
+                (.respiratoryRate, "respiratory_rate", HKUnit.count().unitDivided(by: .minute())),
+                (.bodyTemperature, "body_temperature", .degreeCelsius())
+            ]
+            let predicate = HKQuery.predicateForSamples(withStart: start, end: Date(), options: .strictStartDate)
+            for (identifier, key, unit) in quantitySpecs {
+                guard self.isActiveForCurrentAccount, self.accountGeneration == generation,
+                      let type = HKObjectType.quantityType(forIdentifier: identifier) else { return }
+                let samples = await self.fetchSamples(type: type, predicate: predicate)
+                guard self.isActiveForCurrentAccount, self.accountGeneration == generation else { return }
+                for sample in samples {
+                    guard let quantity = sample as? HKQuantitySample else { continue }
+                    var value = quantity.quantity.doubleValue(for: unit)
+                    if identifier == .oxygenSaturation { value *= 100 }
+                    guard value.isFinite else { continue }
+                    records.append(HealthKitMeasurementSample(
+                        metricKey: key, numericValue: value, textValue: nil,
+                        unit: identifier == .oxygenSaturation ? "percent" : unit.unitString,
+                        measuredAt: sample.startDate, endedAt: sample.endDate,
+                        source: sample.sourceRevision.source.name, sourceRecordID: sample.uuid.uuidString
+                    ))
+                }
+            }
+            if let sleepType = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) {
+                let sleepSamples = await self.fetchSamples(type: sleepType, predicate: predicate)
+                guard self.isActiveForCurrentAccount, self.accountGeneration == generation else { return }
+                for sample in sleepSamples {
+                    guard let sleep = sample as? HKCategorySample else { continue }
+                    let stage: String
+                    switch sleep.value {
+                    case HKCategoryValueSleepAnalysis.inBed.rawValue: stage = "in_bed"
+                    case HKCategoryValueSleepAnalysis.awake.rawValue: stage = "awake"
+                    case HKCategoryValueSleepAnalysis.asleepCore.rawValue: stage = "core"
+                    case HKCategoryValueSleepAnalysis.asleepDeep.rawValue: stage = "deep"
+                    case HKCategoryValueSleepAnalysis.asleepREM.rawValue: stage = "rem"
+                    case HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue: stage = "asleep_unspecified"
+                    default: stage = "unknown_\(sleep.value)"
+                    }
+                    records.append(HealthKitMeasurementSample(
+                        metricKey: "sleep_stage", numericValue: nil, textValue: stage, unit: "stage",
+                        measuredAt: sample.startDate, endedAt: sample.endDate,
+                        source: sample.sourceRevision.source.name, sourceRecordID: sample.uuid.uuidString
+                    ))
+                }
+            }
+            guard self.isActiveForCurrentAccount, self.accountGeneration == generation else { return }
+            self.onMeasuredSamples?(records)
+        }
+    }
+
+    private func fetchSamples(type: HKSampleType, predicate: NSPredicate) async -> [HKSample] {
+        await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
+                continuation.resume(returning: samples ?? [])
+            }
+            store.execute(query)
         }
     }
 
@@ -505,6 +604,7 @@ final class HealthKitManager: ObservableObject {
         refreshTodayEnergy()
         refreshTodayMetrics()
         refreshLatestWeight()
+        refreshExtendedMeasurements()
     }
 
     /// Export one completed activity to Apple Health. The GATIVX local record is saved first,
@@ -542,7 +642,16 @@ final class HealthKitManager: ObservableObject {
         let shareTypes: Set<HKSampleType> = [workoutType, distanceType]
         // Request workout read access as well as write access so the stable
         // sync identifier can be checked before attempting an export retry.
-        let readTypes: Set<HKObjectType> = [stepType, energyType, distanceType, exerciseType, heartRateType, bodyMassType, workoutType]
+        let extendedReadTypes: Set<HKObjectType> = [
+            HKObjectType.quantityType(forIdentifier: .bloodPressureSystolic),
+            HKObjectType.quantityType(forIdentifier: .bloodPressureDiastolic),
+            HKObjectType.quantityType(forIdentifier: .oxygenSaturation),
+            HKObjectType.quantityType(forIdentifier: .heartRateVariabilitySDNN),
+            HKObjectType.quantityType(forIdentifier: .respiratoryRate),
+            HKObjectType.quantityType(forIdentifier: .bodyTemperature),
+            HKObjectType.categoryType(forIdentifier: .sleepAnalysis)
+        ].compactMap { $0 }
+        let readTypes: Set<HKObjectType> = [stepType, energyType, distanceType, exerciseType, heartRateType, bodyMassType, workoutType].union(extendedReadTypes)
         store.requestAuthorization(toShare: shareTypes, read: readTypes) { [weak self] _, error in
             guard let self else { return }
             if let error { DispatchQueue.main.async { completion(.failure(error)) }; return }
