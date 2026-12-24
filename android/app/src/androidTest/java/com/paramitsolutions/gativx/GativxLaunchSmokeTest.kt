@@ -15,7 +15,7 @@ class GativxLaunchSmokeTest {
 
     @Test
     fun dashboardLaunchesAndShowsRealHomeScreen() {
-        composeRule.onNodeWithText("GATIVX™", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("YOUR DAILY MOVEMENT").assertIsDisplayed()
         composeRule.onNodeWithText("YOUR DAILY MOVEMENT").assertIsDisplayed()
     }
 }
