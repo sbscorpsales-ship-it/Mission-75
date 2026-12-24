@@ -3026,7 +3026,7 @@ private struct GATIVXLaunchSplashView: View {
                 .accessibilityHidden(false)
 
             VStack(spacing: 0) {
-                Text("GOAL | ACTION | TRAINING | IMPROVE | VITALITY | eXCELLENCE")
+                Text(GATIVXBrand.acronym)
                     .accessibilityIdentifier("gativx-splash-acronym")
                 Text("Param IT Solutions™, Belgaum")
                     .accessibilityIdentifier("gativx-splash-attribution")
