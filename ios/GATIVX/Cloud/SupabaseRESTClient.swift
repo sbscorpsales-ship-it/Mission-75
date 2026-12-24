@@ -798,7 +798,8 @@ final class SupabaseRESTClient: ObservableObject {
     func syncHealthKitMeasurements(
         _ samples: [HealthKitMeasurementSample],
         expectedOwnerID: String,
-        expectedSessionGeneration: UUID? = nil
+        expectedSessionGeneration: UUID? = nil,
+        retryAfterRefresh: Bool = true
     ) async -> Bool {
         guard !samples.isEmpty else {
             extendedHealthSyncStatus = "No measured Apple Health samples were returned for this period."
@@ -811,24 +812,37 @@ final class SupabaseRESTClient: ObservableObject {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             encoder.keyEncodingStrategy = .convertToSnakeCase
-            let sampleData = try encoder.encode(samples)
-            let sampleJSON = try JSONSerialization.jsonObject(with: sampleData)
-            let body = try JSONSerialization.data(withJSONObject: ["p_samples": sampleJSON])
-            guard isCurrentSyncSession(generation, ownerID: ownerID), let token = accessToken else { return false }
-            var request = URLRequest(url: baseURL.appendingPathComponent("rest/v1/rpc/sync_healthkit_measurements"))
-            request.httpMethod = "POST"
-            request.setValue(publishableKey, forHTTPHeaderField: "apikey")
-            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = body
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
-            guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
+            for batchStart in stride(from: 0, to: samples.count, by: 500) {
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+                let batchEnd = min(batchStart + 500, samples.count)
+                let batch = Array(samples[batchStart..<batchEnd])
+                let sampleData = try encoder.encode(batch)
+                let sampleJSON = try JSONSerialization.jsonObject(with: sampleData)
+                let body = try JSONSerialization.data(withJSONObject: ["p_samples": sampleJSON])
+                guard let token = accessToken else { throw ClientError.notSignedIn }
+                var request = URLRequest(url: baseURL.appendingPathComponent("rest/v1/rpc/sync_healthkit_measurements"))
+                request.httpMethod = "POST"
+                request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+                request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.httpBody = body
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
+                if http.statusCode == 401 && retryAfterRefresh {
+                    guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+                    try await refreshSession()
+                    guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+                    return await syncHealthKitMeasurements(
+                        samples, expectedOwnerID: ownerID, expectedSessionGeneration: generation, retryAfterRefresh: false
+                    )
+                }
+                guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
+            }
             guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
-            extendedHealthSyncStatus = "Synced \(samples.count.formatted()) measured Apple Health records to this account."
+            extendedHealthSyncStatus = "Synced \\(samples.count.formatted()) measured Apple Health records to this account."
             return true
         } catch {
-            extendedHealthSyncStatus = "Apple Health measurement sync pending: \(error.localizedDescription). It will retry on the next refresh."
+            extendedHealthSyncStatus = "Apple Health measurement sync pending: \\(error.localizedDescription). It will retry on the next refresh."
             return false
         }
     }
