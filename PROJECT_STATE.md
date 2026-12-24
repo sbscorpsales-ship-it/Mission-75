@@ -9,7 +9,7 @@
 ## Identity and scope
 
 - Product identity: GATIVX™.
-- Pillars: GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE.
+- Pillars: GOAL | ACTION | TRAINING | IMPROVE | VITALITY | EXCELLENCE.
 - Palette: Orange `#F36B16`, Midnight Navy `#0A1A3A`, White `#FFFFFF`, Champagne Gold `#C5A16B`.
 - Attribution: A Product of Param IT Solutions, Belgaum.
 - Shree Ram Weekly Fund and Pigmy & Loan Collect are out of scope and must not be added to this repository.
