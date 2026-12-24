@@ -49,11 +49,14 @@ try {
       acronymInPrivateWorkspace: (() => {
         const about = document.querySelector("#appShell #view-about");
         const rows = [...(about?.querySelectorAll(".acronym-row") || [])];
-        const pillars = rows.map(row => row.textContent.replace(/\s+/g, " ").trim());
-        const expected = ["Goal", "Action", "Training", "Improve", "Vitality", "EXCELLENCE"];
-        return expected.every((pillar, index) =>
-          pillars[index]?.toLowerCase().startsWith(pillar.toLowerCase())
-        ) && rows.length === expected.length;
+        // Ignore the leading letter badge: row.textContent begins "GGoal",
+        // "AAction", etc. Read the semantic pillar label inside the row instead.
+        const pillars = rows.map(row =>
+          row.querySelector("strong")?.textContent.trim().toUpperCase() || ""
+        );
+        const expected = ["GOAL", "ACTION", "TRAINING", "IMPROVE", "VITALITY", "EXCELLENCE"];
+        return rows.length === expected.length &&
+          pillars.every((pillar, index) => pillar === expected[index]);
       })(),
       privateWorkspaceMobileLayout: (() => {
         const shell = document.querySelector("#appShell");
