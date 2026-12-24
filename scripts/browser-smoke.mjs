@@ -42,11 +42,40 @@ try {
 
   const result = await page.evaluate(() => {
     const css = getComputedStyle(document.documentElement);
+    const workspaceInitiallyHidden =
+      getComputedStyle(document.querySelector("#appShell")).display === "none";
     return {
       title: document.title,
-      acronymInPrivateWorkspace: document.querySelector("#appShell")?.textContent.includes(
-        "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE"
-      ) === true,
+      acronymInPrivateWorkspace: (() => {
+        const about = document.querySelector("#appShell #view-about");
+        const rows = [...(about?.querySelectorAll(".acronym-row") || [])];
+        const pillars = rows.map(row => row.textContent.replace(/\s+/g, " ").trim());
+        const expected = ["Goal", "Action", "Training", "Improve", "Vitality", "EXCELLENCE"];
+        return expected.every((pillar, index) =>
+          pillars[index]?.toLowerCase().startsWith(pillar.toLowerCase())
+        ) && rows.length === expected.length;
+      })(),
+      privateWorkspaceMobileLayout: (() => {
+        const shell = document.querySelector("#appShell");
+        const about = shell?.querySelector("#view-about");
+        if (!shell || !about) return false;
+        // Reveal only the static private-workspace markup in this offline test.
+        // No account is authenticated and no member data is loaded.
+        shell.hidden = false;
+        shell.style.display = "flex";
+        about.classList.add("active");
+        const card = [...about.querySelectorAll(".card")].find(node =>
+          node.textContent.includes("Meaning of GATIVX")
+        );
+        if (!card) return false;
+        const rect = card.getBoundingClientRect();
+        return rect.width > 0 &&
+          rect.right <= window.innerWidth + 1 &&
+          [...card.querySelectorAll(".acronym-row")].every(row =>
+            row.getBoundingClientRect().width > 0 &&
+            row.scrollWidth <= row.clientWidth + 1
+          );
+      })(),
       attribution: document.body.innerText.includes("A Product of Param IT Solutions, Belgaum"),
       brand: {
         orange: css.getPropertyValue("--orange").trim(),
@@ -55,7 +84,7 @@ try {
         card: css.getPropertyValue("--card").trim()
       },
       loginVisible: document.querySelector("#authModal")?.classList.contains("open") === true,
-      workspaceHidden: getComputedStyle(document.querySelector("#appShell")).display === "none",
+      workspaceHidden: workspaceInitiallyHidden,
       navigationCount: document.querySelectorAll("#sidebarNav .nav-item").length,
       pages: document.querySelectorAll(".view-section").length,
       containsShortcutFallback: /shortcuts:\/\/run-shortcut|apple_health_shortcuts|gativx_steps=/.test(document.documentElement.innerHTML)
@@ -66,7 +95,8 @@ try {
     if (!condition) throw new Error(message);
   };
   assert(result.title.includes("GATIVX™"), "Web Hub title must carry the GATIVX™ identity.");
-  assert(result.acronymInPrivateWorkspace, "The six approved GATIVX pillars are missing from the private workspace.");
+  assert(result.acronymInPrivateWorkspace, "The six approved GATIVX pillars are missing from the private workspace About section.");
+  assert(result.privateWorkspaceMobileLayout, "The private workspace About/pillars card is clipped or overflows at the 390px mobile viewport.");
   assert(result.attribution, "Param IT Solutions, Belgaum attribution is missing.");
   assert(result.brand.orange === "#F36B16", "Approved orange token is incorrect.");
   assert(result.brand.navy === "#0A1A3A", "Approved midnight navy token is incorrect.");
@@ -76,6 +106,8 @@ try {
   assert(!result.containsShortcutFallback, "Web Hub must not contain Apple Shortcuts sensor import fallbacks.");
   assert(errors.length === 0, "Browser runtime errors: " + errors.join("; "));
   console.log("PASS: GATIVX™ Web Hub identity, brand palette and Param IT attribution.");
+  console.log("PASS: all six canonical pillars render in the private workspace About section.");
+  console.log("PASS: private workspace About/pillars card fits the 390px mobile viewport.");
   console.log("PASS: signed-out account gate hides member workspace.");
   console.log("PASS: module navigation is present.");
   console.log("PASS: no Apple Shortcuts sensor fallback exists in the Web Hub.");
