@@ -228,6 +228,11 @@ final class HealthKitManager: ObservableObject {
                     return
                 }
                 self.todaySteps = statistics?.sumQuantity().map { max(0, Int($0.doubleValue(for: .count()).rounded())) }
+                if let measuredSteps = self.todaySteps {
+                    // Reuse the account-checked, durable cloud sync callback used by historical imports.
+                    // The callback captures and rechecks the signed-in account before uploading.
+                    self.onDailyTotal?(start, measuredSteps)
+                }
                 self.lastStepSync = Date()
                 self.lastRefresh = self.lastStepSync
                 self.statusMessage = self.todaySteps.map { "Today's Apple Health all-source step total: \($0.formatted())" } ?? "No measured Apple Health steps are available today. No zero has been assumed."
