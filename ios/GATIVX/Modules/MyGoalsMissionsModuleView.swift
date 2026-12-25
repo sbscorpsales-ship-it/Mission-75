@@ -24,6 +24,8 @@ struct MyGoalsMissionsModuleView: View {
     let onSaveManualMissionWeight: (String) -> Void
     let onRefreshMissionWeight: () -> Void
     @State private var manualWeightDraft = ""
+    @State private var startingWeightDraft = ""
+    @State private var targetWeightDraft = ""
     @FocusState private var focusedWeightField: WeightInput?
     private enum WeightInput: Hashable { case starting, target, manual }
     let onBeginWalkingMission: () -> Void
@@ -41,6 +43,20 @@ struct MyGoalsMissionsModuleView: View {
 
     private var hydrationProgress: Double {
         min(Double(waterIntakeMillilitres ?? 0) / Double(max(waterGoalMillilitres, 1)), 1)
+    }
+
+    private func commitWeightDraft(_ field: WeightInput) {
+        let draft = field == .starting ? startingWeightDraft : targetWeightDraft
+        guard let value = Double(draft), value.isFinite, (20...500).contains(value) else {
+            if field == .starting {
+                startingWeightDraft = missionProfile.startingWeightKg.map { String(format: "%.1f", $0) } ?? ""
+            } else {
+                targetWeightDraft = missionProfile.targetWeightKg.map { String(format: "%.1f", $0) } ?? ""
+            }
+            return
+        }
+        if field == .starting { missionProfile.startingWeightKg = value }
+        else { missionProfile.targetWeightKg = value }
     }
 
     var body: some View {
@@ -64,26 +80,12 @@ struct MyGoalsMissionsModuleView: View {
                         }
                     }
                     HStack {
-                        TextField("Starting kg", text: Binding(
-                            get: { missionProfile.startingWeightKg.map { String(format: "%.1f", $0) } ?? "" },
-                            set: { text in
-                                if let value = Double(text), value.isFinite, (20...500).contains(value) {
-                                    missionProfile.startingWeightKg = value
-                                }
-                            }
-                        ))
+                        TextField("Starting kg", text: $startingWeightDraft)
                         .keyboardType(.decimalPad)
                         .focused($focusedWeightField, equals: .starting)
                         .textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier("gativx-mission-starting-weight")
-                        TextField("Target kg", text: Binding(
-                            get: { missionProfile.targetWeightKg.map { String(format: "%.1f", $0) } ?? "" },
-                            set: { text in
-                                if let value = Double(text), value.isFinite, (20...500).contains(value) {
-                                    missionProfile.targetWeightKg = value
-                                }
-                            }
-                        ))
+                        TextField("Target kg", text: $targetWeightDraft)
                         .keyboardType(.decimalPad)
                         .focused($focusedWeightField, equals: .target)
                         .textFieldStyle(.roundedBorder)
@@ -239,6 +241,8 @@ struct MyGoalsMissionsModuleView: View {
             if manualWeightDraft.isEmpty {
                 manualWeightDraft = missionProfile.latestWeightKg.map { String(format: "%.1f", $0) } ?? ""
             }
+            startingWeightDraft = missionProfile.startingWeightKg.map { String(format: "%.1f", $0) } ?? ""
+            targetWeightDraft = missionProfile.targetWeightKg.map { String(format: "%.1f", $0) } ?? ""
             onAppearLoad()
         }
         .toolbar {
@@ -249,6 +253,21 @@ struct MyGoalsMissionsModuleView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        .onChange(of: focusedWeightField) { oldField, newField in
+            if let oldField, oldField != newField, oldField != .manual {
+                commitWeightDraft(oldField)
+            }
+        }
+        .onChange(of: missionProfile.startingWeightKg) { _, value in
+            if focusedWeightField != .starting {
+                startingWeightDraft = value.map { String(format: "%.1f", $0) } ?? ""
+            }
+        }
+        .onChange(of: missionProfile.targetWeightKg) { _, value in
+            if focusedWeightField != .target {
+                targetWeightDraft = value.map { String(format: "%.1f", $0) } ?? ""
+            }
+        }
         .onChange(of: missionProfile.latestWeightKg) { _, value in
             if focusedWeightField != .manual {
                 manualWeightDraft = value.map { String(format: "%.1f", $0) } ?? ""
