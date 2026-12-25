@@ -3033,9 +3033,11 @@ private struct GATIVXLaunchSplashView: View {
             VStack(spacing: 0) {
                 Spacer(minLength: 24)
                 VStack(spacing: 18) {
-                    (Text("GATIVX").font(.system(size: 48, weight: .black, design: .rounded))
-                     + Text("™").font(.system(size: 22, weight: .bold, design: .rounded)))
-                        .foregroundStyle(.white)
+                    Image("GATIVXLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: 270, maxHeight: 190)
+                        .accessibilityLabel("Approved GATIVX logo")
                         .accessibilityIdentifier("gativx-splash-approved-logo")
                     Capsule().fill(champagneGold).frame(width: 46, height: 3)
                     Text(GATIVXBrand.acronym)
