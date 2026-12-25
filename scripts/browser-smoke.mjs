@@ -54,7 +54,7 @@ try {
         const pillars = rows.map(row =>
           row.querySelector("strong")?.textContent.trim().toUpperCase() || ""
         );
-        const expected = ["GOAL", "ACTION", "TRAINING", "IMPROVE", "VITALITY", "EXCELLENCE"];
+        const expected = ["GOAL", "ACTION", "TRAIN", "IMPROVE", "VITALITY", "EXCELLENCE"];
         return rows.length === expected.length &&
           pillars.every((pillar, index) => pillar === expected[index]);
       })(),
