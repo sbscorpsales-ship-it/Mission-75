@@ -74,7 +74,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         let splashAcronym = app.staticTexts["gativx-splash-acronym"]
         XCTAssertTrue(splashAcronym.exists,
                       "The launch splash must retain the approved GATIVX acronym.")
-        XCTAssertEqual(splashAcronym.label, "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE",
+        XCTAssertEqual(splashAcronym.label, "Goal, Action, Train, Improve, Vitality & eXcellence",
                        "The launch splash must use the unified GATIVX acronym.")
         XCTAssertTrue(app.staticTexts["gativx-splash-attribution"].exists,
                       "The launch splash must retain the Param IT Solutions attribution.")
@@ -89,7 +89,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.images["gativx-onboarding-logo"].exists)
         let onboardingAcronym = app.staticTexts["gativx-onboarding-acronym"]
         XCTAssertTrue(onboardingAcronym.exists)
-        XCTAssertEqual(onboardingAcronym.label, "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE",
+        XCTAssertEqual(onboardingAcronym.label, "Goal, Action, Train, Improve, Vitality & eXcellence",
                        "Onboarding must use the unified GATIVX acronym.")
         XCTAssertTrue(app.staticTexts["gativx-onboarding-brand"].exists)
         app.buttons["gativx-onboarding-get-started"].tap()
@@ -603,7 +603,7 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "The Welcome screen must show the GATIVX acronym.")
         XCTAssertTrue(welcomeBrand.waitForExistence(timeout: 5),
                       "The Welcome screen must show the Param IT Solutions attribution.")
-        XCTAssertEqual(welcomeAcronym.label, "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE",
+        XCTAssertEqual(welcomeAcronym.label, "Goal, Action, Train, Improve, Vitality & eXcellence",
                        "The complete GATIVX acronym must remain on one line.")
         XCTAssertLessThanOrEqual(welcomeAcronym.frame.height, 16,
                                  "The GATIVX acronym must render as a single compact line.")

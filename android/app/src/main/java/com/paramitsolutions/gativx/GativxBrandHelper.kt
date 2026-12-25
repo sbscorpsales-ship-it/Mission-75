@@ -1,9 +1,9 @@
 package com.paramitsolutions.gativx
 
 internal object GativxBrand {
-    const val ACRONYM_PREFIX = "GOAL | ACTION | TRAINING | IMPROVE | VITALITY | E"
+    const val ACRONYM_PREFIX = "Goal, Action, Train, Improve, Vitality & e"
     const val ACRONYM_ACCENT_LETTER = "X"
-    const val ACRONYM_SUFFIX = "CELLENCE"
+    const val ACRONYM_SUFFIX = "cellence"
     const val ACRONYM = "$ACRONYM_PREFIX$ACRONYM_ACCENT_LETTER$ACRONYM_SUFFIX"
     const val ATTRIBUTION = "Gati = movement, speed, progress · Param IT Solutions™, Belgaum"
     const val DARK_BLUE_HEX = 0xFF0A1A3A

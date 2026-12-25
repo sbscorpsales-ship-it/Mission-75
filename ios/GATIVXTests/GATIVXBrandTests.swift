@@ -5,7 +5,7 @@ final class GATIVXBrandTests: XCTestCase {
     func testUniversalAcronymUsesExcellenceAndSplitsAroundDarkBlueX() {
         XCTAssertEqual(
             GATIVXBrand.acronym,
-            "GOAL | ACTION | TRAINING | IMPROVE | VITALITY | EXCELLENCE"
+            "Goal, Action, Train, Improve, Vitality & eXcellence"
         )
         XCTAssertEqual(
             GATIVXBrand.acronymPrefix + GATIVXBrand.acronymAccentLetter + GATIVXBrand.acronymSuffix,
@@ -13,6 +13,6 @@ final class GATIVXBrandTests: XCTestCase {
         )
         XCTAssertEqual(GATIVXBrand.acronymAccentLetter, "X")
         XCTAssertFalse(GATIVXBrand.acronym.hasSuffix("| EXCEL"))
-        XCTAssertTrue(GATIVXBrand.acronym.hasSuffix("EXCELLENCE"))
+        XCTAssertTrue(GATIVXBrand.acronym.hasSuffix("eXcellence"))
     }
 }

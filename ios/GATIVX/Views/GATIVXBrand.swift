@@ -1,15 +1,15 @@
 import SwiftUI
 
 enum GATIVXBrand {
-    static let acronymPrefix = "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | E"
+    static let acronymPrefix = "Goal, Action, Train, Improve, Vitality & e"
     static let acronymAccentLetter = "X"
-    static let acronymSuffix = "CELLENCE"
-    static let acronym = "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE"
+    static let acronymSuffix = "cellence"
+    static let acronym = "Goal, Action, Train, Improve, Vitality & eXcellence"
     static let midnightNavy = Color(red: 0.039, green: 0.102, blue: 0.227) // #0A1A3A
     static let darkSurfacePillText = Color(red: 0.15, green: 0.21, blue: 0.32)
 }
 
-/// Renders the unified GATIVX acronym on one line with only the `X` in `EXCELLENCE`
+/// Renders the unified GATIVX acronym on one line with only the `X` in `eXcellence`
 /// scaled one point larger in Midnight Navy (`#0A1A3A`). On dark/navy surfaces, a
 /// compact bright capsule preserves legibility for the Midnight Navy `X`.
 struct GATIVXAcronymText: View {
