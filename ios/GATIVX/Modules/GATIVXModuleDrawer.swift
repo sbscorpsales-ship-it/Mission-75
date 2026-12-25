@@ -115,7 +115,7 @@ struct GATIVXModuleContext {
 
 struct GATIVXModuleHeader: View {
     let module: GATIVXModule
-    private let orange = Color(red: 0.96, green: 0.40, blue: 0.08)
+    private let orange = Color(red: 0.953, green: 0.420, blue: 0.086)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

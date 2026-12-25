@@ -5,7 +5,7 @@ import vm from "node:vm";
 const html=readFileSync("web-hub.html","utf8");
 const trainerFixture=JSON.parse(readFileSync("scripts/fixtures/gativx-trainer-account.json","utf8"));
 assert.equal(trainerFixture.expectedSignInEmail,"trainer.ranjeetsingh@gmail.com","The canonical trainer test account email must remain exact.");
-assert.ok(html.includes("Goal, Action, Train, Improve, Vitality &amp; eXcellence"),"Web Hub must use the approved universal GATIVX acronym");
+assert.ok(html.includes("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE"),"Web Hub must use the approved universal GATIVX acronym");
 assert.ok(!html.includes("GOAL | ACTION | TRAINING | IMPROVE | VITALITY | EXCELLENCE"),"Legacy GATIVX acronym must not reappear");
 assert.ok(!html.includes(["e", "XCELLENCE"].join("")),"GATIVX EXCELLENCE must use the canonical uppercase spelling");
 const entry=readFileSync("index.html","utf8");

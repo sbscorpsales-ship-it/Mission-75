@@ -75,7 +75,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         let splashAcronym = app.staticTexts["gativx-splash-acronym"]
         XCTAssertTrue(splashAcronym.exists,
                       "The launch splash must retain the approved GATIVX acronym.")
-        XCTAssertEqual(splashAcronym.label, "Goal, Action, Train, Improve, Vitality & eXcellence",
+        XCTAssertEqual(splashAcronym.label, "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE",
                        "The launch splash must use the unified GATIVX acronym.")
         XCTAssertTrue(app.staticTexts["gativx-splash-attribution"].exists,
                       "The launch splash must retain the Param IT Solutions attribution.")
@@ -90,7 +90,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(app.images["gativx-onboarding-logo"].exists)
         let onboardingAcronym = app.staticTexts["gativx-onboarding-acronym"]
         XCTAssertTrue(onboardingAcronym.exists)
-        XCTAssertEqual(onboardingAcronym.label, "Goal, Action, Train, Improve, Vitality & eXcellence",
+        XCTAssertEqual(onboardingAcronym.label, "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE",
                        "Onboarding must use the unified GATIVX acronym.")
         XCTAssertTrue(app.staticTexts["gativx-onboarding-brand"].exists)
         app.buttons["gativx-onboarding-get-started"].tap()
@@ -211,7 +211,7 @@ final class GATIVXDashboardUITests: XCTestCase {
 
         let tabBar = app.tabBars.firstMatch
         XCTAssertTrue(tabBar.waitForExistence(timeout: 10))
-        for destination in ["Home", "Activity", "Missions", "Community", "Profile"] {
+        for destination in ["Home", "Activity", "Mission", "Community", "Profile"] {
             XCTAssertTrue(tabButton(app, label: destination).exists,
                           "The approved primary navigation must include \(destination).")
         }
@@ -469,7 +469,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
         guestEntry.tap()
 
-        let missionsTab = tabButton(app, label: "Missions")
+        let missionsTab = tabButton(app, label: "Mission")
         XCTAssertTrue(missionsTab.waitForExistence(timeout: 5))
         missionsTab.tap()
         XCTAssertTrue(app.scrollViews["gativx-missions-screen"].waitForExistence(timeout: 10))
@@ -609,7 +609,7 @@ final class GATIVXDashboardUITests: XCTestCase {
                       "The Welcome screen must show the GATIVX acronym.")
         XCTAssertTrue(welcomeBrand.waitForExistence(timeout: 5),
                       "The Welcome screen must show the Param IT Solutions attribution.")
-        XCTAssertEqual(welcomeAcronym.label, "Goal, Action, Train, Improve, Vitality & eXcellence",
+        XCTAssertEqual(welcomeAcronym.label, "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE",
                        "The complete GATIVX acronym must remain on one line.")
         XCTAssertLessThanOrEqual(welcomeAcronym.frame.height, 16,
                                  "The GATIVX acronym must render as a single compact line.")

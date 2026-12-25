@@ -2683,7 +2683,7 @@ struct ContentView: View {
                     .navigationTitle("")
                     .toolbar(.hidden, for: .navigationBar)
             }
-                .tabItem { Label("Missions", systemImage: "target").accessibilityLabel("Missions").accessibilityIdentifier("gativx-tab-missions") }.tag(2)
+                .tabItem { Label("Mission", systemImage: "target").accessibilityLabel("Mission").accessibilityIdentifier("gativx-tab-mission") }.tag(2)
             NavigationStack { communityScreen.navigationTitle("Community") }
                 .tabItem { Label("Community", systemImage: "person.2.fill").accessibilityLabel("Community").accessibilityIdentifier("gativx-tab-community") }.tag(3)
             NavigationStack { profileScreen.navigationTitle("Profile") }

@@ -168,7 +168,7 @@ private fun GativxLaunchSplashOverlay(reduceMotion: Boolean) {
                 Spacer(Modifier.height(16.dp))
                 Box(Modifier.size(width = 46.dp, height = 3.dp).background(Color(0xFFC5A16B), RoundedCornerShape(2.dp)))
                 Spacer(Modifier.height(18.dp))
-                Text("Goal, Action, Train, Improve,\nVitality & eXcellence", color = Color.White.copy(alpha = 0.94f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                Text("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE", color = Color.White.copy(alpha = 0.94f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             }
             Text("Param IT Solutions, Belgaum", color = Color(0xFFC5A16B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp))
         }
