@@ -627,7 +627,7 @@ private fun GativxAndroidScreen() {
                 session = activeSession
                 profileVersion = newVersion
                 profileIsStale = false
-                missionProfile = missionProfile.copy(startingWeightKg = startingWeight, targetWeightKg = targetWeight)
+                missionProfile = (missionProfile ?: missionProfileStore.load(currentSession.userId)).copy(startingWeightKg = startingWeight, targetWeightKg = targetWeight)
                 profileSyncStatus = "Member profile saved and verified · version $newVersion."
             } catch (error: Exception) {
                 if (session?.userId == currentSession.userId) {
