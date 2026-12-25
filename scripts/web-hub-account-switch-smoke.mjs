@@ -57,7 +57,7 @@ try{
   assert.deepEqual(otpRequest,{phone:"+919999000001",options:{channel:"sms",shouldCreateUser:false}},"OTP requests must target a registered phone and prohibit account creation");
   assert.deepEqual(otpVerification,{phone:"+919999000001",token:"123456",type:"sms"},"Member session must follow SMS OTP verification");
   await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-b",phone:"+919999000002",user_metadata:{}}}));
-  await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=5);
+  await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=6);
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Second account data must replace the first account view");
   assert(await page.locator("#profileIntegrityBanner").isHidden(),"A profile with a positive cloud version must be verified.");
   assert.match(await page.locator("#profileIntegrityBanner").textContent(),/version 3/,"The active profile version must be visible.");
