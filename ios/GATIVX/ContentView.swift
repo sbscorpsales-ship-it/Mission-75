@@ -1669,8 +1669,7 @@ struct ContentView: View {
                 return
             }
             guard let version = remote.profileVersion, version > 0 else {
-                profileIsStale = true
-                profileLocalSaveStatus = "Profile version is unavailable. Apply the approved profile-version migration before editing or analysing."
+                clearMemberProfileState(status: "Profile version is unavailable. Apply the approved profile-version migration before editing or analysing.")
                 return
             }
             let snapshot = GATIVXMemberProfileSnapshot(
@@ -1772,8 +1771,7 @@ struct ContentView: View {
             guard cloud.authenticatedUserID == accountID else { return }
             if saved { refreshMemberProfileFromCloud(for: accountID) }
             else {
-                profileIsStale = true
-                profileLocalSaveStatus = cloud.profileSyncStatus
+                clearMemberProfileState(status: cloud.profileSyncStatus)
             }
         }
     }
@@ -2626,7 +2624,7 @@ struct ContentView: View {
     private var needsMemberProfileSetup: Bool {
         // The persisted profile fields are the source of truth for whether the
         // required setup is complete. The completion flag can lag a SwiftUI
-        // @AppStorage refresh after the Save action; relying on it alone can
+        // The explicit cloud save and verified refresh are the source of truth; relying on local state alone can
         // leave a guest stuck on the setup screen even after valid fields save.
         let hasName = !profileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let hasMeasurements = profileHeightCentimetres > 0 && profileWeightKilograms > 0
