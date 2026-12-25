@@ -56,6 +56,7 @@ internal object GativxMemberProfileRules {
             return "Choose Female, Male, Non-binary, Self-described or Prefer not to say."
         }
         if ((profile.displayName?.length ?: 0) > 100) return "Profile name must be 100 characters or fewer."
+        if ((profile.primaryWellnessGoal?.length ?: 0) > 160) return "Primary wellness goal must be 160 characters or fewer."
         if (profile.heightCm != null && (!profile.heightCm.isFinite() || profile.heightCm !in 80.0..250.0)) {
             return "Height must be between 80 and 250 cm."
         }
