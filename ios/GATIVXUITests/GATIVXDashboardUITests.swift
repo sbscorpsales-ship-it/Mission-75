@@ -268,10 +268,11 @@ final class GATIVXDashboardUITests: XCTestCase {
             XCTFail("Tapping the Guru goal field must open text input.")
             return
         }
-        guard waitForKeyboardFocus(goalField, timeout: 10) else {
-            XCTFail("The Guru goal field must own keyboard focus before typing.")
-            return
-        }
+        // The keyboard's appearance confirms the editor accepted the tap.
+        // Re-tap the visible field so XCTest targets the active responder rather
+        // than relying on hasKeyboardFocus, which is not consistently exposed
+        // for SwiftUI TextFields by the iOS simulator accessibility bridge.
+        goalField.tap()
         goalField.typeText("Walk consistently")
         let enteredGoal = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "value CONTAINS %@", "Walk consistently"),
