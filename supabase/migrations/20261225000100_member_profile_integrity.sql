@@ -136,5 +136,75 @@ create trigger gativx_profile_audit_after_write
 after insert or update on public.profiles
 for each row execute function public.gativx_profile_audit_after_write();
 
+
+-- Single RPC write contract avoids relying on client HTTP PATCH support and makes
+-- the expected-version comparison plus update/insert one database transaction.
+create or replace function public.gativx_save_member_profile(
+  p_expected_profile_version bigint,
+  p_profile jsonb
+)
+returns setof public.profiles
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $
+declare
+  member_id uuid := auth.uid();
+  saved_profile public.profiles;
+begin
+  if member_id is null then
+    raise exception using errcode = '42501', message = 'AUTHENTICATED_MEMBER_REQUIRED';
+  end if;
+  if p_profile is null or p_expected_profile_version is null or p_expected_profile_version < 0 then
+    raise exception using errcode = '22023', message = 'INVALID_PROFILE_WRITE';
+  end if;
+
+  if p_expected_profile_version = 0 then
+    insert into public.profiles (
+      id, display_name, date_of_birth, gender, height_cm,
+      current_weight_kg, target_weight_kg, starting_weight_kg,
+      primary_wellness_goal, updated_at
+    ) values (
+      member_id,
+      nullif(p_profile ->> 'display_name', ''),
+      nullif(p_profile ->> 'date_of_birth', '')::date,
+      coalesce(nullif(p_profile ->> 'gender', ''), 'prefer_not_to_say'),
+      nullif(p_profile ->> 'height_cm', '')::numeric,
+      nullif(p_profile ->> 'current_weight_kg', '')::numeric,
+      coalesce(nullif(p_profile ->> 'target_weight_kg', '')::numeric, 0),
+      nullif(p_profile ->> 'starting_weight_kg', '')::numeric,
+      coalesce(nullif(p_profile ->> 'primary_wellness_goal', ''), 'Improve overall fitness'),
+      now()
+    )
+    on conflict (id) do nothing
+    returning * into saved_profile;
+  else
+    update public.profiles
+    set
+      display_name = case when p_profile ? 'display_name' then nullif(p_profile ->> 'display_name', '') else display_name end,
+      date_of_birth = case when p_profile ? 'date_of_birth' then nullif(p_profile ->> 'date_of_birth', '')::date else date_of_birth end,
+      gender = case when p_profile ? 'gender' then coalesce(nullif(p_profile ->> 'gender', ''), 'prefer_not_to_say') else gender end,
+      height_cm = case when p_profile ? 'height_cm' then nullif(p_profile ->> 'height_cm', '')::numeric else height_cm end,
+      current_weight_kg = case when p_profile ? 'current_weight_kg' then nullif(p_profile ->> 'current_weight_kg', '')::numeric else current_weight_kg end,
+      target_weight_kg = case when p_profile ? 'target_weight_kg' then nullif(p_profile ->> 'target_weight_kg', '')::numeric else target_weight_kg end,
+      starting_weight_kg = case when p_profile ? 'starting_weight_kg' then nullif(p_profile ->> 'starting_weight_kg', '')::numeric else starting_weight_kg end,
+      primary_wellness_goal = case when p_profile ? 'primary_wellness_goal' then nullif(p_profile ->> 'primary_wellness_goal', '') else primary_wellness_goal end,
+      updated_at = now()
+    where id = member_id
+      and profile_version = p_expected_profile_version
+    returning * into saved_profile;
+  end if;
+
+  if not found then
+    raise exception using errcode = '40001', message = 'PROFILE_VERSION_CONFLICT';
+  end if;
+  return next saved_profile;
+  return;
+end;
+$;
+
+revoke all on function public.gativx_save_member_profile(bigint, jsonb) from public, anon;
+grant execute on function public.gativx_save_member_profile(bigint, jsonb) to authenticated;
+
 -- Historical analysis rows intentionally reference a profile version, not a mutable
 -- profile snapshot. Measurement records remain untouched when profile values change.
