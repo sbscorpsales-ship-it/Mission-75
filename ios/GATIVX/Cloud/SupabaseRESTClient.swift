@@ -639,33 +639,19 @@ final class SupabaseRESTClient: ObservableObject {
 
         do {
             guard let token = accessToken else { throw ClientError.notSignedIn }
-            var components = URLComponents(
-                url: baseURL.appendingPathComponent("rest/v1/profiles"),
-                resolvingAgainstBaseURL: false
-            )!
-            let method: String
-            let prefer: String
-            if expectedProfileVersion == 0 {
-                components.queryItems = [URLQueryItem(name: "on_conflict", value: "id")]
-                method = "POST"
-                prefer = "resolution=ignore-duplicates,return=representation"
-            } else {
-                components.queryItems = [
-                    URLQueryItem(name: "id", value: "eq.\(ownerID)"),
-                    URLQueryItem(name: "profile_version", value: "eq.\(expectedProfileVersion)")
-                ]
-                method = "PATCH"
-                prefer = "return=representation"
-            }
-            guard let url = components.url else { throw ClientError.invalidResponse }
+            let url = baseURL.appendingPathComponent("rest/v1/rpc/gativx_save_member_profile")
             var request = URLRequest(url: url)
             request.timeoutInterval = 20
-            request.httpMethod = method
+            request.httpMethod = "POST"
             request.setValue(publishableKey, forHTTPHeaderField: "apikey")
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue(prefer, forHTTPHeaderField: "Prefer")
-            request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+            request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+            let rpcPayload: [String: Any] = [
+                "p_expected_profile_version": expectedProfileVersion,
+                "p_profile": payload
+            ]
+            request.httpBody = try JSONSerialization.data(withJSONObject: rpcPayload)
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
             if http.statusCode == 401 && retryAfterRefresh {
