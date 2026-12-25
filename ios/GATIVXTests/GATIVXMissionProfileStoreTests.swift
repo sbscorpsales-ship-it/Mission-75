@@ -29,9 +29,22 @@ final class GATIVXMissionProfileStoreTests: XCTestCase {
         var profile = GATIVXMissionProfile(startingWeightKg: 90, targetWeightKg: 75)
         try store.saveManualWeight(84.5, to: &profile)
         try store.save(profile, for: "account-A")
-        XCTAssertEqual(try store.load(for: "account-A"), profile)
+        var expectedStoredProfile = profile
+        expectedStoredProfile.startingWeightKg = nil
+        expectedStoredProfile.targetWeightKg = nil
+        XCTAssertEqual(try store.load(for: "account-A"), expectedStoredProfile)
         XCTAssertEqual(try store.load(for: "account-B"), GATIVXMissionProfile())
         XCTAssertEqual(try store.load(for: nil), GATIVXMissionProfile())
+    }
+    func testMissionStoreNeverPersistsProfileOwnedWeightTargets() throws {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let profile = GATIVXMissionProfile(startingWeightKg: 91, targetWeightKg: 75, latestWeightKg: 84)
+        try store.save(profile, for: "member")
+        let loaded = try store.load(for: "member")
+        XCTAssertNil(loaded.startingWeightKg)
+        XCTAssertNil(loaded.targetWeightKg)
+        XCTAssertEqual(loaded.latestWeightKg, 84)
     }
     func testManualWeightRejectsOutOfRangeAndNonFiniteValues() throws {
         let (store, defaults, suite) = makeStore()
