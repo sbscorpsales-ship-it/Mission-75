@@ -691,6 +691,7 @@
 </div>
 </div>
 </header>
+<div id="profileIntegrityBanner" role="status" hidden style="margin:10px 18px 0;padding:10px 14px;border:1px solid #FDBA74;border-radius:10px;background:#FFF7ED;color:#9A3412;font-size:12px;font-weight:700;">Profile is stale or unverified. Profile-based health analysis is paused until the cloud profile version is verified.</div>
 <main class="content-area">
 <!-- 1. HOME / DASHBOARD -->
 <section class="view-section active" id="view-dashboard">
@@ -1679,6 +1680,7 @@ const todayKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMo
 const fmtDate=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})};
 const fmtTime=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})};
 let client=null,user=null,profile=null,daily=[],motion=[],walks=[],activities=[],healthMeasurements=[];
+let profileIsStale=true,profileVersion=null;
 let sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING'};
 let lastRefresh=null,activeAccountLoads=new Set(),autoRefreshTimer=null,otpRequested=false;
 const pages=['dashboard','journey','goals','activity','vitals','nutrition','sleep','hydration','media','guru','reports','community','challenges','settings','about'];
@@ -1698,7 +1700,7 @@ function showApp(){
   const b=$('authButton');if(b)b.textContent='Sign out';
 }
 function showLogin(message){hideLaunchSplash();stopAutoRefresh();$('appShell').hidden=true;$('authModal')?.classList.add('open');if(message)showMessage(message);const b=$('authButton');if(b)b.textContent='Sign in to sync'}
-function clearAccountData(){profile=null;daily=[];motion=[];walks=[];activities=[];healthMeasurements=[];sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING'};lastRefresh=null}
+function clearAccountData(){profile=null;profileVersion=null;profileIsStale=true;daily=[];motion=[];walks=[];activities=[];healthMeasurements=[];sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING'};lastRefresh=null;renderProfileIntegrity()}
 function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',heartPoints:'—',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationRem:'— L',hydrationTime:'—',stepsGoal:null};return m[key]??'—'}
 function clearSignedOutView(){
   clearAccountData();
@@ -1713,6 +1715,7 @@ function applyBindings(values){
   document.querySelectorAll('[data-bind]').forEach(el=>{const k=el.dataset.bind,v=values[k];el.textContent=v===undefined||v===null||v===''?defaultValue(k):String(v)});
   document.querySelectorAll('[data-bind-status]').forEach(el=>{const k=el.dataset.bindStatus,ok=values[k]!==undefined&&values[k]!==null&&values[k]!=='';el.textContent=ok?'Synced':'No record today';el.className='status-badge '+(ok?'status-live':'status-awaiting')});
 }
+function renderProfileIntegrity(){const banner=$('profileIntegrityBanner');if(!banner)return;banner.hidden=!profileIsStale;banner.textContent=profileIsStale?'Profile is stale or unverified. Profile-based health analysis is paused until the cloud profile version is verified.':'Verified cloud profile · version '+(profileVersion??'not created')+'.'}
 function setMetricStatus(key,label,tone='awaiting'){
   document.querySelectorAll('[data-bind-status="'+key+'"]').forEach(el=>{el.textContent=label;el.className='status-badge '+(tone==='live'?'status-live':tone==='warn'?'status-warn':'status-awaiting')});
 }
@@ -1777,6 +1780,7 @@ function renderGuruPersonalAnchor(){
 }
 function setVerifiedRing(id,metric,goal){const ring=$(id);if(!ring)return;const circumference=314;const valid=Number.isFinite(metric)&&metric>=0&&Number.isFinite(goal)&&goal>0;if(!valid){ring.style.strokeDashoffset=String(circumference);return}const percent=Math.max(0,Math.min(100,metric/goal*100));ring.style.strokeDashoffset=String(circumference-(circumference*percent/100))}
 function updateData(){
+  renderProfileIntegrity();
   const today=latestDaily(),steps=effectiveSteps(today),energy=today?.active_energy_kcal==null?null:num(today.active_energy_kcal),water=latestWater(),weight=latestWeight();
   const hr=latestHealthMeasurement('heart_rate'),spo2=latestHealthMeasurement('oxygen_saturation'),sys=latestHealthMeasurement('blood_pressure_systolic'),dia=latestHealthMeasurement('blood_pressure_diastolic'),resp=latestHealthMeasurement('respiratory_rate');
   const measuredExercise=todayHealthTotal('exercise_minutes'),measuredDistance=todayHealthTotal('walking_running_distance');
@@ -1790,7 +1794,7 @@ function updateData(){
   const ds=sessions.map(workoutDistanceMeters).filter(x=>x!=null),totalDistance=ds.length?ds.reduce((a,b)=>a+b,0)/1000:null;
   const stepValues=combinedDailyRows().map(effectiveSteps).filter(x=>x!=null);
   const totalSteps=stepValues.length?stepValues.reduce((a,b)=>a+b,0):null;
-  const bmi=profile?.height_cm!=null&&weight!=null?weight/((Number(profile.height_cm)/100)**2):null;
+  const bmi=!profileIsStale&&profile?.height_cm!=null&&weight!=null?weight/((Number(profile.height_cm)/100)**2):null;
   const sleepRows=daily.filter(r=>r.sleep_hours!=null).slice(0,7),sleepAvg=sleepRows.length?sleepRows.reduce((a,r)=>a+Number(r.sleep_hours),0)/sleepRows.length:null;
   const stepRows=combinedDailyRows().map(r=>effectiveSteps(r)).filter(v=>v!=null);
   const avgSteps=stepRows.length?stepRows.reduce((a,b)=>a+b,0)/stepRows.length:null;
@@ -1828,7 +1832,7 @@ function updateData(){
   setMetricStatus('activeMinutes',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measuredExercise!=null?'Apple Exercise Minutes · '+fmtDate(todayKey()):'No measured exercise record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':measuredExercise!=null?'live':'awaiting');
 
   setMetricStatus('steps',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'Sources unavailable':steps!=null?'Recorded today':'No record today',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'warn':steps!=null?'live':'awaiting');
-  const goalStart=num(profile?.starting_weight_kg),goalTarget=num(profile?.target_weight_kg),goalCurrent=weight;
+  const goalStart=!profileIsStale?num(profile?.starting_weight_kg):null,goalTarget=!profileIsStale?num(profile?.target_weight_kg):null,goalCurrent=weight;
   setText('goalStartingWeight',goalStart==null?'— kg':goalStart.toFixed(1)+' kg');
   setText('goalTargetWeight',goalTarget==null?'— kg':goalTarget.toFixed(1)+' kg');
   const goalBar=$('goalWeightProgress'),goalText=$('goalProgressText');
@@ -1903,7 +1907,7 @@ function renderReports(){
 }
 async function queryAccountData(uid){
   const specs=[
-    ['profile',()=>client.from('profiles').select('id,display_name,target_weight_kg,starting_weight_kg,goal_type,goal_duration,goal_purpose,goal_feeling,goal_started_at,goal_updated_at,height_cm,current_weight_kg,activity_level,primary_wellness_goal').eq('id',uid).maybeSingle()],
+    ['profile',()=>client.from('profiles').select('id,display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,goal_type,goal_duration,goal_purpose,goal_feeling,goal_started_at,goal_updated_at,activity_level,primary_wellness_goal').eq('id',uid).maybeSingle()],
     ['daily',()=>client.from('daily_logs').select('log_date,steps,steps_source,steps_updated_at,active_energy_kcal,active_energy_source,active_energy_updated_at,walking_km,water_ml,protein_g,weight_kg,waist_cm,sleep_hours').eq('user_id',uid).order('log_date',{ascending:false}).limit(365)],
     ['motion',()=>client.from('motion_daily_steps').select('log_date,steps,distance_m,source,measured_at').eq('user_id',uid).order('log_date',{ascending:false}).limit(365)],
     ['walks',()=>client.from('walk_sessions').select('id,started_at,finished_at,duration_seconds,distance_m,route_points,steps').eq('user_id',uid).order('started_at',{ascending:false}).limit(100)],
@@ -1915,8 +1919,8 @@ async function queryAccountData(uid){
 async function loadAccountData(showNotice){
   if(!client||!user)return;const uid=user.id;if(activeAccountLoads.has(uid))return;activeAccountLoads.add(uid);
   try{const results=await queryAccountData(uid);if(!user||user.id!==uid)return;
-    for(const [key,result,thrown] of results){const error=thrown||result?.error||null;sourceStatus[key]=error?'UNAVAILABLE':'CONNECTED';if(key==='profile')profile=error?null:(result.data||null);if(key==='daily')daily=error?[]:(result.data||[]);if(key==='motion')motion=error?[]:(result.data||[]);if(key==='walks')walks=error?[]:(result.data||[]);if(key==='activities')activities=error?[]:(result.data||[]);if(key==='healthMeasurements')healthMeasurements=error?[]:(result.data||[]);if(error)console.warn('GATIVX '+key+' read unavailable',error.message||error)}
-    lastRefresh=new Date();updateData();if(showNotice)showMessage('Account data refreshed at '+fmtTime(lastRefresh));
+    for(const [key,result,thrown] of results){const error=thrown||result?.error||null;sourceStatus[key]=error?'UNAVAILABLE':'CONNECTED';if(key==='profile'){const candidate=error?null:(result.data||null);profileVersion=candidate?.profile_version??null;profileIsStale=!!error||!!candidate&&(!Number.isInteger(Number(candidate.profile_version))||Number(candidate.profile_version)<=0);profile=profileIsStale?null:candidate;}if(key==='daily')daily=error?[]:(result.data||[]);if(key==='motion')motion=error?[]:(result.data||[]);if(key==='walks')walks=error?[]:(result.data||[]);if(key==='activities')activities=error?[]:(result.data||[]);if(key==='healthMeasurements')healthMeasurements=error?[]:(result.data||[]);if(error)console.warn('GATIVX '+key+' read unavailable',error.message||error)}
+    lastRefresh=new Date();renderProfileIntegrity();updateData();if(showNotice)showMessage('Account data refreshed at '+fmtTime(lastRefresh));
   }catch(error){console.error('GATIVX account refresh failed',error);if(showNotice)showMessage('Could not refresh account data: '+(error.message||'Unknown error'))}
   finally{activeAccountLoads.delete(uid)}
 }
@@ -1981,7 +1985,7 @@ function requestLiveGPS(){
   navigator.geolocation.getCurrentPosition(pos=>{label.textContent='Browser GPS fix (not synced): '+pos.coords.latitude.toFixed(5)+', '+pos.coords.longitude.toFixed(5)+' (±'+Math.round(pos.coords.accuracy)+'m)'},err=>{label.textContent='GPS permission unavailable: '+err.message},{enableHighAccuracy:true,timeout:10000});
 }
 function exportTelemetryJSON(){
-  const data={exportedAt:new Date().toISOString(),account:user?.phone||null,profile,daily,motion,healthMeasurements,walkSessions:walks,activitySessions:activities,notice:'Read-only export of records returned for the authenticated account. Unsupported metrics are excluded.'};
+  const data={exportedAt:new Date().toISOString(),account:user?.phone||null,profile,profileVersion,profileIsStale,daily,motion,healthMeasurements,walkSessions:walks,activitySessions:activities,notice:'Read-only export of records returned for the authenticated account. Unsupported metrics are excluded.'};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='gativx-account-data-export.json';a.click();URL.revokeObjectURL(url);
 }
 function sendGuruPrompt(){const notice=$('guruStatus')||$('guruNotice');if(notice)notice.textContent='Guru conversations require the GATIVX mobile app. Web Hub is read-only.';}
