@@ -13,7 +13,9 @@ internal data class GativxMemberProfile(
     val currentWeightKg: Double? = null,
     val targetWeightKg: Double? = null,
     val startingWeightKg: Double? = null,
-    val dateOfBirth: String? = null
+    val dateOfBirth: String? = null,
+    val profileVersion: Int = 0,
+    val primaryWellnessGoal: String? = null
 )
 
 /** Validation and wire-value mapping shared by the Android profile UI and Supabase API. */
