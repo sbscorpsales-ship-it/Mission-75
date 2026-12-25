@@ -1636,6 +1636,22 @@ struct ContentView: View {
         }
     }
 
+    private func purgeLegacyPersistentProfileCopies() {
+        let defaults = UserDefaults.standard
+        let fixedKeys = [
+            "gativx.profile.name", "gativx.profile.age", "gativx.profile.dateOfBirth",
+            "gativx.profile.gender", "gativx.profile.heightCentimetres",
+            "gativx.profile.weightKilograms", "gativx.profile.targetWeightKilograms",
+            "gativx.profile.startingWeightKilograms", "gativx.profile.storageScope",
+            "gativx.profile.setupCompleted", "gativx.profile.foodPreference",
+            "gativx.profile.fitnessGoal"
+        ]
+        fixedKeys.forEach { defaults.removeObject(forKey: $0) }
+        defaults.dictionaryRepresentation().keys
+            .filter { $0.hasPrefix("gativx.profile.snapshot.") }
+            .forEach { defaults.removeObject(forKey: $0) }
+    }
+
     private func clearMemberProfileState(status: String) {
         applyMemberProfileSnapshot(.empty)
         profileVersion = 0
@@ -2741,6 +2757,7 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(dashboardColorScheme)
         .onAppear {
+            purgeLegacyPersistentProfileCopies()
             _ = motionActiveMinuteStore.migrateLegacyDataToGuestIfNeeded()
             if let accountID = cloud.authenticatedUserID {
                 refreshMemberProfileFromCloud(for: accountID)
@@ -2808,6 +2825,7 @@ struct ContentView: View {
         .onChange(of: cloud.authenticatedUserID) { _, accountID in
             resetLiveMotionSnapshotForAccountChange()
             _ = motionActiveMinuteStore.migrateLegacyDataToGuestIfNeeded()
+            purgeLegacyPersistentProfileCopies()
             clearMemberProfileState(status: accountID == nil ? "Sign in to load your shared profile." : "Loading the new account profile…")
             if let accountID { refreshMemberProfileFromCloud(for: accountID) }
             // A GPS draft belongs to the account that started it. Pause location
