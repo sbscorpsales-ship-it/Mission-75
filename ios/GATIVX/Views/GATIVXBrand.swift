@@ -1,10 +1,10 @@
 import SwiftUI
 
 enum GATIVXBrand {
-    static let acronymPrefix = "GOAL | ACTION | TRAINING | IMPROVE | VITALITY | E"
+    static let acronymPrefix = "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | E"
     static let acronymAccentLetter = "X"
     static let acronymSuffix = "CELLENCE"
-    static let acronym = "GOAL | ACTION | TRAINING | IMPROVE | VITALITY | EXCELLENCE"
+    static let acronym = "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE"
     static let midnightNavy = Color(red: 0.039, green: 0.102, blue: 0.227) // #0A1A3A
     static let darkSurfacePillText = Color(red: 0.15, green: 0.21, blue: 0.32)
 }

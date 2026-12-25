@@ -923,7 +923,7 @@ struct ContentView: View {
 
     /// Apple Health owns the all-source, deduplicated daily total. Core Motion is
     /// used only when HealthKit has no readable total; the two are never added.
-    private var displayedDailySteps: Int? { health.todaySteps ?? liveMotionSteps }
+    private var displayedDailySteps: Int? { liveMotionSteps ?? health.todaySteps }
 
     private var displayedDailyDistanceKm: Double? {
         if let distanceKm = health.todayWalkingRunningDistanceKm { return distanceKm }
@@ -941,8 +941,8 @@ struct ContentView: View {
     private var displayedExerciseMinutes: Int? { health.todayExerciseMinutes ?? liveMotionActiveMinutes }
 
     private var displayedStepSource: String {
-        if health.todaySteps != nil { return "Apple Health · today's aggregated steps" }
-        if liveMotionSteps != nil { return "iPhone Core Motion · live fallback" }
+        if liveMotionSteps != nil { return "iPhone Core Motion · live daily steps" }
+        if health.todaySteps != nil { return "Apple Health · aggregated fallback" }
         return motionStatus
     }
 

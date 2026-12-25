@@ -48,7 +48,7 @@ struct MyGoalsMissionsModuleView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("YOUR ACTIVE MISSION").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     Picker("Mission codename", selection: $missionProfile.codename) {
-                        ForEach(GATIVXMissionProfile.codenames, id: \\.self) { Text($0).tag($0) }
+                        ForEach(GATIVXMissionProfile.codenames, id: \.self) { Text($0).tag($0) }
                     }.accessibilityIdentifier("gativx-mission-codename-picker")
                     TextField("Custom mission title (optional)", text: $missionProfile.customTitle)
                         .textFieldStyle(.roundedBorder).accessibilityIdentifier("gativx-mission-custom-title")
