@@ -1684,8 +1684,15 @@ struct ContentView: View {
             guard let remote = await cloud.fetchMemberProfile(),
                   cloud.isSignedIn, cloud.authenticatedUserID == accountID else {
                 guard cloud.authenticatedUserID == accountID else { return }
-                profileIsStale = true
-                profileLocalSaveStatus = "Profile is offline or unavailable. Profile-based health analysis is paused until the cloud profile is verified."
+                if cloud.profileSyncStatus.localizedCaseInsensitiveContains("No cloud profile exists yet") {
+                    applyMemberProfileSnapshot(.empty)
+                    profileVersion = 0
+                    profileIsStale = false
+                    profileSetupCompleted = false
+                    profileLocalSaveStatus = "New cloud profile. Save once to create version 1."
+                } else {
+                    clearMemberProfileState(status: "Profile is offline or unavailable. Profile-based health analysis is paused until the cloud profile is verified.")
+                }
                 return
             }
             guard let version = remote.profileVersion, version > 0 else {
@@ -2003,10 +2010,14 @@ struct ContentView: View {
                         .font(.caption).foregroundStyle(.orange)
                         .accessibilityIdentifier("gativx-profile-stale-banner")
                 } else {
-                    Label("Verified cloud profile · version \(profileVersion)", systemImage: "checkmark.icloud")
+                    Label(profileVersion > 0 ? "Verified cloud profile · version \(profileVersion)" : "New cloud profile · not yet saved", systemImage: "checkmark.icloud")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+                Text(profileLocalSaveStatus).font(.caption).foregroundStyle(.secondary)
                 Text(cloud.isSignedIn ? cloud.profileSyncStatus : "Sign in to sync your member profile across devices.")
+                Button("Refresh authoritative profile") {
+                    if let accountID = cloud.authenticatedUserID { refreshMemberProfileFromCloud(for: accountID) }
+                }.disabled(!cloud.isSignedIn)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Button {
