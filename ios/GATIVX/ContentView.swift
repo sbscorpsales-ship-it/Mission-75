@@ -56,7 +56,6 @@ struct ContentView: View {
     private var memberProfilePhotoStore: MemberProfilePhotoStore {
         MemberProfilePhotoStore(scope: isGuestDemoMode ? "demo-\(demoSessionID)" : (cloud.authenticatedUserID ?? "guest"))
     }
-    private let memberProfileLocalStore = GATIVXMemberProfileLocalStore()
     private let guruProfileStore = GATIVXGuruProfileStore()
     private let missionProfileStore = GATIVXMissionProfileStore()
     @State private var missionProfile = GATIVXMissionProfile()
@@ -69,18 +68,19 @@ struct ContentView: View {
     @State private var isCreatingAccount = false
     @AppStorage("gativx.motion.dailyTrackingEnabled") private var motionMonitoringEnabled = false
     @AppStorage("gativx.motion.dailyTrackingAccountID") private var motionTrackingAccountID = ""
-    @AppStorage("gativx.profile.name") private var profileName = ""
-    @AppStorage("gativx.profile.age") private var profileAge = 0
-    @AppStorage("gativx.profile.dateOfBirth") private var profileDateOfBirth = ""
-    @AppStorage("gativx.profile.gender") private var profileGender = "Prefer not to say"
-    @AppStorage("gativx.profile.heightCentimetres") private var profileHeightCentimetres = 0.0
-    @AppStorage("gativx.profile.weightKilograms") private var profileWeightKilograms = 0.0
-    @AppStorage("gativx.profile.targetWeightKilograms") private var profileTargetWeightKilograms = 0.0
-    @AppStorage("gativx.profile.startingWeightKilograms") private var profileStartingWeightKilograms = 0.0
-    @AppStorage("gativx.profile.storageScope") private var profileStorageScope = "legacy"
-    @AppStorage("gativx.profile.setupCompleted") private var profileSetupCompleted = false
-    @AppStorage("gativx.profile.foodPreference") private var profileFoodPreference = "Vegetarian"
-    @AppStorage("gativx.profile.fitnessGoal") private var profileFitnessGoal = "Improve overall fitness"
+    @State private var profileName = ""
+    @State private var profileAge = 0
+    @State private var profileDateOfBirth = ""
+    @State private var profileGender = "Prefer not to say"
+    @State private var profileHeightCentimetres = 0.0
+    @State private var profileWeightKilograms = 0.0
+    @State private var profileTargetWeightKilograms = 0.0
+    @State private var profileStartingWeightKilograms = 0.0
+    @State private var profileSetupCompleted = false
+    @State private var profileFoodPreference = "Vegetarian"
+    @State private var profileFitnessGoal = "Improve overall fitness"
+    @State private var profileVersion = 0
+    @State private var profileIsStale = true
     @State private var profileNameDraft = ""
     @State private var profileDOB = Date()
     @State private var profileHeightDraft = ""
@@ -1606,7 +1606,8 @@ struct ContentView: View {
             heightCm: profileHeightCentimetres,
             currentWeightKg: profileWeightKilograms,
             targetWeightKg: profileTargetWeightKilograms,
-            startingWeightKg: profileStartingWeightKilograms
+            startingWeightKg: profileStartingWeightKilograms,
+            primaryWellnessGoal: profileFitnessGoal
         )
     }
 
@@ -1619,22 +1620,7 @@ struct ContentView: View {
         profileWeightKilograms = snapshot.currentWeightKg
         profileTargetWeightKilograms = snapshot.targetWeightKg
         profileStartingWeightKilograms = snapshot.startingWeightKg
-    }
-
-    private func saveMemberProfileLocally(_ snapshot: GATIVXMemberProfileSnapshot) {
-        let scope: String
-        if let accountID = cloud.authenticatedUserID, !accountID.isEmpty {
-            scope = accountID
-        } else if cloud.isSignedIn {
-            profileLocalSaveStatus = "Profile was not saved because the signed-in account could not be verified."
-            return
-        } else {
-            scope = "guest"
-        }
-
-        profileLocalSaveStatus = memberProfileLocalStore.save(snapshot, scope: scope)
-            ? "Saved on this iPhone."
-            : "Profile could not be verified in local storage. Please try again."
+        profileFitnessGoal = snapshot.primaryWellnessGoal
     }
 
     private func formattedProfileMeasurement(_ value: Double) -> String {
@@ -1677,44 +1663,53 @@ struct ContentView: View {
         }
     }
 
-    /// Keep the local profile cache isolated by Supabase account. The old
-    /// unscoped values are preserved under the guest scope on first migration.
-    private func bindMemberProfileStorage(to accountID: String?) {
-        let nextScope = accountID ?? "guest"
-        guard profileStorageScope != nextScope else { return }
-        let previousScope = profileStorageScope == "legacy" ? "guest" : profileStorageScope
-        _ = memberProfileLocalStore.save(currentMemberProfileSnapshot, scope: previousScope)
-        applyMemberProfileSnapshot(
-            memberProfileLocalStore.load(scope: nextScope) ?? .empty
-        )
-        profileStorageScope = nextScope
+    private func clearMemberProfileState(status: String) {
+        applyMemberProfileSnapshot(.empty)
+        profileVersion = 0
+        profileIsStale = true
+        profileSetupCompleted = false
+        profileHeightInput = ""
+        profileWeightInput = ""
+        profileTargetWeightInput = ""
+        profileLocalSaveStatus = status
+        bodyMeasurements = []
     }
 
     private func refreshMemberProfileFromCloud(for accountID: String) {
         Task {
             guard cloud.isSignedIn, cloud.authenticatedUserID == accountID else { return }
-            if let remoteMeasurements = await cloud.fetchBodyMeasurements(),
-               cloud.isSignedIn, cloud.authenticatedUserID == accountID {
-                bodyMeasurements = remoteMeasurements
-            }
+            let remoteMeasurements = await cloud.fetchBodyMeasurements()
+            guard cloud.isSignedIn, cloud.authenticatedUserID == accountID else { return }
+            if let remoteMeasurements { bodyMeasurements = remoteMeasurements }
             guard let remote = await cloud.fetchMemberProfile(),
-                  cloud.isSignedIn, cloud.authenticatedUserID == accountID else { return }
-            var snapshot = memberProfileLocalStore.load(scope: accountID) ?? currentMemberProfileSnapshot
-            if let name = remote.displayName { snapshot.name = name }
-            if let gender = GATIVXMemberProfile.displayGender(from: remote.gender) {
-                snapshot.gender = gender
+                  cloud.isSignedIn, cloud.authenticatedUserID == accountID else {
+                guard cloud.authenticatedUserID == accountID else { return }
+                profileIsStale = true
+                profileLocalSaveStatus = "Profile is offline or unavailable. Profile-based health analysis is paused until the cloud profile is verified."
+                return
             }
-            if let height = remote.heightCm { snapshot.heightCm = height }
-            if let weight = remote.currentWeightKg { snapshot.currentWeightKg = weight }
-            if let target = remote.targetWeightKg { snapshot.targetWeightKg = target }
-            if let starting = remote.startingWeightKg { snapshot.startingWeightKg = starting }
-            if let dateOfBirth = remote.dateOfBirth,
-               let age = GATIVXMemberProfile.age(from: dateOfBirth) {
-                snapshot.dateOfBirth = dateOfBirth
-                snapshot.age = age
+            guard let version = remote.profileVersion, version > 0 else {
+                profileIsStale = true
+                profileLocalSaveStatus = "Profile version is unavailable. Apply the approved profile-version migration before editing or analysing."
+                return
             }
+            let snapshot = GATIVXMemberProfileSnapshot(
+                name: remote.displayName ?? "",
+                age: remote.dateOfBirth.flatMap { GATIVXMemberProfile.age(from: $0) } ?? 0,
+                dateOfBirth: remote.dateOfBirth,
+                gender: GATIVXMemberProfile.displayGender(from: remote.gender) ?? "Prefer not to say",
+                heightCm: remote.heightCm ?? 0,
+                currentWeightKg: remote.currentWeightKg ?? 0,
+                targetWeightKg: remote.targetWeightKg ?? 0,
+                startingWeightKg: remote.startingWeightKg ?? 0,
+                primaryWellnessGoal: remote.primaryWellnessGoal ?? "Improve overall fitness"
+            )
             applyMemberProfileSnapshot(snapshot)
-            _ = memberProfileLocalStore.save(snapshot, scope: accountID)
+            profileVersion = version
+            profileIsStale = false
+            profileSetupCompleted = !snapshot.name.isEmpty
+            syncProfileMeasurementInputs()
+            profileLocalSaveStatus = "Verified cloud profile · version \(version)."
         }
     }
 
@@ -1773,27 +1768,32 @@ struct ContentView: View {
 
     private func saveMemberProfileToCloud() {
         guard !isGuestDemoMode, cloud.isSignedIn, let accountID = cloud.authenticatedUserID else { return }
+        guard !profileIsStale else {
+            profileLocalSaveStatus = "Refresh the authoritative cloud profile before editing. Offline changes are not treated as saved."
+            return
+        }
         let snapshot = currentMemberProfileSnapshot
-        if let dateOfBirth = snapshot.dateOfBirth,
-           !dateOfBirth.isEmpty,
+        if let dateOfBirth = snapshot.dateOfBirth, !dateOfBirth.isEmpty,
            GATIVXMemberProfile.age(from: dateOfBirth) == nil {
             profileLocalSaveStatus = "Enter a valid date of birth in YYYY-MM-DD format, not in the future."
             return
         }
-        saveMemberProfileLocally(snapshot)
+        let expectedVersion = profileVersion
         Task {
             let saved = await cloud.saveMemberProfile(
-                displayName: snapshot.name,
-                dateOfBirth: snapshot.dateOfBirth,
-                gender: snapshot.gender,
+                displayName: snapshot.name, dateOfBirth: snapshot.dateOfBirth, gender: snapshot.gender,
                 heightCm: snapshot.heightCm > 0 ? snapshot.heightCm : nil,
                 currentWeightKg: snapshot.currentWeightKg > 0 ? snapshot.currentWeightKg : nil,
                 targetWeightKg: snapshot.targetWeightKg > 0 ? snapshot.targetWeightKg : nil,
-                startingWeightKg: snapshot.startingWeightKg > 0 ? snapshot.startingWeightKg : nil
+                startingWeightKg: snapshot.startingWeightKg > 0 ? snapshot.startingWeightKg : nil,
+                primaryWellnessGoal: snapshot.primaryWellnessGoal,
+                expectedProfileVersion: expectedVersion
             )
             guard cloud.authenticatedUserID == accountID else { return }
-            if saved {
-                _ = memberProfileLocalStore.save(snapshot, scope: accountID)
+            if saved { refreshMemberProfileFromCloud(for: accountID) }
+            else {
+                profileIsStale = true
+                profileLocalSaveStatus = cloud.profileSyncStatus
             }
         }
     }
@@ -1863,7 +1863,7 @@ struct ContentView: View {
                         }
                     }
                     .accessibilityIdentifier("gativx-profile-target-weight")
-                Text("Current measurements save automatically on this iPhone. Target weight is separate from current weight.")
+                Text("Profile edits remain in memory until you explicitly save and verify them with your GATIVX account. Target weight is separate from current weight.")
                     .font(.caption2).foregroundStyle(.secondary)
                 DatePicker("Measurement date", selection: $bodyMeasurementDate, in: ...Date(), displayedComponents: .date)
                     .accessibilityIdentifier("gativx-body-measurement-date")
@@ -1998,9 +1998,15 @@ struct ContentView: View {
             }
             if !isGuestDemoMode {
             Section("Cloud profile sync") {
-                Text(cloud.isSignedIn
-                     ? cloud.profileSyncStatus
-                     : "Sign in to sync your member profile across devices.")
+                if profileIsStale {
+                    Label("Profile is stale or not verified. Profile-based health analysis is paused.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(.orange)
+                        .accessibilityIdentifier("gativx-profile-stale-banner")
+                } else {
+                    Label("Verified cloud profile · version \(profileVersion)", systemImage: "checkmark.icloud")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Text(cloud.isSignedIn ? cloud.profileSyncStatus : "Sign in to sync your member profile across devices.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Button {
@@ -2008,7 +2014,7 @@ struct ContentView: View {
                 } label: {
                     Label("Save & sync member profile", systemImage: "icloud.and.arrow.up")
                 }
-                .disabled(!cloud.isSignedIn)
+                .disabled(!cloud.isSignedIn || profileIsStale)
                 Text("Date of birth, name, gender, height and weight goals sync to your shared GATIVX account. Age is calculated from date of birth. Member photo remains on this iPhone only.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -2124,10 +2130,8 @@ struct ContentView: View {
                 refreshMemberProfileFromCloud(for: accountID)
             }
         }
-        .onChange(of: currentMemberProfileSnapshot) { _, snapshot in
-            // Save every edit to the current account's local cache immediately.
-            // Do not depend on the optional cloud-sync button for local durability.
-            saveMemberProfileLocally(snapshot)
+        .onChange(of: currentMemberProfileSnapshot) { _, _ in
+            // Edits remain ephemeral until the explicit version-checked save.
             syncProfileMeasurementInputs()
         }
         .onChange(of: focusedProfileMeasurement) { oldField, newField in
@@ -2757,7 +2761,6 @@ struct ContentView: View {
         .onAppear {
             restoreProfileAfterInterruptedDemoIfNeeded()
             _ = motionActiveMinuteStore.migrateLegacyDataToGuestIfNeeded()
-            bindMemberProfileStorage(to: cloud.authenticatedUserID)
             if let accountID = cloud.authenticatedUserID {
                 refreshMemberProfileFromCloud(for: accountID)
             }
@@ -2824,7 +2827,7 @@ struct ContentView: View {
         .onChange(of: cloud.authenticatedUserID) { _, accountID in
             resetLiveMotionSnapshotForAccountChange()
             _ = motionActiveMinuteStore.migrateLegacyDataToGuestIfNeeded()
-            bindMemberProfileStorage(to: accountID)
+            clearMemberProfileState(status: accountID == nil ? "Sign in to load your shared profile." : "Loading the new account profile…")
             if let accountID { refreshMemberProfileFromCloud(for: accountID) }
             // A GPS draft belongs to the account that started it. Pause location
             // collection before another account can enter the activity screen.
