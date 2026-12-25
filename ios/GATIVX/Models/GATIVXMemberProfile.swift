@@ -11,6 +11,8 @@ struct GATIVXMemberProfile: Decodable, Equatable {
     let currentWeightKg: Double?
     let targetWeightKg: Double?
     let startingWeightKg: Double?
+    let profileVersion: Int?
+    let primaryWellnessGoal: String?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -21,6 +23,8 @@ struct GATIVXMemberProfile: Decodable, Equatable {
         case currentWeightKg = "current_weight_kg"
         case targetWeightKg = "target_weight_kg"
         case startingWeightKg = "starting_weight_kg"
+        case profileVersion = "profile_version"
+        case primaryWellnessGoal = "primary_wellness_goal"
     }
 
     static func databaseGender(from label: String) -> String {
@@ -81,9 +85,8 @@ struct GATIVXMemberProfile: Decodable, Equatable {
     }
 }
 
-/// Account-scoped local cache used while the cloud profile is loading or offline.
-/// This prevents one signed-in member's profile fields appearing in another account.
-struct GATIVXMemberProfileSnapshot: Codable, Equatable {
+/// Ephemeral edit buffer only. Never persist this snapshot as an authority.
+struct GATIVXMemberProfileSnapshot: Equatable {
     var name: String = ""
     var age: Int = 0
     var dateOfBirth: String? = nil
@@ -92,41 +95,9 @@ struct GATIVXMemberProfileSnapshot: Codable, Equatable {
     var currentWeightKg: Double = 0
     var targetWeightKg: Double = 0
     var startingWeightKg: Double = 0
+    var primaryWellnessGoal: String = "Improve overall fitness"
 
     static let empty = GATIVXMemberProfileSnapshot()
-}
-
-struct GATIVXMemberProfileLocalStore {
-    private let defaults: UserDefaults
-    private let keyPrefix: String
-
-    init(defaults: UserDefaults = .standard, keyPrefix: String = "gativx.profile.snapshot") {
-        self.defaults = defaults
-        self.keyPrefix = keyPrefix
-    }
-
-    @discardableResult
-    func save(_ snapshot: GATIVXMemberProfileSnapshot, scope: String) -> Bool {
-        guard !scope.isEmpty,
-              let data = try? JSONEncoder().encode(snapshot) else { return false }
-        let key = storageKey(scope)
-        defaults.set(data, forKey: key)
-        guard let saved = defaults.data(forKey: key),
-              let verified = try? JSONDecoder().decode(GATIVXMemberProfileSnapshot.self, from: saved) else {
-            return false
-        }
-        return verified == snapshot
-    }
-
-    func load(scope: String) -> GATIVXMemberProfileSnapshot? {
-        guard !scope.isEmpty,
-              let data = defaults.data(forKey: storageKey(scope)) else { return nil }
-        return try? JSONDecoder().decode(GATIVXMemberProfileSnapshot.self, from: data)
-    }
-
-    private func storageKey(_ scope: String) -> String {
-        "\(keyPrefix).\(scope)"
-    }
 }
 
 /// Selects the member-facing hero artwork without inferring gender from a name.
