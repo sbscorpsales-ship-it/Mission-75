@@ -36,14 +36,6 @@ struct ContentView: View {
     @State private var isGuestDemoMode = false
     @State private var didSaveStartingProfile = false
     @State private var demoSessionID = UUID().uuidString
-    private let demoProfileBackupKey = "gativx.demo.profile-backup.v1"
-    private let demoProfileKeys = [
-        "gativx.profile.name", "gativx.profile.age", "gativx.profile.dateOfBirth",
-        "gativx.profile.gender", "gativx.profile.heightCentimetres",
-        "gativx.profile.weightKilograms", "gativx.profile.targetWeightKilograms",
-        "gativx.profile.startingWeightKilograms", "gativx.profile.setupCompleted",
-        "gativx.profile.foodPreference", "gativx.profile.fitnessGoal"
-    ]
     @State private var launchSplashVisible = !ProcessInfo.processInfo.arguments.contains("-ui-testing") || ProcessInfo.processInfo.environment["GATIVX_UI_TEST_SHOW_SPLASH"] == "1"
     @AppStorage("gativx.onboarding.completed") private var hasCompletedOnboarding = false
     private var activityStore: ActivitySessionStore {
@@ -348,29 +340,9 @@ struct ContentView: View {
         }
     }
 
-    /// Restore member profile fields if the app was closed during a guest demo.
-    private func restoreProfileAfterInterruptedDemoIfNeeded() {
-        let defaults = UserDefaults.standard
-        guard let encoded = defaults.string(forKey: demoProfileBackupKey),
-              let data = encoded.data(using: .utf8),
-              let values = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
-        for key in demoProfileKeys {
-            if let value = values[key] { defaults.set(value, forKey: key) }
-            else { defaults.removeObject(forKey: key) }
-        }
-        defaults.removeObject(forKey: demoProfileBackupKey)
-    }
-
     private func beginGuestDemo() {
         guard !cloud.isSignedIn else { return }
-        let defaults = UserDefaults.standard
-        let existing = defaults.dictionaryRepresentation().filter { demoProfileKeys.contains($0.key) }
-        if let data = try? JSONSerialization.data(withJSONObject: existing, options: [.fragmentsAllowed]),
-           let encoded = String(data: data, encoding: .utf8) {
-            defaults.set(encoded, forKey: demoProfileBackupKey)
-        }
-        for key in demoProfileKeys { defaults.removeObject(forKey: key) }
-
+        clearMemberProfileState(status: "Guest demo profile is temporary and will not be persisted.")
         demoSessionID = UUID().uuidString
         isGuestDemoMode = true
         didSaveStartingProfile = false
@@ -399,7 +371,8 @@ struct ContentView: View {
         stopLiveMotionMonitor()
         if routeRecorder.activityOwnerID == demoSessionID { routeRecorder.clearDraft() }
         isGuestDemoMode = false
-        restoreProfileAfterInterruptedDemoIfNeeded()
+        clearMemberProfileState(status: "Reloading the authoritative cloud profile…")
+        if let accountID = cloud.authenticatedUserID { refreshMemberProfileFromCloud(for: accountID) }
         localModeEntered = false
         selectedTab = 0
         profileHeightInput = formattedProfileMeasurement(profileHeightCentimetres)
@@ -2770,7 +2743,6 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(dashboardColorScheme)
         .onAppear {
-            restoreProfileAfterInterruptedDemoIfNeeded()
             _ = motionActiveMinuteStore.migrateLegacyDataToGuestIfNeeded()
             if let accountID = cloud.authenticatedUserID {
                 refreshMemberProfileFromCloud(for: accountID)
