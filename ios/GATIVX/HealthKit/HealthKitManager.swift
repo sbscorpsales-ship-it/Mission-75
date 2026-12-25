@@ -56,6 +56,22 @@ final class HealthKitManager: ObservableObject {
         UserDefaults.standard.string(forKey: connectionAccountKey)
     }
 
+    /// HealthKit intentionally hides read authorization decisions. Report the
+    /// real workout-write authorization separately; a completed request is not
+    /// proof that read access was granted.
+    var authorizationSummary: String {
+        guard isAvailable else { return "Apple Health is unavailable on this iPhone." }
+        guard isActiveForCurrentAccount else { return "Apple Health has not been connected for this GATIVX account." }
+        let writeStatus: String
+        switch store.authorizationStatus(for: HKObjectType.workoutType()) {
+        case .sharingAuthorized: writeStatus = "Workout write access: allowed."
+        case .sharingDenied: writeStatus = "Workout write access: denied."
+        case .notDetermined: writeStatus = "Workout write access: not determined."
+        @unknown default: writeStatus = "Workout write access: unknown."
+        }
+        return "HealthKit request completed for this account. \(writeStatus) iOS does not reveal per-type read permission; a blank reading can mean no samples or read access not granted."
+    }
+
     func isConnected(to accountID: String?, isSignedIn: Bool) -> Bool {
         hasRequestedAccess && GATIVXAccountBinding.matches(
             storedAccountID: connectedAccountID,

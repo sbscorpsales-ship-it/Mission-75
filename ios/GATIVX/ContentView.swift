@@ -1265,6 +1265,8 @@ struct ContentView: View {
             displayedDailyDistanceKm: displayedDailyDistanceKm,
             displayedActiveCaloriesKcal: displayedActiveCaloriesKcal,
             displayedExerciseMinutes: displayedExerciseMinutes,
+            todayAverageHeartRateBPM: health.todayAverageHeartRateBPM,
+            isAppleHealthConnected: health.isActiveForCurrentAccount,
             liveMotionFloorsAscended: liveMotionFloorsAscended,
             activeEnergyGoalKcal: activeEnergyGoalKcal,
             heartPointsGoal: heartPointsGoal,
@@ -1370,6 +1372,10 @@ struct ContentView: View {
             isFinishingSession: isFinishingSession,
             currentSessionCaloriesValue: currentSessionCaloriesValue,
             currentSessionCaloriesDetail: currentSessionCaloriesDetail,
+            isAppleHealthConnected: health.isActiveForCurrentAccount,
+            activeCaloriesKcal: health.todayActiveEnergyKcal,
+            averageHeartRateBPM: health.todayAverageHeartRateBPM,
+            heartPoints: displayedExerciseMinutes,
             visibleActivityHistory: visibleActivityHistory,
             mostRecentSavedActivity: mostRecentSavedActivity,
             historyStatus: historyStatus,
@@ -2032,7 +2038,9 @@ struct ContentView: View {
             }
             if health.isAvailable {
             Section("Optional Apple Health") {
-                Label(health.isActiveForCurrentAccount ? "Connected for this account" : "Not connected for this account", systemImage: "heart.text.square")
+                Label(health.isActiveForCurrentAccount ? "HealthKit request completed for this account" : "Not connected for this account", systemImage: "heart.text.square")
+                Text(health.authorizationSummary).font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("gativx-healthkit-authorization-summary")
                 Text(health.statusMessage).font(.caption).foregroundStyle(.secondary)
                 Text(cloud.extendedHealthSyncStatus).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("gativx-extended-health-sync-status")
                 Text(cloud.activeEnergySyncStatus).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("gativx-active-energy-sync-status")
@@ -2542,7 +2550,7 @@ struct ContentView: View {
                               let height = Double(profileHeightDraft), (80...250).contains(height),
                               let weight = Double(profileWeightDraft), (25...350).contains(weight) else { return }
                         profileName = cleanName
-                        profileDateOfBirth = ISO8601DateFormatter().string(from: profileDOB)
+                        profileDateOfBirth = GATIVXMemberProfile.dateOnlyString(from: profileDOB)
                         profileAge = Calendar.current.dateComponents([.year], from: profileDOB, to: Date()).year ?? 0
                         profileHeightCentimetres = height
                         profileWeightKilograms = weight

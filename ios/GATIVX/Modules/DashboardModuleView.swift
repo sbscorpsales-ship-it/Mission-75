@@ -31,6 +31,8 @@ struct DashboardModuleView: View {
     let displayedDailyDistanceKm: Double?
     let displayedActiveCaloriesKcal: Int?
     let displayedExerciseMinutes: Int?
+    let todayAverageHeartRateBPM: Int?
+    let isAppleHealthConnected: Bool
     let liveMotionFloorsAscended: Int?
     let activeEnergyGoalKcal: Int
     let heartPointsGoal: Int
@@ -71,6 +73,7 @@ struct DashboardModuleView: View {
                 memberMissionBanner
                 dailyStepCounterCard(width: width)
                 wellnessMeters
+                heartRateTelemetryCard
                 todayMissionCard
                 todayActivityCard
                 activityTrackerCard
@@ -384,6 +387,28 @@ struct DashboardModuleView: View {
         .accessibilityIdentifier(title == "Active Calories" ? "gativx-ring-active-calories" : "gativx-ring-heart-points")
     }
 
+    private var heartRateTelemetryCard: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "heart.fill")
+                .font(.title2)
+                .foregroundStyle(Color(red: 0.96, green: 0.42, blue: 0.08))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Average heart rate").font(.subheadline.weight(.bold))
+                Text(todayAverageHeartRateBPM.map { "\($0) bpm" } ?? (isAppleHealthConnected ? "No measured reading yet" : "Connect Apple Health to view"))
+                    .font(.headline.monospacedDigit())
+                Text(todayAverageHeartRateBPM == nil
+                     ? (isAppleHealthConnected ? "Connected · no readable sample today" : "Apple Health not connected")
+                     : "Measured Apple Health daily average")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(cardBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityIdentifier("gativx-heart-rate-telemetry")
+    }
+
     private var wellnessMeters: some View {
         HStack(alignment: .top, spacing: 10) {
             progressMeterCard(
@@ -393,7 +418,9 @@ struct DashboardModuleView: View {
                 unit: "kcal",
                 symbol: "flame.fill",
                 tint: .orange,
-                explanation: "Measured Apple Health active energy; unavailable readings remain blank."
+                explanation: displayedActiveCaloriesKcal == nil
+                    ? (isAppleHealthConnected ? "Connected · no readable active-energy sample today." : "Apple Health is not connected. Connect it to read measured active calories.")
+                    : "Measured Apple Health active energy; zero is shown only when HealthKit returns a measured zero."
             )
             progressMeterCard(
                 title: "Heart Points",
@@ -402,7 +429,9 @@ struct DashboardModuleView: View {
                 unit: "pts",
                 symbol: "heart.fill",
                 tint: .pink,
-                explanation: "Cadence-detected active minutes from Core Motion. One GATIVX point per qualifying minute."
+                explanation: displayedExerciseMinutes == nil
+                    ? (isAppleHealthConnected ? "Connected · no exercise-time or qualifying cadence reading yet." : "Apple Health is not connected; no qualifying movement minutes have been measured.")
+                    : "Measured exercise time or qualifying cadence-detected active minutes. One GATIVX point per qualifying minute."
             )
         }
         .accessibilityElement(children: .contain)

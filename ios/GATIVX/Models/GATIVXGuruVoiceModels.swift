@@ -113,6 +113,44 @@ enum GATIVXGuruVoiceResponder {
     static func reply(
         to prompt: String,
         language: GATIVXGuruLanguage,
+        context: GATIVXGuruConversationContext,
+        previousReplies: [String] = []
+    ) -> String {
+        let response = baseReply(to: prompt, language: language, context: context)
+        guard previousReplies.suffix(6).contains(response) else { return response }
+        let alternatives: [String]
+        switch language {
+        case .english:
+            alternatives = [
+                "Let's make this practical: choose one small action you can complete today, then tell me what made it easy or difficult.",
+                "I hear you. Rather than repeat the same advice, let's check what is getting in your way and adjust the next step.",
+                "Your progress is built through repeatable choices. What is one realistic change you are ready to try now?"
+            ]
+        case .hindi:
+            alternatives = [
+                "इसे आज के लिए व्यावहारिक बनाते हैं: एक छोटा काम चुनें, फिर बताएं कि उसे करना कितना आसान या कठिन रहा।",
+                "मैं आपकी बात समझ रहा हूँ। वही सलाह दोहराने के बजाय बताइए, अभी सबसे बड़ी रुकावट क्या है?",
+                "निरंतरता छोटे फैसलों से बनती है। आज आप कौन-सा एक वास्तविक बदलाव आज़माना चाहेंगे?"
+            ]
+        case .marathi:
+            alternatives = [
+                "आजसाठी हे सोपे करूया: एक छोटी कृती निवडा आणि ती करताना काय सोपे किंवा कठीण वाटले ते मला सांगा.",
+                "तुमचे म्हणणे समजले. तीच सूचना पुन्हा देण्याऐवजी, सध्या तुमच्यासमोरची मुख्य अडचण कोणती आहे?",
+                "सातत्य छोट्या निर्णयांतून तयार होते. आज तुम्ही कोणता एक व्यवहार्य बदल करून पाहाल?"
+            ]
+        case .kannada:
+            alternatives = [
+                "ಇದನ್ನು ಇಂದಿಗೆ ಸರಳವಾಗಿಸೋಣ: ಒಂದು ಚಿಕ್ಕ ಕೆಲಸವನ್ನು ಆಯ್ಕೆಮಾಡಿ; ಅದನ್ನು ಮಾಡಲು ಏನು ಸುಲಭ ಅಥವಾ ಕಷ್ಟವಾಯಿತು ಎಂದು ಹೇಳಿ.",
+                "ನಿಮ್ಮ ಮಾತು ಅರ್ಥವಾಯಿತು. ಅದೇ ಸಲಹೆಯನ್ನು ಪುನರಾವರ್ತಿಸುವ ಬದಲು, ಈಗ ನಿಮ್ಮ ದೊಡ್ಡ ಅಡ್ಡಿ ಯಾವುದು ಎಂದು ಹೇಳಿ.",
+                "ನಿರಂತರತೆ ಸಣ್ಣ ನಿರ್ಧಾರಗಳಿಂದ ಬೆಳೆಯುತ್ತದೆ. ಇಂದು ನೀವು ಯಾವ ಒಂದು ಪ್ರಾಯೋಗಿಕ ಬದಲಾವಣೆಯನ್ನು ಪ್ರಯತ್ನಿಸುತ್ತೀರಿ?"
+            ]
+        }
+        return alternatives.first(where: { !previousReplies.suffix(6).contains($0) }) ?? alternatives[0]
+    }
+
+    private static func baseReply(
+        to prompt: String,
+        language: GATIVXGuruLanguage,
         context: GATIVXGuruConversationContext
     ) -> String {
         let trimmedPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)

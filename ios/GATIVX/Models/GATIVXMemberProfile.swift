@@ -44,6 +44,28 @@ struct GATIVXMemberProfile: Decodable, Equatable {
         }
     }
 
+    /// Format a calendar date as a date-only database value; do not convert local midnight to UTC.
+    static func dateOnlyString(from date: Date, calendar: Calendar = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
+    static func dateOnlyDate(from value: String, calendar: Calendar = .current) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.isLenient = false
+        guard let date = formatter.date(from: value),
+              dateOnlyString(from: date, calendar: calendar) == value else { return nil }
+        return date
+    }
+
     static func age(from dateOfBirth: String, now: Date = Date(), calendar: Calendar = .current) -> Int? {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")

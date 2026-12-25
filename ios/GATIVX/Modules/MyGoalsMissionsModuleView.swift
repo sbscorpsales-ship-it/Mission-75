@@ -24,6 +24,8 @@ struct MyGoalsMissionsModuleView: View {
     let onSaveManualMissionWeight: (String) -> Void
     let onRefreshMissionWeight: () -> Void
     @State private var manualWeightDraft = ""
+    @FocusState private var focusedWeightField: WeightInput?
+    private enum WeightInput: Hashable { case starting, target, manual }
     let onBeginWalkingMission: () -> Void
     let onAdjustWaterIntake: (Int) -> Void
     let onUpdateWaterGoal: (Int) -> Void
@@ -63,17 +65,45 @@ struct MyGoalsMissionsModuleView: View {
                     }
                     HStack {
                         TextField("Starting kg", text: Binding(
-                            get: { missionProfile.startingWeightKg.map { String($0) } ?? "" },
-                            set: { missionProfile.startingWeightKg = Double($0) }
-                        )).keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
+                            get: { missionProfile.startingWeightKg.map { String(format: "%.1f", $0) } ?? "" },
+                            set: { text in
+                                if let value = Double(text), value.isFinite, (20...500).contains(value) {
+                                    missionProfile.startingWeightKg = value
+                                }
+                            }
+                        ))
+                        .keyboardType(.decimalPad)
+                        .focused($focusedWeightField, equals: .starting)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("gativx-mission-starting-weight")
                         TextField("Target kg", text: Binding(
-                            get: { missionProfile.targetWeightKg.map { String($0) } ?? "" },
-                            set: { missionProfile.targetWeightKg = Double($0) }
-                        )).keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
+                            get: { missionProfile.targetWeightKg.map { String(format: "%.1f", $0) } ?? "" },
+                            set: { text in
+                                if let value = Double(text), value.isFinite, (20...500).contains(value) {
+                                    missionProfile.targetWeightKg = value
+                                }
+                            }
+                        ))
+                        .keyboardType(.decimalPad)
+                        .focused($focusedWeightField, equals: .target)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("gativx-mission-target-weight")
                     }
                     HStack {
-                        TextField("Manual weight (kg)", text: $manualWeightDraft).keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
-                        Button("Log weight") { onSaveManualMissionWeight(manualWeightDraft) }.buttonStyle(.borderedProminent).tint(neon)
+                        TextField("Manual weight (kg)", text: $manualWeightDraft)
+                            .keyboardType(.decimalPad)
+                            .focused($focusedWeightField, equals: .manual)
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityIdentifier("gativx-mission-manual-weight")
+                        Button("Log weight") {
+                            guard let value = Double(manualWeightDraft), value.isFinite, (20...500).contains(value) else { return }
+                            onSaveManualMissionWeight(String(value))
+                            focusedWeightField = nil
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(neon)
+                        .disabled(!(Double(manualWeightDraft).map { $0.isFinite && (20...500).contains($0) } ?? false))
+                        .accessibilityIdentifier("gativx-mission-log-weight")
                     }
                     if !missionProfileStatus.isEmpty { Text(missionProfileStatus).font(.caption).foregroundStyle(.secondary) }
                 }.padding(18).background(cardBackground, in: RoundedRectangle(cornerRadius: 22))
@@ -205,7 +235,25 @@ struct MyGoalsMissionsModuleView: View {
             }.padding(16)
         }
         .background(pageBackground.ignoresSafeArea())
-        .onAppear(perform: onAppearLoad)
+        .onAppear {
+            if manualWeightDraft.isEmpty {
+                manualWeightDraft = missionProfile.latestWeightKg.map { String(format: "%.1f", $0) } ?? ""
+            }
+            onAppearLoad()
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { focusedWeightField = nil }
+                    .accessibilityIdentifier("gativx-mission-keyboard-done")
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .onChange(of: missionProfile.latestWeightKg) { _, value in
+            if focusedWeightField != .manual {
+                manualWeightDraft = value.map { String(format: "%.1f", $0) } ?? ""
+            }
+        }
         .onChange(of: authenticatedUserID) { _, accountID in
             onAccountChanged(accountID)
         }

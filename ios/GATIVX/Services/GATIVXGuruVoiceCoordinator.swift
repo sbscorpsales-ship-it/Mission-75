@@ -63,10 +63,12 @@ final class GATIVXGuruVoiceCoordinator: NSObject, ObservableObject, AVSpeechSynt
             language: selectedLanguage
         )
         avatarState = .thinking
+        let previousReplies = messages.filter { $0.role == .guru }.suffix(6).map(\.text)
         let replyText = GATIVXGuruVoiceResponder.reply(
             to: trimmed,
             language: selectedLanguage,
-            context: context
+            context: context,
+            previousReplies: previousReplies
         )
         let guruMessage = GATIVXGuruConversationMessage(
             role: .guru,
@@ -125,8 +127,13 @@ final class GATIVXGuruVoiceCoordinator: NSObject, ObservableObject, AVSpeechSynt
             // Continue with default synthesizer session if configuration fails on simulator.
         }
         let utterance = AVSpeechUtterance(string: cleanText)
-        utterance.voice = AVSpeechSynthesisVoice(language: activeLanguage.localeIdentifier)
-            ?? AVSpeechSynthesisVoice(language: String(activeLanguage.localeIdentifier.prefix(2)))
+        guard let voice = AVSpeechSynthesisVoice(language: activeLanguage.localeIdentifier) else {
+            isSpeaking = false
+            avatarState = .idle
+            voiceStatus = "A \(activeLanguage.nativeLabel) speech voice is not installed or available on this iPhone. Install an Apple voice for this language in Settings, then try again."
+            return
+        }
+        utterance.voice = voice
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
         isSpeaking = true
         avatarState = .speaking
@@ -171,7 +178,7 @@ final class GATIVXGuruVoiceCoordinator: NSObject, ObservableObject, AVSpeechSynt
 
     private func beginAudioRecognition() {
         let locale = Locale(identifier: selectedLanguage.localeIdentifier)
-        guard let recognizer = SFSpeechRecognizer(locale: locale) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-IN")),
+        guard let recognizer = SFSpeechRecognizer(locale: locale),
               recognizer.isAvailable else {
             voiceStatus = "Voice recognition is unavailable right now for \(selectedLanguage.nativeLabel). Type your message below."
             avatarState = .idle

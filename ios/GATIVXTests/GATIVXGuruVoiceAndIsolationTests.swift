@@ -84,6 +84,33 @@ final class GATIVXGuruVoiceAndIsolationTests: XCTestCase {
         }
     }
 
+    func testRepeatedGuruPromptReceivesNonRepeatingReplyInAllLanguages() {
+        let profile = GATIVXGuruProfile(
+            goal: "Walk 30 minutes daily", purpose: "Stay energetic for my family",
+            emotion: "Calm and strong", dietPreference: "Vegetarian", fitnessLevel: "Beginner"
+        )
+        let plan = GATIVXGuruGuidance.dailyPlan(
+            goal: profile.goal, dietPreference: profile.dietPreference,
+            fitnessLevel: profile.fitnessLevel, weightKilograms: 84, targetWeightKilograms: 75
+        )
+        let context = GATIVXGuruConversationContext(
+            memberName: "Ranjeet", profile: profile, dailyPlan: plan,
+            dailySteps: 3_800, dailyStepGoal: 8_000,
+            waterIntakeMillilitres: 1_000, waterGoalMillilitres: 2_000,
+            missionCodename: "Mission 75", measuredWeightKg: 84, missionWeightProgressPercent: 20
+        )
+        for language in GATIVXGuruLanguage.allCases {
+            let first = GATIVXGuruVoiceResponder.reply(to: "What should I do next?", language: language, context: context)
+            let second = GATIVXGuruVoiceResponder.reply(
+                to: "What should I do next?", language: language, context: context,
+                previousReplies: [first]
+            )
+            XCTAssertFalse(first.isEmpty)
+            XCTAssertFalse(second.isEmpty)
+            XCTAssertNotEqual(first, second, "Guru must not repeat an identical reply in \(language.nativeLabel).")
+        }
+    }
+
     func testHouseholdMembersKeepIsolatedGuruLanguagesAndConversations() throws {
         let suiteName = "GATIVXGuruVoiceIsolationTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))

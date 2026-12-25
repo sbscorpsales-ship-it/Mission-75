@@ -29,6 +29,10 @@ struct MyActivityModuleView: View {
     let isFinishingSession: Bool
     let currentSessionCaloriesValue: String
     let currentSessionCaloriesDetail: String
+    let isAppleHealthConnected: Bool
+    let activeCaloriesKcal: Int?
+    let averageHeartRateBPM: Int?
+    let heartPoints: Int?
     let visibleActivityHistory: [ActivitySessionRecord]
     let mostRecentSavedActivity: ActivitySessionRecord?
     let historyStatus: String
@@ -49,6 +53,37 @@ struct MyActivityModuleView: View {
                 Text("Activity").font(.largeTitle.weight(.bold))
                 Text("Record your movement. Your route and activity are saved locally before any cloud or Apple Health export.")
                     .font(.subheadline).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("APPLE HEALTH TELEMETRY").font(.caption.weight(.heavy)).tracking(0.8).foregroundStyle(.secondary)
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                        activityReportMetric(
+                            title: "Active calories",
+                            value: activeCaloriesKcal.map { "\($0) kcal" } ?? (isAppleHealthConnected ? "No reading" : "Not connected"),
+                            detail: activeCaloriesKcal == nil
+                                ? (isAppleHealthConnected ? "Connected · no readable measured value today" : "Connect Apple Health to read measured energy")
+                                : "Measured Apple Health daily total",
+                            identifier: "gativx-activity-health-active-calories"
+                        )
+                        activityReportMetric(
+                            title: "Heart rate",
+                            value: averageHeartRateBPM.map { "\($0) bpm" } ?? (isAppleHealthConnected ? "No reading" : "Not connected"),
+                            detail: averageHeartRateBPM == nil
+                                ? (isAppleHealthConnected ? "Connected · no readable sample today" : "Connect Apple Health to read heart rate")
+                                : "Measured daily average from Apple Health",
+                            identifier: "gativx-activity-health-heart-rate"
+                        )
+                        activityReportMetric(
+                            title: "Heart points",
+                            value: heartPoints.map { "\($0) pts" } ?? (isAppleHealthConnected ? "No reading" : "Not connected"),
+                            detail: heartPoints == nil
+                                ? (isAppleHealthConnected ? "No measured exercise or qualifying cadence minutes yet" : "Connect Apple Health or enable measured movement tracking")
+                                : "Exercise minutes / qualifying cadence minutes",
+                            identifier: "gativx-activity-health-heart-points"
+                        )
+                    }
+                }
+                .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 18))
+                .accessibilityIdentifier("gativx-activity-health-telemetry")
                 if canAccessCurrentRouteDraft {
                     VStack(alignment: .leading, spacing: 13) {
                         Text("ACTIVITY TRACKER").font(.caption.weight(.bold)).foregroundStyle(.secondary)

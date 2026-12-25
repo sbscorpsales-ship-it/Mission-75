@@ -58,6 +58,20 @@ final class GATIVXMemberProfileTests: XCTestCase {
         XCTAssertNil(GATIVXMemberProfile.age(from: "not-a-date", now: now, calendar: calendar))
     }
 
+    func testDateOnlyBirthdayRemainsStableInMemberCalendar() {
+        var india = Calendar(identifier: .gregorian)
+        india.timeZone = TimeZone(identifier: "Asia/Kolkata")!
+        let selected = india.date(from: DateComponents(year: 1977, month: 2, day: 24))!
+        XCTAssertEqual(GATIVXMemberProfile.dateOnlyString(from: selected, calendar: india), "1977-02-24")
+        XCTAssertEqual(
+            GATIVXMemberProfile.dateOnlyDate(from: "1977-02-24", calendar: india).map {
+                GATIVXMemberProfile.dateOnlyString(from: $0, calendar: india)
+            },
+            "1977-02-24"
+        )
+        XCTAssertNil(GATIVXMemberProfile.dateOnlyDate(from: "1978-02-24x", calendar: india))
+    }
+
     func testLegacyLocalProfileSnapshotDecodesWithoutDateOfBirth() throws {
         let json = Data(#"{"name":"Member","age":49,"gender":"Male","heightCm":176,"currentWeightKg":84,"targetWeightKg":75,"startingWeightKg":91}"#.utf8)
         let snapshot = try JSONDecoder().decode(GATIVXMemberProfileSnapshot.self, from: json)
