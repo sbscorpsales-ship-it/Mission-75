@@ -70,8 +70,9 @@ internal class GativxMissionProfileStore(context: Context) {
         codename = preferences.getString(key(accountScopeId, "codename"), GativxMissionProfile.DEFAULT_CODENAME)
             ?: GativxMissionProfile.DEFAULT_CODENAME,
         customTitle = preferences.getString(key(accountScopeId, "custom_title"), "").orEmpty(),
-        startingWeightKg = preferences.getString(key(accountScopeId, "starting_weight_kg"), null)?.toDoubleOrNull(),
-        targetWeightKg = preferences.getString(key(accountScopeId, "target_weight_kg"), null)?.toDoubleOrNull(),
+        // Profile targets are supplied from the versioned cloud profile at runtime.
+        startingWeightKg = null,
+        targetWeightKg = null,
         latestWeightKg = preferences.getString(key(accountScopeId, "latest_weight_kg"), null)?.toDoubleOrNull(),
         latestWeightSource = preferences.getString(key(accountScopeId, "latest_weight_source"), null)
     )
@@ -81,15 +82,6 @@ internal class GativxMissionProfileStore(context: Context) {
         preferences.edit()
             .putString(key(accountScopeId, "codename"), codename)
             .putString(key(accountScopeId, "custom_title"), customTitle.trim())
-            .apply()
-    }
-
-    fun saveWeightTargets(accountScopeId: String, startingKg: Double?, targetKg: Double?) {
-        require(startingKg == null || (startingKg.isFinite() && startingKg in 20.0..500.0))
-        require(targetKg == null || (targetKg.isFinite() && targetKg in 20.0..500.0))
-        preferences.edit()
-            .putString(key(accountScopeId, "starting_weight_kg"), startingKg?.toString())
-            .putString(key(accountScopeId, "target_weight_kg"), targetKg?.toString())
             .apply()
     }
 
