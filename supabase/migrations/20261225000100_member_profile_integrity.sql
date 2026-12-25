@@ -52,6 +52,11 @@ create policy gativx_health_analysis_insert_own
   on public.gativx_health_analysis_records for insert
   with check (auth.uid() = member_id);
 
+grant select on public.profile_audit_log to authenticated;
+revoke insert, update, delete on public.profile_audit_log from anon, authenticated;
+grant select, insert on public.gativx_health_analysis_records to authenticated;
+revoke update, delete on public.gativx_health_analysis_records from anon, authenticated;
+
 create or replace function public.gativx_profile_version_before_write()
 returns trigger
 language plpgsql
