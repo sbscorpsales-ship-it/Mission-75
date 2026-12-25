@@ -166,7 +166,7 @@ begin
       primary_wellness_goal, updated_at
     ) values (
       member_id,
-      nullif(p_profile ->> 'display_name', ''),
+      coalesce(nullif(p_profile ->> 'display_name', ''), 'GATIVX Member'),
       nullif(p_profile ->> 'date_of_birth', '')::date,
       coalesce(nullif(p_profile ->> 'gender', ''), 'prefer_not_to_say'),
       nullif(p_profile ->> 'height_cm', '')::numeric,
@@ -181,7 +181,7 @@ begin
   else
     update public.profiles
     set
-      display_name = case when p_profile ? 'display_name' then nullif(p_profile ->> 'display_name', '') else display_name end,
+      display_name = case when p_profile ? 'display_name' and nullif(p_profile ->> 'display_name', '') is not null then nullif(p_profile ->> 'display_name', '') else display_name end,
       date_of_birth = case when p_profile ? 'date_of_birth' then nullif(p_profile ->> 'date_of_birth', '')::date else date_of_birth end,
       gender = case when p_profile ? 'gender' then coalesce(nullif(p_profile ->> 'gender', ''), 'prefer_not_to_say') else gender end,
       height_cm = case when p_profile ? 'height_cm' then nullif(p_profile ->> 'height_cm', '')::numeric else height_cm end,
