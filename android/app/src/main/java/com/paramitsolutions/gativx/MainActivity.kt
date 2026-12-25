@@ -322,17 +322,17 @@ private fun GativxAndroidScreen() {
     }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Connect Health Connect to read today's measured activity.") }
-    var profileName by remember { mutableStateOf("") }
-    var profileGender by remember { mutableStateOf("Prefer not to say") }
-    var profileDateOfBirth by remember { mutableStateOf("") }
-    var profileHeightCm by remember { mutableStateOf("") }
-    var profileCurrentWeightKg by remember { mutableStateOf("") }
-    var profileTargetWeightKg by remember { mutableStateOf("") }
-    var profileStartingWeightKg by remember { mutableStateOf("") }
-    var profilePrimaryWellnessGoal by remember { mutableStateOf("Improve overall fitness") }
-    var profileVersion by remember { mutableStateOf(0) }
-    var profileIsStale by remember { mutableStateOf(true) }
-    var profileSyncStatus by remember { mutableStateOf("Sign in to load your shared member profile.") }
+    var profileName by remember(session?.userId) { mutableStateOf("") }
+    var profileGender by remember(session?.userId) { mutableStateOf("Prefer not to say") }
+    var profileDateOfBirth by remember(session?.userId) { mutableStateOf("") }
+    var profileHeightCm by remember(session?.userId) { mutableStateOf("") }
+    var profileCurrentWeightKg by remember(session?.userId) { mutableStateOf("") }
+    var profileTargetWeightKg by remember(session?.userId) { mutableStateOf("") }
+    var profileStartingWeightKg by remember(session?.userId) { mutableStateOf("") }
+    var profilePrimaryWellnessGoal by remember(session?.userId) { mutableStateOf("Improve overall fitness") }
+    var profileVersion by remember(session?.userId) { mutableStateOf(0) }
+    var profileIsStale by remember(session?.userId) { mutableStateOf(true) }
+    var profileSyncStatus by remember(session?.userId) { mutableStateOf("Sign in to load your shared member profile.") }
     val profilePhotoPreferences = remember { context.getSharedPreferences("gativx_member_profile_photo", Context.MODE_PRIVATE) }
     var profilePhotoPath by remember(missionScope) { mutableStateOf(profilePhotoPreferences.getString(memberProfilePhotoPreferenceKey(session?.userId), null)) }
     var profilePhotoBitmap by remember { mutableStateOf<Bitmap?>(null) }
