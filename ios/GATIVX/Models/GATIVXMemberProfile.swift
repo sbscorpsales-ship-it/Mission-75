@@ -49,7 +49,7 @@ struct GATIVXMemberProfile: Decodable, Equatable {
     }
 
     /// Format a calendar date as a date-only database value; do not convert local midnight to UTC.
-    static func dateOnlyString(from date: Date, calendar: Calendar = .current) -> String {
+    static func dateOnlyString(from date: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = calendar
@@ -58,7 +58,7 @@ struct GATIVXMemberProfile: Decodable, Equatable {
         return formatter.string(from: date)
     }
 
-    static func dateOnlyDate(from value: String, calendar: Calendar = .current) -> Date? {
+    static func dateOnlyDate(from value: String, calendar: Calendar = Calendar(identifier: .gregorian)) -> Date? {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = calendar
@@ -70,7 +70,7 @@ struct GATIVXMemberProfile: Decodable, Equatable {
         return date
     }
 
-    static func age(from dateOfBirth: String, now: Date = Date(), calendar: Calendar = .current) -> Int? {
+    static func age(from dateOfBirth: String, now: Date = Date(), calendar: Calendar = Calendar(identifier: .gregorian)) -> Int? {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = calendar
