@@ -65,17 +65,23 @@ internal class GativxMissionProfileStore(context: Context) {
         return "$field:$accountScopeId"
     }
 
-    fun load(accountScopeId: String): GativxMissionProfile = GativxMissionProfile(
-        accountScopeId = accountScopeId,
-        codename = preferences.getString(key(accountScopeId, "codename"), GativxMissionProfile.DEFAULT_CODENAME)
-            ?: GativxMissionProfile.DEFAULT_CODENAME,
-        customTitle = preferences.getString(key(accountScopeId, "custom_title"), "").orEmpty(),
-        // Profile targets are supplied from the versioned cloud profile at runtime.
-        startingWeightKg = null,
-        targetWeightKg = null,
-        latestWeightKg = preferences.getString(key(accountScopeId, "latest_weight_kg"), null)?.toDoubleOrNull(),
-        latestWeightSource = preferences.getString(key(accountScopeId, "latest_weight_source"), null)
-    )
+    fun load(accountScopeId: String): GativxMissionProfile {
+        // Remove legacy local copies of profile targets. The cloud profile is authoritative.
+        preferences.edit()
+            .remove(key(accountScopeId, "starting_weight_kg"))
+            .remove(key(accountScopeId, "target_weight_kg"))
+            .apply()
+        return GativxMissionProfile(
+            accountScopeId = accountScopeId,
+            codename = preferences.getString(key(accountScopeId, "codename"), GativxMissionProfile.DEFAULT_CODENAME)
+                ?: GativxMissionProfile.DEFAULT_CODENAME,
+            customTitle = preferences.getString(key(accountScopeId, "custom_title"), "").orEmpty(),
+            startingWeightKg = null,
+            targetWeightKg = null,
+            latestWeightKg = preferences.getString(key(accountScopeId, "latest_weight_kg"), null)?.toDoubleOrNull(),
+            latestWeightSource = preferences.getString(key(accountScopeId, "latest_weight_source"), null)
+        )
+    }
 
     fun saveMission(accountScopeId: String, codename: String, customTitle: String = "") {
         require(codename in GativxMissionProfile.CODENAMES) { "Unknown mission codename" }
