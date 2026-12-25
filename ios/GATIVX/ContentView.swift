@@ -1834,6 +1834,7 @@ struct ContentView: View {
                         }
                     }
                     .accessibilityIdentifier("gativx-profile-height")
+                    .disabled(profileIsStale && !isGuestDemoMode)
                 TextField("Current weight (kg) — add measurement", text: $profileWeightInput)
                     .keyboardType(.decimalPad)
                     .focused($focusedProfileMeasurement, equals: .weight)
@@ -1843,6 +1844,7 @@ struct ContentView: View {
                         }
                     }
                     .accessibilityIdentifier("gativx-profile-weight")
+                    .disabled(profileIsStale && !isGuestDemoMode)
                     .onChange(of: profileWeightKilograms) { _, value in
                         if profileStartingWeightKilograms <= 0, value > 0 {
                             profileStartingWeightKilograms = value
@@ -1857,6 +1859,7 @@ struct ContentView: View {
                         }
                     }
                     .accessibilityIdentifier("gativx-profile-target-weight")
+                    .disabled(profileIsStale && !isGuestDemoMode)
                 Text("Profile edits remain in memory until you explicitly save and verify them with your GATIVX account. Target weight is separate from current weight.")
                     .font(.caption2).foregroundStyle(.secondary)
                 DatePicker("Measurement date", selection: $bodyMeasurementDate, in: ...Date(), displayedComponents: .date)
@@ -1911,10 +1914,12 @@ struct ContentView: View {
                 TextField("Full name", text: $profileName)
                     .textContentType(.name)
                     .accessibilityIdentifier("gativx-profile-name")
+                    .disabled(profileIsStale && !isGuestDemoMode)
                 TextField("Date of birth (YYYY-MM-DD)", text: $profileDateOfBirth)
                     .keyboardType(.numbersAndPunctuation)
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("gativx-profile-date-of-birth")
+                    .disabled(profileIsStale && !isGuestDemoMode)
                     .onChange(of: profileDateOfBirth) { _, value in
                         if let age = GATIVXMemberProfile.age(from: value) {
                             profileAge = age
@@ -1949,6 +1954,7 @@ struct ContentView: View {
                 .accessibilityLabel("Gender")
                 .accessibilityValue(profileGender)
                 .accessibilityIdentifier("gativx-profile-gender")
+                .disabled(profileIsStale && !isGuestDemoMode)
                 Text("Prefer not to share your gender? GATIVX will show the couple hero banner by default.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
