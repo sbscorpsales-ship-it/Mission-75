@@ -2034,7 +2034,7 @@ internal object SupabaseApi {
         GativxSession(json.getJSONObject("user").getString("id"), json.getString("access_token"), json.getString("refresh_token"))
     }
 
-    private fun request(method: String, path: String, bearer: String?, body: String, preferMerge: Boolean = false, preferHeader: String? = null): Pair<Int, String> {
+    private fun request(method: String, path: String, bearer: String?, body: String, preferMerge: Boolean = false): Pair<Int, String> {
         val connection = (URL(SUPABASE_URL + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = TIMEOUT_MS
@@ -2044,8 +2044,7 @@ internal object SupabaseApi {
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "application/json")
             if (bearer != null) setRequestProperty("Authorization", "Bearer $bearer")
-            if (preferHeader != null) setRequestProperty("Prefer", preferHeader)
-            else if (preferMerge) setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal")
+            if (preferMerge) setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal")
         }
         return try {
             if (body.isNotEmpty()) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
