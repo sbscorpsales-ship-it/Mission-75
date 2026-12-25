@@ -46,6 +46,20 @@ jobs:
           gradle-version: "8.11.1"
       - name: Verify WalkOn GPS, privacy and cloud-sync safeguards
         run: python android/scripts/check-walkon.py
+      - name: Verify authoritative member profile architecture
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          main = Path("android/app/src/main/java/com/paramitsolutions/gativx/MainActivity.kt").read_text()
+          profile = Path("android/app/src/main/java/com/paramitsolutions/gativx/GativxMemberProfile.kt").read_text()
+          mission = Path("android/app/src/main/java/com/paramitsolutions/gativx/GativxMissionProfile.kt").read_text()
+          assert "remember(session?.userId)" in main, "Profile view state must reset on account switch"
+          assert "profile_version=eq." in main and "expectedProfileVersion" in main, "Profile writes must use optimistic concurrency"
+          assert "profile_version" in main and "profileVersion: Int = 0" in profile, "Profile version must be fetched and modelled"
+          assert "startingWeightKg = null" in mission and "targetWeightKg = null" in mission, "Mission store must not read profile-owned weight targets"
+          assert "saveWeightTargets" not in mission, "Mission store must not write profile-owned weight targets"
+          print("PASS: Android profile state is account-keyed, version-checked and has no local target-weight authority.")
+          PY
       - name: Run Android member-profile unit tests
         run: gradle -p android :app:testDebugUnitTest
       - name: Run Android app launch instrumentation test
