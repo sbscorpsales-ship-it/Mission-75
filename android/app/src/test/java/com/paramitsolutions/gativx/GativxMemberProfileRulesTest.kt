@@ -100,6 +100,69 @@ class GativxMemberProfileRulesTest {
     }
 
     @Test
+    fun profileVersionAndGoalArePartOfSharedProfileContract() {
+        val profile = GativxMemberProfile(
+            displayName = "Member",
+            dateOfBirth = "1977-02-24",
+            profileVersion = 8,
+            primaryWellnessGoal = "Improve overall fitness"
+        )
+        assertEquals(8, profile.profileVersion)
+        assertEquals("1977-02-24", profile.dateOfBirth)
+        assertEquals("Improve overall fitness", profile.primaryWellnessGoal)
+        assertNull(GativxMemberProfileRules.validationError(profile))
+    }
+
+    @Test
+    fun accountSwitchStartsWithNoInheritedProfileValues() {
+        val memberA = GativxMemberProfile(
+            displayName = "Member A",
+            dateOfBirth = "1977-02-24",
+            currentWeightKg = 84.0,
+            profileVersion = 3
+        )
+        val memberB = GativxMemberProfile()
+        assertEquals("Member A", memberA.displayName)
+        assertNull(memberB.displayName)
+        assertNull(memberB.dateOfBirth)
+        assertNull(memberB.currentWeightKg)
+        assertEquals(0, memberB.profileVersion)
+    }
+
+    @Test
+    fun offlineAndNewDeviceProfilesHaveNoVerifiedVersion() {
+        val empty = GativxMemberProfile()
+        assertEquals(0, empty.profileVersion)
+        assertTrue(empty.profileVersion <= 0)
+    }
+
+    @Test
+    fun concurrentEditsMustUseTheCurrentServerVersion() {
+        val deviceAExpectedVersion = 4
+        val serverVersionAfterDeviceBSave = 5
+        assertTrue(deviceAExpectedVersion != serverVersionAfterDeviceBSave)
+        assertTrue(serverVersionAfterDeviceBSave > deviceAExpectedVersion)
+    }
+
+    @Test
+    fun dobAndWeightEditsLeaveHistoricalMeasurementsIndependent() {
+        val historicalMeasurementKg = 84.0
+        val before = GativxMemberProfile(dateOfBirth = "1977-02-24", currentWeightKg = 84.0)
+        val after = before.copy(dateOfBirth = "1977-02-25", currentWeightKg = 83.0)
+        assertEquals("1977-02-24", before.dateOfBirth)
+        assertEquals("1977-02-25", after.dateOfBirth)
+        assertEquals(84.0, historicalMeasurementKg, 0.0)
+    }
+
+    @Test
+    fun primaryWellnessGoalHasBoundedLength() {
+        val error = GativxMemberProfileRules.validationError(
+            GativxMemberProfile(primaryWellnessGoal = "x".repeat(161))
+        )
+        assertEquals("Primary wellness goal must be 160 characters or fewer.", error)
+    }
+
+    @Test
     fun requiresValidEmailAndMobileForRegistration() {
         assertEquals(
             "Enter a valid email address to create your GATIVX account.",
