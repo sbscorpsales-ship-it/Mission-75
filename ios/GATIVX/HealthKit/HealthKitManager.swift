@@ -204,16 +204,18 @@ final class HealthKitManager: ObservableObject {
         // HealthKit does not disclose whether read or write access was individually denied.
         let workoutType = HKObjectType.workoutType()
         let shareTypes: Set<HKSampleType> = [workoutType, distanceType]
-        let extendedReadTypes: Set<HKObjectType> = [
-            HKObjectType.quantityType(forIdentifier: .bloodPressureSystolic),
-            HKObjectType.quantityType(forIdentifier: .bloodPressureDiastolic),
-            HKObjectType.quantityType(forIdentifier: .oxygenSaturation),
-            HKObjectType.quantityType(forIdentifier: .heartRateVariabilitySDNN),
-            HKObjectType.quantityType(forIdentifier: .respiratoryRate),
-            HKObjectType.quantityType(forIdentifier: .bodyTemperature),
-            HKObjectType.categoryType(forIdentifier: .sleepAnalysis)
-        ].compactMap { $0 }
-        let readTypes: Set<HKObjectType> = [stepType, energyType, distanceType, exerciseType, heartRateType, bodyMassType, workoutType].union(extendedReadTypes)
+        let extendedReadTypes = Set<HKObjectType>([
+            HKObjectType.quantityType(forIdentifier: .bloodPressureSystolic) as HKObjectType?,
+            HKObjectType.quantityType(forIdentifier: .bloodPressureDiastolic) as HKObjectType?,
+            HKObjectType.quantityType(forIdentifier: .oxygenSaturation) as HKObjectType?,
+            HKObjectType.quantityType(forIdentifier: .heartRateVariabilitySDNN) as HKObjectType?,
+            HKObjectType.quantityType(forIdentifier: .respiratoryRate) as HKObjectType?,
+            HKObjectType.quantityType(forIdentifier: .bodyTemperature) as HKObjectType?,
+            HKObjectType.categoryType(forIdentifier: .sleepAnalysis) as HKObjectType?
+        ].compactMap { $0 })
+        let readTypes = Set<HKObjectType>([
+            stepType, energyType, distanceType, exerciseType, heartRateType, bodyMassType, workoutType
+        ]).union(extendedReadTypes)
         store.requestAuthorization(toShare: shareTypes, read: readTypes) { [weak self] _, error in
             Task { @MainActor in
                 guard let self else { return }
@@ -654,16 +656,18 @@ final class HealthKitManager: ObservableObject {
         let shareTypes: Set<HKSampleType> = [workoutType, distanceType]
         // Request workout read access as well as write access so the stable
         // sync identifier can be checked before attempting an export retry.
-        let extendedReadTypes: Set<HKObjectType> = [
-            HKObjectType.quantityType(forIdentifier: .bloodPressureSystolic),
-            HKObjectType.quantityType(forIdentifier: .bloodPressureDiastolic),
-            HKObjectType.quantityType(forIdentifier: .oxygenSaturation),
-            HKObjectType.quantityType(forIdentifier: .heartRateVariabilitySDNN),
-            HKObjectType.quantityType(forIdentifier: .respiratoryRate),
-            HKObjectType.quantityType(forIdentifier: .bodyTemperature),
-            HKObjectType.categoryType(forIdentifier: .sleepAnalysis)
-        ].compactMap { $0 }
-        let readTypes: Set<HKObjectType> = [stepType, energyType, distanceType, exerciseType, heartRateType, bodyMassType, workoutType].union(extendedReadTypes)
+        let extendedReadTypes = Set<HKObjectType>([
+            HKObjectType.quantityType(forIdentifier: .bloodPressureSystolic) as HKObjectType?,
+            HKObjectType.quantityType(forIdentifier: .bloodPressureDiastolic) as HKObjectType?,
+            HKObjectType.quantityType(forIdentifier: .oxygenSaturation) as HKObjectType?,
+            HKObjectType.quantityType(forIdentifier: .heartRateVariabilitySDNN) as HKObjectType?,
+            HKObjectType.quantityType(forIdentifier: .respiratoryRate) as HKObjectType?,
+            HKObjectType.quantityType(forIdentifier: .bodyTemperature) as HKObjectType?,
+            HKObjectType.categoryType(forIdentifier: .sleepAnalysis) as HKObjectType?
+        ].compactMap { $0 })
+        let readTypes = Set<HKObjectType>([
+            stepType, energyType, distanceType, exerciseType, heartRateType, bodyMassType, workoutType
+        ]).union(extendedReadTypes)
         store.requestAuthorization(toShare: shareTypes, read: readTypes) { [weak self] _, error in
             guard let self else { return }
             if let error { DispatchQueue.main.async { completion(.failure(error)) }; return }
