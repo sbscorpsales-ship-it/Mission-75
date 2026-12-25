@@ -428,7 +428,7 @@ final class SupabaseRESTClient: ObservableObject {
             var components = URLComponents(url: baseURL.appendingPathComponent("rest/v1/profiles"), resolvingAgainstBaseURL: false)!
             components.queryItems = [
                 URLQueryItem(name: "id", value: "eq.\(ownerID)"),
-                URLQueryItem(name: "select", value: "id,display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg")
+                URLQueryItem(name: "select", value: "id,display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,primary_wellness_goal")
             ]
             guard let url = components.url else { throw ClientError.invalidResponse }
             var request = URLRequest(url: url)
@@ -572,8 +572,9 @@ final class SupabaseRESTClient: ObservableObject {
         }
     }
 
-    /// Merge only fields the iPhone actually collected. Unrelated profile columns
-    /// (including onboarding purpose) are never overwritten.
+    /// Save only against the profile version the user actually edited.
+    /// The database trigger increments profile_version and writes the append-only audit row.
+    @discardableResult
     func saveMemberProfile(
         displayName: String,
         dateOfBirth: String?,
@@ -582,74 +583,85 @@ final class SupabaseRESTClient: ObservableObject {
         currentWeightKg: Double?,
         targetWeightKg: Double?,
         startingWeightKg: Double?,
+        primaryWellnessGoal: String,
+        expectedProfileVersion: Int,
         retryAfterRefresh: Bool = true
     ) async -> Bool {
         guard let ownerID = authenticatedUserID else {
             profileSyncStatus = "Sign in before saving your member profile to the cloud."
             return false
         }
-        let generation = sessionGeneration
-        var payload: [String: Any] = [
-            "id": ownerID,
-            "updated_at": ISO8601DateFormatter().string(from: Date())
-        ]
-        let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !name.isEmpty {
-            guard name.count <= 100 else {
-                profileSyncStatus = "Profile name must be 100 characters or fewer."
-                return false
-            }
-            payload["display_name"] = name
+        guard expectedProfileVersion >= 0 else {
+            profileSyncStatus = "Profile version is invalid. Refresh your profile before editing."
+            return false
         }
-        payload["gender"] = GATIVXMemberProfile.databaseGender(from: gender)
-        if let dateOfBirth, !dateOfBirth.isEmpty {
-            guard GATIVXMemberProfile.age(from: dateOfBirth) != nil else {
-                profileSyncStatus = "Enter a valid date of birth in YYYY-MM-DD format, not in the future."
-                return false
-            }
-            payload["date_of_birth"] = dateOfBirth
+        let generation = sessionGeneration
+        let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard name.count <= 100 else {
+            profileSyncStatus = "Profile name must be 100 characters or fewer."
+            return false
+        }
+        if let dateOfBirth, !dateOfBirth.isEmpty,
+           GATIVXMemberProfile.age(from: dateOfBirth) == nil {
+            profileSyncStatus = "Enter a valid date of birth in YYYY-MM-DD format, not in the future."
+            return false
+        }
+        if let heightCm, (!heightCm.isFinite || !(80...250).contains(heightCm)) {
+            profileSyncStatus = "Height must be between 80 and 250 cm."
+            return false
+        }
+        if let currentWeightKg, (!currentWeightKg.isFinite || !(25...400).contains(currentWeightKg)) {
+            profileSyncStatus = "Current weight must be between 25 and 400 kg."
+            return false
+        }
+        if let targetWeightKg, (!targetWeightKg.isFinite || !(25...300).contains(targetWeightKg)) {
+            profileSyncStatus = "Target weight must be between 25 and 300 kg."
+            return false
+        }
+        if let startingWeightKg, (!startingWeightKg.isFinite || !(25...400).contains(startingWeightKg)) {
+            profileSyncStatus = "Starting weight must be between 25 and 400 kg."
+            return false
         }
 
-        if let heightCm {
-            guard heightCm.isFinite, (80...250).contains(heightCm) else {
-                profileSyncStatus = "Height must be between 80 and 250 cm."
-                return false
-            }
-            payload["height_cm"] = heightCm
-        }
-        if let currentWeightKg {
-            guard currentWeightKg.isFinite, (25...400).contains(currentWeightKg) else {
-                profileSyncStatus = "Current weight must be between 25 and 400 kg."
-                return false
-            }
-            payload["current_weight_kg"] = currentWeightKg
-        }
-        if let targetWeightKg {
-            guard targetWeightKg.isFinite, (25...300).contains(targetWeightKg) else {
-                profileSyncStatus = "Target weight must be between 25 and 300 kg."
-                return false
-            }
-            payload["target_weight_kg"] = targetWeightKg
-        }
-        if let startingWeightKg {
-            guard startingWeightKg.isFinite, (25...400).contains(startingWeightKg) else {
-                profileSyncStatus = "Starting weight must be between 25 and 400 kg."
-                return false
-            }
-            payload["starting_weight_kg"] = startingWeightKg
-        }
+        var payload: [String: Any] = [
+            "id": ownerID,
+            "display_name": name.isEmpty ? NSNull() : name as Any,
+            "date_of_birth": (dateOfBirth?.isEmpty == false) ? (dateOfBirth as Any) : NSNull(),
+            "gender": GATIVXMemberProfile.databaseGender(from: gender),
+            "height_cm": heightCm.map { $0 as Any } ?? NSNull(),
+            "current_weight_kg": currentWeightKg.map { $0 as Any } ?? NSNull(),
+            "starting_weight_kg": startingWeightKg.map { $0 as Any } ?? NSNull(),
+            "primary_wellness_goal": primaryWellnessGoal,
+            "updated_at": ISO8601DateFormatter().string(from: Date())
+        ]
+        if let targetWeightKg { payload["target_weight_kg"] = targetWeightKg }
 
         do {
             guard let token = accessToken else { throw ClientError.notSignedIn }
-            let url = baseURL.appendingPathComponent("rest/v1/profiles")
-                .appending(queryItems: [URLQueryItem(name: "on_conflict", value: "id")])
-            var request = URLRequest(url: url)
+            let path: String
+            let method: String
+            let prefer: String
+            if expectedProfileVersion == 0 {
+                path = "rest/v1/profiles?on_conflict=id"
+                method = "POST"
+                prefer = "resolution=ignore-duplicates,return=representation"
+            } else {
+                var components = URLComponents()
+                components.queryItems = [
+                    URLQueryItem(name: "id", value: "eq.\(ownerID)"),
+                    URLQueryItem(name: "profile_version", value: "eq.\(expectedProfileVersion)")
+                ]
+                path = "rest/v1/profiles" + (components.percentEncodedQuery.map { "?" + $0 } ?? "")
+                method = "PATCH"
+                prefer = "return=representation"
+            }
+            var request = URLRequest(url: baseURL.appendingPathComponent(path))
             request.timeoutInterval = 20
-            request.httpMethod = "POST"
+            request.httpMethod = method
             request.setValue(publishableKey, forHTTPHeaderField: "apikey")
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue("resolution=merge-duplicates,return=minimal", forHTTPHeaderField: "Prefer")
+            request.setValue(prefer, forHTTPHeaderField: "Prefer")
             request.httpBody = try JSONSerialization.data(withJSONObject: payload)
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
@@ -660,16 +672,22 @@ final class SupabaseRESTClient: ObservableObject {
                 return await saveMemberProfile(
                     displayName: displayName, dateOfBirth: dateOfBirth, gender: gender, heightCm: heightCm,
                     currentWeightKg: currentWeightKg, targetWeightKg: targetWeightKg,
-                    startingWeightKg: startingWeightKg, retryAfterRefresh: false
+                    startingWeightKg: startingWeightKg, primaryWellnessGoal: primaryWellnessGoal,
+                    expectedProfileVersion: expectedProfileVersion, retryAfterRefresh: false
                 )
             }
             guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
             guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
-            profileSyncStatus = "Member profile saved to your GATIVX account. Other devices can now load these details."
+            let updated = try JSONDecoder().decode([GATIVXMemberProfile].self, from: data)
+            guard let profile = updated.first, profile.profileVersion != nil else {
+                profileSyncStatus = "Profile changed on another device or the version migration is not available. Refresh before editing."
+                return false
+            }
+            profileSyncStatus = "Member profile saved at version \(profile.profileVersion!)."
             return true
         } catch {
             if isCurrentSyncSession(generation, ownerID: ownerID) {
-                profileSyncStatus = "Profile sync pending: " + error.localizedDescription
+                profileSyncStatus = "Profile sync failed or is stale: " + error.localizedDescription
             }
             return false
         }
