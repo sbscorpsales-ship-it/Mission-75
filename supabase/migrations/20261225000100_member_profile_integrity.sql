@@ -64,7 +64,7 @@ set search_path = public, pg_temp
 as $$
 begin
   if tg_op = 'INSERT' then
-    new.profile_version := greatest(coalesce(new.profile_version, 1), 1);
+    new.profile_version := 1;
   else
     -- Clients must PATCH with id + expected profile_version. The trigger owns the increment.
     new.profile_version := old.profile_version + 1;
