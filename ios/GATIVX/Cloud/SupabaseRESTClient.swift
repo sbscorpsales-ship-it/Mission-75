@@ -623,14 +623,15 @@ final class SupabaseRESTClient: ObservableObject {
             return false
         }
 
+        func jsonValue(_ value: Any?) -> Any { value ?? NSNull() }
         var payload: [String: Any] = [
             "id": ownerID,
-            "display_name": name.isEmpty ? NSNull() : name as Any,
-            "date_of_birth": (dateOfBirth?.isEmpty == false) ? (dateOfBirth as Any) : NSNull(),
+            "display_name": jsonValue(name.isEmpty ? nil : name),
+            "date_of_birth": jsonValue(dateOfBirth?.isEmpty == false ? dateOfBirth : nil),
             "gender": GATIVXMemberProfile.databaseGender(from: gender),
-            "height_cm": heightCm.map { $0 as Any } ?? NSNull(),
-            "current_weight_kg": currentWeightKg.map { $0 as Any } ?? NSNull(),
-            "starting_weight_kg": startingWeightKg.map { $0 as Any } ?? NSNull(),
+            "height_cm": jsonValue(heightCm),
+            "current_weight_kg": jsonValue(currentWeightKg),
+            "starting_weight_kg": jsonValue(startingWeightKg),
             "primary_wellness_goal": primaryWellnessGoal,
             "updated_at": ISO8601DateFormatter().string(from: Date())
         ]
@@ -638,24 +639,26 @@ final class SupabaseRESTClient: ObservableObject {
 
         do {
             guard let token = accessToken else { throw ClientError.notSignedIn }
-            let path: String
+            var components = URLComponents(
+                url: baseURL.appendingPathComponent("rest/v1/profiles"),
+                resolvingAgainstBaseURL: false
+            )!
             let method: String
             let prefer: String
             if expectedProfileVersion == 0 {
-                path = "rest/v1/profiles?on_conflict=id"
+                components.queryItems = [URLQueryItem(name: "on_conflict", value: "id")]
                 method = "POST"
                 prefer = "resolution=ignore-duplicates,return=representation"
             } else {
-                var components = URLComponents()
                 components.queryItems = [
                     URLQueryItem(name: "id", value: "eq.\(ownerID)"),
                     URLQueryItem(name: "profile_version", value: "eq.\(expectedProfileVersion)")
                 ]
-                path = "rest/v1/profiles" + (components.percentEncodedQuery.map { "?" + $0 } ?? "")
                 method = "PATCH"
                 prefer = "return=representation"
             }
-            var request = URLRequest(url: baseURL.appendingPathComponent(path))
+            guard let url = components.url else { throw ClientError.invalidResponse }
+            var request = URLRequest(url: url)
             request.timeoutInterval = 20
             request.httpMethod = method
             request.setValue(publishableKey, forHTTPHeaderField: "apikey")
