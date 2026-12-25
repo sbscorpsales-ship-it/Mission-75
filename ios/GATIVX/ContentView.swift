@@ -921,8 +921,8 @@ struct ContentView: View {
         }
     }
 
-    /// Apple Health owns the all-source, deduplicated daily total. Core Motion is
-    /// used only when HealthKit has no readable total; the two are never added.
+    /// Core Motion is the primary live daily step source. HealthKit is the
+    /// measured fallback when Core Motion has no current reading; totals are never added.
     private var displayedDailySteps: Int? { liveMotionSteps ?? health.todaySteps }
 
     private var displayedDailyDistanceKm: Double? {
