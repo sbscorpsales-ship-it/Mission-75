@@ -9,7 +9,7 @@ class GativxBrandRulesTest {
     @Test
     fun universalAcronymUsesExcellenceAndDarkBlueX() {
         assertEquals(
-            "Goal, Action, Train, Improve, Vitality & eXcellence",
+            "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE",
             GativxBrand.ACRONYM
         )
         assertEquals(
@@ -18,7 +18,7 @@ class GativxBrandRulesTest {
         )
         assertEquals("X", GativxBrand.ACRONYM_ACCENT_LETTER)
         assertFalse(GativxBrand.ACRONYM.endsWith("| EXCEL"))
-        assertTrue(GativxBrand.ACRONYM.endsWith("eXcellence"))
+        assertTrue(GativxBrand.ACRONYM.endsWith("EXCELLENCE"))
         assertEquals("Gati = movement, speed, progress · Param IT Solutions™, Belgaum", GativxBrand.ATTRIBUTION)
     }
 
