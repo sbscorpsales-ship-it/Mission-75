@@ -1662,6 +1662,8 @@ struct ContentView: View {
         profileTargetWeightInput = ""
         profileLocalSaveStatus = status
         bodyMeasurements = []
+        missionProfile.startingWeightKg = nil
+        missionProfile.targetWeightKg = nil
     }
 
     private func refreshMemberProfileFromCloud(for accountID: String) {
@@ -1700,6 +1702,8 @@ struct ContentView: View {
                 primaryWellnessGoal: remote.primaryWellnessGoal ?? "Improve overall fitness"
             )
             applyMemberProfileSnapshot(snapshot)
+            missionProfile.startingWeightKg = remote.startingWeightKg
+            missionProfile.targetWeightKg = remote.targetWeightKg
             profileVersion = version
             profileIsStale = false
             profileSetupCompleted = !snapshot.name.isEmpty
