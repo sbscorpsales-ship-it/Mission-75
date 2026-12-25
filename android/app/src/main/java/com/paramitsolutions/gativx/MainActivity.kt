@@ -535,8 +535,17 @@ private fun GativxAndroidScreen() {
                 missionProfile = missionProfileStore.load(userId)
                 profileSyncStatus = "No cloud profile exists yet. Save once to create version 1."
             } else if (remote.profileVersion <= 0) {
+                profileName = ""
+                profileGender = "Prefer not to say"
+                profileDateOfBirth = ""
+                profileHeightCm = ""
+                profileCurrentWeightKg = ""
+                profileTargetWeightKg = ""
+                profileStartingWeightKg = ""
+                profilePrimaryWellnessGoal = "Improve overall fitness"
                 profileVersion = 0
                 profileIsStale = true
+                missionProfile = missionProfileStore.load(userId)
                 profileSyncStatus = "Profile version is unavailable. The source-only migration must be approved and applied before profile edits or analysis."
             } else {
                 profileName = remote.displayName.orEmpty()
@@ -557,7 +566,17 @@ private fun GativxAndroidScreen() {
             }
         } catch (error: Exception) {
             if (session?.userId == userId) {
+                profileName = ""
+                profileGender = "Prefer not to say"
+                profileDateOfBirth = ""
+                profileHeightCm = ""
+                profileCurrentWeightKg = ""
+                profileTargetWeightKg = ""
+                profileStartingWeightKg = ""
+                profilePrimaryWellnessGoal = "Improve overall fitness"
+                profileVersion = 0
                 profileIsStale = true
+                missionProfile = missionProfileStore.load(userId)
                 profileSyncStatus = "Profile is offline or stale. Profile-based health analysis is paused. ${error.message ?: "Retry when connected."}"
             }
         }
@@ -612,7 +631,17 @@ private fun GativxAndroidScreen() {
                 profileSyncStatus = "Member profile saved and verified · version $newVersion."
             } catch (error: Exception) {
                 if (session?.userId == currentSession.userId) {
+                    profileName = ""
+                    profileGender = "Prefer not to say"
+                    profileDateOfBirth = ""
+                    profileHeightCm = ""
+                    profileCurrentWeightKg = ""
+                    profileTargetWeightKg = ""
+                    profileStartingWeightKg = ""
+                    profilePrimaryWellnessGoal = "Improve overall fitness"
+                    profileVersion = 0
                     profileIsStale = true
+                    missionProfile = missionProfileStore.load(currentSession.userId)
                     profileSyncStatus = "Profile conflict or sync failure. Refresh before retrying. ${error.message ?: "Unknown error"}"
                 }
             } finally { busy = false }
