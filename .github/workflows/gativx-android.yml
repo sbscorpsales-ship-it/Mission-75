@@ -54,7 +54,7 @@ jobs:
           profile = Path("android/app/src/main/java/com/paramitsolutions/gativx/GativxMemberProfile.kt").read_text()
           mission = Path("android/app/src/main/java/com/paramitsolutions/gativx/GativxMissionProfile.kt").read_text()
           assert "remember(session?.userId)" in main, "Profile view state must reset on account switch"
-          assert "profile_version=eq." in main and "expectedProfileVersion" in main, "Profile writes must use optimistic concurrency"
+          assert "gativx_save_member_profile" in main and "p_expected_profile_version" in main, "Profile writes must use transactional optimistic concurrency"
           assert "profile_version" in main and "profileVersion: Int = 0" in profile, "Profile version must be fetched and modelled"
           assert "startingWeightKg = null" in mission and "targetWeightKg = null" in mission, "Mission store must not read profile-owned weight targets"
           assert "saveWeightTargets" not in mission, "Mission store must not write profile-owned weight targets"
