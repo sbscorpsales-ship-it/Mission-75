@@ -77,6 +77,7 @@ jobs:
 
           cloud = Path("ios/GATIVX/Cloud/SupabaseRESTClient.swift").read_text()
           view = Path("ios/GATIVX/ContentView.swift").read_text()
+          mission_store = Path("ios/GATIVX/Storage/GATIVXMissionProfileStore.swift").read_text()
           brand = Path("ios/GATIVX/Views/GATIVXBrand.swift").read_text()
           dashboard_mod = Path("ios/GATIVX/Modules/DashboardModuleView.swift").read_text()
           activity_mod = Path("ios/GATIVX/Modules/MyActivityModuleView.swift").read_text()
@@ -131,6 +132,7 @@ jobs:
           assert "clearMemberProfileState(status:" in view and "purgeLegacyPersistentProfileCopies()" in view and 'hasPrefix("gativx.profile.snapshot.")' in view and "GATIVX-Demo-" in view and "GATIVXMemberProfileLocalStore" not in view, "Guest tester must isolate temporary demo state and purge legacy persistent profile snapshots"
           assert '@State private var profileName = ""' in view and '@State private var profileDateOfBirth = ""' in view and "profileIsStale" in view and "gativx-profile-stale-banner" in view, "Member profile must be ephemeral and visibly stale when unverified"
           assert "expectedProfileVersion:" in view and 'URLQueryItem(name: "profile_version"' in cloud and 'value: "eq.\\(expectedProfileVersion)"' in cloud, "iOS profile writes must enforce server-side optimistic concurrency"
+          assert "storedProfile.startingWeightKg = nil" in mission_store and "storedProfile.targetWeightKg = nil" in mission_store, "Mission preferences must not persist profile-owned weight targets"
           assert 'if isGuestDemoMode { return "demo-' in view and "guard !isGuestDemoMode, cloud.isSignedIn" in view, "Guest tester data must use isolated scopes and must never sync as an authenticated member"
           assert "gativx-auth-submit" in view and "gativx-auth-mode-toggle" in view, "Registration and sign-in controls must remain available"
           assert 'accessibilityIdentifier("gativx-welcome-heading")' in view and 'proxy.scrollTo("gativx-welcome-top", anchor: .top)' in view and "testFailedSignInReturnsWelcomeScreenToTop" in ui_tests, "Failed sign-in must restore a visible welcome heading and have UI coverage"
