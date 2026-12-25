@@ -1841,24 +1841,15 @@ internal object SupabaseApi {
             .put("primary_wellness_goal", profile.primaryWellnessGoal ?: "Improve overall fitness")
         profile.targetWeightKg?.let { body.put("target_weight_kg", it) }
 
-        val method: String
-        val path: String
-        val prefer: String
-        if (expectedProfileVersion == 0) {
-            method = "POST"
-            path = "/rest/v1/profiles?on_conflict=id"
-            prefer = "resolution=ignore-duplicates,return=representation"
-        } else {
-            method = "PATCH"
-            path = "/rest/v1/profiles?id=eq.${session.userId}&profile_version=eq.$expectedProfileVersion"
-            prefer = "return=representation"
-        }
+        val rpcBody = JSONObject()
+            .put("p_expected_profile_version", expectedProfileVersion)
+            .put("p_profile", body)
         var activeSession = session
-        var response = request(method, path, activeSession.accessToken, body.toString(), preferHeader = prefer)
+        var response = request("POST", "/rest/v1/rpc/gativx_save_member_profile", activeSession.accessToken, rpcBody.toString())
         if (response.first == 401) {
             activeSession = refresh(activeSession)
             SessionVault.save(context, activeSession)
-            response = request(method, path, activeSession.accessToken, body.toString(), preferHeader = prefer)
+            response = request("POST", "/rest/v1/rpc/gativx_save_member_profile", activeSession.accessToken, rpcBody.toString())
         }
         if (response.first !in 200..299) throw IllegalStateException(parseError(response.second, "Could not save your shared member profile."))
         val row = JSONArray(response.second).optJSONObject(0)
