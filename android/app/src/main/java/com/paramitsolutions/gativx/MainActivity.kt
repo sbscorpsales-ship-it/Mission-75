@@ -329,6 +329,9 @@ private fun GativxAndroidScreen() {
     var profileCurrentWeightKg by remember { mutableStateOf("") }
     var profileTargetWeightKg by remember { mutableStateOf("") }
     var profileStartingWeightKg by remember { mutableStateOf("") }
+    var profilePrimaryWellnessGoal by remember { mutableStateOf("Improve overall fitness") }
+    var profileVersion by remember { mutableStateOf(0) }
+    var profileIsStale by remember { mutableStateOf(true) }
     var profileSyncStatus by remember { mutableStateOf("Sign in to load your shared member profile.") }
     val profilePhotoPreferences = remember { context.getSharedPreferences("gativx_member_profile_photo", Context.MODE_PRIVATE) }
     var profilePhotoPath by remember(missionScope) { mutableStateOf(profilePhotoPreferences.getString(memberProfilePhotoPreferenceKey(session?.userId), null)) }
@@ -511,7 +514,8 @@ private fun GativxAndroidScreen() {
     suspend fun refreshMemberProfile(userId: String) {
         val currentSession = session ?: return
         if (currentSession.userId != userId) return
-        profileSyncStatus = "Loading your shared GATIVX profile…"
+        profileSyncStatus = "Loading authoritative cloud profile…"
+        profileIsStale = true
         try {
             val (activeSession, remote) = SupabaseApi.fetchMemberProfile(context, currentSession)
             if (session?.userId != userId) return
@@ -525,9 +529,15 @@ private fun GativxAndroidScreen() {
                 profileCurrentWeightKg = ""
                 profileTargetWeightKg = ""
                 profileStartingWeightKg = ""
-                missionProfileStore.saveWeightTargets(userId, null, null)
+                profilePrimaryWellnessGoal = "Improve overall fitness"
+                profileVersion = 0
+                profileIsStale = false
                 missionProfile = missionProfileStore.load(userId)
-                profileSyncStatus = "No shared profile found yet. Enter your details and save them to this account."
+                profileSyncStatus = "No cloud profile exists yet. Save once to create version 1."
+            } else if (remote.profileVersion <= 0) {
+                profileVersion = 0
+                profileIsStale = true
+                profileSyncStatus = "Profile version is unavailable. The source-only migration must be approved and applied before profile edits or analysis."
             } else {
                 profileName = remote.displayName.orEmpty()
                 profileGender = GativxMemberProfileRules.displayGender(remote.gender)
@@ -536,13 +546,19 @@ private fun GativxAndroidScreen() {
                 profileCurrentWeightKg = remote.currentWeightKg?.toString().orEmpty()
                 profileTargetWeightKg = remote.targetWeightKg?.toString().orEmpty()
                 profileStartingWeightKg = remote.startingWeightKg?.toString().orEmpty()
-                missionProfileStore.saveWeightTargets(userId, remote.startingWeightKg, remote.targetWeightKg)
-                missionProfile = missionProfileStore.load(userId)
-                profileSyncStatus = "Shared member profile loaded from your GATIVX account."
+                profilePrimaryWellnessGoal = remote.primaryWellnessGoal ?: "Improve overall fitness"
+                profileVersion = remote.profileVersion
+                profileIsStale = false
+                missionProfile = missionProfileStore.load(userId).copy(
+                    startingWeightKg = remote.startingWeightKg,
+                    targetWeightKg = remote.targetWeightKg
+                )
+                profileSyncStatus = "Verified cloud profile · version ${remote.profileVersion}."
             }
         } catch (error: Exception) {
             if (session?.userId == userId) {
-                profileSyncStatus = error.message ?: "Could not load the shared member profile. Retry when connected."
+                profileIsStale = true
+                profileSyncStatus = "Profile is offline or stale. Profile-based health analysis is paused. ${error.message ?: "Retry when connected."}"
             }
         }
     }
@@ -550,6 +566,10 @@ private fun GativxAndroidScreen() {
     fun saveMemberProfile() {
         val currentSession = session ?: run {
             profileSyncStatus = "Sign in before saving your shared member profile."
+            return
+        }
+        if (profileIsStale) {
+            profileSyncStatus = "Refresh the authoritative cloud profile before editing."
             return
         }
         fun parseOptionalNumber(value: String, label: String): Double? {
@@ -569,30 +589,33 @@ private fun GativxAndroidScreen() {
             heightCm = height,
             currentWeightKg = currentWeight,
             targetWeightKg = targetWeight,
-            startingWeightKg = startingWeight
+            startingWeightKg = startingWeight,
+            profileVersion = profileVersion,
+            primaryWellnessGoal = profilePrimaryWellnessGoal.trim().ifBlank { "Improve overall fitness" }
         )
         GativxMemberProfileRules.validationError(profile)?.let {
             profileSyncStatus = it
             return
         }
+        val expectedVersion = profileVersion
         scope.launch {
             busy = true
-            profileSyncStatus = "Saving your profile to the shared GATIVX account…"
+            profileSyncStatus = "Saving against profile version $expectedVersion…"
             try {
-                val activeSession = SupabaseApi.saveMemberProfile(context, currentSession, profile)
+                val (activeSession, newVersion) = SupabaseApi.saveMemberProfile(context, currentSession, profile, expectedVersion)
                 if (session?.userId != currentSession.userId) return@launch
                 SessionVault.save(context, activeSession)
                 session = activeSession
-                missionProfileStore.saveWeightTargets(currentSession.userId, startingWeight, targetWeight)
-                missionProfile = missionProfileStore.load(currentSession.userId)
-                profileSyncStatus = "Member profile saved. Your other GATIVX devices can now load these details."
+                profileVersion = newVersion
+                profileIsStale = false
+                missionProfile = missionProfile.copy(startingWeightKg = startingWeight, targetWeightKg = targetWeight)
+                profileSyncStatus = "Member profile saved and verified · version $newVersion."
             } catch (error: Exception) {
                 if (session?.userId == currentSession.userId) {
-                    profileSyncStatus = error.message ?: "Profile sync failed. Your entered details remain on this screen."
+                    profileIsStale = true
+                    profileSyncStatus = "Profile conflict or sync failure. Refresh before retrying. ${error.message ?: "Unknown error"}"
                 }
-            } finally {
-                busy = false
-            }
+            } finally { busy = false }
         }
     }
 
@@ -639,6 +662,17 @@ private fun GativxAndroidScreen() {
 
     LaunchedEffect(session?.userId) {
         val userId = session?.userId
+        profileName = ""
+        profileGender = "Prefer not to say"
+        profileDateOfBirth = ""
+        profileHeightCm = ""
+        profileCurrentWeightKg = ""
+        profileTargetWeightKg = ""
+        profileStartingWeightKg = ""
+        profilePrimaryWellnessGoal = "Improve overall fitness"
+        profileVersion = 0
+        profileIsStale = true
+        missionProfile = missionProfileStore.load(userId ?: "guest")
         if (userId == null) {
             profileName = ""
             profileGender = "Prefer not to say"
@@ -647,6 +681,7 @@ private fun GativxAndroidScreen() {
             profileCurrentWeightKg = ""
             profileTargetWeightKg = ""
             profileStartingWeightKg = ""
+            profilePrimaryWellnessGoal = "Improve overall fitness"
             profileSyncStatus = "Sign in to load your shared member profile."
             return@LaunchedEffect
         }
@@ -1355,6 +1390,8 @@ private fun GativxAndroidScreen() {
                             }
                         } else {
                             Text("Signed in · ${session?.userId?.take(8)}…", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB))
+                            OutlinedTextField(value = profilePrimaryWellnessGoal, onValueChange = { profilePrimaryWellnessGoal = it }, label = { Text("Primary wellness goal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Text(if (profileIsStale) "PROFILE STALE / UNVERIFIED · Analysis paused" else "VERIFIED CLOUD PROFILE · VERSION $profileVersion", color = if (profileIsStale) Color(0xFFFFB74D) else Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(onClick = { syncToCloud() }, enabled = !busy && healthReady) { Text("Sync measured data") }
                                 Button(
@@ -1418,7 +1455,7 @@ private fun GativxAndroidScreen() {
                                 Button(onClick = { session?.userId?.let { userId -> scope.launch { refreshMemberProfile(userId) } } }, enabled = !busy) {
                                     Text("Refresh profile")
                                 }
-                                Button(onClick = { saveMemberProfile() }, enabled = !busy) {
+                                Button(onClick = { saveMemberProfile() }, enabled = !busy && !profileIsStale) {
                                     Text(if (busy) "Saving…" else "Save & sync")
                                 }
                             }
@@ -1721,7 +1758,7 @@ internal object SupabaseApi {
     }
 
     suspend fun fetchMemberProfile(context: Context, session: GativxSession): Pair<GativxSession, GativxMemberProfile?> = withContext(Dispatchers.IO) {
-        val path = "/rest/v1/profiles?select=display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg&id=eq.${session.userId}"
+        val path = "/rest/v1/profiles?select=display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,primary_wellness_goal&id=eq.${session.userId}"
         var activeSession = session
         var response = request("GET", path, activeSession.accessToken, "")
         if (response.first == 401) {
@@ -1746,7 +1783,9 @@ internal object SupabaseApi {
                 heightCm = optionalNumber("height_cm"),
                 currentWeightKg = optionalNumber("current_weight_kg"),
                 targetWeightKg = optionalNumber("target_weight_kg"),
-                startingWeightKg = optionalNumber("starting_weight_kg")
+                startingWeightKg = optionalNumber("starting_weight_kg"),
+                profileVersion = profileRow.optInt("profile_version", 0),
+                primaryWellnessGoal = optionalText("primary_wellness_goal")
             )
         }
         activeSession to profile
@@ -1755,34 +1794,48 @@ internal object SupabaseApi {
     suspend fun saveMemberProfile(
         context: Context,
         session: GativxSession,
-        profile: GativxMemberProfile
-    ): GativxSession = withContext(Dispatchers.IO) {
+        profile: GativxMemberProfile,
+        expectedProfileVersion: Int
+    ): Pair<GativxSession, Int> = withContext(Dispatchers.IO) {
         GativxMemberProfileRules.validationError(profile)?.let { throw IllegalArgumentException(it) }
+        require(expectedProfileVersion >= 0) { "Refresh the cloud profile before editing." }
         val body = JSONObject()
             .put("id", session.userId)
             .put("gender", GativxMemberProfileRules.databaseGender(profile.gender ?: "Prefer not to say"))
             .put("updated_at", Instant.now().toString())
-        // Nullable profile fields are sent explicitly as JSON null when cleared;
-        // otherwise an old value silently reappears on the next profile reload.
-        body.put("display_name", profile.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
-        body.put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
-        body.put("height_cm", profile.heightCm ?: JSONObject.NULL)
-        body.put("current_weight_kg", profile.currentWeightKg ?: JSONObject.NULL)
-        // target_weight_kg is NOT NULL in the live schema; preserve its existing value when blank.
+            .put("display_name", profile.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
+            .put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
+            .put("height_cm", profile.heightCm ?: JSONObject.NULL)
+            .put("current_weight_kg", profile.currentWeightKg ?: JSONObject.NULL)
+            .put("starting_weight_kg", profile.startingWeightKg ?: JSONObject.NULL)
+            .put("primary_wellness_goal", profile.primaryWellnessGoal ?: "Improve overall fitness")
         profile.targetWeightKg?.let { body.put("target_weight_kg", it) }
-        body.put("starting_weight_kg", profile.startingWeightKg ?: JSONObject.NULL)
 
+        val method: String
+        val path: String
+        val prefer: String
+        if (expectedProfileVersion == 0) {
+            method = "POST"
+            path = "/rest/v1/profiles?on_conflict=id"
+            prefer = "resolution=ignore-duplicates,return=representation"
+        } else {
+            method = "PATCH"
+            path = "/rest/v1/profiles?id=eq.${session.userId}&profile_version=eq.$expectedProfileVersion"
+            prefer = "return=representation"
+        }
         var activeSession = session
-        var response = request("POST", "/rest/v1/profiles?on_conflict=id", activeSession.accessToken, body.toString(), true)
+        var response = request(method, path, activeSession.accessToken, body.toString(), preferHeader = prefer)
         if (response.first == 401) {
             activeSession = refresh(activeSession)
             SessionVault.save(context, activeSession)
-            response = request("POST", "/rest/v1/profiles?on_conflict=id", activeSession.accessToken, body.toString(), true)
+            response = request(method, path, activeSession.accessToken, body.toString(), preferHeader = prefer)
         }
-        if (response.first !in 200..299) {
-            throw IllegalStateException(parseError(response.second, "Could not save your shared member profile."))
-        }
-        activeSession
+        if (response.first !in 200..299) throw IllegalStateException(parseError(response.second, "Could not save your shared member profile."))
+        val row = JSONArray(response.second).optJSONObject(0)
+            ?: throw IllegalStateException("Profile version conflict. Another device may have updated the profile; refresh before editing.")
+        val newVersion = row.optInt("profile_version", 0)
+        if (newVersion <= expectedProfileVersion) throw IllegalStateException("Profile version was not advanced. Verify the profile-version migration.")
+        activeSession to newVersion
     }
 
     private suspend fun postActivityRpc(
@@ -1960,7 +2013,7 @@ internal object SupabaseApi {
         GativxSession(json.getJSONObject("user").getString("id"), json.getString("access_token"), json.getString("refresh_token"))
     }
 
-    private fun request(method: String, path: String, bearer: String?, body: String, preferMerge: Boolean = false): Pair<Int, String> {
+    private fun request(method: String, path: String, bearer: String?, body: String, preferMerge: Boolean = false, preferHeader: String? = null): Pair<Int, String> {
         val connection = (URL(SUPABASE_URL + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = TIMEOUT_MS
@@ -1970,7 +2023,8 @@ internal object SupabaseApi {
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "application/json")
             if (bearer != null) setRequestProperty("Authorization", "Bearer $bearer")
-            if (preferMerge) setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal")
+            if (preferHeader != null) setRequestProperty("Prefer", preferHeader)
+            else if (preferMerge) setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal")
         }
         return try {
             if (body.isNotEmpty()) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
