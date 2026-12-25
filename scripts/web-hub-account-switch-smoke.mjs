@@ -18,10 +18,10 @@ const pageErrors=[];
 page.on("pageerror",e=>pageErrors.push(e.message));
 await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0",route=>route.fulfill({contentType:"application/javascript",body:"window.supabase=window.__fakeSupabase;"}));
 await page.addInitScript(()=>{
-  window.__queriesStarted={};window.__queriesFinished={};
+  window.__queriesStarted={};window.__queriesFinished={};window.__omitProfileVersion=false;
   let releaseA;const waitA=new Promise(resolve=>{releaseA=resolve});window.__releaseA=releaseA;
   const rowsFor=(table,id)=>{
-    if(table==="profiles")return [{id,display_name:"Member "+id,goal_type:"Goal "+id}];
+    if(table==="profiles")return [{id,display_name:"Member "+id,goal_type:"Goal "+id,...(window.__omitProfileVersion?{}:{profile_version:id==="user-a"?2:3})}];
     if(table==="daily_logs")return [{log_date:new Date().toISOString().slice(0,10),steps:id==="user-a"?1111:2222,steps_source:"apple_health"}];
     return [];
   };
