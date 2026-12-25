@@ -170,7 +170,7 @@ checks = {
     "Android member profile captures DOB, derives age and saves DOB to the shared profile": (
         "profileDateOfBirth" in activity
         and "ageFromDateOfBirth(profileDateOfBirth)" in activity
-        and 'body.put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)' in activity
+        and '.put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)' in activity
     ),
     "Android shared profile writes use the authenticated member and transactional version-checked RPC": (
         '.put("id", session.userId)' in activity
@@ -213,11 +213,11 @@ checks.update({
         and "Device-only routes assigned to this account by your request." not in activity
     ),
     "nullable profile fields can be explicitly cleared on the server": (
-        'body.put("display_name", profile.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)' in activity
-        and 'body.put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)' in activity
-        and 'body.put("height_cm", profile.heightCm ?: JSONObject.NULL)' in activity
-        and 'body.put("current_weight_kg", profile.currentWeightKg ?: JSONObject.NULL)' in activity
-        and 'body.put("starting_weight_kg", profile.startingWeightKg ?: JSONObject.NULL)' in activity
+        '.put("display_name", profile.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)' in activity
+        and '.put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)' in activity
+        and '.put("height_cm", profile.heightCm ?: JSONObject.NULL)' in activity
+        and '.put("current_weight_kg", profile.currentWeightKg ?: JSONObject.NULL)' in activity
+        and '.put("starting_weight_kg", profile.startingWeightKg ?: JSONObject.NULL)' in activity
     ),
 })
 
