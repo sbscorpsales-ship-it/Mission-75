@@ -1453,16 +1453,17 @@ private fun GativxAndroidScreen() {
                             Text("SHARED MEMBER PROFILE", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
-                                value = profileName, onValueChange = { profileName = it }, label = { Text("Full name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                value = profileName, onValueChange = { profileName = it }, label = { Text("Full name") }, singleLine = true, enabled = !profileIsStale, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
-                                value = profileGender, onValueChange = { profileGender = it }, label = { Text("Gender: Female, Male, Non-binary, Self-described or Prefer not to say") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                value = profileGender, onValueChange = { profileGender = it }, label = { Text("Gender: Female, Male, Non-binary, Self-described or Prefer not to say") }, singleLine = true, enabled = !profileIsStale, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
                                 value = profileDateOfBirth,
                                 onValueChange = { profileDateOfBirth = it },
                                 label = { Text("Date of birth (YYYY-MM-DD)") },
                                 singleLine = true,
+                                enabled = !profileIsStale,
                                 modifier = Modifier.fillMaxWidth()
                             )
                             GativxMemberProfileRules.ageFromDateOfBirth(profileDateOfBirth)?.let { age ->
@@ -1470,16 +1471,16 @@ private fun GativxAndroidScreen() {
                             }
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
-                                value = profileHeightCm, onValueChange = { profileHeightCm = it }, label = { Text("Height (cm)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                value = profileHeightCm, onValueChange = { profileHeightCm = it }, label = { Text("Height (cm)") }, singleLine = true, enabled = !profileIsStale, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
-                                value = profileCurrentWeightKg, onValueChange = { profileCurrentWeightKg = it }, label = { Text("Current weight (kg)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                value = profileCurrentWeightKg, onValueChange = { profileCurrentWeightKg = it }, label = { Text("Current weight (kg)") }, singleLine = true, enabled = !profileIsStale, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
-                                value = profileTargetWeightKg, onValueChange = { profileTargetWeightKg = it }, label = { Text("Target weight (kg)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                value = profileTargetWeightKg, onValueChange = { profileTargetWeightKg = it }, label = { Text("Target weight (kg)") }, singleLine = true, enabled = !profileIsStale, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
-                                value = profileStartingWeightKg, onValueChange = { profileStartingWeightKg = it }, label = { Text("Starting weight (kg)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                value = profileStartingWeightKg, onValueChange = { profileStartingWeightKg = it }, label = { Text("Starting weight (kg)") }, singleLine = true, enabled = !profileIsStale, modifier = Modifier.fillMaxWidth())
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(onClick = { session?.userId?.let { userId -> scope.launch { refreshMemberProfile(userId) } } }, enabled = !busy) {
                                     Text("Refresh profile")
