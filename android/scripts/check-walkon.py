@@ -164,7 +164,7 @@ checks = {
     "Android shared profile reads are filtered to the authenticated Supabase user": (
         "/rest/v1/profiles?select=" in activity
         and "&id=eq.${session.userId}" in activity
-        and all(field in activity for field in ("display_name", "date_of_birth", "gender", "height_cm", "current_weight_kg", "target_weight_kg", "starting_weight_kg"))
+        and all(field in activity for field in ("display_name", "date_of_birth", "gender", "height_cm", "current_weight_kg", "target_weight_kg", "starting_weight_kg", "profile_version", "primary_wellness_goal"))
         and "request(\"GET\", path, activeSession.accessToken, \"\")" in activity
     ),
     "Android member profile captures DOB, derives age and saves DOB to the shared profile": (
@@ -172,10 +172,11 @@ checks = {
         and "ageFromDateOfBirth(profileDateOfBirth)" in activity
         and 'body.put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)' in activity
     ),
-    "Android shared profile writes use the authenticated user ID and RLS-safe merge upsert": (
+    "Android shared profile writes use the authenticated member and transactional version-checked RPC": (
         '.put("id", session.userId)' in activity
-        and '"/rest/v1/profiles?on_conflict=id"' in activity
-        and "resolution=merge-duplicates,return=minimal" in activity
+        and '"/rest/v1/rpc/gativx_save_member_profile"' in activity
+        and '"p_expected_profile_version"' in activity
+        and "profileVersion = remote.profileVersion" in activity
     ),
     "Android profile sync refreshes expired sessions and persists rotated tokens": (
         "suspend fun fetchMemberProfile" in activity
