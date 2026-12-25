@@ -26,19 +26,33 @@ struct GATIVXMissionProfileStore {
     init(userDefaults: UserDefaults = .standard) { self.defaults = userDefaults }
     func load(for accountID: String?) throws -> GATIVXMissionProfile {
         guard let data = defaults.data(forKey: storageKey(for: accountID)) else { return GATIVXMissionProfile() }
-        do { return try JSONDecoder().decode(GATIVXMissionProfile.self, from: data) }
-        catch { throw NSError(domain: "GATIVXMissionProfileStore", code: 1,
-            userInfo: [NSLocalizedDescriptionKey: "The saved mission profile could not be decoded. Original data was preserved."]) }
+        do {
+            var profile = try JSONDecoder().decode(GATIVXMissionProfile.self, from: data)
+            // Legacy mission snapshots may contain profile-owned weight targets. Purge them.
+            if profile.startingWeightKg != nil || profile.targetWeightKg != nil {
+                profile.startingWeightKg = nil
+                profile.targetWeightKg = nil
+                try save(profile, for: accountID)
+            }
+            return profile
+        } catch {
+            throw NSError(domain: "GATIVXMissionProfileStore", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "The saved mission profile could not be decoded or migrated safely. Original data was preserved."])
+        }
     }
     func save(_ profile: GATIVXMissionProfile, for accountID: String?) throws {
         guard GATIVXMissionProfile.codenames.contains(profile.codename) else {
             throw NSError(domain: "GATIVXMissionProfileStore", code: 2,
                 userInfo: [NSLocalizedDescriptionKey: "Choose a supported GATIVX mission codename."])
         }
-        let key = storageKey(for: accountID), data = try JSONEncoder().encode(profile)
+        // Starting/target weights are authoritative in public.profiles, never this local store.
+        var storedProfile = profile
+        storedProfile.startingWeightKg = nil
+        storedProfile.targetWeightKg = nil
+        let key = storageKey(for: accountID), data = try JSONEncoder().encode(storedProfile)
         defaults.set(data, forKey: key)
         guard defaults.data(forKey: key) == data,
-              let verified = try? JSONDecoder().decode(GATIVXMissionProfile.self, from: data), verified == profile else {
+              let verified = try? JSONDecoder().decode(GATIVXMissionProfile.self, from: data), verified == storedProfile else {
             throw NSError(domain: "GATIVXMissionProfileStore", code: 3,
                 userInfo: [NSLocalizedDescriptionKey: "The mission profile could not be read back and verified."])
         }
