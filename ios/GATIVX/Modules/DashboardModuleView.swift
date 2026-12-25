@@ -391,7 +391,7 @@ struct DashboardModuleView: View {
         HStack(spacing: 12) {
             Image(systemName: "heart.fill")
                 .font(.title2)
-                .foregroundStyle(Color(red: 0.96, green: 0.42, blue: 0.08))
+                .foregroundStyle(brandOrange)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Average heart rate").font(.subheadline.weight(.bold))
                 Text(todayAverageHeartRateBPM.map { "\($0) bpm" } ?? (isAppleHealthConnected ? "No measured reading yet" : "Connect Apple Health to view"))
@@ -417,7 +417,7 @@ struct DashboardModuleView: View {
                 goal: max(activeEnergyGoalKcal, 1),
                 unit: "kcal",
                 symbol: "flame.fill",
-                tint: .orange,
+                tint: brandOrange,
                 explanation: displayedActiveCaloriesKcal == nil
                     ? (isAppleHealthConnected ? "Connected · no readable active-energy sample today." : "Apple Health is not connected. Connect it to read measured active calories.")
                     : "Measured Apple Health active energy; zero is shown only when HealthKit returns a measured zero."
@@ -428,7 +428,7 @@ struct DashboardModuleView: View {
                 goal: max(heartPointsGoal, 1),
                 unit: "pts",
                 symbol: "heart.fill",
-                tint: .pink,
+                tint: Color(red: 0.773, green: 0.631, blue: 0.420),
                 explanation: displayedExerciseMinutes == nil
                     ? (isAppleHealthConnected ? "Connected · no exercise-time or qualifying cadence reading yet." : "Apple Health is not connected; no qualifying movement minutes have been measured.")
                     : "Measured exercise time or qualifying cadence-detected active minutes. One GATIVX point per qualifying minute."
