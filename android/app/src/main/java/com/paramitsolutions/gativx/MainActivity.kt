@@ -11,12 +11,15 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -66,17 +69,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,6 +96,7 @@ import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -112,7 +119,19 @@ data class DailyHealthSnapshot(val date: String, val steps: Long?, val activeEne
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { GativxAndroidScreen() }
+        window.statusBarColor = android.graphics.Color.rgb(10, 26, 58)
+        window.navigationBarColor = android.graphics.Color.rgb(10, 26, 58)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+        val reduceMotion = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        setContent {
+            Box(Modifier.fillMaxSize()) {
+                GativxAndroidScreen()
+                GativxLaunchSplashOverlay(reduceMotion = reduceMotion)
+            }
+        }
     }
 
         override fun onResume() {
@@ -123,6 +142,36 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         sendBroadcast(Intent(WalkOnLocationService.ACTION_UPDATED).setPackage(packageName))
         super.onStop()
+    }
+}
+
+@Composable
+private fun GativxLaunchSplashOverlay(reduceMotion: Boolean) {
+    var entered by remember { mutableStateOf(false) }
+    var visible by remember { mutableStateOf(true) }
+    val duration = if (reduceMotion) 0 else 220
+    val alpha by animateFloatAsState(if (visible && (entered || reduceMotion)) 1f else 0f, animationSpec = tween(duration))
+    val scale by animateFloatAsState(if (entered || reduceMotion) 1f else 0.985f, animationSpec = tween(duration))
+    LaunchedEffect(Unit) {
+        entered = true
+        delay(if (reduceMotion) 120 else 300)
+        visible = false
+        if (!reduceMotion) delay(220)
+    }
+    if (visible || alpha > 0f) {
+        Box(
+            Modifier.fillMaxSize().graphicsLayer(alpha = alpha, scaleX = scale, scaleY = scale).background(Color(0xFF0A1A3A)),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, modifier = Modifier.padding(horizontal = 24.dp)) {
+                Text("GATIVX™", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.height(16.dp))
+                Box(Modifier.size(width = 46.dp, height = 3.dp).background(Color(0xFFC5A16B), RoundedCornerShape(2.dp)))
+                Spacer(Modifier.height(18.dp))
+                Text("Goal, Action, Train, Improve,\nVitality & eXcellence", color = Color.White.copy(alpha = 0.94f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            }
+            Text("Param IT Solutions, Belgaum", color = Color(0xFFC5A16B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp))
+        }
     }
 }
 

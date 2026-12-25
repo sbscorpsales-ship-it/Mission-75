@@ -21,7 +21,7 @@ targets:
         CFBundleShortVersionString: "1.0.1"
         # A real launch-screen configuration is required for modern iPhone display sizing.
         UILaunchScreen:
-          UIImageName: GATIVXLogo
+          UIColorName: GATIVXLaunchBackground
         NSHealthShareUsageDescription: "GATIVX reads your health and fitness data from Apple Health, including data contributed by supported watches and companion apps, to show your activity across GATIVX."
         NSHealthUpdateUsageDescription: "GATIVX saves completed workouts and measured activity data to Apple Health when you choose to export them."
         NSMotionUsageDescription: "GATIVX uses motion activity to display live step and walking-distance estimates while you use the app."

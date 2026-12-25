@@ -62,7 +62,7 @@ struct DashboardModuleView: View {
         let horizontalInset = min(max(width * 0.035, 12), 18)
         let contentWidth = max(width - horizontalInset * 2, 0)
         let titleWidth = max(contentWidth - 34 - 34 - 32 - 36 - 24 - 40, 72)
-        let heroHeight = min(max(width * 0.49, 178), 204)
+        let heroHeight = min(max(width * 0.40, 148), 166)
         let spacing: CGFloat = height < 780 ? 12 : 15
 
         return ScrollView(showsIndicators: false) {
@@ -81,9 +81,10 @@ struct DashboardModuleView: View {
             }
             .padding(.horizontal, horizontalInset)
             .padding(.top, 10)
-            .padding(.bottom, 112)
+            .padding(.bottom, 24)
             .frame(width: width, alignment: .leading)
         }
+        .safeAreaPadding(.bottom, 112)
         .background(pageBackground.ignoresSafeArea())
         .accessibilityIdentifier("gativx-home-dashboard")
         .sheet(item: $activeVisualExplanation) { explanation in
@@ -97,7 +98,7 @@ struct DashboardModuleView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: heroHeight)
                 .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-            VStack(alignment: .leading, spacing: 17) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center, spacing: 8) {
                     Button(action: onOpenMenu) {
                         Image(systemName: "line.3.horizontal")
@@ -114,8 +115,8 @@ struct DashboardModuleView: View {
                         Image(systemName: "figure.run").font(.system(size: 19, weight: .black)).foregroundStyle(.black)
                     }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("GATIVX")
-                            .font(.system(size: 22, weight: .black, design: .rounded))
+                        Text("GATIVX™")
+                            .font(.system(size: 20, weight: .black, design: .rounded))
                             .tracking(-0.7)
                             .lineLimit(1)
                             .minimumScaleFactor(0.72)
@@ -158,14 +159,14 @@ struct DashboardModuleView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(greeting + " 👋")
-                        .font(.system(size: min(max(width * 0.062, 22), 26), weight: .bold, design: .rounded))
+                        .font(.system(size: min(max(width * 0.055, 20), 23), weight: .bold, design: .rounded))
                     Text("Every step moves you closer to your purpose.")
-                        .font(.subheadline.weight(.medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.9))
                 }
             }
             .foregroundStyle(.white)
-            .padding(17)
+            .padding(13)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("gativx-dashboard-header")
@@ -183,7 +184,7 @@ struct DashboardModuleView: View {
             case .couple: return "figure.2.walk"
             }
         }()
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 7) {
                 Text("GX")
                     .font(.system(size: 15, weight: .black, design: .rounded))
@@ -197,7 +198,7 @@ struct DashboardModuleView: View {
                 .tracking(0.8)
                 .foregroundStyle(.white.opacity(0.96))
             Text(missionCodename)
-                .font(.system(size: 27, weight: .black, design: .rounded))
+                .font(.system(size: 22, weight: .black, design: .rounded))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("gativx-member-mission-title")
@@ -210,7 +211,7 @@ struct DashboardModuleView: View {
                     Circle().trim(from: 0, to: min(max(missionWeightProgress, 0), 1))
                         .stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
                     Text("\(Int((missionWeightProgress * 100).rounded()))%").font(.system(size: 11, weight: .black, design: .rounded)).foregroundStyle(.white)
-                }.frame(width: 46, height: 46)
+                }.frame(width: 38, height: 38)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(missionWeightKg.map { String(format: "%.1f kg", $0) } ?? "No log yet").font(.subheadline.weight(.bold)).foregroundStyle(.white)
                     Text(missionWeightKg == nil ? "Add a measured weight to begin" : "Measured weight progress").font(.caption2).foregroundStyle(.white.opacity(0.9))
@@ -219,21 +220,11 @@ struct DashboardModuleView: View {
             Text("My journey to a fitter, stronger & healthier me")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white.opacity(0.94))
-            Text("A Product of Param IT Solutions™, Belgaum")
-                .font(.system(size: 8, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.92))
-                .padding(.top, 5)
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, minHeight: 190, alignment: .leading)
-        .background(
-            LinearGradient(
-                colors: [Color(red: 0.92, green: 0.16, blue: 0.02), brandOrange, Color(red: 1.0, green: 0.70, blue: 0.04), Color(red: 0.03, green: 0.10, blue: 0.22)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-        )
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 148, alignment: .leading)
+        .background(Color(red: 0.039, green: 0.102, blue: 0.227), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color(red: 0.773, green: 0.631, blue: 0.420).opacity(0.85), lineWidth: 1))
         .overlay(alignment: .bottomTrailing) {
             Image(systemName: heroSymbol)
                 .font(.system(size: 70, weight: .black))
@@ -316,9 +307,9 @@ struct DashboardModuleView: View {
     }
 
     private func dailyStepCounterCard(width: CGFloat) -> some View {
-        let ringDiameter = min(max(width * 0.34, 128), 148)
+        let ringDiameter = min(max(width * 0.30, 112), 126)
         return dailyStepCounterLayout(width: width, ringDiameter: ringDiameter)
-            .padding(16)
+            .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(cardBackground, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 23).stroke(neon.opacity(0.5), lineWidth: 1))

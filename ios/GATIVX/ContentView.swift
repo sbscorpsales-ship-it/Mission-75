@@ -26,6 +26,7 @@ private enum GATIVXProfileMeasurementField: Hashable {
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var health = HealthKitManager()
     @StateObject private var cloud = SupabaseRESTClient()
     @StateObject private var routeRecorder = GPSRouteRecorder()
@@ -1167,7 +1168,7 @@ struct ContentView: View {
     }
 
     private let neon = Color(red: 0.953, green: 0.420, blue: 0.086)
-    private let brandOrange = Color(red: 1.0, green: 0.48, blue: 0.02)
+    private let brandOrange = Color(red: 0.953, green: 0.420, blue: 0.086) // #F36B16
     private var pageBackground: Color { Color(uiColor: .systemGroupedBackground) }
     private var cardBackground: Color { Color(uiColor: .secondarySystemGroupedBackground) }
 
@@ -2917,9 +2918,14 @@ struct ContentView: View {
         }
         .task {
             guard launchSplashVisible else { return }
-            let splashDelay: UInt64 = ProcessInfo.processInfo.environment["GATIVX_UI_TEST_SHOW_SPLASH"] == "1" ? 120_000_000_000 : 1_350_000_000
-            try? await Task.sleep(nanoseconds: splashDelay)
-            withAnimation(.easeOut(duration: 0.35)) { launchSplashVisible = false }
+            if ProcessInfo.processInfo.environment["GATIVX_UI_TEST_SHOW_SPLASH"] == "1" {
+                try? await Task.sleep(nanoseconds: 120_000_000_000)
+                return
+            }
+            // Authentication and session restoration continue behind this short overlay.
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            if reduceMotion { launchSplashVisible = false }
+            else { withAnimation(.easeOut(duration: 0.32)) { launchSplashVisible = false } }
         }
         // Make the conditional welcome/dashboard root occupy the complete iPhone
         // window. Applying this outside the branch prevents SwiftUI from sizing
@@ -2996,59 +3002,56 @@ private struct GATIVXSplashEnergyTrails: View {
 }
 
 private struct GATIVXLaunchSplashView: View {
-    @AppStorage("gativx.appearance") private var appearanceMode = "system"
-    @Environment(\.colorScheme) private var systemColorScheme
-
-    private var isNight: Bool {
-        switch appearanceMode {
-        case "day": return false
-        case "night": return true
-        default: return systemColorScheme == .dark
-        }
-    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hasEntered = false
+    private let midnightNavy = Color(red: 10.0 / 255.0, green: 26.0 / 255.0, blue: 58.0 / 255.0)
+    private let champagneGold = Color(red: 197.0 / 255.0, green: 161.0 / 255.0, blue: 107.0 / 255.0)
 
     var body: some View {
         ZStack {
-            (isNight ? Color(red: 0.025, green: 0.055, blue: 0.12) : Color(red: 0.985, green: 0.985, blue: 0.975))
-                .ignoresSafeArea()
-
-            Image(isNight ? "GATIVXSplashNight" : "GATIVXSplashDay")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityLabel("GATIVX \(isNight ? "night" : "day") launch artwork")
-                .accessibilityIdentifier("gativx-splash-approved-logo")
-
-            // The approved artwork already contains the visible loading copy,
-            // acronym and attribution. Keep the live activity indicator, but
-            // expose stable UI-test/accessibility hooks without drawing them twice.
-            ProgressView()
-                .tint(Color(red: 1.0, green: 0.43, blue: 0.04))
-                .scaleEffect(1.12)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, 34)
-
-            // Keep the approved PNG artwork untouched; expose the loading copy
-            // as a real static-text accessibility node without drawing it again.
-            Text("Loading GATIVX...")
-                .font(.system(size: 1))
-                .opacity(0.01)
-                .frame(width: 1, height: 1)
-                .accessibilityLabel("Loading GATIVX...")
-                .accessibilityIdentifier("gativx-splash-loading-status")
-                .accessibilityHidden(false)
-
+            midnightNavy.ignoresSafeArea()
             VStack(spacing: 0) {
-                Text(GATIVXBrand.acronym)
-                    .accessibilityIdentifier("gativx-splash-acronym")
-                Text("Param IT Solutions™, Belgaum")
+                Spacer(minLength: 24)
+                VStack(spacing: 18) {
+                    (Text("GATIVX").font(.system(size: 48, weight: .black, design: .rounded))
+                     + Text("™").font(.system(size: 22, weight: .bold, design: .rounded)))
+                        .foregroundStyle(.white)
+                        .accessibilityIdentifier("gativx-splash-approved-logo")
+                    Capsule().fill(champagneGold).frame(width: 46, height: 3)
+                    Text(GATIVXBrand.acronym)
+                        .font(.system(size: 15, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.94))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                        .accessibilityIdentifier("gativx-splash-acronym")
+                    ProgressView().tint(champagneGold).scaleEffect(1.05).padding(.top, 8)
+                    Text("Loading GATIVX…")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.72))
+                        .accessibilityIdentifier("gativx-splash-loading-status")
+                }
+                .frame(maxWidth: 340)
+                .padding(.horizontal, 24)
+                Spacer(minLength: 24)
+                Text("Param IT Solutions, Belgaum")
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .tracking(0.25)
+                    .foregroundStyle(champagneGold)
+                    .padding(.bottom, 10)
                     .accessibilityIdentifier("gativx-splash-attribution")
             }
-            .font(.system(size: 1))
-            .opacity(0.01)
-            .accessibilityElement(children: .contain)
+            .padding(.horizontal, 18)
+            .padding(.top, 22)
+            .padding(.bottom, 20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .opacity(reduceMotion || hasEntered ? 1 : 0)
+            .scaleEffect(reduceMotion || hasEntered ? 1 : 0.985)
+            .onAppear {
+                guard !reduceMotion else { hasEntered = true; return }
+                withAnimation(.easeOut(duration: 0.42)) { hasEntered = true }
+            }
         }
         .accessibilityElement(children: .contain)
-        .preferredColorScheme(isNight ? .dark : .light)
     }
 }

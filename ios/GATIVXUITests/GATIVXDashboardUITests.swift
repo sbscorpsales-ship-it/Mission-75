@@ -60,15 +60,16 @@ final class GATIVXDashboardUITests: XCTestCase {
                        "Done must dismiss the Daily summary sheet.")
     }
 
-    func testLaunchSplashShowsTheExactApprovedLogoArtwork() {
+    func testLaunchSplashShowsFullBleedGATIVXBrandAndAttribution() {
         let app = XCUIApplication()
         app.launchArguments.append("-ui-testing")
         app.launchEnvironment["GATIVX_UI_TEST_SHOW_SPLASH"] = "1"
         app.launch()
 
-        let logo = app.images["gativx-splash-approved-logo"]
+        let logo = app.staticTexts["gativx-splash-approved-logo"]
         XCTAssertTrue(logo.waitForExistence(timeout: 5),
-                      "The launch splash must show the exact approved GATIVX logo asset.")
+                      "The launch splash must show the GATIVX™ wordmark.")
+        XCTAssertEqual(logo.label, "GATIVX™")
         XCTAssertTrue(app.staticTexts["gativx-splash-loading-status"].waitForExistence(timeout: 5),
                       "The launch splash must expose its loading status to accessibility.")
         let splashAcronym = app.staticTexts["gativx-splash-acronym"]
