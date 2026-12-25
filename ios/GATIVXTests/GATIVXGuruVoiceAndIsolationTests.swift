@@ -5,7 +5,7 @@ final class GATIVXGuruVoiceAndIsolationTests: XCTestCase {
     func testGuruGreetingsAreRoutedSeparatelyFromMetricLookupsInAllLanguages() {
         let profile = GATIVXGuruProfile(goal: "Walk daily", purpose: "Health", emotion: "Confident", dietPreference: "Vegetarian", fitnessLevel: "Beginner")
         let plan = GATIVXGuruGuidance.dailyPlan(goal: profile.goal, dietPreference: profile.dietPreference, fitnessLevel: profile.fitnessLevel, weightKilograms: nil, targetWeightKilograms: nil)
-        let context = GATIVXGuruConversationContext(memberName: "Asha", profile: profile, dailyPlan: plan, dailySteps: nil, dailyStepGoal: 8_000, waterIntakeMillilitres: nil, waterGoalMillilitres: 2_000)
+        let context = GATIVXGuruConversationContext(memberName: "Asha", profile: profile, dailyPlan: plan, dailySteps: nil, dailyStepGoal: 8_000, waterIntakeMillilitres: nil, waterGoalMillilitres: 2_000, missionCodename: "Mission 75", measuredWeightKg: nil, missionWeightProgressPercent: 0)
         for language in GATIVXGuruLanguage.allCases {
             let reply = GATIVXGuruVoiceResponder.reply(to: "Hi Guru", language: language, context: context)
             XCTAssertFalse(reply.contains("steps today"), "Greeting must not fall through to metric response.")
@@ -36,7 +36,10 @@ final class GATIVXGuruVoiceAndIsolationTests: XCTestCase {
             dailySteps: 4_200,
             dailyStepGoal: 8_000,
             waterIntakeMillilitres: 1_250,
-            waterGoalMillilitres: 2_500
+            waterGoalMillilitres: 2_500,
+            missionCodename: "Mission 75",
+            measuredWeightKg: 72,
+            missionWeightProgressPercent: 0
         )
 
         for language in GATIVXGuruLanguage.allCases {
@@ -65,7 +68,10 @@ final class GATIVXGuruVoiceAndIsolationTests: XCTestCase {
             dailySteps: nil,
             dailyStepGoal: 8_000,
             waterIntakeMillilitres: nil,
-            waterGoalMillilitres: 2_000
+            waterGoalMillilitres: 2_000,
+            missionCodename: "Mission 75",
+            measuredWeightKg: nil,
+            missionWeightProgressPercent: 0
         )
         for language in GATIVXGuruLanguage.allCases {
             let missingStepsReply = GATIVXGuruVoiceResponder.reply(

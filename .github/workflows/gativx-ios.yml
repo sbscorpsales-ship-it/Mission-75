@@ -561,7 +561,7 @@ jobs:
               "Apple Health history window is bounded to a safe range": "max(1, min(days, 365))" in health,
               "Missing HealthKit days are not fabricated as zero": "guard let quantity = statistics.sumQuantity() else { return }" in health,
               "Apple Health workout export omits unavailable steps instead of inventing zero": '"com.paramitsolutions.gativx.measuredSteps"] = steps' in health and "steps ?? 0" not in health and "max(0, steps" not in health,
-              "Apple Health requests measured read types and workout/distance write access": "let shareTypes: Set<HKSampleType> = [workoutType, distanceType]" in health and "let readTypes: Set<HKObjectType> = [stepType, energyType, distanceType, exerciseType, heartRateType, bodyMassType, workoutType].union(extendedReadTypes)" in health and "extendedReadTypes" in health and "store.requestAuthorization(toShare: shareTypes, read: readTypes)" in health,
+              "Apple Health requests measured read types and workout/distance write access": "let shareTypes: Set<HKSampleType> = [workoutType, distanceType]" in health and "let readTypes = Set<HKObjectType>([stepType, energyType, distanceType, exerciseType, heartRateType, bodyMassType, workoutType]).union(extendedReadTypes)" in health and "extendedReadTypes" in health and "store.requestAuthorization(toShare: shareTypes, read: readTypes)" in health,
               "Apple Health workout export checks sync identifiers before duplicate writes": "HKMetadataKeySyncIdentifier" in health and "HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier" in health,
               "Apple Health workout export is durably queued before HealthKit work": "guard let pending = enqueueWorkout(requested)" in health and "workoutOutbox.enqueue(item)" in health and "workout-export-outbox.v1" in health_outbox,
               "Apple Health export acknowledges the canonical persisted retry revision": "return items.first { $0.id == item.id && $0.ownerID == item.ownerID }" in health and "guard let pending = enqueueWorkout(requested)" in workout_export and "testIdempotentRetryUsesCanonicalRevisionForAcknowledgement" in health_outbox_tests,
@@ -677,8 +677,8 @@ jobs:
           if info.get("CFBundleShortVersionString") != "1.0.1":
               raise SystemExit("GATIVX marketing version must be 1.0.0 for this release")
           launch_screen = info.get("UILaunchScreen")
-          if not isinstance(launch_screen, dict) or launch_screen.get("UIImageName") != "GATIVXLogo":
-              raise SystemExit("Built GATIVX Info.plist must include the GATIVXLogo launch screen; without it iPhone may use the legacy 3:2 compatibility viewport")
+          if not isinstance(launch_screen, dict) or launch_screen.get("UIColorName") != "GATIVXLaunchBackground":
+              raise SystemExit("Built GATIVX Info.plist must include the full-bleed GATIVXLaunchBackground launch screen")
           for key in (
               "NSHealthShareUsageDescription",
               "NSHealthUpdateUsageDescription",
@@ -750,8 +750,8 @@ jobs:
               if info.get(key) != value:
                   raise SystemExit(f"Release IPA has incorrect {key}: {info.get(key)!r}")
           launch_screen = info.get("UILaunchScreen")
-          if not isinstance(launch_screen, dict) or launch_screen.get("UIImageName") != "GATIVXLogo":
-              raise SystemExit("Release IPA is missing the configured GATIVXLogo launch screen")
+          if not isinstance(launch_screen, dict) or launch_screen.get("UIColorName") != "GATIVXLaunchBackground":
+              raise SystemExit("Release IPA is missing the configured full-bleed GATIVX launch background")
           print("Release IPA bundle identity, version and launch-screen metadata verified.")
           PY
           test -s ../GATIVX-unsigned.ipa

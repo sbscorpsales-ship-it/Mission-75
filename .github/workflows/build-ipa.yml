@@ -112,8 +112,8 @@ jobs:
               if info.get("UIDeviceFamily") != [1]:
                   raise SystemExit("Expected an iPhone-only application")
               launch = info.get("UILaunchScreen")
-              if not isinstance(launch, dict) or launch.get("UIImageName") != "GATIVXLogo":
-                  raise SystemExit("IPA is missing the approved GATIVX launch screen")
+              if not isinstance(launch, dict) or launch.get("UIColorName") != "GATIVXLaunchBackground":
+                  raise SystemExit("IPA is missing the approved full-bleed GATIVX launch background")
           print("PASS: iPhone executable, bundle identity, version and approved launch screen.")
           print("NOTE: unsigned test candidate; use AltStore/AltServer to sign for personal testing.")
           PY
