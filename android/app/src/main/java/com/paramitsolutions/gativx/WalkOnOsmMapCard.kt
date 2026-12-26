@@ -44,8 +44,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.delay
-import org.json.JSONArray
-import org.json.JSONObject
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -79,23 +77,18 @@ internal data class OsmTileProviderConfig(
     val attribution: String,
     val maxZoom: Int = 19
 ) {
+    private fun jsonEscape(value: String): String = value
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+        .replace("\t", "\\t")
+
     fun toMapLibreStyleJson(): String {
-        val source = JSONObject()
-            .put("type", "raster")
-            .put("tiles", JSONArray().put(tileUrlTemplate))
-            .put("tileSize", 256)
-            .put("maxzoom", maxZoom)
-            .put("attribution", attribution)
-        val layer = JSONObject()
-            .put("id", "gativx-osm-raster-layer")
-            .put("type", "raster")
-            .put("source", "gativx-osm-raster")
-        return JSONObject()
-            .put("version", 8)
-            .put("name", "GATIVX $label")
-            .put("sources", JSONObject().put("gativx-osm-raster", source))
-            .put("layers", JSONArray().put(layer))
-            .toString()
+        val escapedUrl = jsonEscape(tileUrlTemplate)
+        val escapedAttr = jsonEscape(attribution)
+        val escapedName = jsonEscape("GATIVX $label")
+        return """{"version":8,"name":"$escapedName","sources":{"gativx-osm-raster":{"type":"raster","tiles":["$escapedUrl"],"tileSize":256,"maxzoom":$maxZoom,"attribution":"$escapedAttr"}},"layers":[{"id":"gativx-osm-raster-layer","type":"raster","source":"gativx-osm-raster"}]}"""
     }
 }
 
