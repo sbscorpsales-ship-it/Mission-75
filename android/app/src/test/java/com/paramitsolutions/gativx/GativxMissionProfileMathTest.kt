@@ -24,7 +24,7 @@ class GativxMissionProfileMathTest {
 
     @Test fun approvedMissionCodenamesArePresent() {
         assertEquals(
-            listOf("CHASE 75", "IRON CORE", "BUILD THE FRAME", "FORGE ARMOR", "SECOND WIND"),
+            listOf("MISSION 75", "IRON CORE", "BUILD THE FRAME", "FORGE ARMOR", "SECOND WIND"),
             GativxMissionProfile.CODENAMES
         )
     }

@@ -19,7 +19,7 @@ class GativxBrandRulesTest {
         assertEquals("X", GativxBrand.ACRONYM_ACCENT_LETTER)
         assertFalse(GativxBrand.ACRONYM.endsWith("| EXCEL"))
         assertTrue(GativxBrand.ACRONYM.endsWith("EXCELLENCE"))
-        assertEquals("Gati = movement, speed, progress · Param IT Solutions™, Belgaum", GativxBrand.ATTRIBUTION)
+        assertEquals("Gati = movement, speed, progress · Param IT Solutions, Belgaum", GativxBrand.ATTRIBUTION)
     }
 
     @Test
