@@ -167,7 +167,7 @@ jobs:
           assert dashboard.count(".tabItem { Label(") == 0, "Navigation tabs belong to the persistent app shell, not the scrollable dashboard"
           step_ring = dashboard_mod.split("private var stepRing: some View", 1)[1].split("private var dailyStepDetails", 1)[0]
           assert ".frame(width: 190, height: 190)" not in step_ring, "Step ring must respect its responsive dashboard container"
-          assert "let ringDiameter = min(max(width * 0.34, 128), 148)" in dashboard_mod, "Dashboard must size the step ring responsively for iPhone width"
+          assert re.search(r"let ringDiameter = min\(max\(width \* 0\.\d+, \d+\), \d+\)", dashboard_mod) and "dailyStepCounterLayout(width: width, ringDiameter: ringDiameter)" in dashboard_mod and "if width < 430" in dashboard_mod, "Dashboard must size the step ring responsively for iPhone width"
           assert "stepRing.frame(width: ringDiameter, height: ringDiameter)" in dashboard_mod, "Step ring must use the responsive dashboard size"
           wellness_rings = dashboard_mod.split("private func progressMeterCard", 1)[1].split("private var wellnessMeters", 1)[0]
           assert '.frame(width: 48, height: 48)' in wellness_rings and '.lineLimit(1)' in wellness_rings and 'String(format: "%.1f%% of goal"' in wellness_rings, "Wellness ring values and one-decimal percentages must stay readable on narrow iPhone cards"
