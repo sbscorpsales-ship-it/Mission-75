@@ -38,7 +38,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(guestEntry.waitForExistence(timeout: 10))
         guestEntry.tap()
 
-        let summaryButton = app.buttons["gativx-header-notifications"]
+        let summaryButton = app.buttons["gativx-header-daily-summary"]
         XCTAssertTrue(summaryButton.waitForExistence(timeout: 5),
                       "The dashboard header must expose the Daily summary action.")
         summaryButton.tap()
@@ -136,7 +136,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         let dashboard = app.scrollViews["gativx-home-dashboard"]
         XCTAssertTrue(dashboard.waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["gativx-dashboard-header"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["gativx-header-notifications"].exists)
+        XCTAssertTrue(app.buttons["gativx-header-daily-summary"].exists)
         XCTAssertTrue(app.buttons["gativx-header-profile"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["gativx-daily-step-counter"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["gativx-ring-steps"].firstMatch.waitForExistence(timeout: 5))
@@ -223,7 +223,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         let unavailableNotice = app.descendants(matching: .any)["gativx-community-unavailable"]
         XCTAssertTrue(unavailableNotice.waitForExistence(timeout: 5),
                       "The app must state that Community services are unavailable instead of implying that an empty feed is real content.")
-        XCTAssertTrue(unavailableNotice.label.contains("Community services are not connected"),
+        XCTAssertTrue(unavailableNotice.label.contains("Community is not connected in this build yet."),
                       "The visible Community notice must explain that the service is not connected.")
     }
 

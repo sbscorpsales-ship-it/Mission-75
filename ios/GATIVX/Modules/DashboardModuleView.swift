@@ -132,7 +132,7 @@ struct DashboardModuleView: View {
                     .frame(width: titleWidth, alignment: .leading)
                     .clipped()
                     Button(action: onOpenNotifications) {
-                        Image(systemName: "bell.badge")
+                        Image(systemName: "chart.bar")
                             .font(.system(size: 19, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: 32, height: 32)
@@ -140,7 +140,7 @@ struct DashboardModuleView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Daily summary")
-                    .accessibilityIdentifier("gativx-header-notifications")
+                    .accessibilityIdentifier("gativx-header-daily-summary")
                     Button(action: onOpenProfile) {
                         Group {
                             if let data = profilePhotoData, let image = UIImage(data: data) {
