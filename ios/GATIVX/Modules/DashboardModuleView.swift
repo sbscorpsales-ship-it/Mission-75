@@ -200,7 +200,7 @@ struct DashboardModuleView: View {
                 .font(.caption.weight(.heavy))
                 .tracking(0.8)
                 .foregroundStyle(.white.opacity(0.96))
-            Text(missionCodename)
+            Text(mission.isEmpty ? missionCodename : mission)
                 .font(.system(size: 22, weight: .black, design: .rounded))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
