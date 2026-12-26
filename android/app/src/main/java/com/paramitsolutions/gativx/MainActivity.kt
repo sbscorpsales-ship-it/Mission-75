@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
@@ -145,6 +146,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun isAccidentalGuruFragment(value: String): Boolean {
+    val normalized = value.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+    return normalized in setOf("he guru", "hey g", "the guru", "a guru") || (normalized.length <= 5 && normalized !in setOf("hi", "hey", "hello"))
+}
+
 @Composable
 private fun GativxLaunchSplashOverlay(reduceMotion: Boolean) {
     var entered by remember { mutableStateOf(false) }
@@ -252,12 +258,19 @@ private fun GativxAndroidScreen() {
     var guruVoiceStatus by remember(missionScope) { mutableStateOf("Tap Speak to Guru or type below.") }
     var guruAutoSpeak by remember(missionScope) { mutableStateOf(true) }
     var ttsReady by remember { mutableStateOf(false) }
+    var ttsSpeaking by remember { mutableStateOf(false) }
+    var guruWorksheetExpanded by remember(missionScope) { mutableStateOf(false) }
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     LaunchedEffect(selectedFeature) {
         if (selectedFeature == "Guru" && ttsEngine == null) {
             var engine: TextToSpeech? = null
             engine = TextToSpeech(context) { statusCode ->
                 ttsReady = (statusCode == TextToSpeech.SUCCESS)
+                if (statusCode == TextToSpeech.SUCCESS) engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) { ttsSpeaking = true }
+                    override fun onDone(utteranceId: String?) { ttsSpeaking = false }
+                    @Deprecated("Deprecated in Java") override fun onError(utteranceId: String?) { ttsSpeaking = false }
+                })
             }
             ttsEngine = engine
         }
@@ -270,13 +283,17 @@ private fun GativxAndroidScreen() {
     }
     fun speakGuru(text: String, lang: GativxGuruLanguage) {
         val tts = ttsEngine ?: return
-        if (!ttsReady) return
+        if (!ttsReady || text.isBlank()) return
         tts.language = Locale.forLanguageTag(lang.localeTag)
+        ttsSpeaking = true
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "gativx-guru-${System.currentTimeMillis()}")
     }
     fun submitGuruPrompt(text: String) {
-        val clean = text.trim()
-        if (clean.isEmpty()) return
+        val clean = text.trim().replace(Regex("\\s+"), " ")
+        if (clean.isEmpty() || isAccidentalGuruFragment(clean)) {
+            guruVoiceStatus = "That sounded like a short microphone fragment. Please try a complete question."
+            return
+        }
         val reply = GativxGuruResponder.reply(
             prompt = clean,
             language = guruLanguage,
@@ -301,9 +318,13 @@ private fun GativxAndroidScreen() {
     }
     val guruVoiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!spoken.isNullOrBlank()) {
+        if (ttsSpeaking) {
+            guruVoiceStatus = "Voice playback is finishing. Tap Speak again when Guru has stopped."
+        } else if (!spoken.isNullOrBlank() && !isAccidentalGuruFragment(spoken)) {
             guruVoiceStatus = "Heard: $spoken"
             submitGuruPrompt(spoken)
+        } else if (!spoken.isNullOrBlank()) {
+            guruVoiceStatus = "Ignored a short microphone fragment. Please speak a complete question."
         } else {
             guruVoiceStatus = "No voice input captured. Type your question below."
         }
@@ -1014,7 +1035,7 @@ private fun GativxAndroidScreen() {
                                     )
                                 } else {
                                     Text(
-                                        profileName.trim().firstOrNull()?.uppercase() ?: "ï¼‹",
+                                        profileName.trim().firstOrNull()?.uppercase() ?: "+",
                                         color = Color.White,
                                         fontSize = 26.sp,
                                         fontWeight = FontWeight.Black
@@ -1022,13 +1043,13 @@ private fun GativxAndroidScreen() {
                                 }
                             }
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("GATIVXâ„¢", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontSize = 25.sp, fontWeight = FontWeight.Black)
+                                Text("GATIVX™", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontSize = 25.sp, fontWeight = FontWeight.Black)
                                 GativxAcronymText(isNight = true, fontSizeSp = 7f)
-                                Text("${profileName.trim().takeIf { it.isNotEmpty() } ?: "Welcome back"} ðŸ‘‹", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("${profileName.trim().takeIf { it.isNotEmpty() } ?: "Welcome back"} 👋", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                 Text("Every step moves you closer to your purpose.", color = Color(0xFFD5E0E3), fontSize = 10.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("TAP PHOTO TO CHANGE", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                    Text("MODULES (16) â–¾", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontSize = 9.sp, fontWeight = FontWeight.Black, modifier = Modifier.clickable { showModulesDialog = true })
+                                    Text("MODULES (16) ▾", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontSize = 9.sp, fontWeight = FontWeight.Black, modifier = Modifier.clickable { showModulesDialog = true })
                                 }
                             }
                         }
@@ -1045,14 +1066,14 @@ private fun GativxAndroidScreen() {
                                 containerColor = if (selectedFeature == feature) Color(GativxAndroidPalette.BRAND_ORANGE_ARGB) else Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB),
                                 contentColor = if (selectedFeature == feature) Color(0xFF0B1115) else Color(GativxAndroidPalette.PRIMARY_TEXT_ARGB)
                             )
-                        ) { Text(feature, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                        ) { Text(if (feature == "Community") "Community · Soon" else feature, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                     }
                 }
                 when (selectedFeature) {
                     "Guru" -> Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("GATI GURU · TALKING COACH", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Black, fontSize = 18.sp)
-                            Text("Voice input, spoken replies, and text fallback in English, à¤¹à¤¿à¤¨à¥à¤¦à¥€, à¤®à¤°à¤¾à¤ à¥€, or à²•à²¨à³à²¨à²¡. Data is isolated per member.", color = Color.White, fontSize = 12.sp)
+                            Text("Voice input, spoken replies, and text fallback in English, हिन्दी, मराठी, or ಕನ್ನಡ. Data is isolated per member.", color = Color.White, fontSize = 12.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 GativxGuruLanguage.entries.forEach { lang ->
                                     Button(
@@ -1072,6 +1093,10 @@ private fun GativxAndroidScreen() {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
                                     onClick = {
+                                        if (ttsSpeaking) {
+                                            guruVoiceStatus = "Wait until Guru finishes speaking before using the microphone."
+                                            return@Button
+                                        }
                                         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                                             putExtra(RecognizerIntent.EXTRA_LANGUAGE, guruLanguage.localeTag)
@@ -1083,7 +1108,7 @@ private fun GativxAndroidScreen() {
                                     },
                                     modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), contentColor = Color(0xFF101820))
-                                ) { Text(guruLanguage.speakLabel, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                ) { Text(if (ttsSpeaking) "Guru speaking…" else guruLanguage.speakLabel, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                                 OutlinedButton(
                                     onClick = {
                                         val lastReply = guruChatHistory.lastOrNull { it.startsWith("GURU") }
@@ -1120,6 +1145,8 @@ private fun GativxAndroidScreen() {
                             }
                             Text(guruVoiceStatus, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
                             Divider(color = Color(0xFF34434B))
+                            TextButtonCompat(text = if (guruWorksheetExpanded) "Hide coaching worksheet" else "Open coaching worksheet (WHY / WHAT / WHEN / WHERE / HOW)", enabled = true, onClick = { guruWorksheetExpanded = !guruWorksheetExpanded })
+                            if (guruWorksheetExpanded) {
                             OutlinedTextField(value = guruWhy, onValueChange = { guruWhy = it; guruPreferences.edit().putString("why_$missionScope", it).apply() }, label = { Text("WHY does this matter to you?") }, minLines = 2, modifier = Modifier.fillMaxWidth(), colors = gativxOutlinedTextFieldColors())
                             OutlinedTextField(value = guruWhat, onValueChange = { guruWhat = it; guruPreferences.edit().putString("what_$missionScope", it).apply() }, label = { Text("WHAT outcome do you want?") }, minLines = 2, modifier = Modifier.fillMaxWidth(), colors = gativxOutlinedTextFieldColors())
                             OutlinedTextField(value = guruWhen, onValueChange = { guruWhen = it; guruPreferences.edit().putString("when_$missionScope", it).apply() }, label = { Text("WHEN will you take action?") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = gativxOutlinedTextFieldColors())
@@ -1139,13 +1166,14 @@ private fun GativxAndroidScreen() {
                             }
                             Text(priorityAdvice, color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             OutlinedTextField(value = guruNextAction, onValueChange = { guruNextAction = it; guruPreferences.edit().putString("next_$missionScope", it).apply() }, label = { Text("ONE SMALL NEXT ACTION") }, minLines = 2, modifier = Modifier.fillMaxWidth(), colors = gativxOutlinedTextFieldColors())
+                            }
                             Text("Your Guru notes and chats are isolated per signed-in member on this device.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
                         }
                     }
                     "Community" -> Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("COMMUNITY", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontWeight = FontWeight.Black, fontSize = 16.sp)
-                            Text("Community services are not connected in this Android build. No posts or member data are shown.", color = Color.White, fontSize = 13.sp)
+                            Text("COMMUNITY · COMING SOON", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontWeight = FontWeight.Black, fontSize = 16.sp)
+                            Text("Community will be enabled when live backend wiring is ready. No posts, profiles or member data are shown yet.", color = Color.White, fontSize = 13.sp)
                         }
                     }
                     "Mission" -> Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
@@ -1218,7 +1246,7 @@ private fun GativxAndroidScreen() {
                                 Text("GATI GURU", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontWeight = FontWeight.Black, fontSize = 13.sp)
                                 Text("Reconnect with your WHY. Choose one next action.", color = Color.White, fontSize = 11.sp)
                             }
-                            Text("OPEN  â†’", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                            Text("OPEN  →", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 10.sp)
                         }
                     }
                 }
@@ -1235,11 +1263,11 @@ private fun GativxAndroidScreen() {
                                 GativxProgressRing(
                                     progress = ((steps ?: 0L).toFloat() / 10_000f).coerceIn(0f, 1f),
                                     color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB),
-                                    centerText = steps?.toString() ?: "â€”"
+                                    centerText = if (!healthReady && status.startsWith("Connect Health Connect")) "Syncing" else steps?.toString() ?: "No data"
                                 )
                             }
-                            MetricTile("STEPS", steps?.toString() ?: "â€”", Modifier.weight(1f))
-                            MetricTile("ACTIVE ENERGY", activeEnergy?.let { "${it.toInt()} kcal" } ?: "â€”", Modifier.weight(1f))
+                            MetricTile("STEPS", if (!healthReady && status.startsWith("Connect Health Connect")) "Syncing Health Connect..." else steps?.toString() ?: "No data", Modifier.weight(1f))
+                            MetricTile("ACTIVE ENERGY", if (!healthReady && status.startsWith("Connect Health Connect")) "Syncing Health Connect..." else activeEnergy?.let { "${it.toInt()} kcal" } ?: "No data", Modifier.weight(1f))
                         }
                         Text("Tap progress ring for source explanation", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontSize = 10.sp)
                         Button(
@@ -1378,7 +1406,7 @@ private fun GativxAndroidScreen() {
                                 }
                             }
                         }
-                        Text("PRIVATE CLOUD BACKUP", color = if (isNightAppearance) Color.White else Color(0xFF17212B), fontWeight = FontWeight.Bold)
+                        Text("PRIVATE CLOUD BACKUP · EMAIL/PASSWORD AUTH (PHONE NOT OTP-VERIFIED)", color = if (isNightAppearance) Color.White else Color(0xFF17212B), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         if (session == null) {
                             Text(
                                 if (isRegistering) "Create your free GATIVX account to keep your walks and measured activity backed up privately."
@@ -1419,6 +1447,7 @@ private fun GativxAndroidScreen() {
                             }
                         } else {
                             Text("Signed in · ${session?.userId?.take(8)}…", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB))
+                            Text("EMAIL/PASSWORD SESSION · PHONE METADATA UNVERIFIED · NO OTP VERIFICATION", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             OutlinedTextField(value = profilePrimaryWellnessGoal, onValueChange = { profilePrimaryWellnessGoal = it }, label = { Text("Primary wellness goal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             Text(if (profileIsStale) "PROFILE STALE / UNVERIFIED · Analysis paused" else "VERIFIED CLOUD PROFILE · VERSION $profileVersion", color = if (profileIsStale) Color(0xFFFFB74D) else Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1450,7 +1479,7 @@ private fun GativxAndroidScreen() {
                 if (session != null && selectedFeature == "Profile") {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("SHARED MEMBER PROFILE", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("SHARED MEMBER PROFILE · EMAIL/PASSWORD SESSION · PHONE UNVERIFIED (NO OTP)", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 10.sp)
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
                                 value = profileName, onValueChange = { profileName = it }, label = { Text("Full name") }, singleLine = true, enabled = !profileIsStale, modifier = Modifier.fillMaxWidth())
@@ -1546,7 +1575,7 @@ private fun GativxAndroidScreen() {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         allModules.forEach { (label, target) ->
                             Text(
-                                "â€¢ $label",
+                                "• $label",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.fillMaxWidth().clickable {

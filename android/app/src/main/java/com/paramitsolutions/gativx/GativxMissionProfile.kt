@@ -36,9 +36,9 @@ internal data class GativxMissionProfile(
         get() = if (latestWeightKg == null) "No log yet" else ""
 
     companion object {
-        const val DEFAULT_CODENAME = "CHASE 75"
+        const val DEFAULT_CODENAME = "MISSION 75"
         val CODENAMES = listOf(
-            "CHASE 75",
+            "MISSION 75",
             "IRON CORE",
             "BUILD THE FRAME",
             "FORGE ARMOR",

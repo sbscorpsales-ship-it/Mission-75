@@ -127,8 +127,13 @@ class GativxGuruVoiceCoordinator(
                     ?.trim()
                     .orEmpty()
 
-                if (spoken.isNotEmpty()) {
-                    onTranscriptReady(spoken)
+                val normalized = spoken.trim().replace(Regex("\\s+"), " ")
+                val shortFragment = normalized.lowercase(Locale.ROOT) in setOf("he guru", "hey g", "the guru", "a guru") || (normalized.length <= 5 && normalized.lowercase(Locale.ROOT) !in setOf("hi", "hey", "hello"))
+                if (isSpeaking) {
+                    onStatusChanged("Voice playback is finishing. Tap the mic again when Guru has stopped.")
+                    onAvatarStateChanged(GativxGuruAvatarState.COACHING)
+                } else if (normalized.isNotEmpty() && !shortFragment) {
+                    onTranscriptReady(normalized)
                 } else {
                     onAvatarStateChanged(GativxGuruAvatarState.IDLE)
                     onStatusChanged("Didn't catch that. Tap the mic to try again.")
