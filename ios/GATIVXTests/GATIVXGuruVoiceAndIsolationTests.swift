@@ -1,0 +1,139 @@
+import XCTest
+@testable import GATIVX
+
+final class GATIVXGuruVoiceAndIsolationTests: XCTestCase {
+    func testGuruGreetingsAreRoutedSeparatelyFromMetricLookupsInAllLanguages() {
+        let profile = GATIVXGuruProfile(goal: "Walk daily", purpose: "Health", emotion: "Confident", dietPreference: "Vegetarian", fitnessLevel: "Beginner")
+        let plan = GATIVXGuruGuidance.dailyPlan(goal: profile.goal, dietPreference: profile.dietPreference, fitnessLevel: profile.fitnessLevel, weightKilograms: nil, targetWeightKilograms: nil)
+        let context = GATIVXGuruConversationContext(memberName: "Asha", profile: profile, dailyPlan: plan, dailySteps: nil, dailyStepGoal: 8_000, waterIntakeMillilitres: nil, waterGoalMillilitres: 2_000, missionCodename: "Mission 75", measuredWeightKg: nil, missionWeightProgressPercent: 0)
+        for language in GATIVXGuruLanguage.allCases {
+            let reply = GATIVXGuruVoiceResponder.reply(to: "Hi Guru", language: language, context: context)
+            XCTAssertFalse(reply.contains("steps today"), "Greeting must not fall through to metric response.")
+            XCTAssertFalse(reply.contains("2,000 ml"), "Greeting must not fall through to hydration.")
+        }
+        XCTAssertEqual(GATIVXGuruVoiceResponder.reply(to: "He Guru", language: .english, context: context), "Hello! I'm Guru Gati. What would you like to work on today?")
+    }
+
+    func testAllFourGuruLanguagesRespondWithRealContextAndHonestUnmeasuredState() {
+        let profile = GATIVXGuruProfile(
+            goal: "Walk 30 minutes daily",
+            purpose: "Stay energetic for my family",
+            emotion: "Calm and strong",
+            dietPreference: "Vegetarian",
+            fitnessLevel: "Beginner"
+        )
+        let plan = GATIVXGuruGuidance.dailyPlan(
+            goal: profile.goal,
+            dietPreference: profile.dietPreference,
+            fitnessLevel: profile.fitnessLevel,
+            weightKilograms: 72,
+            targetWeightKilograms: 68
+        )
+        let context = GATIVXGuruConversationContext(
+            memberName: "Asha",
+            profile: profile,
+            dailyPlan: plan,
+            dailySteps: 4_200,
+            dailyStepGoal: 8_000,
+            waterIntakeMillilitres: 1_250,
+            waterGoalMillilitres: 2_500,
+            missionCodename: "Mission 75",
+            measuredWeightKg: 72,
+            missionWeightProgressPercent: 0
+        )
+
+        for language in GATIVXGuruLanguage.allCases {
+            let stepReply = GATIVXGuruVoiceResponder.reply(
+                to: "steps",
+                language: language,
+                context: context
+            )
+            XCTAssertFalse(stepReply.isEmpty)
+            XCTAssertTrue(stepReply.contains("4,200") || stepReply.contains("4200"),
+                          "Step reply in \(language.nativeLabel) should reference real measured steps.")
+
+            let waterReply = GATIVXGuruVoiceResponder.reply(
+                to: "water ml",
+                language: language,
+                context: context
+            )
+            XCTAssertTrue(waterReply.contains("1250 ml") && waterReply.contains("2500 ml"),
+                          "Hydration reply in \(language.nativeLabel) should use real ml values.")
+        }
+
+        let unmeasuredContext = GATIVXGuruConversationContext(
+            memberName: "Asha",
+            profile: profile,
+            dailyPlan: plan,
+            dailySteps: nil,
+            dailyStepGoal: 8_000,
+            waterIntakeMillilitres: nil,
+            waterGoalMillilitres: 2_000,
+            missionCodename: "Mission 75",
+            measuredWeightKg: nil,
+            missionWeightProgressPercent: 0
+        )
+        for language in GATIVXGuruLanguage.allCases {
+            let missingStepsReply = GATIVXGuruVoiceResponder.reply(
+                to: "steps",
+                language: language,
+                context: unmeasuredContext
+            )
+            XCTAssertFalse(missingStepsReply.contains("4,200"))
+            XCTAssertFalse(missingStepsReply.contains("4200"))
+        }
+    }
+
+    func testRepeatedGuruPromptReceivesNonRepeatingReplyInAllLanguages() {
+        let profile = GATIVXGuruProfile(
+            goal: "Walk 30 minutes daily", purpose: "Stay energetic for my family",
+            emotion: "Calm and strong", dietPreference: "Vegetarian", fitnessLevel: "Beginner"
+        )
+        let plan = GATIVXGuruGuidance.dailyPlan(
+            goal: profile.goal, dietPreference: profile.dietPreference,
+            fitnessLevel: profile.fitnessLevel, weightKilograms: 84, targetWeightKilograms: 75
+        )
+        let context = GATIVXGuruConversationContext(
+            memberName: "Ranjeet", profile: profile, dailyPlan: plan,
+            dailySteps: 3_800, dailyStepGoal: 8_000,
+            waterIntakeMillilitres: 1_000, waterGoalMillilitres: 2_000,
+            missionCodename: "Mission 75", measuredWeightKg: 84, missionWeightProgressPercent: 20
+        )
+        for language in GATIVXGuruLanguage.allCases {
+            let first = GATIVXGuruVoiceResponder.reply(to: "What should I do next?", language: language, context: context)
+            let second = GATIVXGuruVoiceResponder.reply(
+                to: "What should I do next?", language: language, context: context,
+                previousReplies: [first]
+            )
+            XCTAssertFalse(first.isEmpty)
+            XCTAssertFalse(second.isEmpty)
+            XCTAssertNotEqual(first, second, "Guru must not repeat an identical reply in \(language.nativeLabel).")
+        }
+    }
+
+    func testHouseholdMembersKeepIsolatedGuruLanguagesAndConversations() throws {
+        let suiteName = "GATIVXGuruVoiceIsolationTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = GATIVXGuruConversationStore(userDefaults: defaults)
+        let memberA = "household-member-a"
+        let memberB = "household-member-b"
+
+        store.saveLanguage(.marathi, for: memberA)
+        store.saveLanguage(.kannada, for: memberB)
+
+        let messageA = GATIVXGuruConversationMessage(role: .member, text: "माझी पावले", language: .marathi)
+        let messageB = GATIVXGuruConversationMessage(role: .member, text: "ನನ್ನ ಗುರಿ", language: .kannada)
+        try store.saveMessages([messageA], for: memberA)
+        try store.saveMessages([messageB], for: memberB)
+
+        XCTAssertEqual(store.loadLanguage(for: memberA), .marathi)
+        XCTAssertEqual(store.loadLanguage(for: memberB), .kannada)
+        XCTAssertEqual(store.loadLanguage(for: nil), .english)
+
+        XCTAssertEqual(store.loadMessages(for: memberA).map(\.text), ["माझी पावले"])
+        XCTAssertEqual(store.loadMessages(for: memberB).map(\.text), ["ನನ್ನ ಗುರಿ"])
+        XCTAssertTrue(store.loadMessages(for: nil).isEmpty)
+    }
+}

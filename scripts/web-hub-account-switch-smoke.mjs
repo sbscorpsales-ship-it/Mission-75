@@ -18,18 +18,19 @@ const pageErrors=[];
 page.on("pageerror",e=>pageErrors.push(e.message));
 await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0",route=>route.fulfill({contentType:"application/javascript",body:"window.supabase=window.__fakeSupabase;"}));
 await page.addInitScript(()=>{
-  window.__queriesStarted={};window.__queriesFinished={};
+  window.__queriesStarted={};window.__queriesFinished={};window.__omitProfileVersion=false;
   let releaseA;const waitA=new Promise(resolve=>{releaseA=resolve});window.__releaseA=releaseA;
   const rowsFor=(table,id)=>{
-    if(table==="profiles")return [{id,display_name:"Member "+id,goal_type:"Goal "+id}];
-    if(table==="daily_logs")return [{log_date:new Date().toISOString().slice(0,10),steps:id==="user-a"?1111:2222,steps_source:"manual"}];
+    if(table==="profiles")return [{id,display_name:"Member "+id,goal_type:"Goal "+id,...(window.__omitProfileVersion?{}:{profile_version:id==="user-a"?2:3})}];
+    if(table==="daily_logs")return [{log_date:new Date().toISOString().slice(0,10),steps:id==="user-a"?1111:2222,steps_source:"apple_health"}];
     return [];
   };
   const client={
     auth:{
       getSession:async()=>({data:{session:null},error:null}),
       onAuthStateChange(callback){window.__emitAuth=callback;return {data:{subscription:{unsubscribe(){}}}}},
-      async signInWithPassword({email}){const user=email.startsWith("a-")?{id:"user-a",email,user_metadata:{}}:{id:"user-b",email,user_metadata:{}};window.__emitAuth?.("SIGNED_IN",{user});return {data:{user},error:null}},
+      async signInWithOtp({phone,options}){window.__lastOtpRequest={phone,options};return {data:{messageId:"test-message"},error:null}},
+      async verifyOtp({phone,token,type}){window.__lastOtpVerification={phone,token,type};const user={id:"user-a",phone,user_metadata:{}};return {data:{user,session:{user}},error:null}},
       async signOut(){window.__emitAuth?.("SIGNED_OUT",null);return {error:null}}
     },
     from(table){
@@ -45,13 +46,26 @@ await page.addInitScript(()=>{
 try{
   await page.goto(origin+"/web-hub.html",{waitUntil:"domcontentloaded"});
   assert(await page.locator("#appShell").isHidden(),"Private app shell must be hidden before sign-in");
-  await page.locator("#authEmail").fill("a-member@example.test");
-  await page.locator("#authPassword").fill("not-a-real-password");
-  await page.locator("#authModal button[type=submit]").click();
+  await page.locator("#authPhone").fill("+919999000001");
+  await page.locator("#authSubmitButton").click();
+  await page.locator("#otpEntry").waitFor({state:"visible"});
+  await page.locator("#authOtp").fill("123456");
+  await page.locator("#authSubmitButton").click();
   await page.waitForFunction(()=>window.__queriesStarted["user-a"]===true);
-  await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-b",email:"b-member@example.test",user_metadata:{}}}));
-  await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=5);
+  const otpRequest=await page.evaluate(()=>window.__lastOtpRequest);
+  const otpVerification=await page.evaluate(()=>window.__lastOtpVerification);
+  assert.deepEqual(otpRequest,{phone:"+919999000001",options:{channel:"sms",shouldCreateUser:false}},"OTP requests must target a registered phone and prohibit account creation");
+  assert.deepEqual(otpVerification,{phone:"+919999000001",token:"123456",type:"sms"},"Member session must follow SMS OTP verification");
+  await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-b",phone:"+919999000002",user_metadata:{}}}));
+  await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=6);
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Second account data must replace the first account view");
+  assert(await page.locator("#profileIntegrityBanner").isHidden(),"A profile with a positive cloud version must be verified.");
+  assert.match(await page.locator("#profileIntegrityBanner").textContent(),/version 3/,"The active profile version must be visible.");
+  await page.evaluate(()=>{window.__omitProfileVersion=true;window.__emitAuth("SIGNED_IN",{user:{id:"user-c",user_metadata:{}}})});
+  await page.waitForFunction(()=>window.__queriesFinished["user-c"]>=6&&document.getElementById("profileIntegrityBanner").hidden===false);
+  assert.match(await page.locator("#profileIntegrityBanner").textContent(),/stale or unverified/i,"A profile without a version must show the stale banner.");
+  await page.evaluate(()=>{window.__omitProfileVersion=false;window.__emitAuth("SIGNED_IN",{user:{id:"user-d",user_metadata:{}}})});
+  await page.waitForFunction(()=>window.__queriesFinished["user-d"]>=6&&document.getElementById("profileIntegrityBanner").hidden===true);
   await page.evaluate(()=>window.__releaseA());
   await page.waitForFunction(()=>window.__queriesFinished["user-a"]>=5);
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Late previous-account data must not overwrite the active account");
