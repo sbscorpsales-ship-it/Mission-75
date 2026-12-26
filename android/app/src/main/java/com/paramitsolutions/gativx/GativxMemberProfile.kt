@@ -14,7 +14,7 @@ internal data class GativxMemberProfile(
     val targetWeightKg: Double? = null,
     val startingWeightKg: Double? = null,
     val dateOfBirth: String? = null,
-    val profileVersion: Int = 0,
+    val profileVersion: Long = 0L,
     val primaryWellnessGoal: String? = null
 )
 

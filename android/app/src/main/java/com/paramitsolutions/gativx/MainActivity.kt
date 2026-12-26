@@ -351,7 +351,7 @@ private fun GativxAndroidScreen() {
     var profileTargetWeightKg by remember(session?.userId) { mutableStateOf("") }
     var profileStartingWeightKg by remember(session?.userId) { mutableStateOf("") }
     var profilePrimaryWellnessGoal by remember(session?.userId) { mutableStateOf("Improve overall fitness") }
-    var profileVersion by remember(session?.userId) { mutableStateOf(0) }
+    var profileVersion by remember(session?.userId) { mutableStateOf(0L) }
     var profileIsStale by remember(session?.userId) { mutableStateOf(true) }
     var profileSyncStatus by remember(session?.userId) { mutableStateOf("Sign in to load your shared member profile.") }
     val profilePhotoPreferences = remember { context.getSharedPreferences("gativx_member_profile_photo", Context.MODE_PRIVATE) }
@@ -551,7 +551,7 @@ private fun GativxAndroidScreen() {
                 profileTargetWeightKg = ""
                 profileStartingWeightKg = ""
                 profilePrimaryWellnessGoal = "Improve overall fitness"
-                profileVersion = 0
+                profileVersion = 0L
                 profileIsStale = false
                 missionProfile = missionProfileStore.load(userId)
                 profileSyncStatus = "No cloud profile exists yet. Save once to create version 1."
@@ -564,7 +564,7 @@ private fun GativxAndroidScreen() {
                 profileTargetWeightKg = ""
                 profileStartingWeightKg = ""
                 profilePrimaryWellnessGoal = "Improve overall fitness"
-                profileVersion = 0
+                profileVersion = 0L
                 profileIsStale = true
                 missionProfile = missionProfileStore.load(userId)
                 profileSyncStatus = "Profile version is unavailable. The source-only migration must be approved and applied before profile edits or analysis."
@@ -586,21 +586,12 @@ private fun GativxAndroidScreen() {
                 profileSyncStatus = "Verified cloud profile · version ${remote.profileVersion}."
             }
         } catch (error: Exception) {
+            // Preserve the last successfully hydrated profile on transient/offline errors.
+            // Mark it stale so edits and profile-dependent analysis remain paused.
             if (session?.userId == userId) {
-                profileName = ""
-                profileGender = "Prefer not to say"
-                profileDateOfBirth = ""
-                profileHeightCm = ""
-                profileCurrentWeightKg = ""
-                profileTargetWeightKg = ""
-                profileStartingWeightKg = ""
-                profilePrimaryWellnessGoal = "Improve overall fitness"
-                profileVersion = 0
                 profileIsStale = true
-                missionProfile = missionProfileStore.load(userId)
-                profileSyncStatus = "Profile is offline or stale. Profile-based health analysis is paused. ${error.message ?: "Retry when connected."}"
+                profileSyncStatus = "Profile refresh unavailable; last verified profile is retained read-only. ${error.message ?: "Retry when connected."}"
             }
-        }
     }
 
     fun saveMemberProfile() {
@@ -660,7 +651,7 @@ private fun GativxAndroidScreen() {
                     profileTargetWeightKg = ""
                     profileStartingWeightKg = ""
                     profilePrimaryWellnessGoal = "Improve overall fitness"
-                    profileVersion = 0
+                    profileVersion = 0L
                     profileIsStale = true
                     missionProfile = missionProfileStore.load(currentSession.userId)
                     profileSyncStatus = "Profile conflict or sync failure. Refresh before retrying. ${error.message ?: "Unknown error"}"
@@ -720,7 +711,7 @@ private fun GativxAndroidScreen() {
         profileTargetWeightKg = ""
         profileStartingWeightKg = ""
         profilePrimaryWellnessGoal = "Improve overall fitness"
-        profileVersion = 0
+        profileVersion = 0L
         profileIsStale = true
         missionProfile = missionProfileStore.load(userId ?: "guest")
         if (userId == null) {
@@ -1843,7 +1834,7 @@ internal object SupabaseApi {
                 currentWeightKg = optionalNumber("current_weight_kg"),
                 targetWeightKg = optionalNumber("target_weight_kg"),
                 startingWeightKg = optionalNumber("starting_weight_kg"),
-                profileVersion = profileRow.optInt("profile_version", 0),
+                profileVersion = profileRow.optLong("profile_version", 0L),
                 primaryWellnessGoal = optionalText("primary_wellness_goal")
             )
         }
@@ -1854,7 +1845,7 @@ internal object SupabaseApi {
         context: Context,
         session: GativxSession,
         profile: GativxMemberProfile,
-        expectedProfileVersion: Int
+        expectedProfileVersion: Long
     ): Pair<GativxSession, Int> = withContext(Dispatchers.IO) {
         GativxMemberProfileRules.validationError(profile)?.let { throw IllegalArgumentException(it) }
         require(expectedProfileVersion >= 0) { "Refresh the cloud profile before editing." }
@@ -1883,7 +1874,7 @@ internal object SupabaseApi {
         if (response.first !in 200..299) throw IllegalStateException(parseError(response.second, "Could not save your shared member profile."))
         val row = JSONArray(response.second).optJSONObject(0)
             ?: throw IllegalStateException("Profile version conflict. Another device may have updated the profile; refresh before editing.")
-        val newVersion = row.optInt("profile_version", 0)
+        val newVersion = row.optLong("profile_version", 0L)
         if (newVersion <= expectedProfileVersion) throw IllegalStateException("Profile version was not advanced. Verify the profile-version migration.")
         activeSession to newVersion
     }
