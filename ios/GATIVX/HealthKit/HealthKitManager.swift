@@ -32,6 +32,7 @@ final class HealthKitManager: ObservableObject {
     @Published private(set) var todaySteps: Int?
     @Published private(set) var lastStepSync: Date?
     @Published private(set) var stepSourceBreakdown = "Not queried"
+    @Published private(set) var watchCompanionSyncStatus = "Watch / companion app: Apple Health is not connected yet."
     @Published private(set) var todayActiveEnergyKcal: Int?
     @Published private(set) var todayWalkingRunningDistanceKm: Double?
     @Published private(set) var todayExerciseMinutes: Int?
@@ -381,11 +382,22 @@ final class HealthKitManager: ObservableObject {
                 guard let self, self.isActiveForCurrentAccount, self.accountGeneration == generation else { return }
                 guard error == nil, let samples = samples as? [HKQuantitySample] else { self.stepSourceBreakdown = "Source detail unavailable"; return }
                 let grouped = Dictionary(grouping: samples, by: { $0.sourceRevision.source.name })
-                self.stepSourceBreakdown = grouped.keys.sorted().map { name in
+                let watchNames = samples.compactMap { sample -> String? in
+                    let product = sample.sourceRevision.productType ?? ""
+                    let name = sample.sourceRevision.source.name
+                    let lower = (name + " " + product).lowercased()
+                    let isWatch = product.hasPrefix("Watch") || ["watch", "garmin", "fitbit", "polar", "wear", "samsung", "whoop"].contains { lower.contains($0) }
+                    return isWatch ? name : nil
+                }
+                let uniqueWatchNames = Array(Set(watchNames)).sorted()
+                self.watchCompanionSyncStatus = uniqueWatchNames.isEmpty
+                    ? "Watch / companion app: watch data has not yet landed in HealthKit today."
+                    : "Watch / companion app synced via Apple HealthKit (\(uniqueWatchNames.joined(separator: ", ")))."
+                let sourceText = grouped.keys.sorted().map { name in
                     let raw = grouped[name, default: []].reduce(0) { $0 + $1.quantity.doubleValue(for: .count()) }
                     return "\(name): \(Int(raw.rounded()).formatted()) raw sample steps"
                 }.joined(separator: " · ")
-                if self.stepSourceBreakdown.isEmpty { self.stepSourceBreakdown = "No source samples returned" }
+                self.stepSourceBreakdown = (sourceText.isEmpty ? "No source samples returned" : sourceText) + " · " + self.watchCompanionSyncStatus
             }
         }
         store.execute(query)

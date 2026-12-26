@@ -49,4 +49,47 @@ class DailyTelemetrySnapshotTest {
         assertFalse(sample(steps = -1).hasValidMeasuredValues())
         assertFalse(sample().copy(activeEnergyKcal = Double.NaN).hasValidMeasuredValues())
     }
+
+    @Test fun perSourceDailyMetricsUpsertIdempotentlyWithoutSummingAcrossDevices() {
+        val phoneOlder = PerSourceDailyMetric(
+            userId = "user-1",
+            localDate = "2026-12-26",
+            sourcePlatform = "android_health_connect",
+            deviceId = "pixel-123",
+            steps = 3100,
+            activeKcal = 120.0,
+            syncedAt = "2026-12-26T08:00:00Z",
+            originApp = "com.google.android.apps.fitness"
+        )
+        val phoneNewer = phoneOlder.copy(steps = 4200, syncedAt = "2026-12-26T10:00:00Z")
+        val iphoneAppleHealth = PerSourceDailyMetric(
+            userId = "user-1",
+            localDate = "2026-12-26",
+            sourcePlatform = "apple_healthkit",
+            deviceId = "iphone-11-pro-max",
+            steps = 5100,
+            activeKcal = 180.0,
+            syncedAt = "2026-12-26T10:05:00Z"
+        )
+        val merged = PerSourceTelemetryLedger.upsert(listOf(phoneOlder), listOf(phoneNewer, iphoneAppleHealth))
+        assertEquals(2, merged.size)
+        assertEquals(4200L, merged.first { it.sourcePlatform == "android_health_connect" }.steps)
+        assertEquals(5100L, merged.first { it.sourcePlatform == "apple_healthkit" }.steps)
+    }
+
+    @Test fun watchSyncStatusSurfacesExplicitStateWhenWatchMissingOrPresent() {
+        val phoneOnly = PerSourceDailyMetric(
+            userId = "user-1",
+            localDate = "2026-12-26",
+            sourcePlatform = "android_health_connect",
+            deviceId = "pixel-123",
+            steps = 2500,
+            syncedAt = "2026-12-26T09:00:00Z",
+            originApp = "com.android.phone",
+            watchCompanionDetected = false
+        )
+        assertTrue(PerSourceTelemetryLedger.watchSyncStatusText(listOf(phoneOnly), healthReady = true).contains("has not yet landed"))
+        val withWatch = phoneOnly.copy(originApp = "com.sec.android.app.shealth", watchCompanionDetected = true)
+        assertTrue(PerSourceTelemetryLedger.watchSyncStatusText(listOf(withWatch), healthReady = true).contains("Watch / companion app synced"))
+    }
 }

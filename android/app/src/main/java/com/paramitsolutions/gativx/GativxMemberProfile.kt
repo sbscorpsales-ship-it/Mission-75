@@ -15,11 +15,18 @@ internal data class GativxMemberProfile(
     val startingWeightKg: Double? = null,
     val dateOfBirth: String? = null,
     val profileVersion: Long = 0L,
-    val primaryWellnessGoal: String? = null
+    val primaryWellnessGoal: String? = null,
+    val avatarUrl: String? = null
 )
 
 /** Validation and wire-value mapping shared by the Android profile UI and Supabase API. */
 internal object GativxMemberProfileRules {
+    const val CLOUD_WRITE_LOCK_MESSAGE = "Cloud profile save unavailable until backend RPC contract is verified"
+
+    fun sanitizeAvatarUrl(value: String?): String? {
+        val trimmed = value?.trim()?.takeIf { it.isNotEmpty() && it != "null" } ?: return null
+        return trimmed.takeIf { it.startsWith("https://", ignoreCase = true) }
+    }
     fun databaseGender(label: String): String = when (label.trim().lowercase()) {
         "female" -> "female"
         "male" -> "male"

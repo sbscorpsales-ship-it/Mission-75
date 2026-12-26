@@ -4,8 +4,9 @@ ROOT = Path(__file__).resolve().parents[2]
 manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text()
 service = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnLocationService.kt").read_text()
 store = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnStore.kt").read_text()
-activity = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/MainActivity.kt").read_text()
-profile = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/GativxMemberProfile.kt").read_text()
+activity = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/MainActivity.kt").read_text(encoding="utf-8")
+osm_map = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnOsmMapCard.kt").read_text(encoding="utf-8")
+profile = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/GativxMemberProfile.kt").read_text(encoding="utf-8")
 activity_migration = (ROOT / "supabase/migrations/20261206030000_activity_session_duration.sql").read_text()
 base_activity_migration = (ROOT / "supabase/migrations/20261130120000_reconcile_native_activity_session_rpcs.sql").read_text()
 
@@ -65,11 +66,12 @@ checks = {
     "first accepted GPS fix is persisted immediately before batching later fixes": (
         "if (points.size == 1 || points.size - lastPersistedPointCount >= 5) persistDraft()" in service
     ),
-    "WalkOn route preview shows one accepted fix instead of hiding until two points": (
+    "WalkOn route preview uses MapLibre OSM and handles single-fix routes": (
         "activeWalk?.points?.takeIf { it.isNotEmpty() }" in activity
-        and "if (points.isEmpty()) return@Canvas" in activity
-        and "if (points.size == 1)" in activity
-        and "Show the first reliable fix immediately" in activity
+        and "WalkOnOsmStreetMapSection" in activity
+        and "OpenStreetMap contributors" in osm_map
+        and "points.size == 1" in osm_map
+        and "if (points.isNotEmpty())" in osm_map
     ),
     "retained active WalkOn drafts expose a resume action": (
         'Text("Resume GPS tracking")' in activity
@@ -78,7 +80,8 @@ checks = {
     ),
     "route distance never bridges a broken segment": (
         "if (!breakBefore) distanceMeters += delta.toDouble()" in service
-        and "if (points[index].breakBefore) continue" in activity
+        and "if (curr.breakBefore) continue" in osm_map
+        and "if (point.breakBefore || segments.isEmpty())" in osm_map
     ),
     "GPS jump becomes a new segment anchor, not a permanent tracking stop": (
         "Keep this fix as a new segment anchor" in service
@@ -164,19 +167,17 @@ checks = {
     "Android shared profile reads are filtered to the authenticated Supabase user": (
         "/rest/v1/profiles?select=" in activity
         and "&id=eq.${session.userId}" in activity
-        and all(field in activity for field in ("display_name", "date_of_birth", "gender", "height_cm", "current_weight_kg", "target_weight_kg", "starting_weight_kg", "profile_version", "primary_wellness_goal"))
+        and all(field in activity for field in ("display_name", "avatar_url", "date_of_birth", "gender", "height_cm", "current_weight_kg", "target_weight_kg", "starting_weight_kg", "profile_version", "primary_wellness_goal"))
         and "request(\"GET\", path, activeSession.accessToken, \"\")" in activity
     ),
-    "Android member profile captures DOB, derives age and saves DOB to the shared profile": (
+    "Android member profile captures DOB and derives age cleanly": (
         "profileDateOfBirth" in activity
         and "ageFromDateOfBirth(profileDateOfBirth)" in activity
-        and '.put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)' in activity
     ),
-    "Android shared profile writes use the authenticated member and transactional version-checked RPC": (
-        '.put("id", session.userId)' in activity
-        and '"/rest/v1/rpc/gativx_save_member_profile"' in activity
-        and '"p_expected_profile_version"' in activity
-        and "profileVersion = remote.profileVersion" in activity
+    "Android cloud profile writes are explicitly locked until backend RPC contract is verified": (
+        "CLOUD_WRITE_LOCK_MESSAGE" in activity
+        and "Cloud profile save unavailable until backend RPC contract is verified" in profile
+        and "throw IllegalStateException(GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE)" in activity
     ),
     "Android profile sync refreshes expired sessions and persists rotated tokens": (
         "suspend fun fetchMemberProfile" in activity
@@ -188,6 +189,9 @@ checks = {
         "LaunchedEffect(session?.userId)" in activity
         and 'profileName = ""' in activity
         and 'profileSyncStatus = "Sign in to load your shared member profile."' in activity
+    ),
+    "Android auth is explicitly labeled Email/Password (Non-OTP)": (
+        "Email/Password (Non-OTP)" in activity
     ),
     "rotated Supabase tokens are saved before retry": activity.count("SessionVault.save(context, activeSession)") >= 3,
 }
@@ -212,12 +216,10 @@ checks.update({
         and "if (WalkOnStore.assignUnowned(context, userId))" in activity
         and "Device-only routes assigned to this account by your request." not in activity
     ),
-    "nullable profile fields can be explicitly cleared on the server": (
-        '.put("display_name", profile.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)' in activity
-        and '.put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)' in activity
-        and '.put("height_cm", profile.heightCm ?: JSONObject.NULL)' in activity
-        and '.put("current_weight_kg", profile.currentWeightKg ?: JSONObject.NULL)' in activity
-        and '.put("starting_weight_kg", profile.startingWeightKg ?: JSONObject.NULL)' in activity
+    "Android cached profile preserves last verified fields read-only on transient errors": (
+        "saveVerifiedProfileCache(" in activity
+        and "applyCachedVerifiedProfileReadOnly(" in activity
+        and "profileIsStale = true" in activity
     ),
 })
 

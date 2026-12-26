@@ -2374,6 +2374,9 @@ struct ContentView: View {
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("gativx-account-required-note")
+                    Text("Authentication: Email/Password (Non-OTP)")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 12) {
                         Text(isCreatingAccount ? "CREATE YOUR GATIVX ACCOUNT" : "WELCOME BACK TO GATIVX")
                             .font(.caption.weight(.heavy)).tracking(1)

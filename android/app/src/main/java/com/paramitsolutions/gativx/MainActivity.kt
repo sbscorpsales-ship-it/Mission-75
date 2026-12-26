@@ -73,7 +73,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
@@ -94,7 +93,9 @@ import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.request.AggregateRequest
+import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -262,7 +263,7 @@ private fun GativxAndroidScreen() {
     var guruWorksheetExpanded by remember(missionScope) { mutableStateOf(false) }
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     LaunchedEffect(selectedFeature) {
-        if (selectedFeature == "Guru" && ttsEngine == null) {
+        if (GativxModuleCatalog.resolve(selectedFeature) == GativxModuleId.GURU_MODE && ttsEngine == null) {
             var engine: TextToSpeech? = null
             engine = TextToSpeech(context) { statusCode ->
                 ttsReady = (statusCode == TextToSpeech.SUCCESS)
@@ -351,12 +352,18 @@ private fun GativxAndroidScreen() {
     var profileTargetWeightKg by remember(session?.userId) { mutableStateOf("") }
     var profileStartingWeightKg by remember(session?.userId) { mutableStateOf("") }
     var profilePrimaryWellnessGoal by remember(session?.userId) { mutableStateOf("Improve overall fitness") }
+    var profileAvatarUrl by remember(session?.userId) { mutableStateOf("") }
     var profileVersion by remember(session?.userId) { mutableStateOf(0L) }
     var profileIsStale by remember(session?.userId) { mutableStateOf(true) }
     var profileSyncStatus by remember(session?.userId) { mutableStateOf("Sign in to load your shared member profile.") }
+    val androidDeviceId = remember { PerSourceTelemetryLedger.deviceId(context) }
+    var perSourceMetrics by remember(session?.userId) { mutableStateOf<List<PerSourceDailyMetric>>(emptyList()) }
+    var watchSyncStatus by remember { mutableStateOf(PerSourceTelemetryLedger.watchSyncStatusText(emptyList(), healthReady = false)) }
+    val verifiedProfileCache = remember { context.getSharedPreferences("gativx_verified_profile_cache", Context.MODE_PRIVATE) }
     val profilePhotoPreferences = remember { context.getSharedPreferences("gativx_member_profile_photo", Context.MODE_PRIVATE) }
     var profilePhotoPath by remember(missionScope) { mutableStateOf(profilePhotoPreferences.getString(memberProfilePhotoPreferenceKey(session?.userId), null)) }
     var profilePhotoBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var remoteAvatarBitmap by remember(session?.userId) { mutableStateOf<Bitmap?>(null) }
     val profilePhotoScope = rememberCoroutineScope()
     val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { selectedUri ->
         if (selectedUri != null) {
@@ -381,6 +388,23 @@ private fun GativxAndroidScreen() {
             profilePhotoPath?.let { savedPath ->
                 runCatching { BitmapFactory.decodeFile(savedPath) }.getOrNull()
             }
+        }
+    }
+    LaunchedEffect(profileAvatarUrl, session?.userId) {
+        val cleanUrl = GativxMemberProfileRules.sanitizeAvatarUrl(profileAvatarUrl)
+        val expectedUser = session?.userId
+        remoteAvatarBitmap = if (cleanUrl == null || expectedUser == null) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val conn = (URL(cleanUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 6_000
+                        readTimeout = 6_000
+                    }
+                    conn.inputStream.use { BitmapFactory.decodeStream(it) }
+                }.getOrNull()
+            }?.takeIf { session?.userId == expectedUser }
         }
     }
     var activeWalk by remember { mutableStateOf<WalkOnSession?>(null) }
@@ -532,6 +556,42 @@ private fun GativxAndroidScreen() {
         walkStatus = result[5] as String
     }
 
+    fun saveVerifiedProfileCache(userId: String, profile: GativxMemberProfile) {
+        val json = JSONObject()
+            .put("display_name", profile.displayName ?: JSONObject.NULL)
+            .put("avatar_url", profile.avatarUrl ?: JSONObject.NULL)
+            .put("gender", profile.gender ?: JSONObject.NULL)
+            .put("date_of_birth", profile.dateOfBirth ?: JSONObject.NULL)
+            .put("height_cm", profile.heightCm ?: JSONObject.NULL)
+            .put("current_weight_kg", profile.currentWeightKg ?: JSONObject.NULL)
+            .put("target_weight_kg", profile.targetWeightKg ?: JSONObject.NULL)
+            .put("starting_weight_kg", profile.startingWeightKg ?: JSONObject.NULL)
+            .put("profile_version", profile.profileVersion)
+            .put("primary_wellness_goal", profile.primaryWellnessGoal ?: JSONObject.NULL)
+        verifiedProfileCache.edit().putString("profile_$userId", json.toString()).apply()
+    }
+
+    fun applyCachedVerifiedProfileReadOnly(userId: String): Boolean {
+        val raw = verifiedProfileCache.getString("profile_$userId", null) ?: return false
+        return runCatching {
+            val row = JSONObject(raw)
+            fun optText(k: String): String = row.optString(k).takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+            fun optNum(k: String): String = if (row.has(k) && !row.isNull(k)) row.optDouble(k).takeIf { it.isFinite() }?.toString().orEmpty() else ""
+            profileName = optText("display_name")
+            profileAvatarUrl = GativxMemberProfileRules.sanitizeAvatarUrl(optText("avatar_url")).orEmpty()
+            profileGender = GativxMemberProfileRules.displayGender(optText("gender").ifEmpty { null })
+            profileDateOfBirth = optText("date_of_birth")
+            profileHeightCm = optNum("height_cm")
+            profileCurrentWeightKg = optNum("current_weight_kg")
+            profileTargetWeightKg = optNum("target_weight_kg")
+            profileStartingWeightKg = optNum("starting_weight_kg")
+            profilePrimaryWellnessGoal = optText("primary_wellness_goal").ifEmpty { "Improve overall fitness" }
+            profileVersion = row.optLong("profile_version", 0L)
+            profileIsStale = true
+            true
+        }.getOrDefault(false)
+    }
+
     suspend fun refreshMemberProfile(userId: String) {
         val currentSession = session ?: return
         if (currentSession.userId != userId) return
@@ -543,33 +603,42 @@ private fun GativxAndroidScreen() {
             SessionVault.save(context, activeSession)
             session = activeSession
             if (remote == null) {
-                profileName = ""
-                profileGender = "Prefer not to say"
-                profileDateOfBirth = ""
-                profileHeightCm = ""
-                profileCurrentWeightKg = ""
-                profileTargetWeightKg = ""
-                profileStartingWeightKg = ""
-                profilePrimaryWellnessGoal = "Improve overall fitness"
-                profileVersion = 0L
-                profileIsStale = false
-                missionProfile = missionProfileStore.load(userId)
-                profileSyncStatus = "No cloud profile exists yet. Save once to create version 1."
-            } else if (remote.profileVersion <= 0) {
-                profileName = ""
-                profileGender = "Prefer not to say"
-                profileDateOfBirth = ""
-                profileHeightCm = ""
-                profileCurrentWeightKg = ""
-                profileTargetWeightKg = ""
-                profileStartingWeightKg = ""
-                profilePrimaryWellnessGoal = "Improve overall fitness"
-                profileVersion = 0L
+                if (!applyCachedVerifiedProfileReadOnly(userId)) {
+                    profileName = ""
+                    profileAvatarUrl = ""
+                    profileGender = "Prefer not to say"
+                    profileDateOfBirth = ""
+                    profileHeightCm = ""
+                    profileCurrentWeightKg = ""
+                    profileTargetWeightKg = ""
+                    profileStartingWeightKg = ""
+                    profilePrimaryWellnessGoal = "Improve overall fitness"
+                    profileVersion = 0L
+                }
                 profileIsStale = true
                 missionProfile = missionProfileStore.load(userId)
-                profileSyncStatus = "Profile version is unavailable. The source-only migration must be approved and applied before profile edits or analysis."
+                profileSyncStatus = "No cloud profile row found. ${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}."
+            } else if (remote.profileVersion <= 0) {
+                profileName = remote.displayName.orEmpty()
+                profileAvatarUrl = GativxMemberProfileRules.sanitizeAvatarUrl(remote.avatarUrl).orEmpty()
+                profileGender = GativxMemberProfileRules.displayGender(remote.gender)
+                profileDateOfBirth = remote.dateOfBirth.orEmpty()
+                profileHeightCm = remote.heightCm?.toString().orEmpty()
+                profileCurrentWeightKg = remote.currentWeightKg?.toString().orEmpty()
+                profileTargetWeightKg = remote.targetWeightKg?.toString().orEmpty()
+                profileStartingWeightKg = remote.startingWeightKg?.toString().orEmpty()
+                profilePrimaryWellnessGoal = remote.primaryWellnessGoal ?: "Improve overall fitness"
+                profileVersion = 0L
+                profileIsStale = true
+                saveVerifiedProfileCache(userId, remote)
+                missionProfile = missionProfileStore.load(userId).copy(
+                    startingWeightKg = remote.startingWeightKg,
+                    targetWeightKg = remote.targetWeightKg
+                )
+                profileSyncStatus = "${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}. Canonical profile loaded read-only."
             } else {
                 profileName = remote.displayName.orEmpty()
+                profileAvatarUrl = GativxMemberProfileRules.sanitizeAvatarUrl(remote.avatarUrl).orEmpty()
                 profileGender = GativxMemberProfileRules.displayGender(remote.gender)
                 profileDateOfBirth = remote.dateOfBirth.orEmpty()
                 profileHeightCm = remote.heightCm?.toString().orEmpty()
@@ -579,84 +648,33 @@ private fun GativxAndroidScreen() {
                 profilePrimaryWellnessGoal = remote.primaryWellnessGoal ?: "Improve overall fitness"
                 profileVersion = remote.profileVersion
                 profileIsStale = false
+                saveVerifiedProfileCache(userId, remote)
                 missionProfile = missionProfileStore.load(userId).copy(
                     startingWeightKg = remote.startingWeightKg,
                     targetWeightKg = remote.targetWeightKg
                 )
-                profileSyncStatus = "Verified cloud profile · version ${remote.profileVersion}."
+                profileSyncStatus = "Verified cloud profile · version ${remote.profileVersion}. ${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}."
             }
         } catch (error: Exception) {
             // Preserve the last successfully hydrated profile on transient/offline errors.
             // Mark it stale so edits and profile-dependent analysis remain paused.
             if (session?.userId == userId) {
+                applyCachedVerifiedProfileReadOnly(userId)
                 profileIsStale = true
                 profileSyncStatus = "Profile refresh unavailable; last verified profile is retained read-only. ${error.message ?: "Retry when connected."}"
             }
+        }
     }
 
     fun saveMemberProfile() {
+        // Explicit profile write lock: Android must not issue unverified cloud profile RPC writes
+        // until the backend RPC contract is approved and verified.
         val currentSession = session ?: run {
-            profileSyncStatus = "Sign in before saving your shared member profile."
+            profileSyncStatus = "Sign in to load your shared member profile."
             return
         }
-        if (profileIsStale) {
-            profileSyncStatus = "Refresh the authoritative cloud profile before editing."
-            return
-        }
-        fun parseOptionalNumber(value: String, label: String): Double? {
-            if (value.isBlank()) return null
-            val parsed = value.trim().toDoubleOrNull()
-            if (parsed == null) profileSyncStatus = "Enter a valid numeric value for $label."
-            return parsed
-        }
-        val height = parseOptionalNumber(profileHeightCm, "height") ?: if (profileHeightCm.isBlank()) null else return
-        val currentWeight = parseOptionalNumber(profileCurrentWeightKg, "current weight") ?: if (profileCurrentWeightKg.isBlank()) null else return
-        val targetWeight = parseOptionalNumber(profileTargetWeightKg, "target weight") ?: if (profileTargetWeightKg.isBlank()) null else return
-        val startingWeight = parseOptionalNumber(profileStartingWeightKg, "starting weight") ?: if (profileStartingWeightKg.isBlank()) null else return
-        val profile = GativxMemberProfile(
-            displayName = profileName.trim().takeIf { it.isNotEmpty() },
-            gender = profileGender,
-            dateOfBirth = profileDateOfBirth.trim().takeIf { it.isNotEmpty() },
-            heightCm = height,
-            currentWeightKg = currentWeight,
-            targetWeightKg = targetWeight,
-            startingWeightKg = startingWeight,
-            profileVersion = profileVersion,
-            primaryWellnessGoal = profilePrimaryWellnessGoal.trim().ifBlank { "Improve overall fitness" }
-        )
-        GativxMemberProfileRules.validationError(profile)?.let {
-            profileSyncStatus = it
-            return
-        }
-        val expectedVersion = profileVersion
-        scope.launch {
-            busy = true
-            profileSyncStatus = "Saving against profile version $expectedVersion…"
-            try {
-                val (activeSession, newVersion) = SupabaseApi.saveMemberProfile(context, currentSession, profile, expectedVersion)
-                if (session?.userId != currentSession.userId) return@launch
-                SessionVault.save(context, activeSession)
-                session = activeSession
-                profileVersion = newVersion
-                profileIsStale = false
-                missionProfile = (missionProfile ?: missionProfileStore.load(currentSession.userId)).copy(startingWeightKg = startingWeight, targetWeightKg = targetWeight)
-                profileSyncStatus = "Member profile saved and verified · version $newVersion."
-            } catch (error: Exception) {
-                if (session?.userId == currentSession.userId) {
-                    profileName = ""
-                    profileGender = "Prefer not to say"
-                    profileDateOfBirth = ""
-                    profileHeightCm = ""
-                    profileCurrentWeightKg = ""
-                    profileTargetWeightKg = ""
-                    profileStartingWeightKg = ""
-                    profilePrimaryWellnessGoal = "Improve overall fitness"
-                    profileVersion = 0L
-                    profileIsStale = true
-                    missionProfile = missionProfileStore.load(currentSession.userId)
-                    profileSyncStatus = "Profile conflict or sync failure. Refresh before retrying. ${error.message ?: "Unknown error"}"
-                }
-            } finally { busy = false }
+        if (currentSession.userId.isNotBlank()) {
+            profileSyncStatus = GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE
         }
     }
 
@@ -704,6 +722,7 @@ private fun GativxAndroidScreen() {
     LaunchedEffect(session?.userId) {
         val userId = session?.userId
         profileName = ""
+        profileAvatarUrl = ""
         profileGender = "Prefer not to say"
         profileDateOfBirth = ""
         profileHeightCm = ""
@@ -713,20 +732,24 @@ private fun GativxAndroidScreen() {
         profilePrimaryWellnessGoal = "Improve overall fitness"
         profileVersion = 0L
         profileIsStale = true
+        perSourceMetrics = emptyList()
         missionProfile = missionProfileStore.load(userId ?: "guest")
         if (userId == null) {
-            profileName = ""
-            profileGender = "Prefer not to say"
-            profileDateOfBirth = ""
-            profileHeightCm = ""
-            profileCurrentWeightKg = ""
-            profileTargetWeightKg = ""
-            profileStartingWeightKg = ""
-            profilePrimaryWellnessGoal = "Improve overall fitness"
             profileSyncStatus = "Sign in to load your shared member profile."
             return@LaunchedEffect
         }
+        applyCachedVerifiedProfileReadOnly(userId)
+        perSourceMetrics = PerSourceTelemetryLedger.loadForUser(context, userId)
         refreshMemberProfile(userId)
+        runCatching {
+            val activeSession = session ?: return@runCatching
+            val (refreshed, remoteMetrics) = SupabaseApi.fetchRemotePerSourceMetrics(context, activeSession, androidDeviceId)
+            if (session?.userId == userId) {
+                SessionVault.save(context, refreshed)
+                session = refreshed
+                perSourceMetrics = PerSourceTelemetryLedger.saveForUser(context, userId, remoteMetrics)
+            }
+        }
         if (WalkOnStore.pendingFor(context, userId).isNotEmpty()) {
             syncWalkOnRoutes()
         }
@@ -740,6 +763,7 @@ private fun GativxAndroidScreen() {
         val canReadWeight = HealthPermission.getReadPermission(WeightRecord::class) in granted
         if (!canReadSteps && !canReadEnergy && !canReadWeight) {
             healthReady = false
+            watchSyncStatus = PerSourceTelemetryLedger.watchSyncStatusText(emptyList(), healthReady = false)
             status = "No Health Connect read permission is enabled. Grant Steps or Active Calories to continue."
             return
         }
@@ -747,22 +771,73 @@ private fun GativxAndroidScreen() {
         val today = LocalDate.now(zone)
         val start = today.atStartOfDay(zone).toInstant()
         val end = today.plusDays(1).atStartOfDay(zone).toInstant()
+        var stepOriginPackage: String? = null
+        var watchDetected = false
         steps = if (canReadSteps) {
             val response = client.aggregate(
                 AggregateRequest(metrics = setOf(StepsRecord.COUNT_TOTAL), timeRangeFilter = TimeRangeFilter.between(start, end))
             )
+            runCatching {
+                val records = client.readRecords(
+                    ReadRecordsRequest(StepsRecord::class, timeRangeFilter = TimeRangeFilter.between(start, end))
+                ).records
+                stepOriginPackage = records.lastOrNull()?.metadata?.dataOrigin?.packageName
+                watchDetected = records.any { record ->
+                    PerSourceTelemetryLedger.isWatchOrigin(
+                        packageName = record.metadata.dataOrigin.packageName,
+                        hasWearableDeviceType = record.metadata.device?.type == Device.TYPE_WATCH
+                    )
+                }
+            }
             response[StepsRecord.COUNT_TOTAL]
         } else null
         activeEnergy = if (canReadEnergy) {
             val response = client.aggregate(
                 AggregateRequest(metrics = setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), timeRangeFilter = TimeRangeFilter.between(start, end))
             )
+            runCatching {
+                val records = client.readRecords(
+                    ReadRecordsRequest(ActiveCaloriesBurnedRecord::class, timeRangeFilter = TimeRangeFilter.between(start, end))
+                ).records
+                if (stepOriginPackage == null) {
+                    stepOriginPackage = records.lastOrNull()?.metadata?.dataOrigin?.packageName
+                }
+                if (!watchDetected) {
+                    watchDetected = records.any { record ->
+                        PerSourceTelemetryLedger.isWatchOrigin(
+                            packageName = record.metadata.dataOrigin.packageName,
+                            hasWearableDeviceType = record.metadata.device?.type == Device.TYPE_WATCH
+                        )
+                    }
+                }
+            }
             response[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
         } else null
         measuredDate = today.toString()
-        measuredAt = Instant.now().toString()
+        val syncNow = Instant.now().toString()
+        measuredAt = syncNow
         healthReady = true
         val activeMemberId = session?.userId
+        val localMetric = PerSourceDailyMetric(
+            userId = activeMemberId ?: "local",
+            localDate = measuredDate,
+            sourcePlatform = DailyTelemetrySource.ANDROID_HEALTH_CONNECT.wireValue,
+            deviceId = androidDeviceId,
+            steps = steps,
+            activeKcal = activeEnergy,
+            syncedAt = syncNow,
+            originApp = stepOriginPackage ?: "health_connect",
+            watchCompanionDetected = watchDetected
+        )
+        val todaySnapshotMetrics = if (activeMemberId != null) {
+            val saved = PerSourceTelemetryLedger.saveForUser(context, activeMemberId, listOf(localMetric))
+            perSourceMetrics = saved
+            saved.filter { it.localDate == measuredDate }
+        } else {
+            perSourceMetrics = PerSourceTelemetryLedger.upsert(perSourceMetrics, listOf(localMetric))
+            perSourceMetrics.filter { it.localDate == measuredDate }
+        }
+        watchSyncStatus = PerSourceTelemetryLedger.watchSyncStatusText(todaySnapshotMetrics, healthReady = true)
         if (canReadWeight && activeMemberId != null) {
             missionProfileStore.readLatestHealthConnectWeight(activeMemberId, client)
             if (session?.userId == activeMemberId) {
@@ -998,7 +1073,15 @@ private fun GativxAndroidScreen() {
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (selectedFeature == "Home") {
+                val activeModuleId = GativxModuleCatalog.resolve(selectedFeature)
+                val isHomeModule = activeModuleId == GativxModuleId.DASHBOARD
+                val isActivityWorkoutModule = activeModuleId == GativxModuleId.ACTIVITY_WORKOUT
+                val isGuruModule = activeModuleId == GativxModuleId.GURU_MODE
+                val isMissionModule = activeModuleId == GativxModuleId.MY_GOALS_MISSIONS
+                val showCloudAuthCard = activeModuleId == GativxModuleId.SETTINGS
+                val completedWalksForUser = session?.userId?.let { WalkOnStore.completedFor(context, it) } ?: emptyList()
+
+                if (isHomeModule) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(22.dp),
@@ -1013,10 +1096,10 @@ private fun GativxAndroidScreen() {
                                 modifier = Modifier.size(68.dp).clip(CircleShape)
                                     .background(Color(0xFF263B43))
                                     .border(2.dp, Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), CircleShape)
-                                    .clickable { profilePhotoPicker.launch("image/*") },
+                                    .clickable { if (selectedFeature == "Profile") profilePhotoPicker.launch("image/*") else selectedFeature = "Profile" },
                                 contentAlignment = Alignment.Center
                             ) {
-                                val photo = profilePhotoBitmap
+                                val photo = profilePhotoBitmap ?: remoteAvatarBitmap
                                 if (photo != null) {
                                     Image(
                                         bitmap = photo.asImageBitmap(),
@@ -1039,29 +1122,42 @@ private fun GativxAndroidScreen() {
                                 Text("${profileName.trim().takeIf { it.isNotEmpty() } ?: "Welcome back"} 👋", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                 Text("Every step moves you closer to your purpose.", color = Color(0xFFD5E0E3), fontSize = 10.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("TAP PHOTO TO CHANGE", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        if (profilePhotoBitmap != null) "PREVIEW PHOTO · PROFILE TO CHANGE" else "OPEN PROFILE PHOTO",
+                                        color = Color(GativxAndroidPalette.BRAND_LIME_ARGB),
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clickable { selectedFeature = "Profile" }
+                                    )
                                     Text("MODULES (16) ▾", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontSize = 9.sp, fontWeight = FontWeight.Black, modifier = Modifier.clickable { showModulesDialog = true })
                                 }
                             }
                         }
                     }
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(selectedFeature.uppercase(), color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontWeight = FontWeight.Black, fontSize = 12.sp)
+                        Text("MODULES (16) ▾", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.clickable { showModulesDialog = true })
+                    }
                 }
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     listOf("Home", "Activity", "Mission", "Community", "Profile").forEach { feature ->
+                        val tabModuleId = GativxModuleCatalog.resolve(feature)
+                        val isSelectedTab = if (feature == "Profile") selectedFeature == "Profile" else activeModuleId == tabModuleId
                         Button(
                             onClick = { selectedFeature = feature },
                             modifier = Modifier.weight(1f),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 10.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (selectedFeature == feature) Color(GativxAndroidPalette.BRAND_ORANGE_ARGB) else Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB),
-                                contentColor = if (selectedFeature == feature) Color(0xFF0B1115) else Color(GativxAndroidPalette.PRIMARY_TEXT_ARGB)
+                                containerColor = if (isSelectedTab) Color(GativxAndroidPalette.BRAND_ORANGE_ARGB) else Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB),
+                                contentColor = if (isSelectedTab) Color(0xFF0B1115) else Color(GativxAndroidPalette.PRIMARY_TEXT_ARGB)
                             )
                         ) { Text(if (feature == "Community") "Community · Soon" else feature, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                     }
                 }
-                when (selectedFeature) {
-                    "Guru" -> Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
+                when {
+                    isGuruModule -> Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("GATI GURU · TALKING COACH", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Black, fontSize = 18.sp)
                             Text("Voice input, spoken replies, and text fallback in English, हिन्दी, मराठी, or ಕನ್ನಡ. Data is isolated per member.", color = Color.White, fontSize = 12.sp)
@@ -1161,13 +1257,13 @@ private fun GativxAndroidScreen() {
                             Text("Your Guru notes and chats are isolated per signed-in member on this device.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
                         }
                     }
-                    "Community" -> Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
+                    selectedFeature == "Community" -> Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("COMMUNITY · COMING SOON", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontWeight = FontWeight.Black, fontSize = 16.sp)
                             Text("Community will be enabled when live backend wiring is ready. No posts, profiles or member data are shown yet.", color = Color.White, fontSize = 13.sp)
                         }
                     }
-                    "Mission" -> Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
+                    isMissionModule -> Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("MY MISSION & HYDRATION", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                             Text("YOUR PURPOSE. YOUR PACE.", color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -1209,12 +1305,39 @@ private fun GativxAndroidScreen() {
                             Text(if (profileTargetWeightKg.isNotBlank()) "MEASURABLE TARGET · ${profileTargetWeightKg} kg" else "Measurable targets are optional and remain separate from your mission.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                         }
                     }
-                    "Profile" -> Text("Your shared profile and account details are below.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
-                    "Activity" -> Text("Your GPS walks and route history.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
-                    else -> GativxAcronymText(isNight = isNightAppearance, fontSizeSp = 8f)
+                    selectedFeature == "Profile" -> Text("Member profile · Edit strictly in Profile · ${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
+                    isActivityWorkoutModule -> Text("Activity & Workout · WalkOn GPS routes (MapLibre + OpenStreetMap) & hardware step activities.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
+                    isHomeModule -> GativxAcronymText(isNight = isNightAppearance, fontSizeSp = 8f)
+                    activeModuleId == GativxModuleId.SETTINGS -> Text("Appearance, Health Connect permissions, and Email/Password (Non-OTP) cloud settings.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
+                    activeModuleId != null -> GativxDedicatedModuleSection(
+                        moduleId = activeModuleId,
+                        isNightAppearance = isNightAppearance,
+                        healthReady = healthReady,
+                        steps = steps,
+                        activeEnergy = activeEnergy,
+                        measuredDate = measuredDate,
+                        perSourceMetrics = perSourceMetrics,
+                        watchSyncStatus = watchSyncStatus,
+                        missionProfile = missionProfile,
+                        memberMission = memberMission,
+                        waterMl = waterMl,
+                        waterGoalMl = waterGoalMl,
+                        hydrationSyncStatus = hydrationSyncStatus,
+                        hydrationSaving = hydrationSaving,
+                        isSignedIn = session != null,
+                        latestWalk = latestWalk,
+                        completedWalks = completedWalksForUser,
+                        onAddWater = { addSharedWater(it) },
+                        onConnectHealthConnect = { connectHealthConnect() },
+                        onOpenModule = { selectedFeature = it },
+                        onStartWalkOn = { selectedFeature = GativxModuleId.ACTIVITY_WORKOUT.title; startWalkOn() },
+                        onRequestExplanation = { activeExplanation = it },
+                        acronymContent = { GativxAcronymText(isNight = isNightAppearance, fontSizeSp = 8f) }
+                    )
+                    else -> Text("Module route '$selectedFeature' is not registered. Choose a module from MODULES (16).", color = Color(0xFFFFB74D), fontSize = 12.sp)
                 }
-                if (selectedFeature == "Home") Text("YOUR DAILY MOVEMENT", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                if (selectedFeature == "Home") {
+                if (isHomeModule) Text("YOUR DAILY MOVEMENT", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                if (isHomeModule) {
                     Card(modifier = Modifier.fillMaxWidth().clickable { selectedFeature = "Mission" }, colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             GativxProgressRing(progress = missionProgress / 100f, color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), centerText = if (hasWeightProgress) "$missionProgress%" else "—")
@@ -1226,7 +1349,7 @@ private fun GativxAndroidScreen() {
                         }
                     }
                 }
-                if (selectedFeature == "Home") {
+                if (isHomeModule) {
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable { selectedFeature = "Guru" },
                         shape = RoundedCornerShape(16.dp),
@@ -1242,14 +1365,14 @@ private fun GativxAndroidScreen() {
                     }
                 }
 
-                if (selectedFeature == "Home") {
+                if (isHomeModule) {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("TODAY'S MEASURED ACTIVITY", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Text(measuredDate, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(modifier = Modifier.clickable {
-                                activeExplanation = "Today's Steps (Health Connect)" to (steps?.let { "$it measured steps aggregated from Health Connect for $measuredDate. GATIVX never fabricates missing steps." } ?: "Health Connect has not reported steps yet. Connect Health Connect or start a WalkOn session.")
+                                activeExplanation = "Today's Steps (Health Connect)" to (steps?.let { "$it measured steps aggregated from Health Connect on device $androidDeviceId for $measuredDate. GATIVX never sums cross-device raw totals or fabricates missing steps." } ?: "Health Connect has not reported steps yet. Connect Health Connect or start a WalkOn session.")
                             }) {
                                 GativxProgressRing(
                                     progress = ((steps ?: 0L).toFloat() / 10_000f).coerceIn(0f, 1f),
@@ -1260,6 +1383,32 @@ private fun GativxAndroidScreen() {
                             MetricTile("STEPS", if (!healthReady && status.startsWith("Connect Health Connect")) "Syncing Health Connect..." else steps?.toString() ?: "No data", Modifier.weight(1f))
                             MetricTile("ACTIVE ENERGY", if (!healthReady && status.startsWith("Connect Health Connect")) "Syncing Health Connect..." else activeEnergy?.let { "${it.toInt()} kcal" } ?: "No data", Modifier.weight(1f))
                         }
+                        val todaySources = perSourceMetrics.filter { it.localDate == measuredDate }
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(Color(0xFF0D1B2A), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (healthReady) "SOURCE BADGE · Health Connect · $androidDeviceId"
+                                else "SOURCE BADGE · Awaiting Health Connect · $androidDeviceId",
+                                color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (todaySources.isNotEmpty()) {
+                            todaySources.forEach { src ->
+                                Text(
+                                    "• ${src.sourceBadgeLabel()} -> ${src.steps ?: "—"} steps · ${src.activeKcal?.toInt() ?: "—"} kcal",
+                                    color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB),
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                        Text(watchSyncStatus, color = Color(0xFFFFC66D), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                         Text("Tap progress ring for source explanation", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontSize = 10.sp)
                         Button(
                             onClick = { connectHealthConnect() },
@@ -1268,7 +1417,7 @@ private fun GativxAndroidScreen() {
                             colors = ButtonDefaults.buttonColors(containerColor = Color(GativxAndroidPalette.BRAND_LIME_ARGB), contentColor = Color(0xFF111820))
                         ) { Text("Connect / refresh Health Connect", fontWeight = FontWeight.Bold) }
                         Text(
-                            if (healthReady) "SOURCE: HEALTH CONNECT · AGGREGATED" else "SOURCE: NOT CONNECTED",
+                            if (healthReady) "SOURCE: HEALTH CONNECT · DEVICE $androidDeviceId" else "SOURCE: NOT CONNECTED",
                             color = if (healthReady) Color(GativxAndroidPalette.BRAND_LIME_ARGB) else Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
@@ -1278,7 +1427,7 @@ private fun GativxAndroidScreen() {
                 }
 
 
-                if (selectedFeature == "Activity") {
+                if (isActivityWorkoutModule) {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("WalkOn · GPS + STEP ACTIVITY TRACKING", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -1311,23 +1460,12 @@ private fun GativxAndroidScreen() {
                         }
                         val routePreviewPoints = activeWalk?.points?.takeIf { it.isNotEmpty() }
                             ?: latestWalk?.points?.takeIf { it.isNotEmpty() }
-                        if (routePreviewPoints != null) {
-                            WalkOnRoutePreview(routePreviewPoints)
-                            Text("GPS route trace preview · not a street map", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
-                        }
-                        latestWalk?.let { walk ->
-                            Text(
-                                (if (walk.points.isEmpty()) "Last step activity" else "Last GPS route") + " · %.2f km · %d seconds · %d measured steps".format(walk.distanceMeters / 1000.0, walk.durationSeconds, walk.sessionSteps),
-                                color = Color.White,
-                                fontSize = 12.sp
-                            )
-                            Text(
-                                if (walk.synced) "CLOUD BACKUP · COMPLETE" else "SAVED ON DEVICE · BACKUP PENDING",
-                                color = if (walk.synced) Color(GativxAndroidPalette.BRAND_LIME_ARGB) else Color(0xFFFFC66D),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                            ?: emptyList()
+                        WalkOnOsmStreetMapSection(
+                            points = routePreviewPoints,
+                            activeWalk = activeWalk,
+                            latestWalk = latestWalk
+                        )
                         if (session != null && unassignedWalkCount > 0) {
                             Button(
                                 onClick = {
@@ -1364,9 +1502,10 @@ private fun GativxAndroidScreen() {
                 }
 
 
+                if (showCloudAuthCard) {
                 Card(colors = CardDefaults.cardColors(containerColor = if (isNightAppearance) Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB) else Color.White)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (session == null) {
+                        if (session == null || selectedFeature == "Settings") {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Image(
                                     painter = painterResource(id = R.drawable.gativx_logo),
@@ -1397,11 +1536,11 @@ private fun GativxAndroidScreen() {
                                 }
                             }
                         }
-                        Text("PRIVATE CLOUD BACKUP · EMAIL/PASSWORD AUTH (PHONE NOT OTP-VERIFIED)", color = if (isNightAppearance) Color.White else Color(0xFF17212B), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text("PRIVATE CLOUD BACKUP · Email/Password (Non-OTP)", color = if (isNightAppearance) Color.White else Color(0xFF17212B), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         if (session == null) {
                             Text(
-                                if (isRegistering) "Create your free GATIVX account to keep your walks and measured activity backed up privately."
-                                else "Sign in to access your private GATIVX cloud backup, or create a free account to get started.",
+                                if (isRegistering) "Create your free GATIVX account (Email/Password (Non-OTP)) to back up walks and measured telemetry privately."
+                                else "Sign in with Email/Password (Non-OTP) to access your private GATIVX cloud backup.",
                                 color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB),
                                 fontSize = 12.sp
                             )
@@ -1438,9 +1577,8 @@ private fun GativxAndroidScreen() {
                             }
                         } else {
                             Text("Signed in · ${session?.userId?.take(8)}…", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB))
-                            Text("EMAIL/PASSWORD SESSION · PHONE METADATA UNVERIFIED · NO OTP VERIFICATION", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            OutlinedTextField(value = profilePrimaryWellnessGoal, onValueChange = { profilePrimaryWellnessGoal = it }, label = { Text("Primary wellness goal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            Text(if (profileIsStale) "PROFILE STALE / UNVERIFIED · Analysis paused" else "VERIFIED CLOUD PROFILE · VERSION $profileVersion", color = if (profileIsStale) Color(0xFFFFB74D) else Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
+                            Text("Auth: Email/Password (Non-OTP) · Device: $androidDeviceId", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text(if (profileIsStale) "PROFILE READ-ONLY / UNVERIFIED · ${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}" else "VERIFIED CLOUD PROFILE · VERSION $profileVersion", color = if (profileIsStale) Color(0xFFFFB74D) else Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(onClick = { syncToCloud() }, enabled = !busy && healthReady) { Text("Sync measured data") }
                                 Button(
@@ -1466,14 +1604,58 @@ private fun GativxAndroidScreen() {
                         }
                     }
                 }
+                } else if (isHomeModule && session != null) {
+                    Text(
+                        "Account connected · Email/Password (Non-OTP) · Device $androidDeviceId",
+                        color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB),
+                        fontSize = 10.sp
+                    )
+                }
 
                 if (session != null && selectedFeature == "Profile") {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("SHARED MEMBER PROFILE · EMAIL/PASSWORD SESSION · PHONE UNVERIFIED (NO OTP)", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                            Text("SHARED MEMBER PROFILE · Email/Password (Non-OTP)", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                            Text(
+                                GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE,
+                                color = Color(0xFFFFB74D),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Box(
+                                    modifier = Modifier.size(54.dp).clip(CircleShape)
+                                        .background(Color(0xFF263B43))
+                                        .border(2.dp, Color(GativxAndroidPalette.BRAND_ORANGE_ARGB), CircleShape)
+                                        .clickable { profilePhotoPicker.launch("image/*") },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    val avatar = profilePhotoBitmap ?: remoteAvatarBitmap
+                                    if (avatar != null) {
+                                        Image(bitmap = avatar.asImageBitmap(), contentDescription = "Member avatar", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
+                                    } else {
+                                        Text(profileName.trim().firstOrNull()?.uppercase() ?: "+", color = Color.White, fontWeight = FontWeight.Black, fontSize = 20.sp)
+                                    }
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(profileName.trim().ifEmpty { "Canonical display name unavailable" }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(
+                                        when {
+                                            profilePhotoBitmap != null -> "Local image is a transient upload preview only."
+                                            profileAvatarUrl.isNotBlank() -> "Avatar hydrated from canonical profile URL."
+                                            else -> "Tap avatar for transient local upload preview."
+                                        },
+                                        color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB),
+                                        fontSize = 10.sp
+                                    )
+                                }
+                            }
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
                                 value = profileName, onValueChange = { profileName = it }, label = { Text("Full name") }, singleLine = true, enabled = !profileIsStale, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(
+                                colors = gativxOutlinedTextFieldColors(),
+                                value = profilePrimaryWellnessGoal, onValueChange = { profilePrimaryWellnessGoal = it }, label = { Text("Primary wellness goal") }, singleLine = true, enabled = !profileIsStale, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
                                 value = profileGender, onValueChange = { profileGender = it }, label = { Text("Gender: Female, Male, Non-binary, Self-described or Prefer not to say") }, singleLine = true, enabled = !profileIsStale, modifier = Modifier.fillMaxWidth())
@@ -1505,12 +1687,12 @@ private fun GativxAndroidScreen() {
                                 Button(onClick = { session?.userId?.let { userId -> scope.launch { refreshMemberProfile(userId) } } }, enabled = !busy) {
                                     Text("Refresh profile")
                                 }
-                                Button(onClick = { saveMemberProfile() }, enabled = !busy && !profileIsStale) {
-                                    Text(if (busy) "Saving…" else "Save & sync")
+                                Button(onClick = { saveMemberProfile() }, enabled = false) {
+                                    Text("Save locked")
                                 }
                             }
                             Text(profileSyncStatus, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
-                            Text("Date of birth and profile measurements are shared through your GATIVX account. Health readings remain sourced from Health Connect.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
+                            Text("Profile editing is scoped exclusively to Profile. Cloud profile save remains locked until the backend RPC contract is verified.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
                         }
                     }
                 }
@@ -1540,37 +1722,19 @@ private fun GativxAndroidScreen() {
             )
         }
         if (showModulesDialog) {
-            val allModules = listOf(
-                "Dashboard" to "Home",
-                "My Activity" to "Activity",
-                "My Journey" to "Mission",
-                "My Goals & Missions" to "Mission",
-                "Activity & Workout" to "Activity",
-                "Health & Vitals" to "Home",
-                "Nutrition & Diet" to "Guru",
-                "Sleep" to "Mission",
-                "Hydration" to "Mission",
-                "Media / Motivation / Songs" to "Guru",
-                "Guru Mode" to "Guru",
-                "Reports & Insights" to "Home",
-                "Community" to "Community",
-                "Challenges & Events" to "Mission",
-                "Settings" to "Profile",
-                "About" to "Profile"
-            )
             AlertDialog(
                 onDismissRequest = { showModulesDialog = false },
                 confirmButton = { Button(onClick = { showModulesDialog = false }) { Text("Close") } },
                 title = { Text("GATIVX 16 Modules") },
                 text = {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        allModules.forEach { (label, target) ->
+                        GativxModuleCatalog.ALL_MODULES.forEach { moduleName ->
                             Text(
-                                "• $label",
+                                "• $moduleName",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.fillMaxWidth().clickable {
-                                    selectedFeature = target
+                                    selectedFeature = moduleName
                                     showModulesDialog = false
                                 }.padding(vertical = 5.dp)
                             )
@@ -1608,50 +1772,6 @@ private fun copyProfilePhotoIntoPrivateStorage(context: Context, source: Uri, us
 private fun startWalkOnService(context: Context) {
     val intent = Intent(context, WalkOnLocationService::class.java).setAction(WalkOnLocationService.ACTION_START)
     ContextCompat.startForegroundService(context, intent)
-}
-
-@Composable
-private fun WalkOnRoutePreview(points: List<WalkOnPoint>) {
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(132.dp)
-            .background(Color(0xFF0D171D), RoundedCornerShape(12.dp))
-    ) {
-        if (points.isEmpty()) return@Canvas
-        val minLatitude = points.minOf { it.latitude }
-        val maxLatitude = points.maxOf { it.latitude }
-        val minLongitude = points.minOf { it.longitude }
-        val maxLongitude = points.maxOf { it.longitude }
-        val latitudeRange = (maxLatitude - minLatitude).coerceAtLeast(0.000001)
-        val longitudeRange = (maxLongitude - minLongitude).coerceAtLeast(0.000001)
-        val inset = 12.dp.toPx()
-        val drawWidth = (size.width - inset * 2).coerceAtLeast(1f)
-        val drawHeight = (size.height - inset * 2).coerceAtLeast(1f)
-        fun position(point: WalkOnPoint): Offset = Offset(
-            inset + ((point.longitude - minLongitude) / longitudeRange).toFloat() * drawWidth,
-            inset + ((maxLatitude - point.latitude) / latitudeRange).toFloat() * drawHeight
-        )
-        if (points.size == 1) {
-            // Show the first reliable fix immediately; do not hide the map
-            // until a second point arrives.
-            drawCircle(
-                color = Color(GativxAndroidPalette.BRAND_LIME_ARGB),
-                radius = 6.dp.toPx(),
-                center = position(points.first())
-            )
-        }
-        for (index in 1 until points.size) {
-            if (points[index].breakBefore) continue
-            drawLine(
-                color = Color(GativxAndroidPalette.BRAND_LIME_ARGB),
-                start = position(points[index - 1]),
-                end = position(points[index]),
-                strokeWidth = 4.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-        }
-    }
 }
 
 @Composable
@@ -1808,12 +1928,19 @@ internal object SupabaseApi {
     }
 
     suspend fun fetchMemberProfile(context: Context, session: GativxSession): Pair<GativxSession, GativxMemberProfile?> = withContext(Dispatchers.IO) {
-        val path = "/rest/v1/profiles?select=display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,primary_wellness_goal&id=eq.${session.userId}"
+        val fullSelect = "display_name,avatar_url,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,primary_wellness_goal"
+        val fallbackSelect = "display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg"
         var activeSession = session
+        var path = "/rest/v1/profiles?select=$fullSelect&id=eq.${session.userId}"
         var response = request("GET", path, activeSession.accessToken, "")
         if (response.first == 401) {
             activeSession = refresh(activeSession)
             SessionVault.save(context, activeSession)
+            response = request("GET", path, activeSession.accessToken, "")
+        }
+        if (response.first == 400) {
+            // Gracefully hydrate canonical fields if unapproved optional columns (e.g., avatar_url / profile_version) are not yet on live DB.
+            path = "/rest/v1/profiles?select=$fallbackSelect&id=eq.${session.userId}"
             response = request("GET", path, activeSession.accessToken, "")
         }
         if (response.first !in 200..299) {
@@ -1835,7 +1962,8 @@ internal object SupabaseApi {
                 targetWeightKg = optionalNumber("target_weight_kg"),
                 startingWeightKg = optionalNumber("starting_weight_kg"),
                 profileVersion = profileRow.optLong("profile_version", 0L),
-                primaryWellnessGoal = optionalText("primary_wellness_goal")
+                primaryWellnessGoal = optionalText("primary_wellness_goal"),
+                avatarUrl = GativxMemberProfileRules.sanitizeAvatarUrl(optionalText("avatar_url"))
             )
         }
         activeSession to profile
@@ -1846,37 +1974,81 @@ internal object SupabaseApi {
         session: GativxSession,
         profile: GativxMemberProfile,
         expectedProfileVersion: Long
-    ): Pair<GativxSession, Int> = withContext(Dispatchers.IO) {
-        GativxMemberProfileRules.validationError(profile)?.let { throw IllegalArgumentException(it) }
-        require(expectedProfileVersion >= 0) { "Refresh the cloud profile before editing." }
-        val body = JSONObject()
-            .put("id", session.userId)
-            .put("gender", GativxMemberProfileRules.databaseGender(profile.gender ?: "Prefer not to say"))
-            .put("updated_at", Instant.now().toString())
-            .put("display_name", profile.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
-            .put("date_of_birth", profile.dateOfBirth?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
-            .put("height_cm", profile.heightCm ?: JSONObject.NULL)
-            .put("current_weight_kg", profile.currentWeightKg ?: JSONObject.NULL)
-            .put("starting_weight_kg", profile.startingWeightKg ?: JSONObject.NULL)
-            .put("primary_wellness_goal", profile.primaryWellnessGoal ?: "Improve overall fitness")
-        profile.targetWeightKg?.let { body.put("target_weight_kg", it) }
+    ): Pair<GativxSession, Long> = withContext(Dispatchers.IO) {
+        // Cloud profile writes remain blocked on Android until the backend RPC contract is verified.
+        throw IllegalStateException(GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE)
+    }
 
-        val rpcBody = JSONObject()
-            .put("p_expected_profile_version", expectedProfileVersion)
-            .put("p_profile", body)
+    suspend fun fetchRemotePerSourceMetrics(
+        context: Context,
+        session: GativxSession,
+        currentDeviceId: String
+    ): Pair<GativxSession, List<PerSourceDailyMetric>> = withContext(Dispatchers.IO) {
         var activeSession = session
-        var response = request("POST", "/rest/v1/rpc/gativx_save_member_profile", activeSession.accessToken, rpcBody.toString())
-        if (response.first == 401) {
+        val dailyPath = "/rest/v1/daily_logs?select=log_date,steps,steps_source,steps_updated_at,active_energy_kcal,active_energy_source,active_energy_updated_at&user_id=eq.${session.userId}&order=log_date.desc&limit=30"
+        var dailyResp = request("GET", dailyPath, activeSession.accessToken, "")
+        if (dailyResp.first == 401) {
             activeSession = refresh(activeSession)
             SessionVault.save(context, activeSession)
-            response = request("POST", "/rest/v1/rpc/gativx_save_member_profile", activeSession.accessToken, rpcBody.toString())
+            dailyResp = request("GET", dailyPath, activeSession.accessToken, "")
         }
-        if (response.first !in 200..299) throw IllegalStateException(parseError(response.second, "Could not save your shared member profile."))
-        val row = JSONArray(response.second).optJSONObject(0)
-            ?: throw IllegalStateException("Profile version conflict. Another device may have updated the profile; refresh before editing.")
-        val newVersion = row.optLong("profile_version", 0L)
-        if (newVersion <= expectedProfileVersion) throw IllegalStateException("Profile version was not advanced. Verify the profile-version migration.")
-        activeSession to newVersion
+        val metrics = mutableListOf<PerSourceDailyMetric>()
+        if (dailyResp.first in 200..299) {
+            val rows = JSONArray(dailyResp.second)
+            for (i in 0 until rows.length()) {
+                val r = rows.optJSONObject(i) ?: continue
+                val date = r.optString("log_date").takeIf { it.isNotBlank() } ?: continue
+                val stepsVal = if (r.isNull("steps")) null else r.optLong("steps", -1L).takeIf { it >= 0L }
+                val stepsSrc = r.optString("steps_source").takeIf { it.isNotBlank() && it != "null" }
+                val energyVal = if (r.isNull("active_energy_kcal")) null else r.optDouble("active_energy_kcal", Double.NaN).takeIf { it.isFinite() && it >= 0.0 }
+                val energySrc = r.optString("active_energy_source").takeIf { it.isNotBlank() && it != "null" }
+                val syncedAt = r.optString("steps_updated_at").takeIf { it.isNotBlank() && it != "null" }
+                    ?: r.optString("active_energy_updated_at").takeIf { it.isNotBlank() && it != "null" }
+                    ?: "${date}T00:00:00Z"
+                val canonicalSource = when ((stepsSrc ?: energySrc)?.lowercase()) {
+                    "apple_health", "apple_healthkit" -> "apple_healthkit"
+                    "health_connect", "android_health_connect" -> "android_health_connect"
+                    else -> stepsSrc ?: energySrc ?: continue
+                }
+                val deviceLabel = if (canonicalSource == "android_health_connect") currentDeviceId else "cloud-$canonicalSource"
+                if (stepsVal != null || energyVal != null) {
+                    metrics.add(
+                        PerSourceDailyMetric(
+                            userId = session.userId,
+                            localDate = date,
+                            sourcePlatform = canonicalSource,
+                            deviceId = deviceLabel,
+                            steps = stepsVal,
+                            activeKcal = energyVal,
+                            syncedAt = syncedAt
+                        )
+                    )
+                }
+            }
+        }
+        val motionPath = "/rest/v1/motion_daily_steps?select=log_date,steps,source,measured_at&user_id=eq.${session.userId}&order=log_date.desc&limit=30"
+        val motionResp = request("GET", motionPath, activeSession.accessToken, "")
+        if (motionResp.first in 200..299) {
+            val rows = JSONArray(motionResp.second)
+            for (i in 0 until rows.length()) {
+                val r = rows.optJSONObject(i) ?: continue
+                val date = r.optString("log_date").takeIf { it.isNotBlank() } ?: continue
+                val stepsVal = if (r.isNull("steps")) null else r.optLong("steps", -1L).takeIf { it >= 0L } ?: continue
+                val syncedAt = r.optString("measured_at").takeIf { it.isNotBlank() && it != "null" } ?: "${date}T00:00:00Z"
+                metrics.add(
+                    PerSourceDailyMetric(
+                        userId = session.userId,
+                        localDate = date,
+                        sourcePlatform = "core_motion",
+                        deviceId = "iphone-core-motion",
+                        steps = stepsVal,
+                        activeKcal = null,
+                        syncedAt = syncedAt
+                    )
+                )
+            }
+        }
+        activeSession to metrics
     }
 
     private suspend fun postActivityRpc(
