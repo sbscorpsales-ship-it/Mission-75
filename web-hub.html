@@ -1412,9 +1412,9 @@
 <section class="view-section" id="view-community">
 <div class="hero-banner">
 <div>
-<span class="hero-pill">GATIVX™</span>
-<h2>Community</h2>
-<p class="sub">A supportive community of individuals on a journey to better health, fitness and a happier life.</p>
+<span class="hero-pill">GATIVX™ · COMING SOON</span>
+<h2>Community · Coming Soon</h2>
+<p class="sub">Community is not connected in this build yet. Member posts, groups, and events remain intentionally unavailable until the backend service is ready.</p>
 </div>
 <div class="hero-checklist">
 <div><span class="check-orange">✓</span> Stay Motivated</div>
@@ -1552,6 +1552,10 @@
 <div><span class="check-orange">✓</span> Real Hardware Progress</div>
 </div>
 </div>
+<div class="card" style="margin-bottom:14px;">
+<div class="card-header"><span class="card-title">16-Module Architecture</span><span class="status-badge status-live">Mobile &amp; Web Parity</span></div>
+<p style="font-size:12.5px;line-height:1.6;color:var(--muted);">Dashboard · My Activity · My Journey · My Goals &amp; Missions · Activity &amp; Workout (MapLibre + OSM) · Health &amp; Vitals · Nutrition &amp; Diet · Sleep · Hydration · Media / Motivation / Songs · Guru Mode · Reports &amp; Insights · Community (Coming Soon) · Challenges &amp; Events · Settings · About. Profile cloud saves remain locked until the backend RPC contract is verified.</p>
+</div>
 <div class="grid-3">
 <div class="card">
 <div class="card-header"><span class="card-title">👁️ Our Vision</span></div>
@@ -1637,7 +1641,11 @@
 <li><span>Heart rate / SpO₂ / BP / sleep stages</span><strong>Not in current shared data contract</strong></li>
 <li><span>Last account refresh</span><strong id="syncLastRefresh">—</strong></li>
 </ul>
-<p style="font-size:12px;color:var(--muted);line-height:1.5;">Only authenticated records are displayed. Missing values remain unavailable. The Web Hub is read-only; activity creation and device permissions remain in the mobile apps.</p>
+<div style="margin:10px 0;">
+<div style="font-size:11.5px;font-weight:800;color:var(--navy);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;">Per-Source Telemetry Ledger (Never Summed Across Devices)</div>
+<ul class="clean-list" id="perSourceTelemetryList"><li>No per-source telemetry records loaded yet.</li></ul>
+</div>
+<p style="font-size:12px;color:var(--muted);line-height:1.5;">Only authenticated records are displayed. Deterministic reconciliation applies source precedence (Apple HealthKit &gt; Android Health Connect &gt; CoreMotion), then newest synced timestamp. Web Hub is read-only; cloud profile saves remain locked until the backend RPC contract is verified.</p>
 <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;"><button class="q-btn" onclick="closeSyncModal()">Close</button></div>
 </div>
 </div>
@@ -1690,13 +1698,65 @@ function showMessage(message){const el=$('authStatus');if(el)el.textContent=mess
 function openAuth(){$('authModal')?.classList.add('open');setTimeout(()=>$('authPhone')?.focus(),30)}
 function closeAuth(){if(user)$('authModal')?.classList.remove('open')}
 function hideLaunchSplash(){const splash=$('gativx-launch-splash');if(splash)splash.hidden=true;}
+function sanitizeAvatarUrl(v){const s=String(v||'').trim();return /^https:\/\//i.test(s)?s:null}
+function applyProfileAvatar(displayName,avatarUrl){
+  const initials=String(displayName||'GM').split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase()||'GM';
+  const safeUrl=sanitizeAvatarUrl(avatarUrl);
+  document.querySelectorAll('.avatar-circle').forEach(el=>{
+    if(safeUrl){
+      el.replaceChildren();
+      const img=document.createElement('img');
+      img.src=safeUrl;img.alt=String(displayName||'GATIVX Member');
+      img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;';
+      img.onerror=()=>{el.textContent=initials};
+      el.appendChild(img);
+    }else{
+      el.textContent=initials;
+    }
+  });
+}
+const SOURCE_PRECEDENCE={apple_healthkit:20,android_health_connect:10,core_motion:5};
+function reconcilePerSourceRecords(records){
+  const byKey=new Map();
+  for(const rec of records){
+    const key=[rec.user_id||'',rec.local_date||'',rec.source_platform||'',rec.device_id||''].join('|');
+    const prev=byKey.get(key);
+    if(!prev||String(rec.synced_at||'')>=String(prev.synced_at||''))byKey.set(key,rec);
+  }
+  const deduped=[...byKey.values()];
+  const dayWinners=new Map();
+  for(const rec of deduped){
+    const day=String(rec.local_date||'');
+    const prev=dayWinners.get(day);
+    const pRec=SOURCE_PRECEDENCE[String(rec.source_platform||'').toLowerCase()]||0;
+    const pPrev=prev?(SOURCE_PRECEDENCE[String(prev.source_platform||'').toLowerCase()]||0):-1;
+    if(!prev||pRec>pPrev||(pRec===pPrev&&String(rec.synced_at||'')>String(prev.synced_at||'')))dayWinners.set(day,rec);
+  }
+  return {deduped,dayWinners};
+}
+function renderPerSourceTelemetry(records){
+  const list=$('perSourceTelemetryList');if(!list)return;
+  list.replaceChildren();
+  const {deduped,dayWinners}=reconcilePerSourceRecords(records||[]);
+  if(!deduped.length){const li=document.createElement('li');li.textContent='No per-source telemetry records loaded yet.';list.append(li);return;}
+  deduped.sort((a,b)=>String(b.local_date||'').localeCompare(String(a.local_date||''))||String(a.source_platform||'').localeCompare(String(b.source_platform||'')));
+  deduped.slice(0,12).forEach(rec=>{
+    const winner=dayWinners.get(String(rec.local_date||''));
+    const isPrimary=winner&&winner.source_platform===rec.source_platform&&winner.device_id===rec.device_id;
+    const li=document.createElement('li');
+    const left=document.createElement('span');
+    left.textContent=fmtDate(rec.local_date)+' · '+rec.source_platform+' · '+rec.device_id+(isPrimary?' [PRIMARY]':' [SEPARATE]');
+    const right=document.createElement('strong');
+    right.textContent=(rec.steps==null?'—':fmt(rec.steps)+' steps')+' · '+(rec.active_kcal==null?'—':fmt(rec.active_kcal)+' kcal');
+    li.append(left,right);list.append(li);
+  });
+}
 function showApp(){
   hideLaunchSplash();
   $('appShell').hidden=false;$('authModal')?.classList.remove('open');
   const display=user?.user_metadata?.display_name||user?.user_metadata?.full_name||user?.phone||'GATIVX Member';
   setText('profileName',display);setText('settingsProfileName',display);
-  const initials=display.split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
-  document.querySelectorAll('.avatar-circle').forEach(el=>{el.textContent=initials});
+  applyProfileAvatar(display,user?.user_metadata?.avatar_url);
   const b=$('authButton');if(b)b.textContent='Sign out';
 }
 function showLogin(message){hideLaunchSplash();stopAutoRefresh();$('appShell').hidden=true;$('authModal')?.classList.add('open');if(message)showMessage(message);const b=$('authButton');if(b)b.textContent='Sign in to sync'}
@@ -1859,7 +1919,8 @@ function updateData(){
   setText('statusIos',iosStatus);setText('statusAndroid',androidStatus);setText('statusWearable',wearableStatus);setText('statusWebSensor','Not connected to account sync');
   setText('syncStatusText',lastRefresh?'Account refreshed: '+fmtTime(lastRefresh)+' · '+perSourceRecords.length+' source record(s)':'Awaiting App Sync (iOS / Android)');
   setText('syncAccountStatus',user?.email||'Not signed in');setText('syncIosStatus',iosFound?'HealthKit records found':'No verified HealthKit records');setText('syncAndroidStatus',androidFound?'Health Connect records found':'No verified Health Connect records');setText('syncLastRefresh',lastRefresh?fmtTime(lastRefresh):'—');
-  const name=profile?.display_name||user?.user_metadata?.display_name||user?.user_metadata?.full_name||user?.email?.split('@')[0]||'GATIVX Member';setText('settingsProfileName',name);setText('profileName',name);
+  renderPerSourceTelemetry(perSourceRecords);
+  const name=profile?.display_name||user?.user_metadata?.display_name||user?.user_metadata?.full_name||user?.email?.split('@')[0]||'GATIVX Member';setText('settingsProfileName',name);setText('profileName',name);applyProfileAvatar(name,profile?.avatar_url||user?.user_metadata?.avatar_url);
   const settingsLists=document.querySelectorAll('#view-settings .clean-list');
   if(settingsLists[0]){const st=settingsLists[0].querySelectorAll('strong');if(st[1])st[1].textContent=(profile?.height_cm!=null?profile.height_cm+' cm':'Height not set')+' / '+(profile?.target_weight_kg!=null?profile.target_weight_kg+' kg':'Goal weight not set')}
   if(settingsLists[1]){const st=settingsLists[1].querySelectorAll('strong');if(st[0])st[0].textContent=profile?.primary_wellness_goal||profile?.goal_type||'Not set';if(st[1])st[1].textContent=profile?.activity_level||'Not set';if(st[2])st[2].textContent='Not available in shared profile';if(st[3])st[3].textContent='Not set';if(st[4])st[4].textContent='Not set'}
@@ -1908,9 +1969,18 @@ function renderReports(){
   if(cards[1]){const list=cards[1].querySelector('.clean-list');replaceListText(list,['Reports use authenticated activity and daily-log records only.','Unavailable health metrics are not estimated or fabricated.'])}
   if(cards[2]){const list=cards[2].querySelector('.clean-list');replaceListText(list,['Recommendations are not generated from unsupported measurements.','Use synced records to review your progress.'])}
 }
+async function queryProfileWithAvatarFallback(uid){
+  const fullSelect='id,display_name,avatar_url,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,goal_type,goal_duration,goal_purpose,goal_feeling,goal_started_at,goal_updated_at,activity_level,primary_wellness_goal';
+  const baseSelect='id,display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,goal_type,goal_duration,goal_purpose,goal_feeling,goal_started_at,goal_updated_at,activity_level,primary_wellness_goal';
+  const res=await client.from('profiles').select(fullSelect).eq('id',uid).maybeSingle();
+  if(res?.error&&/avatar_url/i.test(String(res.error.message||''))){
+    return client.from('profiles').select(baseSelect).eq('id',uid).maybeSingle();
+  }
+  return res;
+}
 async function queryAccountData(uid){
   const specs=[
-    ['profile',()=>client.from('profiles').select('id,display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,goal_type,goal_duration,goal_purpose,goal_feeling,goal_started_at,goal_updated_at,activity_level,primary_wellness_goal').eq('id',uid).maybeSingle()],
+    ['profile',()=>queryProfileWithAvatarFallback(uid)],
     ['daily',()=>client.from('daily_logs').select('log_date,steps,steps_source,steps_updated_at,active_energy_kcal,active_energy_source,active_energy_updated_at,walking_km,water_ml,protein_g,weight_kg,waist_cm,sleep_hours').eq('user_id',uid).order('log_date',{ascending:false}).limit(365)],
     ['motion',()=>client.from('motion_daily_steps').select('log_date,steps,distance_m,source,measured_at').eq('user_id',uid).order('log_date',{ascending:false}).limit(365)],
     ['walks',()=>client.from('walk_sessions').select('id,started_at,finished_at,duration_seconds,distance_m,route_points,steps').eq('user_id',uid).order('started_at',{ascending:false}).limit(100)],
