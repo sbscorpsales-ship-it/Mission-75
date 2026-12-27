@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>GATIVX™ — GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE | A Product of Param IT Solutions, Belgaum</title>
+<title>GATIVX™ — GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE | A Product of Param IT Solutions™, Belgaum</title>
 <style>
   :root {
     --navy: #0A1A3A;
@@ -341,7 +341,11 @@
   }
   .status-awaiting { background: #E2E8F0; color: #334155; }
   .status-live { background: var(--green-bg); color: var(--green); }
-  .status-warn { background: #FEF3C7; color: #B45309; }
+  .status-warn {
+    --status-warn-text: #B45309;
+    background: #FEF3C7;
+    color: var(--status-warn-text);
+  }
 
   /* SVG RING */
   .ring-wrap { display: flex; align-items: center; gap: 18px; }
@@ -589,7 +593,7 @@
 <div class="brand-wordmark"><span class="gati">GATI</span><span class="vx">VX</span><sup>™</sup></div>
 </div>
 <div class="brand-tagline" style="background:rgba(255,255,255,0.92);color:#1E293B;padding:3px 7px;border-radius:999px;font-size:8px;font-weight:800;letter-spacing:.2px;display:inline-block;margin-top:4px;">GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE</div>
-<div style="font-size:9px;color:rgba(255,255,255,0.72);margin-top:3px;">A Product of Param IT Solutions, Belgaum</div>
+<div style="font-size:9px;color:rgba(255,255,255,0.72);margin-top:3px;">A Product of Param IT Solutions™, Belgaum</div>
 </div>
 <ul class="nav-list" id="sidebarNav">
 <li class="nav-item active" data-sub="Your Live Daily Command Center • Hardware &amp; Health Sync" data-title="Home / Dashboard" data-view="dashboard">
@@ -742,7 +746,7 @@
 <button class="q-btn orange" onclick="switchView('goals')" style="margin-top:10px; width:100%; justify-content:center;">Open My Goals →</button>
 </div>
 <div class="card">
-<div class="card-header"><span class="card-title">📡 Device &amp; App Feed Status</span><span class="card-meta">A Product of Param IT Solutions, Belgaum</span></div>
+<div class="card-header"><span class="card-title">📡 Device &amp; App Feed Status</span><span class="card-meta">A Product of Param IT Solutions™, Belgaum</span></div>
 <ul class="clean-list">
 <li><span>📱 iOS Apple HealthKit measured data</span><span class="status-badge status-awaiting" id="statusIos">Standby</span></li>
 <li><span>🤖 Android Health Connect measured data</span><span class="status-badge status-awaiting" id="statusAndroid">Standby</span></li>
@@ -1664,7 +1668,7 @@
 <div class="modal-card">
 <div class="auth-brand" aria-label="GATIVX™ by Param IT Solutions, Belgaum" style="display:flex;flex-direction:column;align-items:center;gap:5px;margin-bottom:16px;text-align:center;">
 <strong style="font-size:25px;font-weight:900;letter-spacing:.02em;color:var(--navy);">GATI<span style="color:var(--orange);">VX</span><sup style="font-size:11px;margin-left:2px;">™</sup></strong>
-<span style="font-size:11px;color:var(--muted);font-weight:600;">A Product of Param IT Solutions, Belgaum</span>
+<span style="font-size:11px;color:var(--muted);font-weight:600;">A Product of Param IT Solutions™, Belgaum</span>
 </div>
 <h3 id="authTitle">Sign in to sync your WebHub</h3>
 <p style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:14px;">Use the same account on Web Hub, iPhone, and Android to keep your dashboard in sync.</p>

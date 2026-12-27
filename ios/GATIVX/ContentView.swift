@@ -912,6 +912,13 @@ struct ContentView: View {
         health.todayActiveEnergyKcal
     }
 
+    private var dailySummaryEstimatedActiveCaloriesKcal: Int? {
+        MotionFitnessMetrics.estimatedActiveCalories(
+            distanceMeters: liveMotionDistanceMeters,
+            bodyWeightKg: profileWeightKilograms
+        )
+    }
+
     private var displayedExerciseMinutes: Int? { health.todayExerciseMinutes ?? liveMotionActiveMinutes }
 
     private var displayedStepSource: String {
@@ -2479,7 +2486,7 @@ struct ContentView: View {
                         Text(cloud.status).font(.caption).foregroundStyle(.secondary)
                     }.padding(17).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
                     #if DEBUG
-                    Button { localModeEntered = true } label: {
+                    Button { beginGuestDemo() } label: {
                         HStack { Spacer(); Text("Continue without account (debug)").fontWeight(.semibold); Spacer() }
                             .padding(12).background(cardBackground.opacity(0.55), in: Capsule())
                     }.accessibilityIdentifier("gativx-continue-guest")
@@ -2665,7 +2672,7 @@ struct ContentView: View {
 
     private var canEnterDashboard: Bool {
         #if DEBUG
-        return cloud.isSignedIn || localModeEntered
+        return cloud.isSignedIn || localModeEntered || isGuestDemoMode
         #else
         return cloud.isSignedIn
         #endif
@@ -2676,7 +2683,7 @@ struct ContentView: View {
         // Registration/sign-in is the first-run entry point.
         ZStack {
         Group {
-        if canEnterDashboard && needsMemberProfileSetup && !didSaveStartingProfile && !localModeEntered {
+        if canEnterDashboard && needsMemberProfileSetup && !didSaveStartingProfile && !localModeEntered && !isGuestDemoMode {
             memberProfileSetupScreen
         } else if canEnterDashboard {
         TabView(selection: $selectedTab) {
@@ -2725,6 +2732,10 @@ struct ContentView: View {
                         VStack {
                             Text(displayedDailyDistanceKm.map { String(format: "%.2f", $0) } ?? "—").font(.title3.bold())
                             Text("km").font(.caption).foregroundStyle(.secondary)
+                        }
+                        VStack {
+                            Text(dailySummaryEstimatedActiveCaloriesKcal.map(String.init) ?? "—").font(.title3.bold())
+                            Text("Est. kcal").font(.caption).foregroundStyle(.secondary)
                         }
                         VStack {
                             Text(displayedActiveCaloriesKcal.map(String.init) ?? "—").font(.title3.bold())

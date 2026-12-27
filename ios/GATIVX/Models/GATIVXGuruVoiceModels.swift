@@ -6,7 +6,7 @@ enum GATIVXGuruLanguage: String, CaseIterable, Codable, Identifiable {
     case marathi = "mr-IN"
     case kannada = "kn-IN"
 
-    static let supportedCases: [GATIVXGuruLanguage] = [.marathi, .english]
+    static let supportedCases: [GATIVXGuruLanguage] = [.english, .marathi]
 
     var id: String { rawValue }
 
@@ -240,7 +240,7 @@ enum GATIVXGuruVoiceResponder {
             }
         }
 
-        let asksExercise = ["exercise minute", "exercise time", "heart point", "वर्कआउट मिनट", "व्यायाम समय", "व्यायाम मिनिट", "व्यायाम मिनिटे", "हार्ट पॉइंट", "हार्ट पॉइंट्स"].contains { lower.contains($0) }
+        let asksExercise = ["exercise minute", "exercise time", "heart point", "वर्कआउट मिनट", "व्यायाम समय", "व्यायाम वेळ", "व्यायाम मिनिट", "व्यायाम मिनिटे", "हार्ट पॉइंट", "हार्ट पॉइंट्स"].contains { lower.contains($0) }
         if asksExercise {
             guard let minutes = context.exerciseMinutes else {
                 switch language {

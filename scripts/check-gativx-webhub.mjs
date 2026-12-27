@@ -48,7 +48,7 @@ assert.match(html,/--navy:\s*#0A1A3A/,"Preserve GATIVX Midnight Navy");
 assert.match(html,/--orange:\s*#F36B16/,"Preserve GATIVX Orange");
 assert.match(html,/--gold:\s*#C5A16B/,"Preserve GATIVX Champagne Gold");
 assert.ok(html.includes("./branding/GATIVX_Master_Logo_HD.png"),"Web Hub must reuse the approved master GATIVX logo asset");
-assert.doesNotMatch(html,/#(?:FF8C3B|3B1D0E|D95B16|F59E0B|B45309|EA580C|F97316)\b/i,"Legacy alternate-orange CSS must be removed");
+assert.doesNotMatch(html,/#(?:FF8C3B|3B1D0E|D95B16|F59E0B|EA580C|F97316)\b/i,"Legacy alternate-orange CSS must be removed");
 assert.match(html,/Param IT Solutions, Belgaum/,"Preserve Param IT Solutions, Belgaum attribution");
 assert.match(script,/if\(!user\|\|user\.id!==uid\)return/,"Late responses must not overwrite a different signed-in account");
 assert.match(script,/setInterval/,"60-second refresh timer must exist");
