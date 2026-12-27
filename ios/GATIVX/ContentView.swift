@@ -1531,6 +1531,8 @@ struct ContentView: View {
             missionCodename: missionProfile.codename,
             measuredWeightKg: missionProfile.latestWeightKg,
             missionWeightProgressPercent: missionProfile.weightProgressPercent,
+            activeCaloriesKcal: displayedActiveCaloriesKcal,
+            exerciseMinutes: displayedExerciseMinutes,
             guruProfile: $guruProfile,
             isGuruFieldFocused: $isGuruFieldFocused,
             voiceCoordinator: guruVoiceCoordinator,
@@ -2057,6 +2059,7 @@ struct ContentView: View {
                     .accessibilityIdentifier("gativx-healthkit-authorization-summary")
                 Text(health.statusMessage).font(.caption).foregroundStyle(.secondary)
                 Text(cloud.extendedHealthSyncStatus).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("gativx-extended-health-sync-status")
+                Text(health.activeEnergyReadStatus).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("gativx-active-energy-read-status")
                 Text(cloud.activeEnergySyncStatus).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("gativx-active-energy-sync-status")
                 if !health.isWorkoutOutboxReadable {
                     Text("Apple Health workout export queue unreadable. Pending export count is unknown; local activity history remains saved.")
@@ -2725,10 +2728,10 @@ struct ContentView: View {
                         }
                         VStack {
                             Text(displayedActiveCaloriesKcal.map(String.init) ?? "—").font(.title3.bold())
-                            Text("Est. kcal").font(.caption).foregroundStyle(.secondary)
+                            Text("Apple Health kcal").font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    Text("Today's summary uses iPhone Core Motion. Estimated calories require a saved body weight.")
+                    Text("Steps and distance use iPhone Core Motion. Active calories are measured by Apple Health; no estimated-calorie fallback is substituted.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)

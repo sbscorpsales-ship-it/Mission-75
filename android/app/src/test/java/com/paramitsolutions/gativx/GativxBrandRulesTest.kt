@@ -20,6 +20,19 @@ class GativxBrandRulesTest {
         assertFalse(GativxBrand.ACRONYM.endsWith("| EXCEL"))
         assertTrue(GativxBrand.ACRONYM.endsWith("EXCELLENCE"))
         assertEquals("Gati = movement, speed, progress · Param IT Solutions, Belgaum", GativxBrand.ATTRIBUTION)
+        assertEquals(0xFFF36B16.toInt(), GativxBrand.ORANGE_HEX.toInt())
+        assertEquals(0xFF0A1A3A.toInt(), GativxBrand.DARK_BLUE_HEX.toInt())
+        assertEquals(0xFFFFFFFF.toInt(), GativxBrand.PURE_WHITE_HEX.toInt())
+        assertEquals(0xFFC5A16B.toInt(), GativxBrand.CHAMPAGNE_GOLD_HEX.toInt())
+        assertEquals(listOf(GativxGuruLanguage.MARATHI, GativxGuruLanguage.ENGLISH), GativxGuruLanguage.supported)
+    }
+
+    @Test
+    fun unsupportedLegacyGuruLanguageFallsBackToMarathi() {
+        assertEquals(GativxGuruLanguage.MARATHI, GativxGuruLanguage.fromTag("mr-IN"))
+        assertEquals(GativxGuruLanguage.MARATHI, GativxGuruLanguage.fromTag("kn-IN"))
+        assertEquals(GativxGuruLanguage.MARATHI, GativxGuruLanguage.fromTag("hi-IN"))
+        assertEquals(GativxGuruLanguage.ENGLISH, GativxGuruLanguage.fromTag("en-IN"))
     }
 
     @Test
@@ -31,8 +44,8 @@ class GativxBrandRulesTest {
     }
 
     @Test
-    fun multilingualGuruRespondsInAllFourLanguagesWithoutFabricatingMissingSteps() {
-        for (language in GativxGuruLanguage.entries) {
+    fun guruRespondsInEnglishAndMarathiWithoutFabricatingMissingSteps() {
+        for (language in GativxGuruLanguage.supported) {
             val hydrationReply = GativxGuruResponder.reply(
                 prompt = "water ml",
                 language = language,

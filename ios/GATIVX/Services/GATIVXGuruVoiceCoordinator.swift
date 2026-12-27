@@ -5,13 +5,13 @@ import SwiftUI
 
 @MainActor
 final class GATIVXGuruVoiceCoordinator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
-    @Published var selectedLanguage: GATIVXGuruLanguage = .english
+    @Published var selectedLanguage: GATIVXGuruLanguage = .marathi
     @Published var messages: [GATIVXGuruConversationMessage] = []
     @Published var draftInput: String = ""
     @Published var isListening = false
     @Published var isSpeaking = false
     @Published var autoSpeakResponses = true
-    @Published var voiceStatus = "Tap the mic to speak or type below in English, हिन्दी, मराठी, or ಕನ್ನಡ."
+    @Published var voiceStatus = "Tap the mic to speak or type below in English or मराठी."
     @Published var avatarState: GuruGatiVisualState = .idle
 
     private let store: GATIVXGuruConversationStore
@@ -33,7 +33,8 @@ final class GATIVXGuruVoiceCoordinator: NSObject, ObservableObject, AVSpeechSynt
         stopListening(submitIfReady: false, context: nil)
         stopSpeaking()
         currentOwnerID = normalized
-        selectedLanguage = store.loadLanguage(for: normalized)
+        let storedLanguage = store.loadLanguage(for: normalized)
+        selectedLanguage = GATIVXGuruLanguage.supportedCases.contains(storedLanguage) ? storedLanguage : .marathi
         messages = store.loadMessages(for: normalized)
         draftInput = ""
         voiceStatus = "Private Guru conversation loaded for this member."
@@ -41,6 +42,7 @@ final class GATIVXGuruVoiceCoordinator: NSObject, ObservableObject, AVSpeechSynt
     }
 
     func setLanguage(_ language: GATIVXGuruLanguage) {
+        guard GATIVXGuruLanguage.supportedCases.contains(language) else { return }
         selectedLanguage = language
         store.saveLanguage(language, for: currentOwnerID)
         if isListening {

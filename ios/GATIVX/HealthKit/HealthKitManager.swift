@@ -34,6 +34,7 @@ final class HealthKitManager: ObservableObject {
     @Published private(set) var stepSourceBreakdown = "Not queried"
     @Published private(set) var watchCompanionSyncStatus = "Watch / companion app: Apple Health is not connected yet."
     @Published private(set) var todayActiveEnergyKcal: Int?
+    @Published private(set) var activeEnergyReadStatus = "No current-day active-energy query has run."
     @Published private(set) var todayWalkingRunningDistanceKm: Double?
     @Published private(set) var todayExerciseMinutes: Int?
     @Published private(set) var todayAverageHeartRateBPM: Int?
@@ -492,33 +493,65 @@ final class HealthKitManager: ObservableObject {
 
     func refreshTodayEnergy(onComplete: (() -> Void)? = nil) {
         guard isActiveForCurrentAccount, isAvailable else {
+            todayActiveEnergyKcal = nil
+            activeEnergyReadStatus = isAvailable
+                ? "Apple Health is not connected for this GATIVX account."
+                : "Apple Health is unavailable on this iPhone."
             onComplete?()
             return
         }
         let generation = accountGeneration
-        let start = Calendar.current.startOfDay(for: Date())
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: Date(), options: .strictStartDate)
+        let now = Date()
+        let start = Calendar.current.startOfDay(for: now)
+        // Clear prior data so a failed or denied query cannot display a stale value.
+        todayActiveEnergyKcal = nil
+        activeEnergyReadStatus = "Reading measured Apple Health active energy…"
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: now, options: .strictStartDate)
         let query = HKStatisticsQuery(quantityType: energyType, quantitySamplePredicate: predicate, options: .cumulativeSum) { [weak self] _, statistics, error in
             Task { @MainActor in
                 guard let self else { onComplete?(); return }
-                guard self.isActiveForCurrentAccount, self.accountGeneration == generation else {
-                    onComplete?()
-                    return
-                }
+                guard self.isActiveForCurrentAccount, self.accountGeneration == generation else { onComplete?(); return }
                 if let error {
-                    self.statusMessage = "Apple Health active-energy read failed: \(error.localizedDescription)"
+                    self.todayActiveEnergyKcal = nil
+                    self.activeEnergyReadStatus = Self.isHealthKitAuthorizationDenied(error)
+                        ? "Permission denied: Apple Health active-energy read access was denied."
+                        : "Query error: Apple Health active-energy read failed: " + error.localizedDescription
+                    self.statusMessage = self.activeEnergyReadStatus
+                    NSLog("GATIVX HealthKit activeEnergyBurned query failed: %@", error.localizedDescription)
                     onComplete?()
                     return
                 }
-                let total = statistics?.sumQuantity().map {
-                    max(0, Int($0.doubleValue(for: .kilocalorie()).rounded()))
+                guard let quantity = statistics?.sumQuantity() else {
+                    self.todayActiveEnergyKcal = nil
+                    self.activeEnergyReadStatus = "No measured active-energy samples were returned today. This is not a measured zero."
+                    self.lastRefresh = Date()
+                    onComplete?()
+                    return
                 }
+                let rawKcal = quantity.doubleValue(for: .kilocalorie())
+                guard rawKcal.isFinite, rawKcal >= 0 else {
+                    self.todayActiveEnergyKcal = nil
+                    self.activeEnergyReadStatus = "Apple Health returned an invalid active-energy value; it was not displayed."
+                    NSLog("GATIVX HealthKit activeEnergyBurned returned invalid kcal: %f", rawKcal)
+                    onComplete?()
+                    return
+                }
+                let total = Int(rawKcal.rounded())
                 self.todayActiveEnergyKcal = total
-                if let total { self.onActiveEnergy?(start, total) }
+                self.activeEnergyReadStatus = total == 0
+                    ? "Apple Health returned a measured zero active-energy total today."
+                    : "Apple Health measured today's active energy: \(total.formatted()) kcal."
+                self.lastRefresh = Date()
+                self.onActiveEnergy?(start, total)
                 onComplete?()
             }
         }
         store.execute(query)
+    }
+
+    private static func isHealthKitAuthorizationDenied(_ error: Error) -> Bool {
+        let value = error as NSError
+        return value.domain == HKErrorDomain && value.code == HKError.Code.errorAuthorizationDenied.rawValue
     }
 
     /// Read measured daily distance, exercise minutes and average heart rate.

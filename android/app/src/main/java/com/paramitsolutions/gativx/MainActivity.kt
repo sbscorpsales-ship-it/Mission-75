@@ -91,6 +91,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Device
@@ -190,6 +191,7 @@ private fun GativxAndroidScreen() {
         setOf(
             HealthPermission.getReadPermission(StepsRecord::class),
             HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
+            HealthPermission.getReadPermission(ExerciseSessionRecord::class),
             HealthPermission.getReadPermission(WeightRecord::class)
         )
     }
@@ -197,6 +199,8 @@ private fun GativxAndroidScreen() {
     var healthReady by remember { mutableStateOf(false) }
     var steps by remember { mutableStateOf<Long?>(null) }
     var activeEnergy by remember { mutableStateOf<Double?>(null) }
+    var exerciseSessions by remember { mutableStateOf<List<ExerciseSessionRecord>>(emptyList()) }
+    var heartPoints by remember { mutableStateOf<Long?>(null) }
     var measuredDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var measuredAt by remember { mutableStateOf<String?>(null) }
     var email by remember { mutableStateOf("") }
@@ -760,8 +764,9 @@ private fun GativxAndroidScreen() {
         val granted = client.permissionController.getGrantedPermissions()
         val canReadSteps = HealthPermission.getReadPermission(StepsRecord::class) in granted
         val canReadEnergy = HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in granted
+        val canReadExercise = HealthPermission.getReadPermission(ExerciseSessionRecord::class) in granted
         val canReadWeight = HealthPermission.getReadPermission(WeightRecord::class) in granted
-        if (!canReadSteps && !canReadEnergy && !canReadWeight) {
+        if (!canReadSteps && !canReadEnergy && !canReadExercise && !canReadWeight) {
             healthReady = false
             watchSyncStatus = PerSourceTelemetryLedger.watchSyncStatusText(emptyList(), healthReady = false)
             status = "No Health Connect read permission is enabled. Grant Steps or Active Calories to continue."
@@ -813,6 +818,14 @@ private fun GativxAndroidScreen() {
             }
             response[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
         } else null
+        exerciseSessions = if (canReadExercise) {
+            client.readRecords(
+                ReadRecordsRequest(ExerciseSessionRecord::class, timeRangeFilter = TimeRangeFilter.between(start, end))
+            ).records
+        } else emptyList()
+        heartPoints = HealthRingMetrics.heartPoints(
+            exerciseSessions.map { ExerciseInterval(it.startTime, it.endTime) }
+        )
         measuredDate = today.toString()
         val syncNow = Instant.now().toString()
         measuredAt = syncNow
@@ -845,7 +858,7 @@ private fun GativxAndroidScreen() {
             }
         }
         status = when {
-            steps == null && activeEnergy == null -> "Health Connect is connected, but it has no measured values for the permitted data types today."
+            steps == null && activeEnergy == null && heartPoints == null -> "Health Connect is connected, but it has no measured values for the permitted data types today."
             !canReadSteps || !canReadEnergy -> "Partial Health Connect access. Available measured values were refreshed; denied metrics remain unknown."
             else -> "Measured Health Connect data refreshed. No estimates have been added."
         }
@@ -853,7 +866,7 @@ private fun GativxAndroidScreen() {
         // A successful device read should not require a second manual button press
         // to reach the signed-in member's private GATIVX account.
         val currentSession = session
-        if (currentSession != null && (steps != null || activeEnergy != null)) {
+        if (currentSession != null && (steps != null || activeEnergy != null || exerciseSessions.isNotEmpty())) {
             val snapshot = DailyHealthSnapshot(
                 measuredDate,
                 steps,
@@ -861,7 +874,10 @@ private fun GativxAndroidScreen() {
                 measuredAt ?: Instant.now().toString()
             )
             try {
-                val refreshedSession = SupabaseApi.syncDaily(context, currentSession, snapshot)
+                var refreshedSession = SupabaseApi.syncDaily(context, currentSession, snapshot)
+                if (exerciseSessions.isNotEmpty()) {
+                    refreshedSession = SupabaseApi.syncExerciseSessions(context, refreshedSession, exerciseSessions)
+                }
                 SessionVault.save(context, refreshedSession)
                 session = refreshedSession
                 status += " Cloud backup complete for $measuredDate."
@@ -1160,9 +1176,9 @@ private fun GativxAndroidScreen() {
                     isGuruModule -> Card(colors = CardDefaults.cardColors(containerColor = Color(GativxAndroidPalette.CARD_BACKGROUND_ARGB))) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("GATI GURU · TALKING COACH", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Black, fontSize = 18.sp)
-                            Text("Voice input, spoken replies, and text fallback in English, हिन्दी, मराठी, or ಕನ್ನಡ. Data is isolated per member.", color = Color.White, fontSize = 12.sp)
+                            Text("Voice input, spoken replies, and text fallback in English or मराठी. Data is isolated per member.", color = Color.White, fontSize = 12.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                GativxGuruLanguage.entries.forEach { lang ->
+                                GativxGuruLanguage.supported.forEach { lang ->
                                     Button(
                                         onClick = {
                                             guruLanguage = lang
@@ -1381,7 +1397,29 @@ private fun GativxAndroidScreen() {
                                 )
                             }
                             MetricTile("STEPS", if (!healthReady && status.startsWith("Connect Health Connect")) "Syncing Health Connect..." else steps?.toString() ?: "No data", Modifier.weight(1f))
+                            Box(modifier = Modifier.clickable {
+                                activeExplanation = "Today's Active Calories" to (activeEnergy?.let { "${it.toInt()} measured active kcal from Health Connect. No resting calories or estimates are substituted." } ?: "No measured active-energy sample is available today.")
+                            }) {
+                                GativxProgressRing(
+                                    progress = ((activeEnergy ?: 0.0).toFloat() / 500f).coerceIn(0f, 1f),
+                                    color = Color(GativxAndroidPalette.BRAND_ORANGE_ARGB),
+                                    centerText = activeEnergy?.toInt()?.toString() ?: "No data"
+                                )
+                            }
                             MetricTile("ACTIVE ENERGY", if (!healthReady && status.startsWith("Connect Health Connect")) "Syncing Health Connect..." else activeEnergy?.let { "${it.toInt()} kcal" } ?: "No data", Modifier.weight(1f))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(modifier = Modifier.clickable {
+                                activeExplanation = "Today's Heart Points" to (heartPoints?.let { "$it points from verified Health Connect exercise-session minutes. GATIVX counts one point per measured exercise minute; overlapping sessions are counted once." } ?: "No verified Health Connect exercise session is available today.")
+                            }) {
+                                GativxProgressRing(
+                                    progress = ((heartPoints ?: 0L).toFloat() / 30f).coerceIn(0f, 1f),
+                                    color = Color(0xFFC5A16B),
+                                    centerText = heartPoints?.toString() ?: "No data"
+                                )
+                            }
+                            MetricTile("HEART POINTS", heartPoints?.toString() ?: "No data", Modifier.weight(1f))
+                            MetricTile("EXERCISE TIME", heartPoints?.let { "$it min" } ?: "No data", Modifier.weight(1f))
                         }
                         val todaySources = perSourceMetrics.filter { it.localDate == measuredDate }
                         Row(
@@ -2209,6 +2247,53 @@ internal object SupabaseApi {
             response = request("POST", "/rest/v1/daily_logs?on_conflict=user_id,log_date", activeSession.accessToken, payload, true)
         }
         if (response.first !in 200..299) throw IllegalStateException(parseError(response.second, "Cloud sync failed."))
+        activeSession
+    }
+
+    suspend fun syncExerciseSessions(
+        context: Context,
+        session: GativxSession,
+        sessions: List<ExerciseSessionRecord>
+    ): GativxSession = withContext(Dispatchers.IO) {
+        if (sessions.isEmpty()) return@withContext session
+        var activeSession = session
+        val rows = JSONArray()
+        sessions.forEach { record ->
+            val seconds = java.time.Duration.between(record.startTime, record.endTime).seconds
+            if (seconds <= 0L) return@forEach
+            rows.put(JSONObject()
+                .put("user_id", session.userId)
+                .put("metric_key", "exercise_minutes")
+                .put("numeric_value", seconds / 60.0)
+                .put("text_value", JSONObject.NULL)
+                .put("unit", "min")
+                .put("measured_at", record.startTime.toString())
+                .put("ended_at", record.endTime.toString())
+                .put("source", "health_connect")
+                .put("source_record_id", record.metadata.id))
+        }
+        if (rows.length() == 0) return@withContext activeSession
+        var response = request(
+            "POST",
+            "/rest/v1/health_measurements?on_conflict=user_id,source,source_record_id",
+            activeSession.accessToken,
+            rows.toString(),
+            true
+        )
+        if (response.first == 401) {
+            activeSession = refresh(activeSession)
+            SessionVault.save(context, activeSession)
+            response = request(
+                "POST",
+                "/rest/v1/health_measurements?on_conflict=user_id,source,source_record_id",
+                activeSession.accessToken,
+                rows.toString(),
+                true
+            )
+        }
+        if (response.first !in 200..299) {
+            throw IllegalStateException(parseError(response.second, "Exercise-minute sync failed."))
+        }
         activeSession
     }
 

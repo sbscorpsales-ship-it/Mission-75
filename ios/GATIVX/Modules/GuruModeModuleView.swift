@@ -18,6 +18,8 @@ struct GuruModeModuleView: View {
     let missionCodename: String
     let measuredWeightKg: Double?
     let missionWeightProgressPercent: Int
+    let activeCaloriesKcal: Int?
+    let exerciseMinutes: Int?
     @Binding var guruProfile: GATIVXGuruProfile
     @FocusState.Binding var isGuruFieldFocused: Bool
     @ObservedObject var voiceCoordinator: GATIVXGuruVoiceCoordinator
@@ -50,7 +52,9 @@ struct GuruModeModuleView: View {
             waterGoalMillilitres: waterGoalMillilitres,
             missionCodename: missionCodename,
             measuredWeightKg: measuredWeightKg,
-            missionWeightProgressPercent: missionWeightProgressPercent
+            missionWeightProgressPercent: missionWeightProgressPercent,
+            activeCaloriesKcal: activeCaloriesKcal,
+            exerciseMinutes: exerciseMinutes
         )
     }
 
@@ -353,7 +357,7 @@ struct GuruModeModuleView: View {
                 get: { voiceCoordinator.selectedLanguage },
                 set: { voiceCoordinator.setLanguage($0) }
             )) {
-                ForEach(GATIVXGuruLanguage.allCases) { language in
+                ForEach(GATIVXGuruLanguage.supportedCases) { language in
                     Text(language.nativeLabel).tag(language)
                 }
             }

@@ -22,7 +22,17 @@ await page.addInitScript(()=>{
   let releaseA;const waitA=new Promise(resolve=>{releaseA=resolve});window.__releaseA=releaseA;
   const rowsFor=(table,id)=>{
     if(table==="profiles")return [{id,display_name:"Member "+id,goal_type:"Goal "+id,...(window.__omitProfileVersion?{}:{profile_version:id==="user-a"?2:3})}];
-    if(table==="daily_logs")return [{log_date:new Date().toISOString().slice(0,10),steps:id==="user-a"?1111:2222,steps_source:"apple_health"}];
+    if(table==="daily_logs")return [{log_date:new Date().toISOString().slice(0,10),steps:id==="user-a"?1111:2222,steps_source:"apple_health",active_energy_kcal:id==="user-a"?100:350,active_energy_source:id==="user-a"?"apple_health":"health_connect",water_ml:id==="user-a"?500:1500,sleep_hours:id==="user-a"?5:7}];
+    if(table==="health_measurements"){
+      const start=new Date();start.setHours(8,0,0,0);
+      const firstEnd=new Date(start.getTime()+(id==="user-a"?10:20)*60000);
+      const secondStart=new Date(start.getTime()+10*60000);
+      const secondEnd=new Date(start.getTime()+30*60000);
+      return [
+        {metric_key:"exercise_minutes",numeric_value:id==="user-a"?10:20,unit:"min",measured_at:start.toISOString(),ended_at:firstEnd.toISOString(),source:"apple_health",source_record_id:"exercise-a"},
+        {metric_key:"exercise_minutes",numeric_value:20,unit:"min",measured_at:secondStart.toISOString(),ended_at:secondEnd.toISOString(),source:"health_connect",source_record_id:"exercise-b"}
+      ];
+    }
     return [];
   };
   const client={
@@ -59,6 +69,16 @@ try{
   await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-b",phone:"+919999000002",user_metadata:{}}}));
   await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=6);
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Second account data must replace the first account view");
+  assert.equal(await page.locator('[data-bind="heartPoints"]').first().textContent(),"30","Overlapping exercise intervals from Apple Health and Health Connect must count once.");
+  assert.equal(await page.locator('[data-bind="activeCalories"]').first().textContent(),"350","Active calorie ring must use the signed-in account's measured energy.");
+  assert.equal(await page.locator('[data-bind="hydration"]').first().textContent(),"1.50 L","Hydration ring must use the signed-in account's saved water total.");
+  assert.equal(await page.locator('[data-bind="sleepRingHours"]').first().textContent(),"7.0","Sleep duration ring must use the signed-in account's measured duration.");
+  const ringProgress=await page.evaluate(()=>({steps:document.querySelector('#ringSteps').style.strokeDashoffset,calories:document.querySelector('#ringActiveCalories').style.strokeDashoffset,heart:document.querySelector('#ringHeartPoints').style.strokeDashoffset,water:document.querySelector('#ringHydration').style.strokeDashoffset,sleep:document.querySelector('#ringSleep').style.strokeDashoffset}));
+  assert.equal(ringProgress.heart,'0',"Heart Points ring must reach 100% at 30 verified minutes.");
+  assert.notEqual(ringProgress.calories,'314',"Active Calories ring must render measured progress.");
+  assert.notEqual(ringProgress.steps,'314',"Steps ring must render measured progress.");
+  assert.notEqual(ringProgress.water,'314',"Hydration ring must render measured progress.");
+  assert.notEqual(ringProgress.sleep,'314',"Sleep duration ring must render measured progress.");
   assert(await page.locator("#profileIntegrityBanner").isHidden(),"A profile with a positive cloud version must be verified.");
   assert.match(await page.locator("#profileIntegrityBanner").textContent(),/version 3/,"The active profile version must be visible.");
   await page.evaluate(()=>{window.__omitProfileVersion=true;window.__emitAuth("SIGNED_IN",{user:{id:"user-c",user_metadata:{}}})});

@@ -5,7 +5,10 @@ enum GATIVXBrand {
     static let acronymAccentLetter = "X"
     static let acronymSuffix = "cellence"
     static let acronym = "GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE"
+    static let orange = Color(red: 0.953, green: 0.420, blue: 0.086) // #F36B16
     static let midnightNavy = Color(red: 0.039, green: 0.102, blue: 0.227) // #0A1A3A
+    static let pureWhite = Color(red: 1, green: 1, blue: 1) // #FFFFFF
+    static let champagneGold = Color(red: 0.773, green: 0.631, blue: 0.416) // #C5A16B
     static let darkSurfacePillText = Color(red: 0.15, green: 0.21, blue: 0.32)
 }
 

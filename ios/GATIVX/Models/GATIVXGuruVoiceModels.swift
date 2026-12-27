@@ -6,6 +6,8 @@ enum GATIVXGuruLanguage: String, CaseIterable, Codable, Identifiable {
     case marathi = "mr-IN"
     case kannada = "kn-IN"
 
+    static let supportedCases: [GATIVXGuruLanguage] = [.marathi, .english]
+
     var id: String { rawValue }
 
     var localeIdentifier: String { rawValue }
@@ -107,6 +109,27 @@ struct GATIVXGuruConversationContext {
     let missionCodename: String
     let measuredWeightKg: Double?
     let missionWeightProgressPercent: Int
+    let activeCaloriesKcal: Int?
+    let exerciseMinutes: Int?
+
+    init(memberName: String, profile: GATIVXGuruProfile, dailyPlan: GATIVXGuruDailyPlan,
+         dailySteps: Int?, dailyStepGoal: Int, waterIntakeMillilitres: Int?,
+         waterGoalMillilitres: Int, missionCodename: String, measuredWeightKg: Double?,
+         missionWeightProgressPercent: Int, activeCaloriesKcal: Int? = nil,
+         exerciseMinutes: Int? = nil) {
+        self.memberName = memberName
+        self.profile = profile
+        self.dailyPlan = dailyPlan
+        self.dailySteps = dailySteps
+        self.dailyStepGoal = dailyStepGoal
+        self.waterIntakeMillilitres = waterIntakeMillilitres
+        self.waterGoalMillilitres = waterGoalMillilitres
+        self.missionCodename = missionCodename
+        self.measuredWeightKg = measuredWeightKg
+        self.missionWeightProgressPercent = missionWeightProgressPercent
+        self.activeCaloriesKcal = activeCaloriesKcal
+        self.exerciseMinutes = exerciseMinutes
+    }
 }
 
 enum GATIVXGuruVoiceResponder {
@@ -166,10 +189,10 @@ enum GATIVXGuruVoiceResponder {
         let asksMission = ["mission", "weight", "body mass", "वजन", "ध्येय", "ತೂಕ", "ಗುರಿ"].contains { lower.contains($0) }
         if asksMission {
             switch language {
-            case .english: return "Your active mission is \\(mission). Measured weight: \\(weightSummary). Weight progress: \\(weightProgress)%. No unlogged progress is assumed."
-            case .hindi: return "आपका सक्रिय मिशन \\(mission) है। दर्ज वजन: \\(weightSummary)। वजन की प्रगति: \\(weightProgress)%. बिना दर्ज माप के प्रगति नहीं मानी जाती।"
-            case .marathi: return "तुमचे सक्रिय मिशन \\(mission) आहे. नोंदवलेले वजन: \\(weightSummary). वजन प्रगती: \\(weightProgress)%. नोंद नसताना प्रगती गृहीत धरली जात नाही."
-            case .kannada: return "ನಿಮ್ಮ ಸಕ್ರಿಯ ಮಿಷನ್ \\(mission). ದಾಖಲಾದ ತೂಕ: \\(weightSummary). ತೂಕದ ಪ್ರಗತಿ: \\(weightProgress)%. ದಾಖಲೆಯಿಲ್ಲದ ಪ್ರಗತಿಯನ್ನು ಊಹಿಸಲಾಗುವುದಿಲ್ಲ."
+            case .english: return "Your active mission is \(mission). Measured weight: \(weightSummary). Weight progress: \(weightProgress)%. No unlogged progress is assumed."
+            case .hindi: return "आपका सक्रिय मिशन \(mission) है। दर्ज वजन: \(weightSummary)। वजन की प्रगति: \(weightProgress)%. बिना दर्ज माप के प्रगति नहीं मानी जाती।"
+            case .marathi: return "तुमचे सक्रिय मिशन \(mission) आहे. नोंदवलेले वजन: \(weightSummary). वजन प्रगती: \(weightProgress)%. नोंद नसताना प्रगती गृहीत धरली जात नाही."
+            case .kannada: return "ನಿಮ್ಮ ಸಕ್ರಿಯ ಮಿಷನ್ \(mission). ದಾಖಲಾದ ತೂಕ: \(weightSummary). ತೂಕದ ಪ್ರಗತಿ: \(weightProgress)%. ದಾಖಲೆಯಿಲ್ಲದ ಪ್ರಗತಿಯನ್ನು ಊಹಿಸಲಾಗುವುದಿಲ್ಲ."
             }
         }
 
@@ -192,6 +215,51 @@ enum GATIVXGuruVoiceResponder {
 
         if let safetyNote = context.dailyPlan.safetyNote, asksRecovery || !concern.isEmpty && (asksSteps || lower.contains("exercise") || lower.contains("workout")) {
             return localizedSafetyPrefix(language: language, safetyNote: safetyNote)
+        }
+
+        let asksCalories = ["active calorie", "active energy", "calorie", "kcal", "कैलोरी", "कॅलरी", "ऊर्जा", "सक्रिय ऊर्जा"].contains { lower.contains($0) }
+        if asksCalories {
+            guard let kcal = context.activeCaloriesKcal else {
+                switch language {
+                case .english:
+                    return "Apple Health has not supplied a measured active-calorie value for today. A missing sample is unknown, not zero; I will not estimate it."
+                case .marathi:
+                    return "आज Apple Health कडून सक्रिय कॅलरींचे मोजलेले मूल्य उपलब्ध नाही. मोजमाप नसणे म्हणजे शून्य नव्हे; मी अंदाज लावणार नाही."
+                case .hindi, .kannada:
+                    return "आज Apple Health से सक्रिय कैलोरी का मापा हुआ मान उपलब्ध नहीं है। माप न होना शून्य नहीं है; मैं अनुमान नहीं लगाऊँगा।"
+                }
+            }
+            let remaining = max(0, 500 - kcal)
+            switch language {
+            case .english:
+                return "Apple Health measured \(kcal) active kcal today against the 500 kcal GATIVX reference target. \(remaining == 0 ? "You reached that reference target." : "\(remaining) kcal remain.") How did your energy feel during today's activity?"
+            case .marathi:
+                return "Apple Health ने आज \(kcal) सक्रिय kcal मोजल्या आहेत. GATIVX चे संदर्भ उद्दिष्ट 500 kcal आहे. \(remaining == 0 ? "तुम्ही संदर्भ उद्दिष्ट गाठले आहे." : "आणखी \(remaining) kcal बाकी आहेत.") आजच्या हालचालीदरम्यान ऊर्जा कशी वाटली?"
+            case .hindi, .kannada:
+                return "Apple Health ने आज \(kcal) सक्रिय kcal मापी हैं। GATIVX का संदर्भ लक्ष्य 500 kcal है। \(remaining == 0 ? "आपने यह संदर्भ लक्ष्य पूरा कर लिया है।" : "अभी \(remaining) kcal बाकी हैं।") आज गतिविधि के दौरान आपकी ऊर्जा कैसी रही?"
+            }
+        }
+
+        let asksExercise = ["exercise minute", "exercise time", "heart point", "वर्कआउट मिनट", "व्यायाम समय", "व्यायाम मिनिट", "व्यायाम मिनिटे", "हार्ट पॉइंट", "हार्ट पॉइंट्स"].contains { lower.contains($0) }
+        if asksExercise {
+            guard let minutes = context.exerciseMinutes else {
+                switch language {
+                case .english:
+                    return "No measured exercise-minute value is available today. A missing sample is unknown, not zero."
+                case .marathi:
+                    return "आज व्यायामाच्या मिनिटांचे मोजलेले मूल्य उपलब्ध नाही. मोजमाप नसणे म्हणजे शून्य नव्हे."
+                case .hindi, .kannada:
+                    return "आज व्यायाम मिनट का कोई मापा हुआ मान उपलब्ध नहीं है। माप न होना शून्य के समान नहीं है।"
+                }
+            }
+            switch language {
+            case .english:
+                return "Your measured exercise time is \(minutes) minutes. GATIVX counts one Heart Point per verified exercise minute. Would you like a gentle next step or a recovery suggestion?"
+            case .marathi:
+                return "तुमचा मोजलेला व्यायाम वेळ \(minutes) मिनिटे आहे. GATIVX मध्ये प्रत्येक सत्यापित व्यायाम मिनिटासाठी एक Heart Point मोजला जातो. पुढील हलकी कृती किंवा विश्रांतीचा सल्ला हवा आहे का?"
+            case .hindi, .kannada:
+                return "आपका मापा हुआ व्यायाम समय \(minutes) मिनट है। GATIVX में हर सत्यापित व्यायाम मिनट पर एक Heart Point मिलता है। क्या आप अगला हल्का कदम चाहेंगे या रिकवरी सुझाव?"
+            }
         }
 
         if asksHydration {
@@ -369,7 +437,7 @@ struct GATIVXGuruConversationStore {
         let key = storageKey(prefix: languagePrefix, accountID: accountID)
         guard let raw = userDefaults.string(forKey: key),
               let language = GATIVXGuruLanguage(rawValue: raw) else {
-            return .english
+            return .marathi
         }
         return language
     }

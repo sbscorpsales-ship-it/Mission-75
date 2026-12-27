@@ -6,7 +6,10 @@ internal object GativxBrand {
     const val ACRONYM_SUFFIX = "CELLENCE"
     const val ACRONYM = "$ACRONYM_PREFIX$ACRONYM_ACCENT_LETTER$ACRONYM_SUFFIX"
     const val ATTRIBUTION = "Gati = movement, speed, progress · Param IT Solutions, Belgaum"
+    const val ORANGE_HEX = 0xFFF36B16
     const val DARK_BLUE_HEX = 0xFF0A1A3A
+    const val PURE_WHITE_HEX = 0xFFFFFFFF
+    const val CHAMPAGNE_GOLD_HEX = 0xFFC5A16B
 }
 
 internal enum class GativxGuruLanguage(
@@ -22,8 +25,10 @@ internal enum class GativxGuruLanguage(
     KANNADA("kn-IN", "ಕನ್ನಡ", "KN", "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಟೈಪ್ ಮಾಡಿ ಅಥವಾ ಮಾತನಾಡಿ…", "ಗುರು ಜೊತೆ ಮಾತನಾಡಿ");
 
     companion object {
+        val supported: List<GativxGuruLanguage> = listOf(MARATHI, ENGLISH)
+
         fun fromTag(tag: String?): GativxGuruLanguage =
-            entries.firstOrNull { it.localeTag == tag } ?: ENGLISH
+            supported.firstOrNull { it.localeTag == tag } ?: MARATHI
     }
 }
 
