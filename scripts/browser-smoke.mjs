@@ -1,4 +1,4 @@
-import { chromium } from "playwright";
+﻿import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -79,7 +79,7 @@ try {
             row.scrollWidth <= row.clientWidth + 1
           );
       })(),
-      attribution: document.body.innerText.includes("A Product of Param IT Solutions™, Belgaum"),
+      attribution: document.body.innerText.includes("A Product of Param IT Solutionsâ„¢, Belgaum"),
       brand: {
         orange: css.getPropertyValue("--orange").trim(),
         navy: css.getPropertyValue("--navy").trim(),
@@ -97,10 +97,10 @@ try {
   const assert = (condition, message) => {
     if (!condition) throw new Error(message);
   };
-  assert(result.title.includes("GATIVX™"), "Web Hub title must carry the GATIVX™ identity.");
+  assert(result.title.includes("GATIVXâ„¢"), "Web Hub title must carry the GATIVXâ„¢ identity.");
   assert(result.acronymInPrivateWorkspace, "The six approved GATIVX pillars are missing from the private workspace About section.");
   assert(result.privateWorkspaceMobileLayout, "The private workspace About/pillars card is clipped or overflows at the 390px mobile viewport.");
-  assert(result.attribution, "A Product of Param IT Solutions™, Belgaum attribution is missing.");
+  assert(result.attribution, "A Product of Param IT Solutionsâ„¢, Belgaum attribution is missing.");
   assert(result.brand.orange === "#F36B16", "Approved orange token is incorrect.");
   assert(result.brand.navy === "#0A1A3A", "Approved midnight navy token is incorrect.");
   assert(result.brand.gold === "#C5A16B", "Approved champagne gold token is incorrect.");
@@ -108,7 +108,7 @@ try {
   assert(result.navigationCount >= 14 && result.pages >= 14, "The existing Web Hub module navigation is incomplete.");
   assert(!result.containsShortcutFallback, "Web Hub must not contain Apple Shortcuts sensor import fallbacks.");
   assert(errors.length === 0, "Browser runtime errors: " + errors.join("; "));
-  console.log("PASS: GATIVX™ Web Hub identity, brand palette and Param IT attribution.");
+  console.log("PASS: GATIVXâ„¢ Web Hub identity, brand palette and Param IT attribution.");
   console.log("PASS: all six canonical pillars render in the private workspace About section.");
   console.log("PASS: private workspace About/pillars card fits the 390px mobile viewport.");
   console.log("PASS: signed-out account gate hides member workspace.");

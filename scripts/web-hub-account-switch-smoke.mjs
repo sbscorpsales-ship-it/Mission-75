@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -21,7 +21,7 @@ await page.addInitScript(()=>{
   window.__queriesStarted={};window.__queriesFinished={};window.__omitProfileVersion=false;
   let releaseA;const waitA=new Promise(resolve=>{releaseA=resolve});window.__releaseA=releaseA;
   const rowsFor=(table,id)=>{
-    if(table==="profiles")return [{id,display_name:"Member "+id,goal_type:"Goal "+id,...(window.__omitProfileVersion?{}:{profile_version:id==="user-a"?2:3})}];
+    if(table==="profiles")return [{id,display_name:"Member "+id,goal_type:"Goal "+id,...(window.__omitProfileVersion?{}:{profile_version:id==="user-a"?2:3,date_of_birth:"1990-01-15",height_cm:175,current_weight_kg:72})}];
     if(table==="daily_logs")return [{log_date:new Date().toISOString().slice(0,10),steps:id==="user-a"?1111:2222,steps_source:"apple_health",active_energy_kcal:id==="user-a"?100:350,active_energy_source:id==="user-a"?"apple_health":"health_connect",water_ml:id==="user-a"?500:1500,sleep_hours:id==="user-a"?5:7}];
     if(table==="health_measurements"){
       const start=new Date();start.setHours(8,0,0,0);
@@ -92,7 +92,7 @@ try{
   await page.locator("#authButton").click();
   await page.waitForFunction(()=>document.getElementById("appShell").hidden===true);
   assert(await page.locator("#authModal.open").isVisible(),"Sign-out must return to the sign-in gate");
-  assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"—","Sign-out must clear previous account metrics");
+  assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"â€”","Sign-out must clear previous account metrics");
   assert.deepEqual(pageErrors,[],"Account switching must not create browser errors");
   console.log("PASS: account switching, stale-response protection and sign-out privacy.");
 }finally{
