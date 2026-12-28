@@ -40,6 +40,7 @@ struct GuruGoalEditor: View {
                 .font(.caption2).foregroundStyle(.secondary)
         }
         .onChange(of: savedGoal) { _, updatedGoal in
+            guard !isFocused else { return }
             draft = updatedGoal
         }
         .onChange(of: ownerID) { _, _ in
