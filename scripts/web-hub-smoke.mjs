@@ -34,7 +34,7 @@ try {
     navItems: [...document.querySelectorAll("#sidebarNav .nav-item")].map(item => item.dataset.view),
     pageSections: [...document.querySelectorAll(".view-section")].map(item => item.id),
     hasGativxMark: document.body.innerText.includes("GATIVX™"),
-    hasAttribution: document.body.innerText.includes("A Product of Param IT Solutions, Belgaum")
+    hasAttribution: document.body.innerText.includes("A Product of Param IT Solutions™, Belgaum")
   }));
   const expected = ["dashboard","journey","goals","activity","vitals","nutrition","sleep","hydration","media","guru","reports","community","challenges","settings","about"];
   const assert = (ok, message) => { if (!ok) throw new Error(message); };

@@ -7,7 +7,7 @@ const checks = [
   ["Root entry routes directly to the canonical Web Hub", entry.includes("./web-hub.html") && !entry.includes("app-v2.html")],
   ["GATIVX™ identity and six pillars are present", hub.includes("GATIVX™") && hub.includes("GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE")],
   ["Approved brand palette is present", ["#F36B16", "#0A1A3A", "#FFFFFF", "#C5A16B"].every(color => hub.includes(color))],
-  ["Param IT Solutions, Belgaum attribution is present", hub.includes("A Product of Param IT Solutions, Belgaum")],
+  ["Param IT Solutions™, Belgaum attribution is present", hub.includes("A Product of Param IT Solutions™, Belgaum")],
   ["Web Hub account gate is present", hub.includes('id="authModal"') && hub.includes('id="appShell"') && hub.includes("clearSignedOutView")],
   ["Web Hub reads member-owned server records", ["profiles", "daily_logs", "motion_daily_steps", "walk_sessions", "activity_sessions", "health_measurements"].every(table => hub.includes("from('" + table + "')"))],
   ["No Apple Shortcuts import or manual sensor fallback remains in the Web Hub", !/shortcuts:\/\/run-shortcut|apple_health_shortcuts|gativx_steps=/.test(hub)],
