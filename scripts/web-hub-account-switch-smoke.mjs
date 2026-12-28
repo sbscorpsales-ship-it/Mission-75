@@ -39,9 +39,10 @@ await page.addInitScript(()=>{
     auth:{
       getSession:async()=>({data:{session:null},error:null}),
       onAuthStateChange(callback){window.__emitAuth=callback;return {data:{subscription:{unsubscribe(){}}}}},
-      async signInWithOtp({phone,options}){window.__lastOtpRequest={phone,options};return {data:{messageId:"test-message"},error:null}},
-      async verifyOtp({phone,token,type}){window.__lastOtpVerification={phone,token,type};const user={id:"user-a",phone,user_metadata:{}};return {data:{user,session:{user}},error:null}},
-      async signOut(){window.__emitAuth?.("SIGNED_OUT",null);return {error:null}}
+      async resetPasswordForEmail(email,options){window.__lastResetRequest={email,options};return {data:{},error:null}},
+      async updateUser(attributes){window.__lastPasswordUpdate=attributes;return {data:{user:{id:"user-a",email:"member@example.com",user_metadata:{}}},error:null}},
+      async signInWithPassword({email,password}){window.__lastPasswordSignIn={email,password};const user={id:"user-a",email,user_metadata:{}};return {data:{user,session:{user}},error:null}},
+      async signOut(options){window.__lastSignOutOptions=options;window.__emitAuth?.("SIGNED_OUT",null);return {error:null}}
     },
     from(table){
       const query={userId:null,select(){return this},eq(column,value){if(column==="user_id"||(table==="profiles"&&column==="id"))this.userId=value;return this},order(){return this},limit(){return this},
