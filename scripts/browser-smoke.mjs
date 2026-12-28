@@ -35,7 +35,7 @@ try {
   // The smoke test is deliberately signed-out and offline: it must not fabricate
   // health samples or authenticate against a real member account.
   await page.route("https://**/*", route => route.abort());
-  await page.goto(\`http://127.0.0.1:\${server.address().port}/web-hub.html\`, {
+  await page.goto(`http://127.0.0.1:${server.address().port}/web-hub.html`, {
     waitUntil: "domcontentloaded"
   });
   await page.locator("#authModal").waitFor({ state: "visible", timeout: 10000 });
