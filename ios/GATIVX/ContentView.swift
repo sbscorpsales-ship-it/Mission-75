@@ -1695,10 +1695,6 @@ struct ContentView: View {
                 }
                 return
             }
-            guard let version = remote.profileVersion, version > 0 else {
-                clearMemberProfileState(status: "Profile version is unavailable. Apply the approved profile-version migration before editing or analysing.")
-                return
-            }
             let snapshot = GATIVXMemberProfileSnapshot(
                 name: remote.displayName ?? "",
                 age: remote.dateOfBirth.flatMap { GATIVXMemberProfile.age(from: $0) } ?? 0,
@@ -1713,11 +1709,19 @@ struct ContentView: View {
             applyMemberProfileSnapshot(snapshot)
             missionProfile.startingWeightKg = remote.startingWeightKg
             missionProfile.targetWeightKg = remote.targetWeightKg
-            profileVersion = version
-            profileIsStale = false
             profileSetupCompleted = !snapshot.name.isEmpty
             syncProfileMeasurementInputs()
-            profileLocalSaveStatus = "Verified cloud profile · version \(version)."
+            if let version = remote.profileVersion, version > 0 {
+                profileVersion = version
+                profileIsStale = false
+                profileLocalSaveStatus = "Verified cloud profile · version \(version)."
+            } else {
+                // Show confirmed cloud values, but do not permit writes or profile-based
+                // health analysis until the versioned-save contract exists on the server.
+                profileVersion = 0
+                profileIsStale = true
+                profileLocalSaveStatus = "Existing cloud profile loaded read-only. Profile-version migration is pending; no values were changed."
+            }
         }
     }
 
@@ -2012,7 +2016,10 @@ struct ContentView: View {
             if !isGuestDemoMode {
             Section("Cloud profile sync") {
                 if profileIsStale {
-                    Label("Profile is stale or not verified. Profile-based health analysis is paused.", systemImage: "exclamationmark.triangle.fill")
+                    Label(profileSetupCompleted && profileVersion == 0
+                          ? "Cloud profile is visible but read-only until profile-version support is installed."
+                          : "Profile is stale or not verified. Profile-based health analysis is paused.",
+                          systemImage: "exclamationmark.triangle.fill")
                         .font(.caption).foregroundStyle(.orange)
                         .accessibilityIdentifier("gativx-profile-stale-banner")
                 } else {
