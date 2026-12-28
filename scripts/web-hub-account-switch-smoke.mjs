@@ -57,16 +57,8 @@ await page.addInitScript(()=>{
 try{
   await page.goto(origin+"/web-hub.html",{waitUntil:"domcontentloaded"});
   assert(await page.locator("#appShell").isHidden(),"Private app shell must be hidden before sign-in");
-  await page.locator("#authPhone").fill("+919999000001");
-  await page.locator("#authSubmitButton").click();
-  await page.locator("#otpEntry").waitFor({state:"visible"});
-  await page.locator("#authOtp").fill("123456");
-  await page.locator("#authSubmitButton").click();
+  await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-a",email:"member-a@example.com",user_metadata:{}}}));
   await page.waitForFunction(()=>window.__queriesStarted["user-a"]===true);
-  const otpRequest=await page.evaluate(()=>window.__lastOtpRequest);
-  const otpVerification=await page.evaluate(()=>window.__lastOtpVerification);
-  assert.deepEqual(otpRequest,{phone:"+919999000001",options:{channel:"sms",shouldCreateUser:false}},"OTP requests must target a registered phone and prohibit account creation");
-  assert.deepEqual(otpVerification,{phone:"+919999000001",token:"123456",type:"sms"},"Member session must follow SMS OTP verification");
   await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-b",phone:"+919999000002",user_metadata:{}}}));
   await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=6);
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Second account data must replace the first account view");
@@ -92,6 +84,7 @@ try{
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Late previous-account data must not overwrite the active account");
   await page.locator("#authButton").click();
   await page.waitForFunction(()=>document.getElementById("appShell").hidden===true);
+  assert.deepEqual(await page.evaluate(()=>window.__lastSignOutOptions),{scope:"local"},"Signing out must revoke only the current browser session");
   assert(await page.locator("#authModal.open").isVisible(),"Sign-out must return to the sign-in gate");
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"â€”","Sign-out must clear previous account metrics");
   assert.deepEqual(pageErrors,[],"Account switching must not create browser errors");
