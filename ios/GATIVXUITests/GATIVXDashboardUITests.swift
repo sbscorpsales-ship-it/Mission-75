@@ -266,7 +266,7 @@ final class GATIVXDashboardUITests: XCTestCase {
         let keyboard = app.keyboards.firstMatch
         let logGoalFieldState: (String) -> Void = { checkpoint in
             let value = goalField.value.map { String(describing: $0) } ?? "<nil>"
-            let focus = goalField.isFocused
+            let focus = (goalField.value(forKey: "hasKeyboardFocus") as? Bool) ?? false
             let keyboardExists = keyboard.exists
             let details = """
             GATIVX Guru goal diagnostic [\(checkpoint)]
@@ -327,7 +327,6 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(keyboardDone.isHittable,
                       "Guru must expose an accessible Done action while the keyboard is open.")
         keyboardDone.tap()
-        let keyboard = app.keyboards.firstMatch
         let keyboardDismissed = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == false"),
             object: keyboard
