@@ -2116,7 +2116,7 @@ struct ContentView: View {
                     .font(.caption.weight(.semibold))
                 } else {
                     Label("Cloud account connected", systemImage: "checkmark.icloud")
-                    Button("Sign out", role: .destructive) { cloud.signOut() }
+                    Button("Sign out", role: .destructive) { Task { await cloud.signOut() } }
                 }
                 Text("Your activities and profile stay saved on this iPhone. Sign in to back them up and sync them with your existing GATIVX account. If sync is pending, your local records remain available.")
                     .font(.caption).foregroundStyle(.secondary)
