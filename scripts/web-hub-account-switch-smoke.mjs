@@ -56,6 +56,7 @@ await page.addInitScript(()=>{
 });
 try{
   await page.goto(origin+"/web-hub.html",{waitUntil:"domcontentloaded"});
+  await page.locator("#authModal.open").waitFor({state:"visible"});
   assert(await page.locator("#appShell").isHidden(),"Private app shell must be hidden before sign-in");
   await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-a",email:"member-a@example.com",user_metadata:{}}}));
   await page.waitForFunction(()=>window.__queriesStarted["user-a"]===true);
@@ -86,7 +87,7 @@ try{
   await page.waitForFunction(()=>document.getElementById("appShell").hidden===true);
   assert.deepEqual(await page.evaluate(()=>window.__lastSignOutOptions),{scope:"local"},"Signing out must revoke only the current browser session");
   assert(await page.locator("#authModal.open").isVisible(),"Sign-out must return to the sign-in gate");
-  assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"â€”","Sign-out must clear previous account metrics");
+  assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"—","Sign-out must clear previous account metrics");
   assert.deepEqual(pageErrors,[],"Account switching must not create browser errors");
   console.log("PASS: account switching, stale-response protection and sign-out privacy.");
 }finally{
