@@ -436,8 +436,24 @@ final class SupabaseRESTClient: ObservableObject {
             request.httpMethod = "GET"
             request.setValue(publishableKey, forHTTPHeaderField: "apikey")
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
+            var (data, response) = try await URLSession.shared.data(for: request)
+            guard var http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
+            var loadedWithoutProfileVersion = false
+            // Older live schemas do not yet contain profile_version. Retry a read-only
+            // projection without that column so existing member measurements remain visible.
+            let responseDetail = String(data: data, encoding: .utf8) ?? ""
+            if http.statusCode == 400 && responseDetail.localizedCaseInsensitiveContains("profile_version") {
+                components.queryItems = [
+                    URLQueryItem(name: "id", value: "eq.\(ownerID)"),
+                    URLQueryItem(name: "select", value: "id,display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,primary_wellness_goal")
+                ]
+                guard let fallbackURL = components.url else { throw ClientError.invalidResponse }
+                request.url = fallbackURL
+                (data, response) = try await URLSession.shared.data(for: request)
+                guard let fallbackHTTP = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
+                http = fallbackHTTP
+                loadedWithoutProfileVersion = (200..<300).contains(http.statusCode)
+            }
             if http.statusCode == 401 && retryAfterRefresh {
                 guard isCurrentSyncSession(generation, ownerID: ownerID) else { return nil }
                 try await refreshSession()
@@ -451,7 +467,9 @@ final class SupabaseRESTClient: ObservableObject {
                 profileSyncStatus = "No cloud profile exists yet. Your account remains signed in; save your profile to create it."
                 return nil
             }
-            profileSyncStatus = "Shared member profile loaded from your GATIVX account."
+            profileSyncStatus = loadedWithoutProfileVersion
+                ? "Shared profile loaded. Profile version is not available in the live schema; editing remains safely locked."
+                : "Shared member profile loaded from your GATIVX account."
             return profile
         } catch {
             if isCurrentSyncSession(generation, ownerID: ownerID) {
