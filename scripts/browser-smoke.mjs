@@ -35,7 +35,7 @@ try {
   // The smoke test is deliberately signed-out and offline: it must not fabricate
   // health samples or authenticate against a real member account.
   await page.route("https://**/*", route => route.abort());
-  await page.goto(`http://127.0.0.1:${server.address().port}/web-hub.html`, {
+  await page.goto(\`http://127.0.0.1:\${server.address().port}/web-hub.html\`, {
     waitUntil: "domcontentloaded"
   });
   await page.locator("#authModal").waitFor({ state: "visible", timeout: 10000 });
@@ -79,7 +79,7 @@ try {
             row.scrollWidth <= row.clientWidth + 1
           );
       })(),
-      attribution: document.body.innerText.includes("A Product of Param IT Solutions, Belgaum"),
+      attribution: document.body.innerText.includes("A Product of Param IT Solutions™, Belgaum"),
       brand: {
         orange: css.getPropertyValue("--orange").trim(),
         navy: css.getPropertyValue("--navy").trim(),
@@ -100,7 +100,7 @@ try {
   assert(result.title.includes("GATIVX™"), "Web Hub title must carry the GATIVX™ identity.");
   assert(result.acronymInPrivateWorkspace, "The six approved GATIVX pillars are missing from the private workspace About section.");
   assert(result.privateWorkspaceMobileLayout, "The private workspace About/pillars card is clipped or overflows at the 390px mobile viewport.");
-  assert(result.attribution, "Param IT Solutions, Belgaum attribution is missing.");
+  assert(result.attribution, "A Product of Param IT Solutions™, Belgaum attribution is missing.");
   assert(result.brand.orange === "#F36B16", "Approved orange token is incorrect.");
   assert(result.brand.navy === "#0A1A3A", "Approved midnight navy token is incorrect.");
   assert(result.brand.gold === "#C5A16B", "Approved champagne gold token is incorrect.");
