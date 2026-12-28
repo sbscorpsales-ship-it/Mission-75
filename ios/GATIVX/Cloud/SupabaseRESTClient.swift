@@ -409,7 +409,7 @@ final class SupabaseRESTClient: ObservableObject {
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
                 throw Self.serverError(data)
             }
-            status = "Password-reset request accepted. Check the inbox for this email address, then return here and sign in with your existing account. Your saved device records are unchanged."
+            status = "Password-reset request accepted. Open the latest email link and complete the new-password form on the GATIVX Web Hub. Then sign in here with that password. Your saved iPhone records are unchanged."
         } catch {
             status = "Password recovery could not be requested: \(error.localizedDescription)"
         }
@@ -1348,9 +1348,28 @@ final class SupabaseRESTClient: ObservableObject {
         }
     }
 
-    func signOut() {
+    func signOut() async {
+        let token = accessToken
+        var revoked = false
+        if let token {
+            var components = URLComponents(url: baseURL.appendingPathComponent("auth/v1/logout"), resolvingAgainstBaseURL: false)
+            components?.queryItems = [URLQueryItem(name: "scope", value: "local")]
+            if let url = components?.url {
+                var request = URLRequest(url: url)
+                request.timeoutInterval = 20
+                request.httpMethod = "POST"
+                request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+                request.setValue("Bearer \\(token)", forHTTPHeaderField: "Authorization")
+                do {
+                    let (_, response) = try await URLSession.shared.data(for: request)
+                    if let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) || (response as? HTTPURLResponse)?.statusCode == 401 {
+                        revoked = true
+                    }
+                } catch { /* Local sign-out must still complete if the network is unavailable. */ }
+            }
+        }
         clearSession()
-        status = "Signed out."
+        status = revoked ? "Signed out on this iPhone. Other devices remain signed in." : "Signed out on this iPhone. Server revocation could not be confirmed; other devices were not intentionally signed out."
     }
 
     private func saveSession(_ session: AuthSession) {
