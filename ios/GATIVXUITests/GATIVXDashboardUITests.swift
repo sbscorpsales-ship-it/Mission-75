@@ -263,23 +263,61 @@ final class GATIVXDashboardUITests: XCTestCase {
             scrollTowardBottom(guruScreen)
         }
         XCTAssertTrue(goalField.isHittable, "The Guru goal field must be visible before editing.")
+        let keyboard = app.keyboards.firstMatch
+        let logGoalFieldState: (String) -> Void = { checkpoint in
+            let value = goalField.value.map { String(describing: $0) } ?? "<nil>"
+            let focus = goalField.isFocused
+            let keyboardExists = keyboard.exists
+            let details = """
+            GATIVX Guru goal diagnostic [\(checkpoint)]
+            identifier=\(goalField.identifier)
+            label=\(goalField.label)
+            placeholder=\(goalField.placeholderValue ?? "<nil>")
+            value=\(value)
+            isHittable=\(goalField.isHittable)
+            hasFocus/isFocused=\(focus)
+            keyboardExists=\(keyboardExists)
+            """
+            print(details)
+            XCTContext.runActivity(named: "Guru goal field diagnostic: \(checkpoint)") { activity in
+                let attachment = XCTAttachment(string: details + "\n\nAccessibility hierarchy:\n" + app.debugDescription)
+                attachment.name = "Guru goal \(checkpoint)"
+                attachment.lifetime = .keepAlways
+                activity.add(attachment)
+            }
+        }
+
         goalField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        guard waitForKeyboard(app, timeout: 10) else {
-            XCTFail("Tapping the Guru goal field must open text input.")
+        logGoalFieldState("immediately after tap 1")
+        let keyboardAfterFirstTap = keyboard.waitForExistence(timeout: 10)
+        print("GATIVX Guru keyboard after tap 1: \(keyboardAfterFirstTap)")
+        logGoalFieldState("after keyboard wait following tap 1")
+        guard keyboardAfterFirstTap else {
+            XCTFail("Tapping the Guru goal field must open text input.\n\(app.debugDescription)")
             return
         }
-        // The keyboard's appearance confirms the editor accepted the tap.
-        // Re-tap the visible field so XCTest targets the active responder rather
-        // than relying on hasKeyboardFocus, which is not consistently exposed
-        // for SwiftUI TextFields by the iOS simulator accessibility bridge.
+        // Re-tap the visible field to check whether focus and keyboard remain
+        // attached to the intended TextField before XCTest enters text.
         goalField.tap()
+        logGoalFieldState("immediately after tap 2")
+        logGoalFieldState("immediately before typeText")
         goalField.typeText("Walk consistently")
         let enteredGoal = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "value CONTAINS %@", "Walk consistently"),
             object: goalField
         )
+        let enteredGoalResult = XCTWaiter.wait(for: [enteredGoal], timeout: 15)
+        if enteredGoalResult != .completed {
+            XCTContext.runActivity(named: "Guru goal typing failure accessibility hierarchy") { activity in
+                let attachment = XCTAttachment(string: app.debugDescription)
+                attachment.name = "Guru goal typing failure hierarchy"
+                attachment.lifetime = .keepAlways
+                activity.add(attachment)
+            }
+            logGoalFieldState("failure after typing Walk consistently")
+        }
         XCTAssertEqual(
-            XCTWaiter.wait(for: [enteredGoal], timeout: 15),
+            enteredGoalResult,
             .completed,
             "The full-screen Guru goal editor must accept and retain typed text."
         )
