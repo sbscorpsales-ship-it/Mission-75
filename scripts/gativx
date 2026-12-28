@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# GATIVX release commands. Run from the repository root.
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+mkdir -p build/gativx-logs
+LOG_DIR="$ROOT/build/gativx-logs"
+IOS_PROJECT="ios/GATIVX.xcodeproj"
+IOS_SCHEME="GATIVX"
+
+need() {
+  command -v "$1" >/dev/null 2>&1 || {
+    echo "BLOCKED: required executable '$1' is not installed." >&2
+    exit 20
+  }
+}
+run_logged() {
+  local name="$1"; shift
+  local log="$LOG_DIR/$name.log"
+  echo "RUN: $*"
+  set +e
+  "$@" 2>&1 | tee "$log"
+  local status=${PIPESTATUS[0]}
+  set -e
+  echo "EXIT $status: $log"
+  return "$status"
+}
+verify_ios_entitlements() {
+  need python3
+  python3 - <<'PY'
+from pathlib import Path
+import plistlib
+import sys
+
+ent_path = Path("ios/GATIVX/GATIVX.entitlements")
+info_path = Path("ios/GATIVX/Info.plist")
+spec_path = Path("ios/gativx-project.yml")
+ent = plistlib.loads(ent_path.read_bytes())
+info = plistlib.loads(info_path.read_bytes())
+spec = spec_path.read_text()
+required_entitlements = {
+    "com.apple.developer.healthkit": True,
+}
+for key, expected in required_entitlements.items():
+    if ent.get(key) is not expected:
+        raise SystemExit(f"FAIL: {key} must be {expected}; got {ent.get(key)!r}")
+for key in ("NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription",
+            "NSMotionUsageDescription", "NSLocationWhenInUseUsageDescription"):
+    if not isinstance(info.get(key), str) or not info[key].strip():
+        raise SystemExit(f"FAIL: missing privacy purpose string {key}")
+if "CODE_SIGN_ENTITLEMENTS: GATIVX/GATIVX.entitlements" not in spec:
+    raise SystemExit("FAIL: XcodeGen target does not bind the GATIVX entitlement file")
+print("PASS: HealthKit entitlement is declared in source and bound by XcodeGen.")
+print("PASS: HealthKit, Motion and Location privacy usage descriptions are present.")
+print("LIMIT: This static check does not prove that an Apple provisioning profile grants HealthKit.")
+PY
+}
+case "${1:-help}" in
+  verify:logs)
+    logs=()
+    while IFS= read -r line; do logs+=("$line"); done < <(find build -type f -name '*.log' -size +0c 2>/dev/null | sort)
+    if (("${#logs[@]}" == 0)); then
+      echo "FAIL: no non-empty build/*.log files found."
+      exit 1
+    fi
+    printf 'Captured logs (%s):\n' "${#logs[@]}"
+    printf ' - %s\n' "${logs[@]}"
+    ;;
+  verify:ios-entitlements)
+    verify_ios_entitlements 2>&1 | tee "$LOG_DIR/verify-ios-entitlements.log"
+    ;;
+  verify:guru)
+    need xcodebuild
+    run_logged verify-guru xcodebuild -project "$IOS_PROJECT" -scheme "$IOS_SCHEME" \
+      -destination 'platform=iOS Simulator,name=iPhone 16' \
+      -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
+      -only-testing:GATIVXUITests/GATIVXDashboardUITests/testGuruModeFullScreenGoalJourneyAndActions test
+    ;;
+  verify:web-smoke)
+    need node
+    run_logged verify-web-smoke node scripts/browser-smoke.mjs
+    ;;
+  verify:outbox)
+    need xcodebuild
+    run_logged verify-outbox xcodebuild -project "$IOS_PROJECT" -scheme "$IOS_SCHEME" \
+      -destination 'platform=iOS Simulator,name=iPhone 16' \
+      -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
+      -only-testing:GATIVXTests/HealthSyncOutboxStoreTests test
+    ;;
+  build:all)
+    need xcodebuild
+    need gradle
+    need node
+    verify_ios_entitlements 2>&1 | tee "$LOG_DIR/verify-ios-entitlements.log"
+    run_logged ios-release-build xcodebuild -project "$IOS_PROJECT" -scheme "$IOS_SCHEME" \
+      -sdk iphoneos -destination 'generic/platform=iOS' -configuration Release \
+      -derivedDataPath build/GATIVX-Device CODE_SIGNING_ALLOWED=NO build
+    APP="build/GATIVX-Device/Build/Products/Release-iphoneos/GATIVX.app"
+    test -d "$APP"
+    mkdir -p build/GATIVX-IPA/Payload
+    rm -rf build/GATIVX-IPA/Payload/GATIVX.app
+    cp -R "$APP" build/GATIVX-IPA/Payload/GATIVX.app
+    (cd build/GATIVX-IPA && zip -qry ../GATIVX-unsigned.ipa Payload)
+    run_logged android-debug-build gradle -p android :app:assembleDebug
+    run_logged web-static-check node scripts/check-web.mjs
+    run_logged web-hub-smoke node scripts/browser-smoke.mjs
+    mkdir -p build/GATIVX-Web-Hub
+    cp web-hub.html build/GATIVX-Web-Hub/web-hub.html
+    (cd build && zip -qry GATIVX-Web-Hub.zip GATIVX-Web-Hub)
+    test -s build/GATIVX-unsigned.ipa
+    test -s android/app/build/outputs/apk/debug/app-debug.apk
+    test -s build/GATIVX-Web-Hub.zip
+    echo "BUILT: build/GATIVX-unsigned.ipa"
+    echo "BUILT: android/app/build/outputs/apk/debug/app-debug.apk"
+    echo "BUILT: build/GATIVX-Web-Hub.zip"
+    ;;
+  help|--help|-h)
+    cat <<'HELP'
+GATIVX release commands:
+  ./scripts/gativx verify:logs
+  ./scripts/gativx verify:ios-entitlements
+  ./scripts/gativx verify:guru
+  ./scripts/gativx verify:web-smoke
+  ./scripts/gativx verify:outbox
+  ./scripts/gativx build:all
+
+All command output is tee'd to build/gativx-logs/*.log.
+The iOS entitlement check is static; physical provisioning and device tests remain separate gates.
+HELP
+    ;;
+  *)
+    echo "Unknown command: $1" >&2
+    exit 2
+    ;;
+esac

@@ -24,7 +24,7 @@ import androidx.core.app.NotificationCompat
 import java.time.Instant
 import java.util.UUID
 
-/** Foreground GPS service. It continues recording while the screen is locked. */
+/** Foreground activity service for GPS routes and hardware step-only walks. */
 class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
     companion object {
         const val ACTION_START = "com.paramitsolutions.gativx.walkon.START"
@@ -86,8 +86,29 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
 
     private fun startAsForeground() {
         val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        val hasLocationPermission =
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasActivityPermission = Build.VERSION.SDK_INT < 29 ||
+            checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            var serviceTypes = 0
+            if (hasLocationPermission) serviceTypes = serviceTypes or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            if (hasActivityPermission) serviceTypes = serviceTypes or ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH
+            if (serviceTypes == 0) {
+                throw SecurityException("Grant precise location for GPS or Activity Recognition for step-only tracking.")
+            }
+            startForeground(NOTIFICATION_ID, notification, serviceTypes)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // Android 10–13 do not expose the health foreground-service type.
+            // Keep GPS under the location type; step-only sessions use an untyped
+            // foreground service when location permission was not granted.
+            val serviceType = if ( hasLocationPermission) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            } else {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE
+            }
+            startForeground(NOTIFICATION_ID, notification, serviceType)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
@@ -151,27 +172,29 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
             lastPersistedPointCount = points.size
         }
 
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        val hasPreciseLocationPermission =
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+        // Route geometry must use satellite GPS only. Precise location is optional
+        // for a genuine hardware step-only activity; it is not a prerequisite for
+        // starting WalkOn when the user has granted Activity Recognition. Network location may be
+        // useful for a rough device location, but it can distort a walking route.
+        val providers = if (hasPreciseLocationPermission) {
+            listOf(LocationManager.GPS_PROVIDER)
+                .filter { provider -> runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false) }
+        } else emptyList()
+        val activityPermissionGranted = Build.VERSION.SDK_INT < 29 ||
+            checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+        val canMeasureSteps = WalkOnActivityRules.canRecordStepOnly(stepCounter != null, activityPermissionGranted)
+        if (providers.isEmpty() && !canMeasureSteps) {
             if (isNewSession) WalkOnStore.clearActive(this)
-            WalkOnStore.setStatus(this, "Precise location permission is required to record a reliable WalkOn route.")
+            WalkOnStore.setStatus(this, "GPS is unavailable and this device has no permitted hardware step counter. No activity measurement was started.")
             broadcastUpdate()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return
         }
-
-        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-            .filter { provider -> runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false) }
-        if (providers.isEmpty()) {
-            if (isNewSession) WalkOnStore.clearActive(this)
-            WalkOnStore.setStatus(this, "Location services are off. Enable GPS and try WalkOn again.")
-            broadcastUpdate()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-            return
-        }
-
-        if (Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) {
+        if (canMeasureSteps) {
             stepCounter?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         }
 
@@ -180,8 +203,12 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
                 locationManager.requestLocationUpdates(provider, 1_000L, 3f, this, Looper.getMainLooper())
             }
             recording = true
-            WalkOnStore.setStatus(this, if (stepCounter != null && Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) "WalkOn is recording GPS and measured session steps. You can lock your screen." else "WalkOn GPS is recording. Measured session steps are unavailable: this device needs a step counter and Activity Recognition permission.")
-            updateNotification("GPS route recording · screen may be locked")
+            WalkOnStore.setStatus(this, when {
+                providers.isEmpty() && canMeasureSteps -> "WalkOn is recording genuine hardware steps only. No GPS route points will be created."
+                canMeasureSteps -> "WalkOn is recording GPS and measured hardware steps. You can lock your screen."
+                else -> "WalkOn GPS is recording. Measured session steps are unavailable: this device needs a step counter and Activity Recognition permission."
+            })
+            updateNotification(if (providers.isEmpty()) "Hardware step-only activity recording · screen may be locked" else "GPS route recording · screen may be locked")
             broadcastUpdate()
         } catch (error: SecurityException) {
             if (isNewSession) WalkOnStore.clearActive(this)
@@ -238,7 +265,9 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         lastAcceptedLocation = Location(location)
         segmentBreak = false
 
-        if (points.size - lastPersistedPointCount >= 5) persistDraft()
+        // Persist the very first accepted fix immediately so the live route
+        // and map can recover after process death; batch later fixes for efficiency.
+        if (points.size == 1 || points.size - lastPersistedPointCount >= 5) persistDraft()
         val now = System.currentTimeMillis()
         if (now - lastUiUpdateMillis >= 10_000L) {
             WalkOnStore.setStatus(this, "WalkOn recording · %.2f km · %d GPS points".format(distanceMeters / 1000.0, points.size))
@@ -248,8 +277,8 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         }
     }
 
-    private fun persistDraft() {
-        if (sessionId.isBlank()) return
+    private fun persistDraft(): Boolean {
+        if (sessionId.isBlank()) return false
         val session = WalkOnSession(
             id = sessionId,
             activity = "Walking",
@@ -262,12 +291,16 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
             stepCounterLastValue = lastStepCounterValue,
             ownerUserId = ownerUserId
         )
-        runCatching { WalkOnStore.saveActive(this, session) }
-            .onSuccess { saved ->
-                if (saved) lastPersistedPointCount = points.size
-                else WalkOnStore.setStatus(this, "Route is still recording, but encrypted draft storage could not be verified. Keep GATIVX open and finish only after storage recovers.")
-            }
-            .onFailure { WalkOnStore.setStatus(this, "Route is still recording, but encrypted draft storage needs attention.") }
+        val saved = runCatching { WalkOnStore.saveActive(this, session) }.getOrElse {
+            WalkOnStore.setStatus(this, "WalkOn encrypted activity storage failed. The previous verified draft remains preserved.")
+            false
+        }
+        if (saved) {
+            lastPersistedPointCount = points.size
+            return true
+        }
+        WalkOnStore.setStatus(this, "WalkOn could not verify the latest encrypted activity draft. Keep GATIVX open and retry Finish & Save; the previous verified draft remains preserved.")
+        return false
     }
 
     private fun restoreActiveIfNeeded() {
@@ -277,6 +310,8 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         ownerUserId = existing.ownerUserId
         startedAtMillis = runCatching { Instant.parse(existing.startedAt).toEpochMilli() }.getOrDefault(System.currentTimeMillis())
         distanceMeters = existing.distanceMeters
+        sessionSteps = existing.sessionSteps
+        lastStepCounterValue = existing.stepCounterLastValue
         points.clear()
         points.addAll(existing.points.takeLast(MAX_LOCAL_POINTS))
         lastAcceptedLocation = points.lastOrNull()?.let { point ->
@@ -301,7 +336,11 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         runCatching { locationManager.removeUpdates(this) }
         runCatching { sensorManager.unregisterListener(this) }
         recording = false
-        persistDraft()
+        if (!persistDraft()) {
+            WalkOnStore.setStatus(this, "The latest measured steps or GPS points could not be saved. Your previous verified active draft is preserved; keep GATIVX open and retry Finish & Save after storage recovers.")
+            broadcastUpdate()
+            return
+        }
         val finishedMillis = System.currentTimeMillis()
         val duration = ((finishedMillis - startedAtMillis).coerceAtLeast(0L) / 1000L).coerceAtMost(86_400L)
         val finished = WalkOnStore.finishActive(
@@ -314,9 +353,11 @@ class WalkOnLocationService : Service(), LocationListener, SensorEventListener {
         WalkOnStore.setStatus(
             this,
             when {
-                finished != null -> "WalkOn saved · %.2f km · %d GPS points. Sync it to your GATIVX account when signed in.".format(distanceMeters / 1000.0, points.size)
-                points.isNotEmpty() -> "WalkOn could not verify the completed route history write. Your active GPS draft has been retained; reopen GATIVX and retry saving."
-                else -> "WalkOn finished. No reliable route points were available to save."
+                finished != null && finished.points.isEmpty() -> "WalkOn step activity saved · %d measured steps · %d seconds. Sync it to your GATIVX account when signed in.".format(finished.sessionSteps, finished.durationSeconds)
+                finished != null -> "WalkOn GPS route saved · %.2f km · %d GPS points. Sync it to your GATIVX account when signed in.".format(distanceMeters / 1000.0, points.size)
+                points.isEmpty() && sessionSteps > 0 -> "WalkOn could not verify the completed step-only activity write. Your encrypted active draft and measured hardware steps are retained; reopen GATIVX and retry saving."
+                points.isNotEmpty() -> "WalkOn could not verify the completed GPS route history write. Your active GPS draft has been retained; reopen GATIVX and retry saving."
+                else -> "WalkOn finished without reliable GPS fixes or measured hardware steps. Your encrypted active draft is retained; retry when a real measurement is available."
             }
         )
         broadcastUpdate()

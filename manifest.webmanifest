@@ -1,24 +1,21 @@
 {
-  "name": "GATIVX — From Goals to Xcellence",
+  "name": "GATIVX™ — GOAL | ACTION | TRAINING | IMPROVE | VITALITY | EXCELLENCE",
   "short_name": "GATIVX",
-  "id": "./",
-  "start_url": "./",
+  "id": "./web-hub.html",
+  "start_url": "./web-hub.html",
   "scope": "./",
   "display": "standalone",
-  "display_override": [
-    "standalone",
-    "minimal-ui"
-  ],
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#062D24",
-  "theme_color": "#062D24",
-  "description": "GATIVX — Goal. Ambition. Transform. Inspire. Vitality. Xcellence.",
+  "background_color": "#0A1A3A",
+  "theme_color": "#F36B16",
+  "description": "A Product of Param IT Solutions, Belgaum.",
   "icons": [
     {
-      "src": "./gativx-master.png?v=20261107",
-      "sizes": "256x256",
+      "src": "./gativx-logo.png",
+      "sizes": "1254x1254",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

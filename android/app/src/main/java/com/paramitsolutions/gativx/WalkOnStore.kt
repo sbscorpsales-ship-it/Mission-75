@@ -39,6 +39,7 @@ internal object WalkOnStore {
     private const val PREFS = "gativx_walkon_secure"
     private const val ACTIVE_KEY = "active_route"
     private const val COMPLETED_KEY = "completed_routes"
+    private const val STEP_ACTIVITIES_KEY = "completed_step_activities"
     private const val STATUS_KEY = "status"
     private const val KEY_ALIAS = "gativx_walkon_route_key_v1"
     private const val KEYSTORE = "AndroidKeyStore"
@@ -49,27 +50,46 @@ internal object WalkOnStore {
     fun completed(context: Context): List<WalkOnSession> =
         readSessions(context, COMPLETED_KEY) ?: emptyList()
 
+    fun completedStepActivities(context: Context): List<WalkOnSession> =
+        readSessions(context, STEP_ACTIVITIES_KEY) ?: emptyList()
+
     fun pending(context: Context): List<WalkOnSession> =
-        completed(context).filter { !it.synced }
+        (completed(context) + completedStepActivities(context)).filter { !it.synced }
 
     fun pendingFor(context: Context, userId: String): List<WalkOnSession> =
-        completed(context).filter { !it.synced && it.ownerUserId == userId }
+        (completed(context) + completedStepActivities(context))
+            .filter { !it.synced && it.ownerUserId == userId }
+            .sortedBy { it.startedAt }
+
+    /// A completed walk is valid when at least one real activity measurement exists.
+    /// GPS can be unavailable while the hardware step counter still records the walk.
+    fun canFinish(pointsCount: Int, sessionSteps: Long): Boolean =
+        pointsCount > 0 || sessionSteps > 0
+
+    fun canPersistCompletedRoute(pointsCount: Int): Boolean = pointsCount > 0
 
     fun unassigned(context: Context): List<WalkOnSession> =
-        completed(context).filter { !it.synced && it.ownerUserId == null }
+        (completed(context) + completedStepActivities(context)).filter { !it.synced && it.ownerUserId == null }
 
     fun completedFor(context: Context, userId: String): List<WalkOnSession> =
-        completed(context).filter { it.ownerUserId == userId }
+        (completed(context) + completedStepActivities(context))
+            .filter { it.ownerUserId == userId }
+            .sortedByDescending { it.finishedAt.orEmpty() }
 
-    fun assignUnowned(context: Context, userId: String) {
-        val existing = readSessions(context, COMPLETED_KEY) ?: run {
-            setStatus(context, "Saved route history could not be read. The encrypted original is preserved; no routes were replaced.")
-            return
+    fun assignUnowned(context: Context, userId: String): Boolean {
+        val routes = readSessions(context, COMPLETED_KEY) ?: return false
+        val steps = readSessions(context, STEP_ACTIVITIES_KEY) ?: return false
+        val assignedRoutes = routes.map { if (it.ownerUserId == null && !it.synced) it.copy(ownerUserId = userId) else it }
+        val assignedSteps = steps.map { if (it.ownerUserId == null && !it.synced) it.copy(ownerUserId = userId) else it }
+        if (!writeEncrypted(context, COMPLETED_KEY, encodeSessions(assignedRoutes)) ||
+            !writeEncrypted(context, STEP_ACTIVITIES_KEY, encodeSessions(assignedSteps)) ||
+            readSessions(context, COMPLETED_KEY) != assignedRoutes ||
+            readSessions(context, STEP_ACTIVITIES_KEY) != assignedSteps) {
+            setStatus(context, "Offline activities could not be assigned and verified. They remain on this device; no cloud upload was started.")
+            return false
         }
-        val history = existing.map {
-            if (it.ownerUserId == null && !it.synced) it.copy(ownerUserId = userId) else it
-        }
-        writeEncrypted(context, COMPLETED_KEY, encodeSessions(history))
+        setStatus(context, "Offline GPS routes and step activities were assigned to this account and verified.")
+        return true
     }
 
     fun status(context: Context): String =
@@ -85,12 +105,10 @@ internal object WalkOnStore {
     fun saveActive(context: Context, session: WalkOnSession): Boolean =
         writeEncrypted(context, ACTIVE_KEY, encodeSession(session))
 
-    fun clearActive(context: Context) {
-        // Commit synchronously so a completed route is not orphaned by an
-        // asynchronous draft deletion racing application termination.
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .remove(ACTIVE_KEY)
-            .commit()
+    fun clearActive(context: Context): Boolean {
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val committed = preferences.edit().remove(ACTIVE_KEY).commit()
+        return committed && !preferences.contains(ACTIVE_KEY)
     }
 
     fun finishActive(
@@ -104,36 +122,52 @@ internal object WalkOnStore {
         val finished = current.copy(
             finishedAt = finishedAt,
             durationSeconds = durationSeconds.coerceIn(0, 86_400),
-            distanceMeters = distanceMeters.coerceAtLeast(0.0),
+            distanceMeters = if (points.isEmpty()) 0.0 else distanceMeters.coerceAtLeast(0.0),
             points = points.toList(),
             synced = false
         )
-        if (finished.points.isNotEmpty()) {
-            val history = readSessions(context, COMPLETED_KEY)?.filterNot { it.id == finished.id }
-                ?.toMutableList() ?: run {
-                    setStatus(context, "Saved route history could not be read. Your active route draft is preserved; no history was replaced.")
-                    return null
-                }
-            history.add(0, finished)
-            val encodedHistory = encodeSessions(history.take(100))
-            if (!writeEncrypted(context, COMPLETED_KEY, encodedHistory)) {
-                setStatus(context, "WalkOn could not verify the completed route history write. Your active GPS draft is preserved; do not clear app data.")
-                return null
-            }
-            setStatus(context, "WalkOn route saved and verified on this device. Cloud backup is pending.")
-        } else {
-            setStatus(context, "No reliable GPS points were recorded. No route was saved.")
+        if (!canFinish(finished.points.size, finished.sessionSteps)) {
+            setStatus(context, "No verified GPS points or measured hardware steps were recorded. Your active walk draft is retained.")
+            return null
         }
-        clearActive(context)
-        return finished.takeIf { it.points.isNotEmpty() }
+        val historyKey = if (finished.points.isEmpty()) STEP_ACTIVITIES_KEY else COMPLETED_KEY
+        val existing = readSessions(context, historyKey) ?: run {
+            setStatus(context, "Saved activity history could not be read. Your active encrypted draft is preserved.")
+            return null
+        }
+        val updated = WalkOnActivityRules.upsertBySessionId(existing, finished) { it.id }
+        if (existing.none { it.id == finished.id } && updated.size > 100) {
+            setStatus(context, "Your 100 saved activity slots are full. Existing history and the active walk were preserved.")
+            return null
+        }
+        val saved = WalkOnActivityRules.writeAndVerify(
+            updated,
+            write = { records -> writeEncrypted(context, historyKey, encodeSessions(records)) },
+            read = { readSessions(context, historyKey) }
+        )
+        if (!saved) {
+            setStatus(context, "WalkOn could not verify the completed activity write. Your active encrypted draft is preserved; retry saving.")
+            return null
+        }
+        if (!clearActive(context)) {
+            setStatus(context, "Activity saved and verified, but draft cleanup could not be confirmed. Retry safely; duplicate sessions are prevented.")
+            return finished
+        }
+        setStatus(context, if (finished.points.isEmpty())
+            "Step-only activity saved and verified on this device. Cloud backup is pending."
+        else "GPS route saved and verified on this device. Cloud backup is pending.")
+        return finished
     }
 
-    fun markSynced(context: Context, id: String) {
-        val history = readSessions(context, COMPLETED_KEY) ?: run {
-            setStatus(context, "Saved route history could not be read. The encrypted original is preserved; sync status was not changed.")
-            return
+    fun markSynced(context: Context, id: String): Boolean {
+        fun markInHistory(key: String): Boolean? {
+            val history = readSessions(context, key) ?: return false
+            if (history.none { it.id == id }) return null
+            val updated = history.map { if (it.id == id) it.copy(synced = true) else it }
+            if (!writeEncrypted(context, key, encodeSessions(updated))) return false
+            return readSessions(context, key)?.any { it.id == id && it.synced } == true
         }
-        writeEncrypted(context, COMPLETED_KEY, encodeSessions(history.map { if (it.id == id) it.copy(synced = true) else it }))
+        return markInHistory(COMPLETED_KEY) ?: markInHistory(STEP_ACTIVITIES_KEY) ?: false
     }
 
     private fun readSession(context: Context, key: String): WalkOnSession? {

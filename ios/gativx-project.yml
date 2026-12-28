@@ -1,3 +1,4 @@
+# Dedicated native iOS workspace; Android and Web retain independent source and CI lanes.
 name: GATIVX
 options:
   bundleIdPrefix: com.paramitsolutions
@@ -10,26 +11,67 @@ targets:
     platform: iOS
     sources:
       - path: GATIVX
+        excludes:
+          - "Modules/**"
+      - path: GATIVX/Modules
     info:
       path: GATIVX/Info.plist
       properties:
-        NSHealthShareUsageDescription: "GATIVX reads your daily step count and active energy from Apple Health to show your fitness progress."
+        CFBundleVersion: "2"
+        CFBundleShortVersionString: "1.0.1"
+        # A real launch-screen configuration is required for modern iPhone display sizing.
+        UILaunchScreen:
+          UIColorName: GATIVXLaunchBackground
+        NSHealthShareUsageDescription: "GATIVX reads your health and fitness data from Apple Health, including data contributed by supported watches and companion apps, to show your activity across GATIVX."
+        NSHealthUpdateUsageDescription: "GATIVX saves completed workouts and measured activity data to Apple Health when you choose to export them."
         NSMotionUsageDescription: "GATIVX uses motion activity to display live step and walking-distance estimates while you use the app."
         NSLocationWhenInUseUsageDescription: "GATIVX records your GPS route only while you explicitly start an activity."
         NSLocationAlwaysAndWhenInUseUsageDescription: "GATIVX uses location during an active walk so route recording can continue when your iPhone screen is locked."
+        NSMicrophoneUsageDescription: "GATIVX uses the microphone only when you tap Speak to Guru so you can ask coaching questions by voice."
+        NSSpeechRecognitionUsageDescription: "GATIVX uses speech recognition only when you tap Speak to Guru to transcribe your voice in English, Hindi, Marathi, or Kannada."
         UIBackgroundModes:
           - location
-    entitlements:
-      path: GATIVX/GATIVX.entitlements
-      properties:
-        com.apple.developer.healthkit: true
-        com.apple.developer.healthkit.background-delivery: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.paramitsolutions.gativx
         PRODUCT_NAME: GATIVX
+        CURRENT_PROJECT_VERSION: "2"
+        MARKETING_VERSION: "1.0.1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
-        CODE_SIGN_ENTITLEMENTS: GATIVX/GATIVX.entitlements
         SUPPORTS_MACCATALYST: NO
+        CODE_SIGN_ENTITLEMENTS: GATIVX/GATIVX.entitlements
+    scheme:
+      testTargets:
+        - GATIVXTests
+        - GATIVXUITests
+      gatherCoverageData: false
+  GATIVXTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: GATIVXTests
+    dependencies:
+      - target: GATIVX
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.paramitsolutions.gativx.tests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+  GATIVXUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: GATIVXUITests
+    dependencies:
+      - target: GATIVX
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.paramitsolutions.gativx.uitests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"

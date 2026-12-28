@@ -3,7 +3,7 @@
 **Status:** Product-owner approved baseline  
 **Decision date:** 2026-11-15  
 **Scope:** iOS, Android, and Web  
-**Product:** GATIVX — From Goals to Xcellence
+**Product:** GATIVX™ — From Goals to Excellence
 
 ## 1. Product decision
 
