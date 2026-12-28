@@ -1,4 +1,4 @@
-import SwiftUI
+﻿import SwiftUI
 import MapKit
 import CoreMotion
 import UniformTypeIdentifiers
@@ -1847,7 +1847,7 @@ struct ContentView: View {
                         }
                     }
                     .accessibilityIdentifier("gativx-profile-height")
-                    .disabled(profileIsStale && !isGuestDemoMode)
+                    .disabled(profileIsStale)
                 TextField("Current weight (kg) — add measurement", text: $profileWeightInput)
                     .keyboardType(.decimalPad)
                     .focused($focusedProfileMeasurement, equals: .weight)
@@ -1857,7 +1857,7 @@ struct ContentView: View {
                         }
                     }
                     .accessibilityIdentifier("gativx-profile-weight")
-                    .disabled(profileIsStale && !isGuestDemoMode)
+                    .disabled(profileIsStale)
                     .onChange(of: profileWeightKilograms) { _, value in
                         if profileStartingWeightKilograms <= 0, value > 0 {
                             profileStartingWeightKilograms = value
@@ -1872,7 +1872,7 @@ struct ContentView: View {
                         }
                     }
                     .accessibilityIdentifier("gativx-profile-target-weight")
-                    .disabled(profileIsStale && !isGuestDemoMode)
+                    .disabled(profileIsStale)
                 Text("Profile edits remain in memory until you explicitly save and verify them with your GATIVX account. Target weight is separate from current weight.")
                     .font(.caption2).foregroundStyle(.secondary)
                 DatePicker("Measurement date", selection: $bodyMeasurementDate, in: ...Date(), displayedComponents: .date)
@@ -1927,12 +1927,12 @@ struct ContentView: View {
                 TextField("Full name", text: $profileName)
                     .textContentType(.name)
                     .accessibilityIdentifier("gativx-profile-name")
-                    .disabled(profileIsStale && !isGuestDemoMode)
+                    .disabled(profileIsStale)
                 TextField("Date of birth (YYYY-MM-DD)", text: $profileDateOfBirth)
                     .keyboardType(.numbersAndPunctuation)
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("gativx-profile-date-of-birth")
-                    .disabled(profileIsStale && !isGuestDemoMode)
+                    .disabled(profileIsStale)
                     .onChange(of: profileDateOfBirth) { _, value in
                         if let age = GATIVXMemberProfile.age(from: value) {
                             profileAge = age
@@ -1967,7 +1967,7 @@ struct ContentView: View {
                 .accessibilityLabel("Gender")
                 .accessibilityValue(profileGender)
                 .accessibilityIdentifier("gativx-profile-gender")
-                .disabled(profileIsStale && !isGuestDemoMode)
+                .disabled(profileIsStale)
                 Text("Prefer not to share your gender? GATIVX will show the couple hero banner by default.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -2229,8 +2229,9 @@ struct ContentView: View {
 
     private var wellnessMeters: some View {
         HStack(alignment: .top, spacing: 10) {
-            progressMeterCard(title: "Active Calories", value: displayedActiveCaloriesKcal,
-                goal: max(activeEnergyGoalKcal, 1), unit: "kcal", symbol: "flame.fill", tint: .orange,
+            let hasVerifiedCalorieProfile = !profileIsStale && profileHeightCentimetres > 0 && profileWeightKilograms > 0 && !profileDateOfBirth.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            progressMeterCard(title: "Active Calories", value: (hasVerifiedCalorieProfile ? displayedActiveCaloriesKcal : nil),
+                goal: (hasVerifiedCalorieProfile ? max(activeEnergyGoalKcal, 1) : 0), unit: "kcal", symbol: "flame.fill", tint: .orange,
                 explanation: health.todayActiveEnergyKcal == nil
                     ? "No measured Apple Health active-energy total is available. GATIVX will not substitute an estimate."
                     : "Measured active energy from Apple Health's all-source daily total.")
@@ -3094,3 +3095,5 @@ private struct GATIVXLaunchSplashView: View {
         .accessibilityElement(children: .contain)
     }
 }
+
+

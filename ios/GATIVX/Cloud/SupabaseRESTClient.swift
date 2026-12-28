@@ -1,4 +1,4 @@
-import Foundation
+﻿import Foundation
 import CoreLocation
 import Security
 import Combine
@@ -1386,8 +1386,27 @@ final class SupabaseRESTClient: ObservableObject {
     }
 
     private static func serverError(_ data: Data) -> Error {
-        let body = String(data: data, encoding: .utf8) ?? "Unknown server response"
-        return ClientError.server(body)
+        let rawBody = String(data: data, encoding: .utf8) ?? ""
+        #if DEBUG
+        if !rawBody.isEmpty {
+            let trimmed = String(rawBody.prefix(240)).replacingOccurrences(of: "\n", with: " ")
+            print("[GATIVX][DEBUG] Supabase error payload: \(trimmed)")
+        }
+        #endif
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let code = (json?["code"] as? String) ?? (json?["error_code"] as? String) ?? (json?["error"] as? String)
+        let msg = ((json?["message"] as? String) ?? (json?["msg"] as? String) ?? rawBody).lowercased()
+
+        if code == "42703" || msg.contains("42703") || msg.contains("column") && msg.contains("does not exist") {
+            return ClientError.server("Profile sync is temporarily unavailable while the cloud schema updates.")
+        }
+        if code == "invalid_credentials" || msg.contains("invalid_credentials") || msg.contains("invalid login credentials") {
+            return ClientError.server("invalid_credentials")
+        }
+        if code == "42501" || msg.contains("row-level security") || msg.contains("permission denied") {
+            return ClientError.server("You do not have permission to complete this cloud action.")
+        }
+        return ClientError.server("Unable to complete the cloud request right now. Please try again.")
     }
 
     private enum ClientError: LocalizedError {
@@ -1410,3 +1429,4 @@ private struct AuthSession: Codable {
         case refreshToken = "refresh_token"
     }
 }
+

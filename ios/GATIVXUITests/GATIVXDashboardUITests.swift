@@ -1,4 +1,4 @@
-import XCTest
+﻿import XCTest
 
 final class GATIVXDashboardUITests: XCTestCase {
     /// Use short deterministic drags so lazy dashboard sections are not skipped
@@ -366,10 +366,10 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertTrue(durationPicker.waitForExistence(timeout: 5))
         durationPicker.buttons["180 days"].tap()
         let startJourney = app.buttons["gativx-start-journey"]
-        for _ in 0..<20 where !startJourney.isHittable {
+        for _ in 0..<30 where !(startJourney.exists && startJourney.isHittable) {
             scrollTowardBottom(guruScreen)
         }
-        XCTAssertTrue(startJourney.isHittable,
+        XCTAssertTrue(startJourney.waitForExistence(timeout: 5) && startJourney.isHittable,
                       "A saved goal must enable the Start journey action in the Guru screen.")
         startJourney.tap()
         XCTAssertTrue(app.staticTexts["DAY 1 OF 180"].waitForExistence(timeout: 5))
@@ -714,3 +714,4 @@ final class GATIVXDashboardUITests: XCTestCase {
     }
 
 }
+
