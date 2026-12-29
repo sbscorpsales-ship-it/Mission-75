@@ -563,7 +563,7 @@ async function cloudAuth(mode){
  if(!cloudClient){cloudMsg('Cloud service is still loading. Your device records remain available. Try again shortly.','CONNECTING');return}
  const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value,name=$('cloudName').value.trim(),mobileRaw=$('cloudMobile').value.trim(),mobileDigits=mobileRaw.replace(/\D/g,''),mobile=mobileRaw.startsWith('+')?'+'+mobileDigits:(mobileDigits.length===10?'+91'+mobileDigits:'+'+mobileDigits);
  if(!email||!password){cloudMsg('Enter your existing account email and password. Your local records are unchanged.','DETAILS NEEDED');return}
- if(mode==='signup'&&(password.length<12||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[0-9]/.test(password)||!password.split('').some(ch=>!/[A-Za-z0-9]/.test(ch)&&!/\s/.test(ch)))){cloudMsg('Use at least 12 characters, including an uppercase letter, lowercase letter, number, and symbol.','PASSWORD REQUIREMENTS');return}
+ if(mode==='signup'&&(password.length<12||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[0-9]/.test(password)||!password.split('').some(ch=>!/[\\p{L}\\p{N}\\s]/u.test(ch)))){cloudMsg('Use at least 12 characters, including an uppercase letter, lowercase letter, number, and symbol.','PASSWORD REQUIREMENTS');return}
  if(mode==='signup'&&!name){cloudMsg('Enter your name before creating the account.','DETAILS NEEDED');return}
  if(mode==='signup'&&(mobileDigits.length<10||mobileDigits.length>15)){cloudMsg('Enter a valid mobile number with country code, or a 10-digit Indian mobile number.','DETAILS NEEDED');return}
  cloudMsg(mode==='signup'?'Creating your account…':'Signing in to your existing account…','AUTHENTICATING');
