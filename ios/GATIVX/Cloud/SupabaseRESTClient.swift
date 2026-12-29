@@ -471,8 +471,8 @@ final class SupabaseRESTClient: ObservableObject {
             accessToken = session.accessToken
             refreshToken = session.refreshToken
             saveSession(session)
-            isSignedIn = true
             isRecoveringPassword = true
+            isSignedIn = true
             status = "Recovery link verified. Enter a new password below."
             return
         }
@@ -499,8 +499,8 @@ final class SupabaseRESTClient: ObservableObject {
                 accessToken = session.accessToken
                 refreshToken = session.refreshToken
                 saveSession(session)
-                isSignedIn = true
                 isRecoveringPassword = true
+                isSignedIn = true
                 status = "Recovery link verified. Enter a new password below."
             } catch {
                 status = "Could not verify the password-reset link: \(error.localizedDescription). Request a new reset email if the link has expired."
