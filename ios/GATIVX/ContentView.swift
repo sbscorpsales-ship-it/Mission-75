@@ -2411,7 +2411,7 @@ struct ContentView: View {
                             )
                             .textInputAutocapitalization(.never).keyboardType(.emailAddress).autocorrectionDisabled()
                             .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
-                        SecureField(isCreatingAccount ? "Create password (8+ characters)" : "Password", text: $password)
+                        SecureField(isCreatingAccount ? "Create password (12+ characters)" : "Password", text: $password)
                             .focused($focusedAuthField, equals: .password)
                             .textContentType(isCreatingAccount ? .newPassword : .password)
                             .textInputAutocapitalization(.never)
