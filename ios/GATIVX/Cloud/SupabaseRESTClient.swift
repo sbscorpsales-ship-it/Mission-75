@@ -471,6 +471,11 @@ final class SupabaseRESTClient: ObservableObject {
            let fragmentComponents = URLComponents(string: "?" + fragment) {
             for item in fragmentComponents.queryItems ?? [] { values[item.name] = item.value }
         }
+        if let linkError = values["error_description"] ?? values["error"] {
+            clearRecoveryVerifier()
+            status = "Password recovery link error: " + linkError
+            return
+        }
         let hasPKCEVerifier = readRecoveryVerifier() != nil
         guard values["type"] == "recovery" || (values["code"] != nil && hasPKCEVerifier) else {
             status = "This link is not a valid password-recovery link. Request a new reset email."
