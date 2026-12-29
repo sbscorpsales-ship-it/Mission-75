@@ -1624,6 +1624,10 @@ final class SupabaseRESTClient: ObservableObject {
         if code == "invalid_credentials" || msg.contains("invalid_credentials") || msg.contains("invalid login credentials") {
             return ClientError.server("invalid_credentials")
         }
+        if msg.contains("password") || (code?.lowercased().contains("password") == true) {
+            let detail = (json?["message"] as? String) ?? (json?["msg"] as? String)
+            return ClientError.server(detail ?? "The password update was rejected. Check the password requirements and try again.")
+        }
         if code == "42501" || msg.contains("row-level security") || msg.contains("permission denied") {
             return ClientError.server("You do not have permission to complete this cloud action.")
         }
