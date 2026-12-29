@@ -508,6 +508,7 @@ final class SupabaseRESTClient: ObservableObject {
                     throw Self.serverError(data)
                 }
                 let session = try JSONDecoder().decode(AuthSession.self, from: data)
+                clearRecoveryVerifier()
                 sessionGeneration = UUID()
                 refreshTask = nil
                 refreshTaskOwnerID = nil
