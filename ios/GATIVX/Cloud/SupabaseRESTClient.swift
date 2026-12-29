@@ -1,4 +1,5 @@
 ﻿import Foundation
+import CryptoKit
 import CoreLocation
 import Security
 import Combine
@@ -115,6 +116,7 @@ final class SupabaseRESTClient: ObservableObject {
 
     private let baseURL = URL(string: "https://crarbbsvcczwmtvxyrxo.supabase.co")!
     private let recoveryRedirectURL = URL(string: "gativx://auth/callback")!
+    private let recoveryVerifierStore = "com.paramitsolutions.gativx.recovery-pkce-verifier"
     // Supabase publishable key is a client-side key. Never place a service-role key in the app.
     private let publishableKey = "sb_publishable_XAGRFtrWrFqJ-SfXh2WbRQ_jCcPnr-6"
     private let sessionStore = "com.paramitsolutions.gativx.session"
@@ -425,8 +427,16 @@ final class SupabaseRESTClient: ObservableObject {
     func sendPasswordReset(email: String) async {
         status = "Requesting a secure password-reset email for your existing account…"
         do {
-            let recoveryEndpoint = baseURL.appendingPathComponent("auth/v1/recover")
-                .appending(queryItems: [URLQueryItem(name: "redirect_to", value: recoveryRedirectURL.absoluteString)])
+            let verifier = try Self.makeRecoveryCodeVerifier()
+            let challenge = Self.recoveryCodeChallenge(verifier)
+            saveRecoveryVerifier(verifier)
+            var endpoint = URLComponents(url: baseURL.appendingPathComponent("auth/v1/recover"), resolvingAgainstBaseURL: false)
+            endpoint?.queryItems = [
+                URLQueryItem(name: "redirect_to", value: recoveryRedirectURL.absoluteString),
+                URLQueryItem(name: "code_challenge", value: challenge),
+                URLQueryItem(name: "code_challenge_method", value: "s256")
+            ]
+            guard let recoveryEndpoint = endpoint?.url else { throw ClientError.invalidResponse }
             var request = URLRequest(url: recoveryEndpoint)
             request.timeoutInterval = 20
             request.httpMethod = "POST"
@@ -439,6 +449,7 @@ final class SupabaseRESTClient: ObservableObject {
             }
             status = "Password-reset email requested. Open its link on this iPhone to choose a new password. Your saved device records are unchanged."
         } catch {
+            clearRecoveryVerifier()
             status = "Password recovery could not be requested: \(error.localizedDescription)"
         }
     }
@@ -458,13 +469,15 @@ final class SupabaseRESTClient: ObservableObject {
            let fragmentComponents = URLComponents(string: "?" + fragment) {
             for item in fragmentComponents.queryItems ?? [] { values[item.name] = item.value }
         }
-        guard values["type"] == "recovery" else {
-            status = "This link is not a password-recovery link. Request a new reset email."
+        let hasPKCEVerifier = readRecoveryVerifier() != nil
+        guard values["type"] == "recovery" || (values["code"] != nil && hasPKCEVerifier) else {
+            status = "This link is not a valid password-recovery link. Request a new reset email."
             return
         }
 
         if let access = values["access_token"], let refresh = values["refresh_token"] {
             let session = AuthSession(accessToken: access, refreshToken: refresh)
+            clearRecoveryVerifier()
             sessionGeneration = UUID()
             refreshTask = nil
             refreshTaskOwnerID = nil
@@ -508,9 +521,42 @@ final class SupabaseRESTClient: ObservableObject {
             return
         }
 
-        status = values["code"] != nil
-            ? "This reset link uses a PKCE code that has no matching verifier on this device. Request a new recovery email and open it directly on this iPhone."
-            : "The password-reset link is incomplete or expired. Request a new recovery email."
+        if let code = values["code"], let verifier = readRecoveryVerifier() {
+            do {
+                let endpoint = baseURL.appendingPathComponent("auth/v1/token")
+                    .appending(queryItems: [URLQueryItem(name: "grant_type", value: "pkce")])
+                var request = URLRequest(url: endpoint)
+                request.timeoutInterval = 20
+                request.httpMethod = "POST"
+                request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.httpBody = try JSONSerialization.data(withJSONObject: [
+                    "auth_code": code,
+                    "code_verifier": verifier
+                ])
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                    throw Self.serverError(data)
+                }
+                let session = try JSONDecoder().decode(AuthSession.self, from: data)
+                clearRecoveryVerifier()
+                sessionGeneration = UUID()
+                refreshTask = nil
+                refreshTaskOwnerID = nil
+                accessToken = session.accessToken
+                refreshToken = session.refreshToken
+                saveSession(session)
+                isRecoveringPassword = true
+                isSignedIn = true
+                status = "Recovery link verified. Enter a new password below."
+            } catch {
+                clearRecoveryVerifier()
+                status = "Could not exchange the password-reset link: \\(error.localizedDescription). Request a new recovery email if the link has expired."
+            }
+            return
+        }
+
+        status = "The password-reset link is incomplete or expired."
     }
 
     /// Update the password using the short-lived recovery session, then clear
@@ -537,6 +583,7 @@ final class SupabaseRESTClient: ObservableObject {
                 throw Self.serverError(data)
             }
             clearSession()
+            clearRecoveryVerifier()
             isRecoveringPassword = false
             status = "Password updated successfully. Sign in with your new password."
         } catch {
@@ -1482,6 +1529,46 @@ final class SupabaseRESTClient: ObservableObject {
         status = "Signed out."
     }
 
+    private static func makeRecoveryCodeVerifier() throws -> String {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
+            throw ClientError.server("Could not securely prepare the recovery link. Please try again.")
+        }
+        return Data(bytes).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    private static func recoveryCodeChallenge(_ verifier: String) -> String {
+        Data(SHA256.hash(data: Data(verifier.utf8))).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    private func saveRecoveryVerifier(_ verifier: String) {
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: recoveryVerifierStore]
+        SecItemDelete(query as CFDictionary)
+        var add = query
+        add[kSecValueData as String] = Data(verifier.utf8)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(add as CFDictionary, nil)
+    }
+
+    private func readRecoveryVerifier() -> String? {
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: recoveryVerifierStore, kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private func clearRecoveryVerifier() {
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: recoveryVerifierStore]
+        SecItemDelete(query as CFDictionary)
+    }
+
     private func saveSession(_ session: AuthSession) {
         let data = try? JSONEncoder().encode(session)
         guard let data else { return }
@@ -1502,6 +1589,7 @@ final class SupabaseRESTClient: ObservableObject {
     }
 
     private func clearSession() {
+        clearRecoveryVerifier()
         isRecoveringPassword = false
         sessionGeneration = UUID()
         refreshTask = nil
