@@ -89,16 +89,6 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 import androidx.health.connect.client.HealthConnectClient
 
-private object GativxPasswordPolicy {
-    fun validationError(password: String): String? {
-        if (password.length < 12) return "Use at least 12 characters."
-        if (password.none { it.isUpperCase() }) return "Add at least one uppercase letter."
-        if (password.none { it.isLowerCase() }) return "Add at least one lowercase letter."
-        if (password.none { it.isDigit() }) return "Add at least one number."
-        if (password.none { !it.isLetterOrDigit() && !it.isWhitespace() }) return "Add at least one symbol."
-        return null
-    }
-}
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
@@ -129,6 +119,17 @@ private const val ACTION_GATIVX_APP_RESUMED = "com.paramitsolutions.gativx.APP_R
 
 data class GativxSession(val userId: String, val accessToken: String, val refreshToken: String)
 data class DailyHealthSnapshot(val date: String, val steps: Long?, val activeEnergyKcal: Double?, val measuredAt: String)
+
+private object GativxPasswordPolicy {
+    fun validationError(password: String): String? {
+        if (password.length < 12) return "Use at least 12 characters."
+        if (password.none { it.isUpperCase() }) return "Add at least one uppercase letter."
+        if (password.none { it.isLowerCase() }) return "Add at least one lowercase letter."
+        if (password.none { it.isDigit() }) return "Add at least one number."
+        if (password.none { !it.isLetterOrDigit() && !it.isWhitespace() }) return "Add at least one symbol."
+        return null
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
