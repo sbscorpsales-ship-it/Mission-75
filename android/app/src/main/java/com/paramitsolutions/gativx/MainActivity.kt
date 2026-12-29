@@ -88,6 +88,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 import androidx.health.connect.client.HealthConnectClient
+
+private object GativxPasswordPolicy {
+    fun validationError(password: String): String? {
+        if (password.length < 12) return "Use at least 12 characters."
+        if (password.none { it.isUpperCase() }) return "Add at least one uppercase letter."
+        if (password.none { it.isLowerCase() }) return "Add at least one lowercase letter."
+        if (password.none { it.isDigit() }) return "Add at least one number."
+        if (password.none { !it.isLetterOrDigit() && !it.isWhitespace() }) return "Add at least one symbol."
+        return null
+    }
+}
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
@@ -982,8 +993,9 @@ private fun GativxAndroidScreen() {
             status = contactError ?: "Enter a valid mobile number."
             return
         }
-        if (password.length < 8) {
-            status = "Choose a password with at least 8 characters."
+        val passwordPolicyError = GativxPasswordPolicy.validationError(password)
+        if (passwordPolicyError != null) {
+            status = passwordPolicyError
             return
         }
         if (password != confirmPassword) {
@@ -1592,7 +1604,7 @@ private fun GativxAndroidScreen() {
                             }
                             OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
-                                value = password, onValueChange = { password = it }, label = { Text(if (isRegistering) "Create password (8+ characters)" else "Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                                value = password, onValueChange = { password = it }, label = { Text(if (isRegistering) "Create password (12+ characters, 4 character classes)" else "Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                             if (isRegistering) {
                                 OutlinedTextField(
                                 colors = gativxOutlinedTextFieldColors(),
