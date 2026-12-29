@@ -56,6 +56,7 @@ struct ContentView: View {
     @State private var email = ""
     @State private var mobileNumber = ""
     @State private var password = ""
+    @State private var recoveryPassword = ""
     @FocusState private var focusedAuthField: GATIVXAuthField?
     @State private var isCreatingAccount = false
     @AppStorage("gativx.motion.dailyTrackingEnabled") private var motionMonitoringEnabled = false
@@ -2108,7 +2109,7 @@ struct ContentView: View {
                             }
                         }
                     }
-                    .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (isCreatingAccount ? (password.count < 8 || normalizedMobileNumber == nil) : password.isEmpty))
+                    .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (isCreatingAccount ? (GATIVXPasswordPolicy.validationError(password) != nil || normalizedMobileNumber == nil) : password.isEmpty))
                     Button(isCreatingAccount ? "Already registered? Sign in" : "New to GATIVX? Create account") {
                         isCreatingAccount.toggle()
                         password = ""
@@ -2456,7 +2457,7 @@ struct ContentView: View {
                         .accessibilityIdentifier("gativx-auth-submit")
                         .disabled(
                             email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                            (isCreatingAccount ? (password.count < 8 || normalizedMobileNumber == nil) : password.isEmpty)
+                            (isCreatingAccount ? (GATIVXPasswordPolicy.validationError(password) != nil || normalizedMobileNumber == nil) : password.isEmpty)
                         )
                         HStack {
                             Text(isCreatingAccount ? "Already have an account?" : "New to GATIVX?")
@@ -2481,8 +2482,26 @@ struct ContentView: View {
                             .accessibilityIdentifier("gativx-forgot-password")
                             .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         } else {
-                            Text("Use at least 8 characters. Email verification may be required.")
+                            Text("Use at least 12 characters, including uppercase, lowercase, a number and a symbol. Email verification may be required.")
                                 .font(.caption2).foregroundStyle(.secondary)
+                        }
+                        if cloud.isRecoveringPassword {
+                            SecureField("New password (12+ characters)", text: $recoveryPassword)
+                                .textContentType(.newPassword)
+                                .textInputAutocapitalization(.never)
+                                .accessibilityIdentifier("gativx-recovery-password-field")
+                                .padding(14).background(cardBackground, in: RoundedRectangle(cornerRadius: 13))
+                            Button {
+                                Task {
+                                    await cloud.updateRecoveredPassword(recoveryPassword)
+                                    if !cloud.isRecoveringPassword { recoveryPassword = ""; password = "" }
+                                }
+                            } label: {
+                                HStack { Spacer(); Text("Update password & return to sign in").fontWeight(.bold); Spacer() }
+                                    .padding(14).foregroundStyle(.black).background(Color(red: 1.0, green: 0.48, blue: 0.02), in: Capsule())
+                            }
+                            .accessibilityIdentifier("gativx-recovery-submit")
+                            .disabled(GATIVXPasswordPolicy.validationError(recoveryPassword) != nil)
                         }
                         Text(cloud.status).font(.caption).foregroundStyle(.secondary)
                     }.padding(17).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
@@ -2891,7 +2910,7 @@ struct ContentView: View {
         .onChange(of: cloud.isSignedIn) { _, signedIn in
             resetLiveMotionSnapshotForAccountChange()
             _ = motionActiveMinuteStore.migrateLegacyDataToGuestIfNeeded()
-            localModeEntered = signedIn
+            localModeEntered = signedIn && !cloud.isRecoveringPassword
             health.resumeIfPreviouslyConnected(
                 for: signedIn ? cloud.authenticatedUserID : nil,
                 isSignedIn: signedIn
@@ -2953,6 +2972,9 @@ struct ContentView: View {
                 .zIndex(10)
                 .accessibilityIdentifier("gativx-launch-splash")
         }
+        }
+        .onOpenURL { url in
+            Task { await cloud.handleRecoveryURL(url) }
         }
         .task {
             guard launchSplashVisible else { return }
