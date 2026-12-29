@@ -429,7 +429,9 @@ final class SupabaseRESTClient: ObservableObject {
         do {
             let verifier = try Self.makeRecoveryCodeVerifier()
             let challenge = Self.recoveryCodeChallenge(verifier)
-            saveRecoveryVerifier(verifier)
+            guard saveRecoveryVerifier(verifier) else {
+                throw ClientError.server("Could not securely store the recovery verifier. Please try again.")
+            }
             var endpoint = URLComponents(url: baseURL.appendingPathComponent("auth/v1/recover"), resolvingAgainstBaseURL: false)
             endpoint?.queryItems = [
                 URLQueryItem(name: "redirect_to", value: recoveryRedirectURL.absoluteString),
@@ -551,7 +553,7 @@ final class SupabaseRESTClient: ObservableObject {
                 status = "Recovery link verified. Enter a new password below."
             } catch {
                 clearRecoveryVerifier()
-                status = "Could not exchange the password-reset link: \\(error.localizedDescription). Request a new recovery email if the link has expired."
+                status = "Could not exchange the password-reset link: \(error.localizedDescription). Request a new recovery email if the link has expired."
             }
             return
         }
@@ -1547,13 +1549,13 @@ final class SupabaseRESTClient: ObservableObject {
             .replacingOccurrences(of: "=", with: "")
     }
 
-    private func saveRecoveryVerifier(_ verifier: String) {
+    private func saveRecoveryVerifier(_ verifier: String) -> Bool {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: recoveryVerifierStore]
         SecItemDelete(query as CFDictionary)
         var add = query
         add[kSecValueData as String] = Data(verifier.utf8)
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(add as CFDictionary, nil)
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
     }
 
     private func readRecoveryVerifier() -> String? {
