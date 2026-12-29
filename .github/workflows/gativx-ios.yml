@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   build-ios:
-    runs-on: macos-26-intel
+    runs-on: macos-latest
     # UI tests, result-bundle upload and both builds need headroom on hosted macOS.
     timeout-minutes: 180
     steps:
