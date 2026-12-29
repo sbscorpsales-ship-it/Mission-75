@@ -3,6 +3,27 @@ import CoreLocation
 import Security
 import Combine
 
+enum GATIVXPasswordPolicy {
+    static func validationError(_ password: String) -> String? {
+        if password.count < 12 { return "Use at least 12 characters." }
+        let scalars = password.unicodeScalars
+        if !scalars.contains(where: { CharacterSet.uppercaseLetters.contains($0) }) {
+            return "Add at least one uppercase letter."
+        }
+        if !scalars.contains(where: { CharacterSet.lowercaseLetters.contains($0) }) {
+            return "Add at least one lowercase letter."
+        }
+        if !scalars.contains(where: { CharacterSet.decimalDigits.contains($0) }) {
+            return "Add at least one number."
+        }
+        let symbols = CharacterSet.symbols.union(.punctuationCharacters)
+        if !scalars.contains(where: { symbols.contains($0) }) {
+            return "Add at least one symbol."
+        }
+        return nil
+    }
+}
+
 enum PendingHealthSyncKind: String, Codable {
     case healthSteps
     case activeEnergy
@@ -81,6 +102,7 @@ enum ActivitySessionOutboxQueue {
 @MainActor
 final class SupabaseRESTClient: ObservableObject {
     @Published private(set) var isSignedIn = false
+    @Published private(set) var isRecoveringPassword = false
     @Published private(set) var status = "Sign in with your existing GATIVX web-app account."
     @Published private(set) var pendingHealthSyncCount = 0
     @Published private(set) var isHealthOutboxReadable = true
@@ -92,6 +114,7 @@ final class SupabaseRESTClient: ObservableObject {
     @Published private(set) var extendedHealthSyncStatus = "Waiting for supported Apple Health measurements."
 
     private let baseURL = URL(string: "https://crarbbsvcczwmtvxyrxo.supabase.co")!
+    private let recoveryRedirectURL = URL(string: "gativx://auth/callback")!
     // Supabase publishable key is a client-side key. Never place a service-role key in the app.
     private let publishableKey = "sb_publishable_XAGRFtrWrFqJ-SfXh2WbRQ_jCcPnr-6"
     private let sessionStore = "com.paramitsolutions.gativx.session"
@@ -358,6 +381,10 @@ final class SupabaseRESTClient: ObservableObject {
     /// is enabled, Supabase returns a user without a session; the member must
     /// verify the email and then sign in normally.
     func signUp(email: String, password: String, mobileNumber: String) async {
+        if let validationError = GATIVXPasswordPolicy.validationError(password) {
+            status = "Account creation failed: " + validationError
+            return
+        }
         do {
             var request = URLRequest(url: baseURL.appendingPathComponent("auth/v1/signup"))
             request.httpMethod = "POST"
@@ -394,12 +421,13 @@ final class SupabaseRESTClient: ObservableObject {
         }
     }
 
-    /// Send Supabase's password-recovery email. The app never handles or stores
-    /// a password-reset token; the secure recovery flow is completed by email.
+    /// Request a recovery email that returns to this app through its registered URL scheme.
     func sendPasswordReset(email: String) async {
         status = "Requesting a secure password-reset email for your existing account…"
         do {
-            var request = URLRequest(url: baseURL.appendingPathComponent("auth/v1/recover"))
+            let recoveryEndpoint = baseURL.appendingPathComponent("auth/v1/recover")
+                .appending(queryItems: [URLQueryItem(name: "redirect_to", value: recoveryRedirectURL.absoluteString)])
+            var request = URLRequest(url: recoveryEndpoint)
             request.timeoutInterval = 20
             request.httpMethod = "POST"
             request.setValue(publishableKey, forHTTPHeaderField: "apikey")
@@ -409,9 +437,110 @@ final class SupabaseRESTClient: ObservableObject {
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
                 throw Self.serverError(data)
             }
-            status = "Password-reset request accepted. Check the inbox for this email address, then return here and sign in with your existing account. Your saved device records are unchanged."
+            status = "Password-reset email requested. Open its link on this iPhone to choose a new password. Your saved device records are unchanged."
         } catch {
             status = "Password recovery could not be requested: \(error.localizedDescription)"
+        }
+    }
+
+    /// Accept a Supabase recovery callback. Supabase's implicit flow returns
+    /// access_token and refresh_token in the URL fragment; token_hash callbacks
+    /// are also supported through the GoTrue verify endpoint.
+    func handleRecoveryURL(_ url: URL) async {
+        guard url.scheme == "gativx", url.host == "auth", url.path == "/callback" else { return }
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            status = "The password-reset link is invalid. Request a new email and try again."
+            return
+        }
+        var values: [String: String] = [:]
+        for item in components.queryItems ?? [] { values[item.name] = item.value }
+        if let fragment = components.fragment,
+           let fragmentComponents = URLComponents(string: "?" + fragment) {
+            for item in fragmentComponents.queryItems ?? [] { values[item.name] = item.value }
+        }
+        guard values["type"] == "recovery" else {
+            status = "This link is not a password-recovery link. Request a new reset email."
+            return
+        }
+
+        if let access = values["access_token"], let refresh = values["refresh_token"] {
+            let session = AuthSession(accessToken: access, refreshToken: refresh)
+            sessionGeneration = UUID()
+            refreshTask = nil
+            refreshTaskOwnerID = nil
+            accessToken = session.accessToken
+            refreshToken = session.refreshToken
+            saveSession(session)
+            isSignedIn = true
+            isRecoveringPassword = true
+            status = "Recovery link verified. Enter a new password below."
+            return
+        }
+
+        if let tokenHash = values["token_hash"] {
+            do {
+                var request = URLRequest(url: baseURL.appendingPathComponent("auth/v1/verify"))
+                request.timeoutInterval = 20
+                request.httpMethod = "POST"
+                request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.httpBody = try JSONSerialization.data(withJSONObject: [
+                    "token_hash": tokenHash,
+                    "type": "recovery"
+                ])
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                    throw Self.serverError(data)
+                }
+                let session = try JSONDecoder().decode(AuthSession.self, from: data)
+                sessionGeneration = UUID()
+                refreshTask = nil
+                refreshTaskOwnerID = nil
+                accessToken = session.accessToken
+                refreshToken = session.refreshToken
+                saveSession(session)
+                isSignedIn = true
+                isRecoveringPassword = true
+                status = "Recovery link verified. Enter a new password below."
+            } catch {
+                status = "Could not verify the password-reset link: \(error.localizedDescription). Request a new reset email if the link has expired."
+            }
+            return
+        }
+
+        status = values["code"] != nil
+            ? "This reset link uses a PKCE code that has no matching verifier on this device. Request a new recovery email and open it directly on this iPhone."
+            : "The password-reset link is incomplete or expired. Request a new recovery email."
+    }
+
+    /// Update the password using the short-lived recovery session, then clear
+    /// that session and return the member to the normal sign-in screen.
+    func updateRecoveredPassword(_ password: String) async {
+        guard isRecoveringPassword, let token = accessToken else {
+            status = "Open a valid password-reset email before choosing a new password."
+            return
+        }
+        if let validationError = GATIVXPasswordPolicy.validationError(password) {
+            status = "Password not accepted: " + validationError
+            return
+        }
+        do {
+            var request = URLRequest(url: baseURL.appendingPathComponent("auth/v1/user"))
+            request.timeoutInterval = 20
+            request.httpMethod = "PUT"
+            request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: ["password": password])
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                throw Self.serverError(data)
+            }
+            clearSession()
+            isRecoveringPassword = false
+            status = "Password updated successfully. Sign in with your new password."
+        } catch {
+            status = "Password update failed: \(error.localizedDescription)"
         }
     }
 
@@ -1373,6 +1502,7 @@ final class SupabaseRESTClient: ObservableObject {
     }
 
     private func clearSession() {
+        isRecoveringPassword = false
         sessionGeneration = UUID()
         refreshTask = nil
         refreshTaskOwnerID = nil
