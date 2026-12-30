@@ -79,10 +79,10 @@ try{
   assert.notEqual(ringProgress.sleep,'314',"Sleep duration ring must render measured progress.");
   assert(await page.locator("#profileIntegrityBanner").isHidden(),"A profile with a positive cloud version must be verified.");
   assert.match(await page.locator("#profileIntegrityBanner").textContent(),/version 3/,"The active profile version must be visible.");
-  await page.evaluate(()=>{window.__omitProfileVersion=true;window.__emitAuth("SIGNED_IN",{user:{id:"user-c",user_metadata:{}}})});
+  await page.evaluate(()=>{window.__omitProfileVersion=true;window.__emitAuth("SIGNED_IN",{user:{id:"user-c",phone:"+919999000003",user_metadata:{}}})});
   await page.waitForFunction(()=>window.__queriesFinished["user-c"]>=6&&document.getElementById("profileIntegrityBanner").hidden===false);
   assert.match(await page.locator("#profileIntegrityBanner").textContent(),/stale or unverified/i,"A profile without a version must show the stale banner.");
-  await page.evaluate(()=>{window.__omitProfileVersion=false;window.__emitAuth("SIGNED_IN",{user:{id:"user-d",user_metadata:{}}})});
+  await page.evaluate(()=>{window.__omitProfileVersion=false;window.__emitAuth("SIGNED_IN",{user:{id:"user-d",phone:"+919999000004",user_metadata:{}}})});
   await page.waitForFunction(()=>window.__queriesFinished["user-d"]>=6&&document.getElementById("profileIntegrityBanner").hidden===true);
   await page.evaluate(()=>window.__releaseA());
   await page.waitForFunction(()=>window.__queriesFinished["user-a"]>=8);
