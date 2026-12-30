@@ -1735,7 +1735,7 @@ const SOURCE_PRECEDENCE={apple_healthkit:20,android_health_connect:10,core_motio
 function reconcilePerSourceRecords(records){
   const byKey=new Map();
   for(const rec of records){
-    const key=[rec.user_id||'',rec.local_date||'',rec.source_platform||'',rec.device_id||''].join('|');
+    const key=[rec.user_id||'',rec.local_date||'',rec.source_platform||'',rec.device_id||'',rec.telemetry_metric||''].join('|');
     const prev=byKey.get(key);
     if(!prev||String(rec.synced_at||'')>=String(prev.synced_at||''))byKey.set(key,rec);
   }
