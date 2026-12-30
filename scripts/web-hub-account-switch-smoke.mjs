@@ -39,13 +39,12 @@ await page.addInitScript(()=>{
     auth:{
       getSession:async()=>({data:{session:null},error:null}),
       onAuthStateChange(callback){window.__emitAuth=callback;return {data:{subscription:{unsubscribe(){}}}}},
-      async resetPasswordForEmail(email,options){window.__lastResetRequest={email,options};return {data:{},error:null}},
-      async updateUser(attributes){window.__lastPasswordUpdate=attributes;return {data:{user:{id:"user-a",email:"member@example.com",user_metadata:{}}},error:null}},
-      async signInWithPassword({email,password}){window.__lastPasswordSignIn={email,password};const user={id:"user-a",email,user_metadata:{}};return {data:{user,session:{user}},error:null}},
+      async signInWithOtp({phone,options}){window.__lastOtpRequest={phone,options};return {data:{},error:null}},
+      async verifyOtp({phone,token,type}){window.__lastOtpVerify={phone,token,type};const user={id:"user-a",phone,user_metadata:{}};const session={user};window.__emitAuth?.("SIGNED_IN",session);return {data:{user,session},error:null}},
       async signOut(options){window.__lastSignOutOptions=options;window.__emitAuth?.("SIGNED_OUT",null);return {error:null}}
     },
     from(table){
-      const query={userId:null,select(){return this},eq(column,value){if(column==="user_id"||(table==="profiles"&&column==="id"))this.userId=value;return this},order(){return this},limit(){return this},
+      const query={userId:null,select(){return this},eq(column,value){if(column==="user_id"||(table==="profiles"&&column==="id"))this.userId=value;return this},is(){return this},order(){return this},limit(){return this},
         async run(){const id=this.userId;window.__queriesStarted[id]=true;if(id==="user-a")await waitA;const data=rowsFor(table,id);window.__queriesFinished[id]=(window.__queriesFinished[id]||0)+1;return {data,error:null}},
         maybeSingle(){return this.run().then(r=>({...r,data:r.data[0]||null}))},
         then(resolve,reject){return this.run().then(resolve,reject)}
@@ -58,10 +57,15 @@ try{
   await page.goto(origin+"/web-hub.html",{waitUntil:"domcontentloaded"});
   await page.locator("#authModal.open").waitFor({state:"visible"});
   assert(await page.locator("#appShell").isHidden(),"Private app shell must be hidden before sign-in");
-  await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-a",email:"member-a@example.com",user_metadata:{}}}));
-  await page.waitForFunction(()=>window.__queriesStarted["user-a"]===true);
+  await page.locator("#authPhone").fill("+919999000001");
+  await page.locator("#authSubmitButton").click();
+  await page.locator("#authOtp").waitFor({state:"visible"});
+  assert.deepEqual(await page.evaluate(()=>window.__lastOtpRequest),{phone:"+919999000001",options:{shouldCreateUser:false}},"OTP request must use a registered mobile and disable account creation.");
+  await page.locator("#authOtp").fill("123456");
+  await page.locator("#authSubmitButton").click();
+  await page.waitForFunction(()=>window.__lastOtpVerify?.type==="sms"&&window.__queriesStarted["user-a"]===true);
   await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-b",phone:"+919999000002",user_metadata:{}}}));
-  await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=6);
+  await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=7);
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Second account data must replace the first account view");
   assert.equal(await page.locator('[data-bind="heartPoints"]').first().textContent(),"30","Overlapping exercise intervals from Apple Health and Health Connect must count once.");
   assert.equal(await page.locator('[data-bind="activeCalories"]').first().textContent(),"350","Active calorie ring must use the signed-in account's measured energy.");
@@ -81,7 +85,7 @@ try{
   await page.evaluate(()=>{window.__omitProfileVersion=false;window.__emitAuth("SIGNED_IN",{user:{id:"user-d",user_metadata:{}}})});
   await page.waitForFunction(()=>window.__queriesFinished["user-d"]>=6&&document.getElementById("profileIntegrityBanner").hidden===true);
   await page.evaluate(()=>window.__releaseA());
-  await page.waitForFunction(()=>window.__queriesFinished["user-a"]>=5);
+  await page.waitForFunction(()=>window.__queriesFinished["user-a"]>=7);
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Late previous-account data must not overwrite the active account");
   await page.locator("#authButton").click();
   await page.waitForFunction(()=>document.getElementById("appShell").hidden===true);
