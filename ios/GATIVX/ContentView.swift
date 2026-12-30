@@ -2680,9 +2680,9 @@ struct ContentView: View {
 
     private var canEnterDashboard: Bool {
         #if DEBUG
-        return cloud.isSignedIn || localModeEntered || isGuestDemoMode
+        return !cloud.isRecoveringPassword && (cloud.isSignedIn || localModeEntered || isGuestDemoMode)
         #else
-        return cloud.isSignedIn
+        return cloud.isSignedIn && !cloud.isRecoveringPassword
         #endif
     }
 

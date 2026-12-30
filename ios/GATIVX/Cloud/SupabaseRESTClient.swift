@@ -81,6 +81,7 @@ enum ActivitySessionOutboxQueue {
 @MainActor
 final class SupabaseRESTClient: ObservableObject {
     @Published private(set) var isSignedIn = false
+    @Published private(set) var isRecoveringPassword = false
     @Published private(set) var status = "Sign in with your existing GATIVX web-app account."
     @Published private(set) var pendingHealthSyncCount = 0
     @Published private(set) var isHealthOutboxReadable = true
@@ -123,6 +124,14 @@ final class SupabaseRESTClient: ObservableObject {
 
 
     var authenticatedUserID: String? { currentUserClaims?["sub"] as? String }
+
+    func beginPasswordRecovery() {
+        isRecoveringPassword = true
+    }
+
+    func endPasswordRecovery() {
+        isRecoveringPassword = false
+    }
     var authenticatedUserEmail: String? { currentUserClaims?["email"] as? String }
 
     static func isCurrentSyncSession(
@@ -334,6 +343,7 @@ final class SupabaseRESTClient: ObservableObject {
             sessionGeneration = UUID()
             refreshTask = nil
             refreshTaskOwnerID = nil
+            isRecoveringPassword = false
             accessToken = session.accessToken
             refreshToken = session.refreshToken
             saveSession(session)
@@ -376,6 +386,7 @@ final class SupabaseRESTClient: ObservableObject {
                 sessionGeneration = UUID()
                 refreshTask = nil
                 refreshTaskOwnerID = nil
+                isRecoveringPassword = false
                 accessToken = session.accessToken
                 refreshToken = session.refreshToken
                 saveSession(session)
@@ -1410,6 +1421,7 @@ final class SupabaseRESTClient: ObservableObject {
     }
 
     private func clearSession() {
+        isRecoveringPassword = false
         sessionGeneration = UUID()
         refreshTask = nil
         refreshTaskOwnerID = nil
