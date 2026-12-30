@@ -962,7 +962,7 @@ private fun GativxAndroidScreen() {
             try {
                 var refreshedSession = SupabaseApi.syncDaily(context, currentSession, snapshot)
                 if (exerciseSessions.isNotEmpty()) {
-                    refreshedSession = SupabaseApi.syncExerciseSessions(context, refreshedSession, exerciseSessions)
+                    refreshedSession = SupabaseApi.syncExerciseSessions(context, refreshedSession, exerciseSessions, androidDeviceId)
                 }
                 if (telemetryBatch.length() > 0) {
                     refreshedSession = SupabaseApi.syncTelemetryMeasurements(context, refreshedSession, telemetryBatch)
@@ -2456,7 +2456,8 @@ internal object SupabaseApi {
     suspend fun syncExerciseSessions(
         context: Context,
         session: GativxSession,
-        sessions: List<ExerciseSessionRecord>
+        sessions: List<ExerciseSessionRecord>,
+        sourceDevice: String
     ): GativxSession = withContext(Dispatchers.IO) {
         if (sessions.isEmpty()) return@withContext session
         var activeSession = session
@@ -2473,6 +2474,7 @@ internal object SupabaseApi {
                 .put("measured_at", record.startTime.toString())
                 .put("ended_at", record.endTime.toString())
                 .put("source", "health_connect")
+                .put("source_device", sourceDevice)
                 .put("source_record_id", record.metadata.id))
         }
         if (rows.length() == 0) return@withContext activeSession
