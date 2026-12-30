@@ -113,10 +113,12 @@ struct DashboardModuleView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Open GATIVX menu")
                     .accessibilityIdentifier("gativx-header-menu")
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 10).fill(neon).frame(width: 34, height: 34)
-                        Image(systemName: "figure.run").font(.system(size: 19, weight: .black)).foregroundStyle(.black)
-                    }
+                    Image("GATIVXLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 48, height: 48)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .accessibilityLabel("Approved GATIVX master logo")
                     VStack(alignment: .leading, spacing: 1) {
                         Text("GATIVX™")
                             .font(.system(size: 20, weight: .black, design: .rounded))
