@@ -909,6 +909,7 @@ private fun GativxAndroidScreen() {
                     record.stages.forEach { stage ->
                         val stageName = when (stage.stage) {
                             SleepSessionRecord.STAGE_TYPE_AWAKE -> "awake"
+                            SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED -> "awake_in_bed"
                             SleepSessionRecord.STAGE_TYPE_SLEEPING -> "asleep_unspecified"
                             SleepSessionRecord.STAGE_TYPE_OUT_OF_BED -> "out_of_bed"
                             SleepSessionRecord.STAGE_TYPE_LIGHT -> "core"
