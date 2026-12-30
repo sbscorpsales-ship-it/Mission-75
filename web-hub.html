@@ -1825,6 +1825,7 @@ function localDayKey(value){const d=new Date(value);return Number.isNaN(d.getTim
 function measurementsFor(metric){return healthMeasurements.filter(r=>r.metric_key===metric).sort((a,b)=>String(b.measured_at).localeCompare(String(a.measured_at)))}
 function latestHealthMeasurement(metric){return measurementsFor(metric)[0]||null}
 function healthPlatformState(platform,metrics){
+  if(sourceStatus.healthMeasurements==='UNAVAILABLE'||sourceStatus.healthSourceStatuses==='UNAVAILABLE')return 'Cloud telemetry read unavailable';
   const rows=healthMeasurements.filter(r=>r.source_platform===platform&&(!metrics||metrics.includes(r.metric_key)));
   if(rows.length)return 'Synced';
   const report=healthSourceStatuses.filter(r=>r.source_platform===platform).sort((a,b)=>String(b.checked_at||'').localeCompare(String(a.checked_at||'')))[0];
@@ -1839,7 +1840,7 @@ function renderHealthSyncStates(){
   const permission=healthSourceStatuses.some(r=>r.status==='permission_needed');
   const unavailable=healthSourceStatuses.length>0&&healthSourceStatuses.every(r=>r.status==='unavailable');
   setText('syncHealthKitStatus',ios);setText('syncHealthConnectStatus',android);
-  setText('syncVitalsStatus',anyRows?'Synced':permission?'Permission needed':unavailable?'Health source unavailable on this build/device':'No sensor data yet');
+  setText('syncVitalsStatus',sourceStatus.healthMeasurements==='UNAVAILABLE'||sourceStatus.healthSourceStatuses==='UNAVAILABLE'?'Cloud telemetry read unavailable':anyRows?'Synced':permission?'Permission needed':unavailable?'Health source unavailable on this build/device':'No sensor data yet');
 }
 function todayHealthMeasurements(metric){return measurementsFor(metric).filter(r=>localDayKey(r.measured_at)===todayKey())}
 function todayHealthTotal(metric){const rows=todayHealthMeasurements(metric).filter(r=>r.numeric_value!=null);if(!rows.length)return null;if(metric==='exercise_minutes'){const intervals=rows.map(r=>({start:new Date(r.measured_at).getTime(),end:new Date(r.ended_at).getTime()})).filter(x=>Number.isFinite(x.start)&&Number.isFinite(x.end)&&x.end>x.start).sort((a,b)=>a.start-b.start);if(intervals.length){let start=intervals[0].start,end=intervals[0].end,total=0;for(const item of intervals.slice(1)){if(item.start<=end)end=Math.max(end,item.end);else{total+=end-start;start=item.start;end=item.end}}total+=end-start;return Math.floor(total/60000)}}return rows.reduce((sum,r)=>sum+Number(r.numeric_value),0)}
@@ -1947,8 +1948,8 @@ function updateData(){
   setText('syncStatusText',lastRefresh?'Account refreshed: '+fmtTime(lastRefresh):'Awaiting App Sync (iOS / Android)');
   const cutoff=Date.now()-30*86400000;
   const recent=(items,dateField)=>items.filter(x=>{const d=new Date(x?.[dateField]||0).getTime();return Number.isFinite(d)&&d>=cutoff});
-  const iosFound=recent(daily,'steps_updated_at').some(r=>r.steps_source==='apple_health')||recent(daily,'active_energy_updated_at').some(r=>r.active_energy_source==='apple_health')||healthMeasurements.some(r=>r.source&&String(r.source).toLowerCase()!=='health_connect');
-  const androidFound=recent(daily,'steps_updated_at').some(r=>r.steps_source==='health_connect')||recent(daily,'active_energy_updated_at').some(r=>r.active_energy_source==='health_connect');
+  const iosFound=recent(daily,'steps_updated_at').some(r=>r.steps_source==='apple_health')||recent(daily,'active_energy_updated_at').some(r=>r.active_energy_source==='apple_health')||healthMeasurements.some(r=>r.source_platform==='apple_healthkit');
+  const androidFound=recent(daily,'steps_updated_at').some(r=>r.steps_source==='health_connect')||recent(daily,'active_energy_updated_at').some(r=>r.active_energy_source==='health_connect')||healthMeasurements.some(r=>r.source_platform==='android_health_connect');
   const watchMeasurements=healthMeasurements.filter(r=>/watch|garmin|fitbit|polar|wear|galaxy|samsung|whoop|oura/i.test(String(r.source||'')));
   const perSourceRecords=(function(){const map=new Map();const uid=user?.id||'';for(const r of daily){const src=String(r.steps_source||r.active_energy_source||'').toLowerCase();if(!src||src==='manual')continue;const platform=src==='apple_health'?'apple_healthkit':src==='health_connect'?'android_health_connect':src;const key=[uid,r.log_date,platform,'cloud-'+platform].join('|');const next={user_id:uid,local_date:r.log_date,source_platform:platform,device_id:'cloud-'+platform,steps:r.steps??null,active_kcal:r.active_energy_kcal??null,synced_at:r.steps_updated_at||r.active_energy_updated_at||''};const prev=map.get(key);if(!prev||String(next.synced_at)>=String(prev.synced_at))map.set(key,next)}for(const m of motion){const key=[uid,m.log_date,'core_motion','iphone-core-motion'].join('|');map.set(key,{user_id:uid,local_date:m.log_date,source_platform:'core_motion',device_id:'iphone-core-motion',steps:m.steps??null,active_kcal:null,synced_at:m.measured_at||''})}return [...map.values()]})();
   const iosStatus=sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':iosFound?'HealthKit records found (30 days)':'No recent HealthKit records';
@@ -2060,6 +2061,13 @@ function startAutoRefresh(){stopAutoRefresh();autoRefreshTimer=setInterval(()=>{
 function activateAccount(nextUser){
   const changed=!user||user.id!==nextUser.id;if(changed){clearAccountData();user=nextUser;clearSignedOutView()}
   user=nextUser;showApp();startAutoRefresh();void loadAccountData(false);
+}
+function normalizeRegisteredPhone(value){
+  const raw=String(value||'').trim(),digits=raw.replace(/\D/g,'');
+  if(!raw)return null;
+  if(!raw.startsWith('+')&&digits.length===10&&/^[6-9]/.test(digits))return '+91'+digits;
+  if(!raw.startsWith('+')&&digits.length===12&&digits.startsWith('91'))return '+'+digits;
+  return (digits.length>=8&&digits.length<=15)?'+'+digits:null;
 }
 async function signIn(e){
   e.preventDefault();if(!client){showMessage('Secure OTP sign-in is unavailable. Open the hosted HTTPS Web Hub.');return}
