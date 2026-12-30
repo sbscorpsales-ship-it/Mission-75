@@ -883,6 +883,53 @@ final class SupabaseRESTClient: ObservableObject {
         }
     }
 
+    @discardableResult
+    func reportHealthSourceStatus(
+        _ sourceStatus: String,
+        sourceDevice: String,
+        detail: String? = nil,
+        expectedOwnerID: String
+    ) async -> Bool {
+        guard let ownerID = authenticatedUserID, ownerID == expectedOwnerID else { return false }
+        let generation = sessionGeneration
+        guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+        do {
+            guard let token = accessToken else { throw ClientError.notSignedIn }
+            let body = try JSONSerialization.data(withJSONObject: [
+                "p_source_platform": "apple_healthkit",
+                "p_source_device": sourceDevice,
+                "p_status": sourceStatus,
+                "p_member_id": NSNull(),
+                "p_detail": detail as Any? ?? NSNull()
+            ])
+            var request = URLRequest(url: baseURL.appendingPathComponent("rest/v1/rpc/report_health_source_status"))
+            request.httpMethod = "POST"
+            request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = body
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
+            if http.statusCode == 401 {
+                guard isCurrentSyncSession(generation, ownerID: ownerID) else { return false }
+                try await refreshSession()
+                guard isCurrentSyncSession(generation, ownerID: ownerID), let refreshedToken = accessToken else { return false }
+                request.setValue("Bearer " + refreshedToken, forHTTPHeaderField: "Authorization")
+                let (retryData, retryResponse) = try await URLSession.shared.data(for: request)
+                guard let retryHTTP = retryResponse as? HTTPURLResponse,
+                      (200..<300).contains(retryHTTP.statusCode) else {
+                    throw Self.serverError(retryData)
+                }
+            } else if !(200..<300).contains(http.statusCode) {
+                throw Self.serverError(data)
+            }
+            return isCurrentSyncSession(generation, ownerID: ownerID)
+        } catch {
+            extendedHealthSyncStatus = "Apple Health status update pending: " + error.localizedDescription
+            return false
+        }
+    }
+
     /// Read the authenticated member's water total for one local calendar day.
     /// A nil result means no shared value exists; it never implies zero intake.
     func fetchDailyWaterIntake(date: Date, retryAfterRefresh: Bool = true) async -> Int? {
