@@ -839,6 +839,79 @@ private fun GativxAndroidScreen() {
         heartPoints = HealthRingMetrics.heartPoints(
             exerciseSessions.map { ExerciseInterval(it.startTime, it.endTime) }
         )
+
+        // Read the same normalized vital metrics used by iOS HealthKit.
+        val telemetryBatch = JSONArray()
+        fun sourceDevice(metadata: androidx.health.connect.client.records.metadata.Metadata): String {
+            val device = metadata.device
+            return listOfNotNull(
+                device?.manufacturer?.takeIf { it.isNotBlank() },
+                device?.model?.takeIf { it.isNotBlank() },
+                device?.type?.let { "type=$it" },
+                metadata.dataOrigin.packageName.takeIf { it.isNotBlank() }
+            ).joinToString(" ").ifBlank { androidDeviceId }
+        }
+        fun addTelemetry(
+            metric: String, value: Any, unit: String, recordedAt: Instant, endedAt: Instant,
+            recordId: String, device: String
+        ) {
+            telemetryBatch.put(JSONObject()
+                .put("member_id", JSONObject.NULL) // Never guess a family member; supply only a verified family_members.id.
+                .put("source_device", device)
+                .put("source_platform", "android_health_connect")
+                .put("metric_type", metric)
+                .put("value", value)
+                .put("unit", unit)
+                .put("recorded_at", recordedAt.toString())
+                .put("ended_at", endedAt.toString())
+                .put("source_record_id", recordId))
+        }
+        if (canReadHeartRate) {
+            client.readRecords(ReadRecordsRequest(HeartRateRecord::class, timeRangeFilter = TimeRangeFilter.between(start, end)))
+                .records.forEach { record ->
+                    val device = sourceDevice(record.metadata)
+                    record.samples.forEach { sample ->
+                        addTelemetry("heart_rate", sample.beatsPerMinute, "bpm", sample.time, sample.time,
+                            "${record.metadata.id}:${sample.time}", device)
+                    }
+                }
+        }
+        if (canReadOxygen) {
+            client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, timeRangeFilter = TimeRangeFilter.between(start, end)))
+                .records.forEach { record ->
+                    addTelemetry("spo2", record.percentage.inPercent, "percent", record.time, record.time,
+                        record.metadata.id, sourceDevice(record.metadata))
+                }
+        }
+        if (canReadBloodPressure) {
+            client.readRecords(ReadRecordsRequest(BloodPressureRecord::class, timeRangeFilter = TimeRangeFilter.between(start, end)))
+                .records.forEach { record ->
+                    val device = sourceDevice(record.metadata)
+                    addTelemetry("bp_systolic", record.systolic.inMillimetersOfMercury, "mmHg",
+                        record.time, record.time, "${record.metadata.id}:systolic", device)
+                    addTelemetry("bp_diastolic", record.diastolic.inMillimetersOfMercury, "mmHg",
+                        record.time, record.time, "${record.metadata.id}:diastolic", device)
+                }
+        }
+        if (canReadSleep) {
+            client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, timeRangeFilter = TimeRangeFilter.between(start, end)))
+                .records.forEach { record ->
+                    val device = sourceDevice(record.metadata)
+                    record.stages.forEach { stage ->
+                        val stageName = when (stage.stage) {
+                            SleepSessionRecord.STAGE_TYPE_AWAKE -> "awake"
+                            SleepSessionRecord.STAGE_TYPE_SLEEPING -> "asleep_unspecified"
+                            SleepSessionRecord.STAGE_TYPE_OUT_OF_BED -> "out_of_bed"
+                            SleepSessionRecord.STAGE_TYPE_LIGHT -> "core"
+                            SleepSessionRecord.STAGE_TYPE_DEEP -> "deep"
+                            SleepSessionRecord.STAGE_TYPE_REM -> "rem"
+                            else -> "unknown"
+                        }
+                        addTelemetry("sleep_stage", stageName, "stage", stage.startTime, stage.endTime,
+                            "${record.metadata.id}:${stage.startTime}:${stage.stage}", device)
+                    }
+                }
+        }
         measuredDate = today.toString()
         val syncNow = Instant.now().toString()
         measuredAt = syncNow
@@ -879,7 +952,7 @@ private fun GativxAndroidScreen() {
         // A successful device read should not require a second manual button press
         // to reach the signed-in member's private GATIVX account.
         val currentSession = session
-        if (currentSession != null && (steps != null || activeEnergy != null || exerciseSessions.isNotEmpty())) {
+        if (currentSession != null && (steps != null || activeEnergy != null || exerciseSessions.isNotEmpty() || telemetryBatch.length() > 0)) {
             val snapshot = DailyHealthSnapshot(
                 measuredDate,
                 steps,
@@ -891,6 +964,15 @@ private fun GativxAndroidScreen() {
                 if (exerciseSessions.isNotEmpty()) {
                     refreshedSession = SupabaseApi.syncExerciseSessions(context, refreshedSession, exerciseSessions)
                 }
+                if (telemetryBatch.length() > 0) {
+                    refreshedSession = SupabaseApi.syncTelemetryMeasurements(context, refreshedSession, telemetryBatch)
+                }
+                val vitalPermissionMissing = !canReadHeartRate || !canReadOxygen || !canReadBloodPressure || !canReadSleep
+                refreshedSession = SupabaseApi.reportHealthSourceStatus(
+                    context, refreshedSession, androidDeviceId,
+                    if (vitalPermissionMissing) "permission_needed" else if (telemetryBatch.length() == 0) "no_data" else "ready",
+                    if (vitalPermissionMissing) "One or more requested vital/sleep permissions are not granted." else null
+                )
                 SessionVault.save(context, refreshedSession)
                 session = refreshedSession
                 status += " Cloud backup complete for $measuredDate."
@@ -2301,6 +2383,53 @@ internal object SupabaseApi {
             response = request("POST", "/rest/v1/daily_logs?on_conflict=user_id,log_date", activeSession.accessToken, payload, true)
         }
         if (response.first !in 200..299) throw IllegalStateException(parseError(response.second, "Cloud sync failed."))
+        activeSession
+    }
+
+    suspend fun syncTelemetryMeasurements(
+        context: Context,
+        session: GativxSession,
+        samples: JSONArray
+    ): GativxSession = withContext(Dispatchers.IO) {
+        if (samples.length() == 0) return@withContext session
+        var activeSession = session
+        val body = JSONObject().put("p_samples", samples).toString()
+        var response = request("POST", "/rest/v1/rpc/sync_telemetry_measurements", activeSession.accessToken, body)
+        if (response.first == 401) {
+            activeSession = refresh(activeSession)
+            SessionVault.save(context, activeSession)
+            response = request("POST", "/rest/v1/rpc/sync_telemetry_measurements", activeSession.accessToken, body)
+        }
+        if (response.first !in 200..299) {
+            throw IllegalStateException(parseError(response.second, "Normalized health telemetry sync failed."))
+        }
+        activeSession
+    }
+
+    suspend fun reportHealthSourceStatus(
+        context: Context,
+        session: GativxSession,
+        sourceDevice: String,
+        sourceStatus: String,
+        detail: String?
+    ): GativxSession = withContext(Dispatchers.IO) {
+        var activeSession = session
+        val body = JSONObject()
+            .put("p_source_platform", "android_health_connect")
+            .put("p_source_device", sourceDevice)
+            .put("p_status", sourceStatus)
+            .put("p_member_id", JSONObject.NULL)
+            .put("p_detail", detail ?: JSONObject.NULL)
+            .toString()
+        var response = request("POST", "/rest/v1/rpc/report_health_source_status", activeSession.accessToken, body)
+        if (response.first == 401) {
+            activeSession = refresh(activeSession)
+            SessionVault.save(context, activeSession)
+            response = request("POST", "/rest/v1/rpc/report_health_source_status", activeSession.accessToken, body)
+        }
+        if (response.first !in 200..299) {
+            throw IllegalStateException(parseError(response.second, "Health Connect status could not be reported."))
+        }
         activeSession
     }
 
