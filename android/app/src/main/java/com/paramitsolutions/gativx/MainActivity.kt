@@ -782,7 +782,7 @@ private fun GativxAndroidScreen() {
             !canReadHeartRate && !canReadOxygen && !canReadBloodPressure && !canReadSleep) {
             healthReady = false
             watchSyncStatus = PerSourceTelemetryLedger.watchSyncStatusText(emptyList(), healthReady = false)
-            status = "No Health Connect read permission is enabled. Grant Steps or Active Calories to continue."
+            status = "No Health Connect read permission is enabled. Grant at least one requested health data permission to continue."
             return
         }
         val zone = ZoneId.systemDefault()
@@ -944,8 +944,11 @@ private fun GativxAndroidScreen() {
             }
         }
         status = when {
-            steps == null && activeEnergy == null && heartPoints == null -> "Health Connect is connected, but it has no measured values for the permitted data types today."
-            !canReadSteps || !canReadEnergy -> "Partial Health Connect access. Available measured values were refreshed; denied metrics remain unknown."
+            steps == null && activeEnergy == null && heartPoints == null && telemetryBatch.length() == 0 ->
+                "Health Connect is connected, but it has no measured values for the permitted data types today."
+            !canReadSteps || !canReadEnergy || !canReadExercise || !canReadWeight ||
+                !canReadHeartRate || !canReadOxygen || !canReadBloodPressure || !canReadSleep ->
+                "Partial Health Connect access. Available measured values were refreshed; ungranted metrics remain unknown."
             else -> "Measured Health Connect data refreshed. No estimates have been added."
         }
 
