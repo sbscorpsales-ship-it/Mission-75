@@ -255,7 +255,7 @@ final class HealthKitManager: ObservableObject {
                 ) else { return }
                 if let error {
                     self.statusMessage = "Health permission request failed: \(error.localizedDescription)"
-                    self.onSourceStatus?("unavailable", "HealthKit authorization failed; verify the signed HealthKit entitlement and provisioning profile. \(error.localizedDescription)")
+                    self.onSourceStatus?("permission_needed", "HealthKit authorization did not complete. Check the app's Health permissions and verify that this build is signed with the HealthKit entitlement. \(error.localizedDescription)")
                     return
                 }
                 UserDefaults.standard.set(true, forKey: self.connectionRequestedKey)
