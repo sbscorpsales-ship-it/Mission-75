@@ -187,12 +187,16 @@ final class HealthKitManager: ObservableObject {
 
     func resumeIfPreviouslyConnected(for accountID: String?, isSignedIn: Bool) {
         guard isConnected(to: accountID, isSignedIn: isSignedIn) else {
+            if !isAvailable {
+                onSourceStatus?("unavailable", "HealthKit is unavailable on this device/build.")
+            }
             pauseForAccountChange()
             return
         }
         guard isAvailable else {
             isActiveForCurrentAccount = false
             statusMessage = "Apple Health is unavailable on this iPhone."
+            onSourceStatus?("unavailable", "HealthKit is unavailable on this device/build.")
             return
         }
         isActiveForCurrentAccount = true
