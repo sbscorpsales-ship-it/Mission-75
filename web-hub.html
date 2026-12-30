@@ -2155,8 +2155,21 @@ function init(){
   if(location.protocol==='file:'){showLogin('For secure sign-in, open the hosted HTTPS GATIVX Web Hub. This local HTML preview cannot establish a live account session.');return}
   if(!window.supabase?.createClient){showLogin('Secure sign-in library did not load. Check your connection and refresh.');return}
   client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-  client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){stopAutoRefresh();user=null;clearSignedOutView();showLogin('You have signed out on this browser.')}else if(session?.user&&(!user||user.id!==session.user.id))activateAccount(session.user)});
-  client.auth.getSession().then(({data,error})=>{if(error){showLogin(error.message||'Could not restore your GATIVX session.');return}if(data.session?.user)activateAccount(data.session.user);else showLogin()}).catch(error=>showLogin(error.message||'Could not restore your GATIVX session.'));
+  client.auth.onAuthStateChange((event,session)=>{
+    if(event==='SIGNED_OUT'){stopAutoRefresh();user=null;clearSignedOutView();showLogin('You have signed out on this browser.')}
+    else if(session?.user?.phone&&(!user||user.id!==session.user.id))activateAccount(session.user);
+    else if(session?.user&&!session.user.phone){
+      stopAutoRefresh();user=null;clearSignedOutView();
+      showLogin('This saved session is not linked to a verified mobile-number identity. Sign in again using SMS OTP.');
+      Promise.resolve().then(()=>client.auth.signOut({scope:'local'}));
+    }
+  });
+  client.auth.getSession().then(async({data,error})=>{
+    if(error){showLogin(error.message||'Could not restore your GATIVX session.');return}
+    if(data.session?.user?.phone)activateAccount(data.session.user);
+    else if(data.session?.user){await client.auth.signOut({scope:'local'});showLogin('This account must be linked to a verified mobile number before OTP-only access.')}
+    else showLogin()
+  }).catch(error=>showLogin(error.message||'Could not restore your GATIVX session.'));
 }
 window.GATIVX_Cloud={handleAuthButton,closeAuthModal:closeAuth,openSyncModal,closeSyncModal};
 window.switchView=switchView;window.selectSubTab=selectSubTab;window.requestLiveGPS=requestLiveGPS;window.exportTelemetryJSON=exportTelemetryJSON;window.sendGuruPrompt=sendGuruPrompt;window.sendGuruMessage=sendGuruMessage;window.publishPost=publishPost;window.openSyncModal=openSyncModal;window.closeSyncModal=closeSyncModal;window.refreshAccountSync=refreshAccountSync;
