@@ -1340,7 +1340,18 @@ private fun GativxAndroidScreen() {
                     }
                     selectedFeature == "Profile" -> Text("Member profile · Edit strictly in Profile · ${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                     isActivityWorkoutModule -> Text("Activity & Workout · WalkOn GPS routes (MapLibre + OpenStreetMap) & hardware step activities.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
-                    isHomeModule -> GativxAcronymText(isNight = isNightAppearance, fontSizeSp = 8f)
+                    isHomeModule -> Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.gativx_logo),
+                            contentDescription = "Approved GATIVX master logo",
+                            modifier = Modifier.size(88.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                        GativxAcronymText(isNight = isNightAppearance, fontSizeSp = 8f)
+                    }
                     activeModuleId == GativxModuleId.SETTINGS -> Text("Appearance, Health Connect permissions, and Email/Password (Non-OTP) cloud settings.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                     activeModuleId != null -> GativxDedicatedModuleSection(
                         moduleId = activeModuleId,
