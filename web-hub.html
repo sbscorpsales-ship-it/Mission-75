@@ -1828,7 +1828,7 @@ function latestHealthMeasurement(metric){return measurementsFor(metric)[0]||null
 function healthPlatformState(platform,metrics){
   const rows=healthMeasurements.filter(r=>r.source_platform===platform&&(!metrics||metrics.includes(r.metric_key)));
   if(rows.length)return 'Synced';
-  if(sourceStatus.healthMeasurements==='UNAVAILABLE')return 'Cloud telemetry read unavailable';
+  if(sourceStatus.healthMeasurements==='UNAVAILABLE'||sourceStatus.healthSourceStatuses==='UNAVAILABLE')return 'Cloud telemetry read unavailable';
   const report=healthSourceStatuses.filter(r=>r.source_platform===platform).sort((a,b)=>String(b.checked_at||'').localeCompare(String(a.checked_at||'')))[0];
   if(report?.status==='unavailable')return platform==='apple_healthkit'?'HealthKit unavailable on this build/device':'Health Connect unavailable on this build/device';
   if(report?.status==='permission_needed')return 'Permission needed';
@@ -1841,7 +1841,7 @@ function renderHealthSyncStates(){
   const permission=healthSourceStatuses.some(r=>r.status==='permission_needed');
   const unavailable=healthSourceStatuses.length>0&&healthSourceStatuses.every(r=>r.status==='unavailable');
   setText('syncHealthKitStatus',ios);setText('syncHealthConnectStatus',android);
-  setText('syncVitalsStatus',sourceStatus.healthMeasurements==='UNAVAILABLE'&&!anyRows?'Cloud telemetry read unavailable':anyRows?'Synced':permission?'Permission needed':unavailable?'Health source unavailable on this build/device':'No sensor data yet');
+  setText('syncVitalsStatus',!anyRows&&(sourceStatus.healthMeasurements==='UNAVAILABLE'||sourceStatus.healthSourceStatuses==='UNAVAILABLE')?'Cloud telemetry read unavailable':anyRows?'Synced':permission?'Permission needed':unavailable?'Health source unavailable on this build/device':'No sensor data yet');
 }
 function todayHealthMeasurements(metric){return measurementsFor(metric).filter(r=>localDayKey(r.measured_at)===todayKey())}
 function todayHealthTotal(metric){const rows=todayHealthMeasurements(metric).filter(r=>r.numeric_value!=null);if(!rows.length)return null;if(metric==='exercise_minutes'){const intervals=rows.map(r=>({start:new Date(r.measured_at).getTime(),end:new Date(r.ended_at).getTime()})).filter(x=>Number.isFinite(x.start)&&Number.isFinite(x.end)&&x.end>x.start).sort((a,b)=>a.start-b.start);if(intervals.length){let start=intervals[0].start,end=intervals[0].end,total=0;for(const item of intervals.slice(1)){if(item.start<=end)end=Math.max(end,item.end);else{total+=end-start;start=item.start;end=item.end}}total+=end-start;return Math.floor(total/60000)}}return rows.reduce((sum,r)=>sum+Number(r.numeric_value),0)}
