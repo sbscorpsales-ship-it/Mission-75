@@ -115,7 +115,28 @@ begin
                 or (numeric_value is null and text_value is not null)
             );
     end if;
-end $$;
+    if not exists (select 1 from pg_constraint where conname='health_measurements_unit_check') then
+        alter table public.health_measurements
+            add constraint health_measurements_unit_check check (
+                (metric_type='heart_rate' and unit in ('bpm','count/min'))
+                or (metric_type='spo2' and unit='percent')
+                or (metric_type in ('bp_systolic','bp_diastolic') and unit='mmHg')
+                or (metric_type='sleep_stage' and unit='stage')
+                or metric_type not in ('heart_rate','spo2','bp_systolic','bp_diastolic','sleep_stage')
+            );
+    end if;
+    if not exists (select 1 from pg_constraint where conname='health_measurements_value_range_check') then
+        alter table public.health_measurements
+            add constraint health_measurements_value_range_check check (
+                case
+                    when metric_type='heart_rate' then (value #>> '{}')::numeric between 0 and 300
+                    when metric_type='spo2' then (value #>> '{}')::numeric between 0 and 100
+                    when metric_type in ('bp_systolic','bp_diastolic') then (value #>> '{}')::numeric between 0 and 400
+                    else true
+                end
+            );
+    end if;
+end $;
 
 -- Compatibility trigger also protects older Android/iOS builds that still POST legacy columns.
 create or replace function public.normalize_health_measurement_legacy_row()
