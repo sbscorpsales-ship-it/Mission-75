@@ -253,7 +253,8 @@ begin
     with incoming as (
         select * from jsonb_to_recordset(p_samples) as x(
             metric_key text, numeric_value numeric, text_value text, unit text,
-            measured_at timestamptz, ended_at timestamptz, source text, source_record_id text
+            measured_at timestamptz, ended_at timestamptz, source text, source_record_id text,
+            source_device text
         )
     ), valid as (
         select * from incoming
@@ -274,7 +275,7 @@ begin
         )
         select auth.uid(), null, metric_key, numeric_value, text_value, unit,
                measured_at, ended_at, coalesce(nullif(source,''),'apple_health'),
-               source_record_id, coalesce(nullif(source,''),'Apple Health device'),
+               source_record_id, coalesce(nullif(source_device,''),nullif(source,''),'Apple Health device'),
                'apple_healthkit',
                case metric_key
                    when 'oxygen_saturation' then 'spo2'
