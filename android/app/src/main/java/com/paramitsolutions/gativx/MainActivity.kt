@@ -91,7 +91,11 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.BloodPressureRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.OxygenSaturationRecord
+import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Device
@@ -192,7 +196,11 @@ private fun GativxAndroidScreen() {
             HealthPermission.getReadPermission(StepsRecord::class),
             HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
             HealthPermission.getReadPermission(ExerciseSessionRecord::class),
-            HealthPermission.getReadPermission(WeightRecord::class)
+            HealthPermission.getReadPermission(WeightRecord::class),
+            HealthPermission.getReadPermission(HeartRateRecord::class),
+            HealthPermission.getReadPermission(OxygenSaturationRecord::class),
+            HealthPermission.getReadPermission(BloodPressureRecord::class),
+            HealthPermission.getReadPermission(SleepSessionRecord::class)
         )
     }
     var healthClient by remember { mutableStateOf<HealthConnectClient?>(null) }
@@ -766,7 +774,12 @@ private fun GativxAndroidScreen() {
         val canReadEnergy = HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in granted
         val canReadExercise = HealthPermission.getReadPermission(ExerciseSessionRecord::class) in granted
         val canReadWeight = HealthPermission.getReadPermission(WeightRecord::class) in granted
-        if (!canReadSteps && !canReadEnergy && !canReadExercise && !canReadWeight) {
+        val canReadHeartRate = HealthPermission.getReadPermission(HeartRateRecord::class) in granted
+        val canReadOxygen = HealthPermission.getReadPermission(OxygenSaturationRecord::class) in granted
+        val canReadBloodPressure = HealthPermission.getReadPermission(BloodPressureRecord::class) in granted
+        val canReadSleep = HealthPermission.getReadPermission(SleepSessionRecord::class) in granted
+        if (!canReadSteps && !canReadEnergy && !canReadExercise && !canReadWeight &&
+            !canReadHeartRate && !canReadOxygen && !canReadBloodPressure && !canReadSleep) {
             healthReady = false
             watchSyncStatus = PerSourceTelemetryLedger.watchSyncStatusText(emptyList(), healthReady = false)
             status = "No Health Connect read permission is enabled. Grant Steps or Active Calories to continue."
