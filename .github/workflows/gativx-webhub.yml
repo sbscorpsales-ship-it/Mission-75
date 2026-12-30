@@ -4,12 +4,20 @@ on:
   pull_request:
     paths:
       - "web-hub.html"
+      - "index.html"
+      - "manifest.webmanifest"
+      - "android/app/src/main/AndroidManifest.xml"
+      - "android/app/src/main/java/com/paramitsolutions/gativx/MainActivity.kt"
+      - "ios/GATIVX/HealthKit/HealthKitManager.swift"
+      - "ios/GATIVX/Cloud/SupabaseRESTClient.swift"
+      - "ios/GATIVX/ContentView.swift"
+      - "supabase/migrations/*.sql"
       - "scripts/check-gativx-webhub.mjs"
       - "scripts/web-hub-account-switch-smoke.mjs"
       - "scripts/web-hub-smoke.mjs"
       - ".github/workflows/gativx-webhub.yml"
   push:
-    branches: ["main", "feat/gativx/**"]
+    branches: ["main", "feat/gativx/**", "repair/ios-webhub-parity-20261230"]
     paths:
       - "web-hub.html"
       - "scripts/check-gativx-webhub.mjs"
