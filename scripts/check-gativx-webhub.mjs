@@ -37,7 +37,7 @@ assert.match(script,/https:\/\/crarbbsvcczwmtvxyrxo\.supabase\.co/,"Use mission7
 assert.match(script,/sb_publishable_XAGRFtrWrFqJ-SfXh2WbRQ_jCcPnr-6/,"Use the existing publishable key only");
 assert.match(html,/@supabase\/supabase-js@2\.120\.0/,"Pin the browser SDK");
 for(const table of ["profiles","daily_logs","motion_daily_steps","walk_sessions","activity_sessions","health_measurements","health_source_status"])assert.ok(script.includes(".from('"+table+"')"),"Missing query for "+table);
-assert.equal((script.match(/\.eq\('user_id',uid\)/g)||[]).length,6,"All user-owned reads must be user-scoped");
+assert.equal((script.match(/\.eq\('user_id',uid\)/g)||[]).length,7,"All user-owned reads and the legacy-schema fallback must be user-scoped");
 assert.match(script,/metric_type,value,recorded_at,source_device,source_platform/,"Web Hub must read the normalized telemetry contract.");
 assert.match(script,/refreshAccountSync/,"The sync modal must offer an authenticated manual refresh.");
 assert.match(html,/id="syncMemberSelect"/,"The sync modal must support verified family-member selection.");
