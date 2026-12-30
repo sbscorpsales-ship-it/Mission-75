@@ -2825,6 +2825,18 @@ struct ContentView: View {
                     _ = await cloud.syncHealthKitMeasurements(samples, expectedOwnerID: ownerID)
                 }
             }
+            health.onSourceStatus = { sourceState, detail in
+                guard cloud.isSignedIn, let ownerID = cloud.authenticatedUserID else { return }
+                Task {
+                    guard cloud.isSignedIn, cloud.authenticatedUserID == ownerID else { return }
+                    _ = await cloud.reportHealthSourceStatus(
+                        sourceState,
+                        sourceDevice: "iOS HealthKit",
+                        detail: detail,
+                        expectedOwnerID: ownerID
+                    )
+                }
+            }
             health.onActiveEnergy = { day, total in
                 guard cloud.isSignedIn,
                       let ownerID = cloud.authenticatedUserID,
