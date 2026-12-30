@@ -40,6 +40,10 @@ for(const table of ["profiles","daily_logs","motion_daily_steps","walk_sessions"
 assert.equal((script.match(/\.eq\('user_id',uid\)/g)||[]).length,6,"All user-owned reads must be user-scoped");
 assert.match(script,/metric_type,value,recorded_at,source_device,source_platform/,"Web Hub must read the normalized telemetry contract.");
 assert.match(script,/refreshAccountSync/,"The sync modal must offer an authenticated manual refresh.");
+assert.match(html,/id="syncMemberSelect"/,"The sync modal must support verified family-member selection.");
+assert.match(script,/\.from\('family_members'\)/,"Web Hub must read verified family-member mappings.");
+assert.match(script,/relationship_status','verified/,"Only verified family members may be selected.");
+assert.match(script,/telemetry_metric/,"The per-source ledger must retain metric and source-device attribution.");
 assert.match(script,/syncLastRefresh/,"The modal must show the last account refresh timestamp.");
 assert.match(script,/\.eq\('id',uid\)/,"Profile read must be user-scoped");
 assert.match(script,/profile_version/,"Web Hub must retrieve the authoritative profile version");
