@@ -189,6 +189,8 @@ final class HealthKitManager: ObservableObject {
         guard isConnected(to: accountID, isSignedIn: isSignedIn) else {
             if !isAvailable {
                 onSourceStatus?("unavailable", "HealthKit is unavailable on this device/build.")
+            } else if isSignedIn {
+                onSourceStatus?("permission_needed", "Apple Health has not been connected for this GATIVX account.")
             }
             pauseForAccountChange()
             return
@@ -213,6 +215,7 @@ final class HealthKitManager: ObservableObject {
     func requestReadAccessAndStart(for accountID: String?, isSignedIn: Bool) {
         guard !isSignedIn || accountID != nil else {
             statusMessage = "The signed-in GATIVX account could not be verified. Sign in again before connecting Apple Health."
+            onSourceStatus?("permission_needed", "The current signed-in account could not be verified for HealthKit.")
             return
         }
         guard isAvailable else {
