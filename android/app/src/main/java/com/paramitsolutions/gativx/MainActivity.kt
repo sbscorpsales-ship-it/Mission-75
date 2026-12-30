@@ -952,7 +952,7 @@ private fun GativxAndroidScreen() {
         // A successful device read should not require a second manual button press
         // to reach the signed-in member's private GATIVX account.
         val currentSession = session
-        if (currentSession != null && (steps != null || activeEnergy != null || exerciseSessions.isNotEmpty() || telemetryBatch.length() > 0)) {
+        if (currentSession != null) {
             val snapshot = DailyHealthSnapshot(
                 measuredDate,
                 steps,
@@ -1043,10 +1043,30 @@ private fun GativxAndroidScreen() {
             HealthConnectClient.SDK_UNAVAILABLE -> {
                 status = "Health Connect is unavailable on this device. Install or enable Health Connect, then retry."
                 healthReady = false
+                scope.launch {
+                    session?.let { current ->
+                        runCatching {
+                            val refreshed = SupabaseApi.reportHealthSourceStatus(
+                                context, current, androidDeviceId, "unavailable", "Health Connect SDK is unavailable on this device."
+                            )
+                            SessionVault.save(context, refreshed); session = refreshed
+                        }
+                    }
+                }
             }
             HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> {
                 status = "Please update Health Connect from Google Play, then retry."
                 healthReady = false
+                scope.launch {
+                    session?.let { current ->
+                        runCatching {
+                            val refreshed = SupabaseApi.reportHealthSourceStatus(
+                                context, current, androidDeviceId, "unavailable", "Health Connect provider update is required on this device."
+                            )
+                            SessionVault.save(context, refreshed); session = refreshed
+                        }
+                    }
+                }
             }
             else -> try {
                 val client = HealthConnectClient.getOrCreate(context)
