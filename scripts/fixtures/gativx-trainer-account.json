@@ -1,3 +1,4 @@
 {
-  "expectedSignInEmail": "trainer.ranjeetsingh@gmail.com"
+  "authMode": "registered_mobile_sms_otp",
+  "shouldCreateUser": false
 }
