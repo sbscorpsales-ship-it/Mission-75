@@ -117,6 +117,45 @@ begin
     end if;
 end $$;
 
+-- Compatibility trigger also protects older Android/iOS builds that still POST legacy columns.
+create or replace function public.normalize_health_measurement_legacy_row()
+returns trigger
+language plpgsql
+set search_path = public
+as $
+begin
+    if new.metric_type is null then
+        new.metric_type := case new.metric_key
+            when 'oxygen_saturation' then 'spo2'
+            when 'blood_pressure_systolic' then 'bp_systolic'
+            when 'blood_pressure_diastolic' then 'bp_diastolic'
+            else new.metric_key end;
+    end if;
+    if new.value is null then
+        new.value := case when new.text_value is not null then to_jsonb(new.text_value)
+                          else to_jsonb(new.numeric_value) end;
+    end if;
+    if new.recorded_at is null then new.recorded_at := new.measured_at; end if;
+    if new.source_device is null or new.source_device = 'unknown device' then
+        new.source_device := coalesce(nullif(new.source,''),'unknown device');
+    end if;
+    if new.source_platform is null or new.source_platform = 'legacy' then
+        new.source_platform := case lower(coalesce(new.source,''))
+            when 'health_connect' then 'android_health_connect'
+            when 'android_health_connect' then 'android_health_connect'
+            when 'apple_health' then 'apple_healthkit'
+            when 'apple_healthkit' then 'apple_healthkit'
+            else 'legacy' end;
+    end if;
+    return new;
+end;
+$;
+
+drop trigger if exists health_measurements_normalize_legacy on public.health_measurements;
+create trigger health_measurements_normalize_legacy
+    before insert or update on public.health_measurements
+    for each row execute function public.normalize_health_measurement_legacy_row();
+
 create unique index if not exists health_measurements_source_record_unique
     on public.health_measurements(user_id, source, source_record_id);
 create index if not exists health_measurements_user_metric_time_idx
