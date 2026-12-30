@@ -69,7 +69,7 @@ set metric_type = coalesce(metric_type, case metric_key
         when lower(coalesce(source,'')) in ('health_connect','android_health_connect') then 'android_health_connect'
         else 'apple_healthkit' end)
 where metric_type is null or value is null or recorded_at is null
-   or source_device is null or source_platform is null;
+   or source_device is null or source_platform is null or source_platform = 'legacy';
 
 alter table public.health_measurements
     alter column metric_type set not null,
