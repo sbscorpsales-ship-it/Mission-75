@@ -117,7 +117,7 @@ jobs:
           root_start = view.index("    private var canEnterDashboard: Bool {")
           root_end = view.index("    var body: some View {", root_start)
           auth_gate = view[root_start:root_end]
-          assert "#if DEBUG" in auth_gate and "return cloud.isSignedIn || localModeEntered" in auth_gate and "#else" in auth_gate and "return cloud.isSignedIn" in auth_gate, "Release dashboard must require an authenticated member; local test access is debug-only"
+          assert "#if DEBUG" in auth_gate and "return !cloud.isRecoveringPassword && (cloud.isSignedIn || localModeEntered || isGuestDemoMode)" in auth_gate and "#else" in auth_gate and "return cloud.isSignedIn && !cloud.isRecoveringPassword" in auth_gate, "Debug-only local/demo entry must remain isolated; Release dashboard must require an authenticated, non-recovering member"
           launch_root_start = view.index("    var body: some View {", view.index("private var welcomeScreen"))
           launch_root_end = view.index(".sheet(isPresented:", launch_root_start)
           launch_root = view[launch_root_start:launch_root_end]
