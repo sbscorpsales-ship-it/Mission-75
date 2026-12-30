@@ -26,6 +26,8 @@ assert.match(html,/registered mobile number/i,"The auth modal must identify mobi
 assert.match(script,/signInWithOtp\(\{phone,options:\{shouldCreateUser:false\}\}\)/,"OTP sign-in must not create unregistered accounts.");
 assert.match(script,/verifyOtp\(\{phone:otpChallengePhone\|\|phone,token,type:'sms'\}\)/,"OTP must be verified as an SMS code.");
 assert.match(script,/normalizeRegisteredPhone/,"Phone numbers must be normalized before OTP requests.");
+assert.match(script,/session\?\.user\?\.phone/,"Restored sessions must contain a verified phone identity.");
+assert.match(script,/signOut\(\{scope:'local'\}\)/,"Legacy non-phone sessions must be cleared locally.");
 assert.doesNotMatch(script,/signInWithPassword|signUp\(|signInAnonymously|resetPasswordForEmail|updateUser\(\{password/,"Email/password, account creation, anonymous and password-reset auth flows must be absent.");
 assert.doesNotMatch(html,/authEmail|authPassword|passwordResetForm|Forgot password/i,"Email/password and reset controls must not appear in the OTP modal.");
 assert.match(script,/signOut\(\{scope:'local'\}\)/,"Web Hub sign-out must be limited to the current browser session");
