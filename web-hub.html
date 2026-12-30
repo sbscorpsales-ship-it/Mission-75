@@ -1907,7 +1907,7 @@ function updateData(){
     hydrationRem:water==null?null:(Math.max(0,2000-water)/1000).toFixed(2)+' L',hydrationTime:null,stepsGoal:'Awaiting Guru plan'
   };
   applyBindings(values);
-  setVerifiedRing('ringSteps',steps,10000);const hasProfileMetrics=!profileIsStale&&profile?.height_cm!=null&&weight!=null&&profile?.date_of_birth;setVerifiedRing('ringActiveCalories',hasProfileMetrics?energy:null,hasProfileMetrics?500:null);setVerifiedRing('ringHeartPoints',measuredExercise,30);setVerifiedRing('ringHealthScore',null,null);setVerifiedRing('ringNutrition',null,null);setVerifiedRing('ringSleep',sleepHours,8);setVerifiedRing('ringHydration',water,2000);
+  setVerifiedRing('ringSteps',steps,10000);setVerifiedRing('ringActiveCalories',energy,500);setVerifiedRing('ringHeartPoints',measuredExercise,30);setVerifiedRing('ringHealthScore',null,null);setVerifiedRing('ringNutrition',null,null);setVerifiedRing('ringSleep',sleepHours,8);setVerifiedRing('ringHydration',water,2000);
   const calorieRecord=energy!=null;
   setMetricStatus('calories',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':calorieRecord?'Synced':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':calorieRecord?'live':'awaiting');
   setMetricStatus('hydration',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':water!=null?'Recorded today':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':water!=null?'live':'awaiting');
