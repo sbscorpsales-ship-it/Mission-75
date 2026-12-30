@@ -10,6 +10,7 @@ struct HealthKitMeasurementSample: Codable {
     let measuredAt: Date
     let endedAt: Date
     let source: String
+    let sourceDevice: String
     let sourceRecordID: String
 
     enum CodingKeys: String, CodingKey {
@@ -20,6 +21,7 @@ struct HealthKitMeasurementSample: Codable {
         case measuredAt = "measured_at"
         case endedAt = "ended_at"
         case source
+        case sourceDevice = "source_device"
         case sourceRecordID = "source_record_id"
     }
 }
@@ -49,6 +51,7 @@ final class HealthKitManager: ObservableObject {
     var onDailyTotal: ((Date, Int) -> Void)?
     var onActiveEnergy: ((Date, Int) -> Void)?
     var onMeasuredSamples: (([HealthKitMeasurementSample]) -> Void)?
+    var onSourceStatus: ((String, String?) -> Void)?
 
     private let store = HKHealthStore()
     private let connectionRequestedKey = "gativx.healthkit.connectionRequested"
@@ -208,7 +211,12 @@ final class HealthKitManager: ObservableObject {
             statusMessage = "The signed-in GATIVX account could not be verified. Sign in again before connecting Apple Health."
             return
         }
-        guard isAvailable else { statusMessage = "Apple Health is unavailable on this iPhone."; return }
+        guard isAvailable else {
+            statusMessage = "Apple Health is unavailable on this iPhone."
+            onSourceStatus?("unavailable", "HealthKit is unavailable on this device/build.")
+            return
+        }
+        onSourceStatus?("permission_needed", "Waiting for the member to complete HealthKit authorization on this signed build.")
         let requestedAccountID = isSignedIn ? accountID : nil
         if connectedAccountID != requestedAccountID {
             pauseForAccountChange()
@@ -243,6 +251,7 @@ final class HealthKitManager: ObservableObject {
                 ) else { return }
                 if let error {
                     self.statusMessage = "Health permission request failed: \(error.localizedDescription)"
+                    self.onSourceStatus?("unavailable", "HealthKit authorization failed; verify the signed HealthKit entitlement and provisioning profile. \(error.localizedDescription)")
                     return
                 }
                 UserDefaults.standard.set(true, forKey: self.connectionRequestedKey)
@@ -270,7 +279,14 @@ final class HealthKitManager: ObservableObject {
     /// Import measured Apple Health samples for account-scoped sync. Empty and
     /// unavailable types are omitted; no health values are inferred or fabricated.
     func refreshExtendedMeasurements(days: Int = 30) {
-        guard isActiveForCurrentAccount, isAvailable else { return }
+        guard isAvailable else {
+            onSourceStatus?("unavailable", "HealthKit is unavailable on this device/build.")
+            return
+        }
+        guard isActiveForCurrentAccount else {
+            onSourceStatus?("permission_needed", "Connect HealthKit to the currently signed-in GATIVX account.")
+            return
+        }
         let generation = accountGeneration
         let start = Calendar.current.date(byAdding: .day, value: -max(1, min(days, 365)), to: Date()) ?? Date()
         Task { @MainActor in
@@ -298,11 +314,17 @@ final class HealthKitManager: ObservableObject {
                     var value = quantity.quantity.doubleValue(for: unit)
                     if identifier == .oxygenSaturation { value *= 100 }
                     guard value.isFinite else { continue }
+                    let sourceDevice = [
+                        sample.device?.manufacturer, sample.device?.model, sample.device?.name,
+                        sample.sourceRevision.source.name
+                    ].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
                     records.append(HealthKitMeasurementSample(
                         metricKey: key, numericValue: value, textValue: nil,
                         unit: unitLabel,
                         measuredAt: sample.startDate, endedAt: sample.endDate,
-                        source: sample.sourceRevision.source.name, sourceRecordID: sample.uuid.uuidString
+                        source: sample.sourceRevision.source.name,
+                        sourceDevice: sourceDevice.isEmpty ? "Apple Health device" : sourceDevice,
+                        sourceRecordID: sample.uuid.uuidString
                     ))
                 }
             }
@@ -321,15 +343,27 @@ final class HealthKitManager: ObservableObject {
                     case HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue: stage = "asleep_unspecified"
                     default: stage = "unknown_\(sleep.value)"
                     }
+                    let sourceDevice = [
+                        sleep.device?.manufacturer, sleep.device?.model, sleep.device?.name,
+                        sleep.sourceRevision.source.name
+                    ].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
                     records.append(HealthKitMeasurementSample(
                         metricKey: "sleep_stage", numericValue: nil, textValue: stage, unit: "stage",
                         measuredAt: sample.startDate, endedAt: sample.endDate,
-                        source: sample.sourceRevision.source.name, sourceRecordID: sample.uuid.uuidString
+                        source: sample.sourceRevision.source.name,
+                        sourceDevice: sourceDevice.isEmpty ? "Apple Health device" : sourceDevice,
+                        sourceRecordID: sample.uuid.uuidString
                     ))
                 }
             }
             guard self.isActiveForCurrentAccount, self.accountGeneration == generation else { return }
             self.onMeasuredSamples?(records)
+            self.onSourceStatus?(
+                records.isEmpty ? "no_data" : "ready",
+                records.isEmpty
+                    ? "HealthKit is available and connected, but no samples were returned. iOS does not disclose per-type read denial."
+                    : "Measured HealthKit samples were read for sync."
+            )
         }
     }
 
