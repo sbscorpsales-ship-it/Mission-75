@@ -14,6 +14,7 @@ on:
   push:
     branches:
       - main
+      - repair/ios-webhub-parity-20261230
     paths:
       - "ios/GATIVX/**"
       - "ios/GATIVXTests/**"
