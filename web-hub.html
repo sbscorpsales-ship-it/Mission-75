@@ -2035,11 +2035,14 @@ function renderFamilyMemberOptions(){
 }
 function normalizeHealthMeasurement(row){
   const canonical=row.metric_type||row.metric_key,keyMap={spo2:'oxygen_saturation',bp_systolic:'blood_pressure_systolic',bp_diastolic:'blood_pressure_diastolic'},rawValue=row.value;
+  const legacySource=String(row.source||'').toLowerCase();
+  const sourcePlatform=row.source_platform||(legacySource==='health_connect'?'android_health_connect':legacySource?'apple_healthkit':null);
   return {...row,metric_key:keyMap[canonical]||canonical,
     numeric_value:row.numeric_value??(typeof rawValue==='number'?rawValue:null),
     text_value:row.text_value??(typeof rawValue==='string'?rawValue:null),
     measured_at:row.recorded_at||row.measured_at,ended_at:row.ended_at||row.recorded_at||row.measured_at,
-    source:row.source_device||row.source||row.source_platform};
+    source_device:row.source_device||row.source||'unknown device',
+    source_platform:sourcePlatform,source:row.source_device||row.source||sourcePlatform};
 }
 async function queryHealthMeasurements(uid){
   let query=client.from('health_measurements').select('metric_key,numeric_value,text_value,unit,measured_at,ended_at,source,source_record_id,member_id,metric_type,value,recorded_at,source_device,source_platform').eq('user_id',uid);
