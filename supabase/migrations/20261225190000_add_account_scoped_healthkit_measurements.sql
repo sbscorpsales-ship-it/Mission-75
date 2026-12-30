@@ -67,7 +67,7 @@ set metric_type = coalesce(metric_type, case metric_key
     source_platform = coalesce(nullif(source_platform,''), case
         when lower(coalesce(source,'')) in ('apple_health','apple_healthkit') then 'apple_healthkit'
         when lower(coalesce(source,'')) in ('health_connect','android_health_connect') then 'android_health_connect'
-        else 'legacy' end)
+        else 'apple_healthkit' end)
 where metric_type is null or value is null or recorded_at is null
    or source_device is null or source_platform is null;
 
@@ -145,7 +145,7 @@ begin
             when 'android_health_connect' then 'android_health_connect'
             when 'apple_health' then 'apple_healthkit'
             when 'apple_healthkit' then 'apple_healthkit'
-            else 'legacy' end;
+            else 'apple_healthkit' end;
     end if;
     return new;
 end;
