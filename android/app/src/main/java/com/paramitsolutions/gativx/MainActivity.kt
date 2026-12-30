@@ -782,7 +782,16 @@ private fun GativxAndroidScreen() {
             !canReadHeartRate && !canReadOxygen && !canReadBloodPressure && !canReadSleep) {
             healthReady = false
             watchSyncStatus = PerSourceTelemetryLedger.watchSyncStatusText(emptyList(), healthReady = false)
-            status = "No Health Connect read permission is enabled. Grant at least one requested health data permission to continue."
+            status = "Permission needed. Grant at least one requested Health Connect data permission to continue."
+            session?.let { current ->
+                runCatching {
+                    val refreshed = SupabaseApi.reportHealthSourceStatus(
+                        context, current, androidDeviceId, "permission_needed",
+                        "No requested Health Connect read permission is currently granted."
+                    )
+                    SessionVault.save(context, refreshed); session = refreshed
+                }
+            }
             return
         }
         val zone = ZoneId.systemDefault()
