@@ -1,5 +1,5 @@
 {
-  "name": "GATIVX™ — GOAL | ACTION | TRAINING | IMPROVE | VITALITY | EXCELLENCE",
+  "name": "GATIVX™ — GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE",
   "short_name": "GATIVX",
   "id": "./web-hub.html",
   "start_url": "./web-hub.html",
@@ -9,7 +9,7 @@
   "orientation": "portrait",
   "background_color": "#0A1A3A",
   "theme_color": "#F36B16",
-  "description": "A Product of Param IT Solutions, Belgaum.",
+  "description": "A Product of Param IT Solutions™, Belgaum.",
   "icons": [
     {
       "src": "./gativx-logo.png",
