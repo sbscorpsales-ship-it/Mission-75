@@ -284,7 +284,6 @@ final class GATIVXDashboardUITests: XCTestCase {
                 attachment.lifetime = .keepAlways
                 activity.add(attachment)
             }
-            logGoalFieldState("failure after typing Walk consistently")
         }
         XCTAssertEqual(
             enteredGoalResult,
