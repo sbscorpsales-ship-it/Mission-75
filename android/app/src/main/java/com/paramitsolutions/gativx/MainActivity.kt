@@ -888,7 +888,7 @@ private fun GativxAndroidScreen() {
         if (canReadOxygen) {
             client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, timeRangeFilter = TimeRangeFilter.between(start, end)))
                 .records.forEach { record ->
-                    addTelemetry("spo2", record.percentage.inPercent, "percent", record.time, record.time,
+                    addTelemetry("spo2", record.percentage.value, "percent", record.time, record.time,
                         record.metadata.id, sourceDevice(record.metadata))
                 }
         }
