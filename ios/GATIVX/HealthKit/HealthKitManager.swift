@@ -1,6 +1,5 @@
 import Foundation
 import HealthKit
-import Security
 import Combine
 
 struct HealthKitMeasurementSample: Codable {
@@ -44,14 +43,6 @@ final class HealthKitManager: ObservableObject {
     @Published private(set) var latestWeightKg: Double?
     @Published private(set) var isAvailable = HKHealthStore.isHealthDataAvailable()
 
-    /// Reads the entitlement embedded in the running code signature, not just the source .entitlements file.
-    private var hasHealthKitEntitlement: Bool {
-        guard let task = SecTaskCreateFromSelf(kCFAllocatorDefault) else { return false }
-        let value = SecTaskCopyValueForEntitlement(
-            task, "com.apple.developer.healthkit" as CFString, nil
-        )
-        return (value as? NSNumber)?.boolValue == true
-    }
     @Published private(set) var isRefreshing = false
     private var accountGeneration = UUID()
     @Published private(set) var hasRequestedAccess = UserDefaults.standard.bool(forKey: "gativx.healthkit.connectionRequested")
@@ -199,8 +190,6 @@ final class HealthKitManager: ObservableObject {
         guard isConnected(to: accountID, isSignedIn: isSignedIn) else {
             if !isAvailable {
                 onSourceStatus?("unavailable", "HealthKit is unavailable on this device.")
-            } else if !hasHealthKitEntitlement {
-                onSourceStatus?("unavailable", "HealthKit entitlement inactive on this build: com.apple.developer.healthkit is absent from the running code signature.")
             } else if isSignedIn {
                 onSourceStatus?("permission_needed", "Apple Health has not been connected for this GATIVX account.")
             }
@@ -211,12 +200,6 @@ final class HealthKitManager: ObservableObject {
             isActiveForCurrentAccount = false
             statusMessage = "Apple Health is unavailable on this iPhone."
             onSourceStatus?("unavailable", "HealthKit is unavailable on this device.")
-            return
-        }
-        guard hasHealthKitEntitlement else {
-            isActiveForCurrentAccount = false
-            statusMessage = "HealthKit entitlement is inactive on this build."
-            onSourceStatus?("unavailable", "HealthKit entitlement inactive on this build: com.apple.developer.healthkit is absent from the running code signature.")
             return
         }
         isActiveForCurrentAccount = true
@@ -239,11 +222,6 @@ final class HealthKitManager: ObservableObject {
         guard isAvailable else {
             statusMessage = "Apple Health is unavailable on this iPhone."
             onSourceStatus?("unavailable", "HealthKit is unavailable on this device.")
-            return
-        }
-        guard hasHealthKitEntitlement else {
-            statusMessage = "HealthKit entitlement is inactive on this build. Install a correctly signed TestFlight or developer build."
-            onSourceStatus?("unavailable", "HealthKit entitlement inactive on this build: com.apple.developer.healthkit is absent from the running code signature.")
             return
         }
         onSourceStatus?("permission_needed", "Waiting for the member to complete HealthKit authorization on this signed build.")
@@ -281,8 +259,10 @@ final class HealthKitManager: ObservableObject {
                 ) else { return }
                 if let error {
                     self.statusMessage = "Health permission request failed: \(error.localizedDescription)"
-                    self.onSourceStatus?("permission_needed", "HealthKit authorization did not complete. Check the app's Health permissions and verify that this build is signed with the HealthKit entitlement. \(error.localizedDescription)")
-                    return
+                    self.onSourceStatus?(
+                        "permission_needed",
+                        "HealthKit authorization did not complete. Check the app's Health permissions and signing configuration. \(error.localizedDescription)"
+                    )                    return
                 }
                 UserDefaults.standard.set(true, forKey: self.connectionRequestedKey)
                 if isSignedIn, let accountID {
@@ -311,10 +291,6 @@ final class HealthKitManager: ObservableObject {
     func refreshExtendedMeasurements(days: Int = 30) {
         guard isAvailable else {
             onSourceStatus?("unavailable", "HealthKit is unavailable on this device.")
-            return
-        }
-        guard hasHealthKitEntitlement else {
-            onSourceStatus?("unavailable", "HealthKit entitlement inactive on this build: com.apple.developer.healthkit is absent from the running code signature.")
             return
         }
         guard isActiveForCurrentAccount else {
