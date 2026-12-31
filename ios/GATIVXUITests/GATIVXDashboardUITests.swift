@@ -264,43 +264,13 @@ final class GATIVXDashboardUITests: XCTestCase {
         }
         XCTAssertTrue(goalField.isHittable, "The Guru goal field must be visible before editing.")
         let keyboard = app.keyboards.firstMatch
-        let logGoalFieldState: (String) -> Void = { checkpoint in
-            let value = goalField.value.map { String(describing: $0) } ?? "<nil>"
-            let focus = (goalField.value(forKey: "hasKeyboardFocus") as? Bool) ?? false
-            let keyboardExists = keyboard.exists
-            let details = """
-            GATIVX Guru goal diagnostic [\(checkpoint)]
-            identifier=\(goalField.identifier)
-            label=\(goalField.label)
-            placeholder=\(goalField.placeholderValue ?? "<nil>")
-            value=\(value)
-            isHittable=\(goalField.isHittable)
-            hasFocus/isFocused=\(focus)
-            keyboardExists=\(keyboardExists)
-            """
-            print(details)
-            XCTContext.runActivity(named: "Guru goal field diagnostic: \(checkpoint)") { activity in
-                let attachment = XCTAttachment(string: details + "\n\nAccessibility hierarchy:\n" + app.debugDescription)
-                attachment.name = "Guru goal \(checkpoint)"
-                attachment.lifetime = .keepAlways
-                activity.add(attachment)
-            }
-        }
-
-        goalField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        logGoalFieldState("immediately after tap 1")
-        let keyboardAfterFirstTap = keyboard.waitForExistence(timeout: 10)
-        print("GATIVX Guru keyboard after tap 1: \(keyboardAfterFirstTap)")
-        logGoalFieldState("after keyboard wait following tap 1")
-        guard keyboardAfterFirstTap else {
-            XCTFail("Tapping the Guru goal field must open text input.\n\(app.debugDescription)")
-            return
-        }
-        // Re-tap the visible field to check whether focus and keyboard remain
-        // attached to the intended TextField before XCTest enters text.
+        // Wait for the first tap to finish focusing the field before typing.
+        // A second tap here can interrupt the simulator's initial text-entry handoff.
         goalField.tap()
-        logGoalFieldState("immediately after tap 2")
-        logGoalFieldState("immediately before typeText")
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10),
+                      "Tapping the Guru goal field must open text input.")
+        XCTAssertTrue(waitForKeyboardFocus(goalField, timeout: 5),
+                      "The Guru goal field must be focused before text is entered.")
         goalField.typeText("Walk consistently")
         let enteredGoal = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "value CONTAINS %@", "Walk consistently"),
