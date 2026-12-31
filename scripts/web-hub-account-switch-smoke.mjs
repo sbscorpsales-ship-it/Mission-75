@@ -71,6 +71,9 @@ try{
   assert.equal(await page.locator('[data-bind="activeCalories"]').first().textContent(),"350","Active calorie ring must use the signed-in account's measured energy.");
   assert.equal(await page.locator('[data-bind="hydration"]').first().textContent(),"1.50 L","Hydration ring must use the signed-in account's saved water total.");
   assert.equal(await page.locator('[data-bind="sleepRingHours"]').first().textContent(),"7.0","Sleep duration ring must use the signed-in account's measured duration.");
+  await page.locator("#profileChip").click();
+  assert.equal(await page.locator("#view-profile").evaluate(el=>el.classList.contains("active")),true,"The profile chip must open the dedicated Member Profile page.");
+  await page.locator('#sidebarNav .nav-item[data-view="dashboard"]').click();
   const ringProgress=await page.evaluate(()=>({steps:document.querySelector('#ringSteps').style.strokeDashoffset,calories:document.querySelector('#ringActiveCalories').style.strokeDashoffset,heart:document.querySelector('#ringHeartPoints').style.strokeDashoffset,water:document.querySelector('#ringHydration').style.strokeDashoffset,sleep:document.querySelector('#ringSleep').style.strokeDashoffset}));
   assert.equal(ringProgress.heart,'0',"Heart Points ring must reach 100% at 30 verified minutes.");
   assert.notEqual(ringProgress.calories,'314',"Active Calories ring must render measured progress.");
