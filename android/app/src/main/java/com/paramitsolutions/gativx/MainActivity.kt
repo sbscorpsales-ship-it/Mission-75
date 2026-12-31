@@ -98,6 +98,7 @@ import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.units.inKilograms
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -874,6 +875,23 @@ private fun GativxAndroidScreen() {
                 .put("recorded_at", recordedAt.toString())
                 .put("ended_at", endedAt.toString())
                 .put("source_record_id", recordId))
+        }
+        if (canReadWeight) {
+            val weightStart = Instant.now().minusSeconds(30L * 24 * 60 * 60)
+            client.readRecords(
+                ReadRecordsRequest(
+                    WeightRecord::class,
+                    timeRangeFilter = TimeRangeFilter.between(weightStart, Instant.now())
+                )
+            ).records.forEach { record ->
+                val weightKg = record.weight.inKilograms
+                if (weightKg.isFinite() && weightKg in 20.0..500.0) {
+                    addTelemetry(
+                        "weight", weightKg, "kg", record.time, record.time,
+                        record.metadata.id, sourceDevice(record.metadata)
+                    )
+                }
+            }
         }
         if (canReadHeartRate) {
             client.readRecords(ReadRecordsRequest(HeartRateRecord::class, timeRangeFilter = TimeRangeFilter.between(start, end)))
