@@ -44,7 +44,7 @@ await page.addInitScript(()=>{
       async signOut(options){window.__lastSignOutOptions=options;window.__emitAuth?.("SIGNED_OUT",null);return {error:null}}
     },
     from(table){
-      const query={userId:null,select(){return this},eq(column,value){if(column==="user_id"||(table==="profiles"&&column==="id"))this.userId=value;return this},is(){return this},order(){return this},limit(){return this},
+      const query={userId:null,select(){return this},eq(column,value){if(column==="user_id"||column==="owner_user_id"||(table==="profiles"&&column==="id"))this.userId=value;return this},is(){return this},order(){return this},limit(){return this},
         async run(){const id=this.userId;window.__queriesStarted[id]=true;if(id==="user-a")await waitA;const data=rowsFor(table,id);window.__queriesFinished[id]=(window.__queriesFinished[id]||0)+1;return {data,error:null}},
         maybeSingle(){return this.run().then(r=>({...r,data:r.data[0]||null}))},
         then(resolve,reject){return this.run().then(resolve,reject)}
@@ -81,7 +81,7 @@ try{
   assert.match(await page.locator("#profileIntegrityBanner").textContent(),/version 3/,"The active profile version must be visible.");
   await page.evaluate(()=>{window.__omitProfileVersion=true;window.__emitAuth("SIGNED_IN",{user:{id:"user-c",phone:"+919999000003",user_metadata:{}}})});
   await page.waitForFunction(()=>window.__queriesFinished["user-c"]>=6&&document.getElementById("profileIntegrityBanner").hidden===false);
-  assert.match(await page.locator("#profileIntegrityBanner").textContent(),/stale or unverified/i,"A profile without a version must show the stale banner.");
+  assert.match(await page.locator("#profileIntegrityBanner").textContent(),/version tracking is not available/i,"A profile without a version must show the stale banner.");
   await page.evaluate(()=>{window.__omitProfileVersion=false;window.__emitAuth("SIGNED_IN",{user:{id:"user-d",phone:"+919999000004",user_metadata:{}}})});
   await page.waitForFunction(()=>window.__queriesFinished["user-d"]>=6&&document.getElementById("profileIntegrityBanner").hidden===true);
   await page.evaluate(()=>window.__releaseA());
