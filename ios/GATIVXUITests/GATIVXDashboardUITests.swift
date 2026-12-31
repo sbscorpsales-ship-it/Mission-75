@@ -308,22 +308,34 @@ final class GATIVXDashboardUITests: XCTestCase {
         XCTAssertEqual(goalField.value as? String, "Walk consistently",
                        "Saving the Guru goal must commit the entered value.")
 
-        goalField.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        // Re-focus the field after the first keyboard dismissal. Use the field
+        // itself (not a near-edge coordinate) and wait for the keyboard before
+        // entering the unsaved draft so XCTest cannot type into a stale responder.
+        goalField.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10),
+                      "Reopening the Guru goal field must restore text input.")
         goalField.typeText(" unsaved")
         let unsavedDraft = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "value CONTAINS %@", "unsaved"),
             object: goalField
         )
         XCTAssertEqual(
-            XCTWaiter.wait(for: [unsavedDraft], timeout: 10),
+            XCTWaiter.wait(for: [unsavedDraft], timeout: 15),
             .completed,
             "The cancel regression must first create a distinct unsaved draft."
         )
         let keyboardCancel = app.buttons["gativx-guru-keyboard-cancel"]
         XCTAssertTrue(keyboardCancel.waitForExistence(timeout: 5))
         keyboardCancel.tap()
-        XCTAssertEqual(goalField.value as? String, "Walk consistently",
-                       "Cancel must discard a draft without overwriting the saved goal.")
+        let cancelledDraft = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", "Walk consistently"),
+            object: goalField
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [cancelledDraft], timeout: 10),
+            .completed,
+            "Cancel must discard a draft without overwriting the saved goal."
+        )
 
         XCTAssertTrue(app.textFields["gativx-guru-purpose"].exists)
         XCTAssertTrue(app.textFields["gativx-guru-emotion"].exists)
