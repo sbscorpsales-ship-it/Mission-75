@@ -648,6 +648,10 @@
 <svg viewbox="0 0 24 24"><path d="M6 9H4a2 2 0 0 1-2-2V5h4M18 9h2a2 2 0 0 0 2-2V5h-4M6 4h12v6a6 6 0 0 1-12 0V4zM12 16v4M8 20h8"></path></svg>
 <span>Challenges &amp; Events</span>
 </li>
+<li class="nav-item" data-sub="Review your registered details and saved wellness profile" data-title="Member Profile" data-view="profile">
+<svg viewbox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
+<span>Member Profile</span>
+</li>
 <li class="nav-item" data-sub="Manage your profile, goals, devices, preferences and account" data-title="Settings" data-view="settings">
 <svg viewbox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.42 1.13H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
 <span>Settings</span>
@@ -687,7 +691,7 @@
 <button class="icon-btn" onclick="switchView('about')" title="Help &amp; About GATIVX™">
 <svg fill="none" height="18" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="18"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" x2="12.01" y1="17" y2="17"></line></svg>
 </button>
-<div class="profile-chip" onclick="switchView('settings')">
+<div class="profile-chip" id="profileChip" role="button" tabindex="0" onclick="switchView('profile')">
 <div class="avatar-circle">RR</div>
 <div class="profile-meta">
 <div class="name" id="profileName">GATIVX Member</div>
@@ -1502,6 +1506,23 @@
 </div>
 </div>
 </section>
+<section class="view-section" id="view-profile">
+<div class="hero-banner">
+<div><span class="hero-pill">GATIVX™ MEMBER</span><h2>Member Profile</h2><p class="sub">Your saved account details shared with the GATIVX platforms.</p></div>
+<div class="hero-checklist"><div><span class="check-orange">✓</span> Account-scoped profile data</div><div><span class="check-orange">✓</span> Read-only until shared profile editing is verified</div></div>
+</div>
+<div class="grid-3">
+<div class="card"><div class="card-header"><span class="card-title">👤 Personal Details</span></div><ul class="clean-list">
+<li><span>Member name</span><strong id="profileViewName">—</strong></li><li><span>Registered email</span><strong id="profileViewEmail">—</strong></li><li><span>Registered mobile</span><strong id="profileViewMobile">—</strong></li><li><span>Date of birth</span><strong id="profileViewDob">—</strong></li><li><span>Gender</span><strong id="profileViewGender">—</strong></li>
+</ul></div>
+<div class="card"><div class="card-header"><span class="card-title">📏 Body Measurements</span></div><ul class="clean-list">
+<li><span>Height</span><strong id="profileViewHeight">—</strong></li><li><span>Current weight</span><strong id="profileViewWeight">—</strong></li><li><span>Target weight</span><strong id="profileViewTargetWeight">—</strong></li><li><span>Starting weight</span><strong id="profileViewStartingWeight">—</strong></li>
+</ul></div>
+<div class="card"><div class="card-header"><span class="card-title">🎯 Wellness Goal</span></div><ul class="clean-list">
+<li><span>Primary goal</span><strong id="profileViewGoal">—</strong></li><li><span>Profile verification</span><strong id="profileViewStatus">Awaiting account sync</strong></li>
+</ul><p class="vital-lbl">This page displays the saved cloud profile. Editing remains in the native app until the shared profile-save contract is verified.</p></div>
+</div>
+</section>
 <!-- 14. SETTINGS (EXACT MATCH TO UPLOADED SCREEN 10) -->
 <section class="view-section" id="view-settings">
 <div class="hero-banner">
@@ -1700,7 +1721,7 @@ let client=null,user=null,profile=null,daily=[],motion=[],walks=[],activities=[]
 let profileIsStale=true,profileVersion=null,otpChallengePhone=null,otpPending=false,healthMemberId=null;
 let sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING',healthSourceStatuses:'WAITING'};
 let lastRefresh=null,activeAccountLoads=new Set(),autoRefreshTimer=null;
-const pages=['dashboard','journey','goals','activity','vitals','nutrition','sleep','hydration','media','guru','reports','community','challenges','settings','about'];
+const pages=['dashboard','journey','goals','activity','vitals','nutrition','sleep','hydration','media','guru','reports','community','challenges','profile','settings','about'];
 function setText(id,value){const el=$(id);if(el)el.textContent=value==null?'—':String(value)}
 function replaceListText(list,items){if(!list)return;list.replaceChildren(...items.map(value=>{const li=document.createElement('li');li.textContent=value;return li}))}
 function showMessage(message){const el=$('authStatus');if(el)el.textContent=message||''}
@@ -1780,6 +1801,7 @@ function clearAccountData(){profile=null;profileVersion=null;profileIsStale=true
 function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',heartPoints:'—',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationRem:'— L',hydrationTime:'—',stepsGoal:null};return m[key]??'—'}
 function clearSignedOutView(){
   clearAccountData();
+  renderProfileView();
   document.querySelectorAll('[data-bind]').forEach(el=>el.textContent=defaultValue(el.dataset.bind));
   document.querySelectorAll('[data-bind-status]').forEach(el=>{el.textContent='Awaiting Sync';el.className='status-badge status-awaiting'});
   setText('profileName','GATIVX Member');setText('settingsProfileName','GATIVX Member');
@@ -1790,6 +1812,18 @@ function clearSignedOutView(){
 function applyBindings(values){
   document.querySelectorAll('[data-bind]').forEach(el=>{const k=el.dataset.bind,v=values[k];el.textContent=v===undefined||v===null||v===''?defaultValue(k):String(v)});
   document.querySelectorAll('[data-bind-status]').forEach(el=>{const k=el.dataset.bindStatus,ok=values[k]!==undefined&&values[k]!==null&&values[k]!=='';el.textContent=ok?'Synced':'No record today';el.className='status-badge '+(ok?'status-live':'status-awaiting')});
+}
+function renderProfileView(){
+  const p=profile||{};
+  const display=user?.user_metadata?.display_name||p.display_name||user?.phone||'—';
+  const gender=String(p.gender||'').replace(/_/g,' ').replace(/\\b\\w/g,c=>c.toUpperCase())||'—';
+  const metric=(value,unit,digits=1)=>{const n=num(value);return n==null?'—':n.toFixed(digits)+' '+unit};
+  setText('profileViewName',display);setText('profileViewEmail',user?.email||'—');setText('profileViewMobile',user?.phone||'—');
+  setText('profileViewDob',p.date_of_birth?fmtDate(p.date_of_birth):'—');setText('profileViewGender',gender);
+  setText('profileViewHeight',metric(p.height_cm,'cm',0));setText('profileViewWeight',metric(p.current_weight_kg,'kg'));
+  setText('profileViewTargetWeight',metric(p.target_weight_kg,'kg'));setText('profileViewStartingWeight',metric(p.starting_weight_kg,'kg'));
+  setText('profileViewGoal',p.primary_wellness_goal||p.goal_type||'—');
+  setText('profileViewStatus',profileIsStale?'Profile unavailable':profileVersion!=null?'Verified · version '+profileVersion:'Loaded · version tracking unavailable');
 }
 function renderProfileIntegrity(){const banner=$('profileIntegrityBanner');if(!banner)return;banner.hidden=profileIsStale?false:!profile||profileVersion!=null;banner.textContent=profileIsStale?'Cloud profile could not be loaded. Profile-based analysis is paused until the account profile is available.':profileVersion!=null?'Verified cloud profile · version '+profileVersion+'.':'Cloud profile loaded from Mission-75. Version tracking is not available in this schema; profile edits remain subject to the server-side save contract.'}
 function setMetricStatus(key,label,tone='awaiting'){
@@ -1880,6 +1914,7 @@ function renderGuruPersonalAnchor(){
 function setVerifiedRing(id,metric,goal){const ring=$(id);if(!ring)return;const circumference=314;const valid=Number.isFinite(metric)&&metric>=0&&Number.isFinite(goal)&&goal>0;if(!valid){ring.style.strokeDashoffset=String(circumference);return}const percent=Math.max(0,Math.min(100,metric/goal*100));ring.style.strokeDashoffset=String(circumference-(circumference*percent/100))}
 function updateData(){
   renderProfileIntegrity();
+  renderProfileView();
   const today=latestDaily(),steps=effectiveSteps(today),energy=effectiveActiveEnergy(today),water=latestWater(),weight=latestWeight();
   const hr=latestHealthMeasurement('heart_rate'),spo2=latestHealthMeasurement('oxygen_saturation'),sys=latestHealthMeasurement('blood_pressure_systolic'),dia=latestHealthMeasurement('blood_pressure_diastolic'),resp=latestHealthMeasurement('respiratory_rate');
   const measuredExercise=todayHealthTotal('exercise_minutes'),measuredDistance=todayHealthTotal('walking_running_distance');
