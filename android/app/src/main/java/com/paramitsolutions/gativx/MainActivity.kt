@@ -2505,7 +2505,14 @@ internal object SupabaseApi {
                 .put("ended_at", record.endTime.toString())
                 .put("source", "health_connect")
                 .put("source_device", sourceDevice)
-                .put("source_record_id", record.metadata.id))
+                .put("source_record_id", record.metadata.id)
+                // The shared table's normalized columns are required as well as
+                // the legacy fields above. Without these, the insert fails and
+                // prevents the following telemetry batch from being uploaded.
+                .put("source_platform", "android_health_connect")
+                .put("metric_type", "exercise_minutes")
+                .put("value", seconds / 60.0)
+                .put("recorded_at", record.startTime.toString()))
         }
         if (rows.length() == 0) return@withContext activeSession
         var response = request(
