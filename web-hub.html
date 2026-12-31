@@ -1820,7 +1820,7 @@ function renderProfileView(){
   const metric=(value,unit,digits=1)=>{const n=num(value);return n==null?'—':n.toFixed(digits)+' '+unit};
   setText('profileViewName',display);setText('profileViewEmail',user?.email||'—');setText('profileViewMobile',user?.phone||'—');
   setText('profileViewDob',p.date_of_birth?fmtDate(p.date_of_birth):'—');setText('profileViewGender',gender);
-  setText('profileViewHeight',metric(p.height_cm,'cm',0));setText('profileViewWeight',metric(p.current_weight_kg,'kg'));
+  setText('profileViewHeight',metric(p.height_cm,'cm',0));setText('profileViewWeight',metric(latestWeight(),'kg'));
   setText('profileViewTargetWeight',metric(p.target_weight_kg,'kg'));setText('profileViewStartingWeight',metric(p.starting_weight_kg,'kg'));
   setText('profileViewGoal',p.primary_wellness_goal||p.goal_type||'—');
   setText('profileViewStatus',profileIsStale?'Profile unavailable':profileVersion!=null?'Verified · version '+profileVersion:'Loaded · version tracking unavailable');
