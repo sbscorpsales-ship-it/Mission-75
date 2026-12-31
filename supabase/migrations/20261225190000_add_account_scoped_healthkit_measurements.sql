@@ -136,14 +136,14 @@ begin
                 end
             );
     end if;
-end $;
+end $$;
 
 -- Compatibility trigger also protects older Android/iOS builds that still POST legacy columns.
 create or replace function public.normalize_health_measurement_legacy_row()
 returns trigger
 language plpgsql
 set search_path = public
-as $
+as $$
 begin
     if new.metric_type is null then
         new.metric_type := case new.metric_key
@@ -170,7 +170,7 @@ begin
     end if;
     return new;
 end;
-$;
+$$;
 
 drop trigger if exists health_measurements_normalize_legacy on public.health_measurements;
 create trigger health_measurements_normalize_legacy
