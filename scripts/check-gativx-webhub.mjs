@@ -15,8 +15,8 @@ const script=(html.match(/<script>([\s\S]*?)<\/script>/)||[])[1]||"";
 assert.match(entry,/window\.location\.replace\("\.\/web-hub\.html"\)/,"Root entry must open the canonical authenticated Web Hub");
 assert.equal(manifest.start_url,"./web-hub.html");
 assert.equal(manifest.id,"./web-hub.html");
-assert.equal((html.match(/<section[^>]*class="[^"]*view-section/g)||[]).length,15,"The uploaded 15-page design must remain intact");
-assert.equal((html.match(/class="nav-item/g)||[]).length,15,"All 15 navigation destinations must remain intact");
+assert.equal((html.match(/<section[^>]*class="[^"]*view-section/g)||[]).length,16,"The uploaded 16-page design must remain intact");
+assert.equal((html.match(/class="nav-item/g)||[]).length,16,"All 16 navigation destinations must remain intact");
 assert.match(html,/id="appShell"/,"Private app shell must exist");
 assert.match(html,/hidden="" id="appShell"/,"Private app shell must be hidden before authentication");
 assert.match(html,/id="authModal"/,"Registered-member sign-in modal must exist");
@@ -133,4 +133,4 @@ assert.match(energyMigration,/active_energy_source = excluded\.active_energy_sou
 assert.match(html,/EXCELLENCE/,"Universal Web Hub acronym must retain EXCELLENCE");
 assert.doesNotMatch(html,/eXcellence/,"Legacy mixed-case acronym must be removed");
 new vm.Script(script,{filename:"gativx-webhub-inline.js"});
-console.log("PASS: finalized 15-page design, registered-only sign-in, user-scoped mission75-cloud reads, 60-second refresh, step-only/GPS session merge, measured health rings, interval de-duplication, no fake health data, read-only access.");
+console.log("PASS: finalized 16-page design, registered-only sign-in, user-scoped mission75-cloud reads, 60-second refresh, step-only/GPS session merge, measured health rings, interval de-duplication, no fake health data, read-only access.");
