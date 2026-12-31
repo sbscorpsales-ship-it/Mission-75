@@ -157,9 +157,9 @@ enum GATIVXGuruGuidance {
         GATIVXGuidedResource(
             id: "gativx-ankle-sprain-rehab",
             title: "Ankle sprain rehabilitation exercises",
-            instructor: "Dr David Geier · Orthopaedic surgeon, with a physical therapist",
-            detail: "Specific video demonstrating rehabilitation exercises for a sprained ankle",
-            url: "https://www.youtube.com/watch?v=377TGNXS4sI"
+            instructor: "East Kent Hospitals University NHS Foundation Trust",
+            detail: "Verified NHS patient leaflet with staged ankle-sprain movement and rehabilitation exercises",
+            url: "https://leaflets.ekhuft.nhs.uk/ankle-sprain/html/"
         ),
         GATIVXGuidedResource(
             id: "gativx-ankle-red-flag-care",
