@@ -262,7 +262,8 @@ final class HealthKitManager: ObservableObject {
                     self.onSourceStatus?(
                         "permission_needed",
                         "HealthKit authorization did not complete. Check the app's Health permissions and signing configuration. \(error.localizedDescription)"
-                    )                    return
+                    )
+                    return
                 }
                 UserDefaults.standard.set(true, forKey: self.connectionRequestedKey)
                 if isSignedIn, let accountID {
