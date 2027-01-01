@@ -69,6 +69,8 @@ try{
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Second account data must replace the first account view");
   assert.equal(await page.locator('[data-bind="weight"]').first().textContent(),"72.0 kg","Body-measurement records must feed the member's weight across pages.");
   assert.equal(await page.locator('[data-bind="waist"]').first().textContent(),"88.0 cm","Body-measurement records must feed the waist reading.");
+  assert.equal(await page.locator('[data-bind="neck"]').first().textContent(),"38.0 cm","Saved neck measurements must populate Vitals.");
+  assert.equal(await page.locator('[data-bind="hip"]').first().textContent(),"100.0 cm","Saved hip measurements must populate Vitals.");
   assert.equal(await page.locator('[data-bind="distance"]').first().textContent(),"1.25 km","Core Motion distance must populate activity readings.");
   assert.match(await page.locator("#statusIos").textContent(),/Core Motion|HealthKit records found/,"Dashboard must recognize real iPhone movement sync.");
   assert.equal(await page.locator('[data-bind="heartPoints"]').first().textContent(),"30","Overlapping exercise intervals from Apple Health and Health Connect must count once.");
