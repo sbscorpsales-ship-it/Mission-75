@@ -17,6 +17,8 @@ class GativxBrandRulesTest {
             GativxBrand.ACRONYM_PREFIX + GativxBrand.ACRONYM_ACCENT_LETTER + GativxBrand.ACRONYM_SUFFIX
         )
         assertEquals("X", GativxBrand.ACRONYM_ACCENT_LETTER)
+        val androidStrings = java.io.File("src/main/res/values/strings.xml").readText()
+        assertTrue(androidStrings.contains("""<string name="gativx_acronym">GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE</string>"""))
         assertFalse(GativxBrand.ACRONYM.endsWith("| EXCEL"))
         assertTrue(GativxBrand.ACRONYM.endsWith("EXCELLENCE"))
         assertEquals("Gati = movement, speed, progress · Param IT Solutions, Belgaum", GativxBrand.ATTRIBUTION)
