@@ -621,7 +621,7 @@ private fun GativxAndroidScreen() {
                 }
                 profileIsStale = true
                 missionProfile = missionProfileStore.load(userId)
-                profileSyncStatus = "No cloud profile row found. ${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}."
+                profileSyncStatus = "No cloud profile row exists for this account. Profile setup must complete before editing."
             } else if (remote.profileVersion <= 0) {
                 profileName = remote.displayName.orEmpty()
                 profileAvatarUrl = GativxMemberProfileRules.sanitizeAvatarUrl(remote.avatarUrl).orEmpty()
@@ -639,7 +639,7 @@ private fun GativxAndroidScreen() {
                     startingWeightKg = remote.startingWeightKg,
                     targetWeightKg = remote.targetWeightKg
                 )
-                profileSyncStatus = "${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}. Canonical profile loaded read-only."
+                profileSyncStatus = "Canonical profile loaded without a verified version. Refresh before editing."
             } else {
                 profileName = remote.displayName.orEmpty()
                 profileAvatarUrl = GativxMemberProfileRules.sanitizeAvatarUrl(remote.avatarUrl).orEmpty()
@@ -657,7 +657,7 @@ private fun GativxAndroidScreen() {
                     startingWeightKg = remote.startingWeightKg,
                     targetWeightKg = remote.targetWeightKg
                 )
-                profileSyncStatus = "Verified cloud profile · version ${remote.profileVersion}. ${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}."
+                profileSyncStatus = "Verified cloud profile · version ${remote.profileVersion}. Ready to save changes."
             }
         } catch (error: Exception) {
             // Preserve the last successfully hydrated profile on transient/offline errors.
@@ -1780,12 +1780,12 @@ private fun GativxAndroidScreen() {
                                 Button(onClick = { session?.userId?.let { userId -> scope.launch { refreshMemberProfile(userId) } } }, enabled = !busy) {
                                     Text("Refresh profile")
                                 }
-                                Button(onClick = { saveMemberProfile() }, enabled = false) {
-                                    Text("Save locked")
+                                Button(onClick = { saveMemberProfile() }, enabled = !profileIsStale && profileVersion >= 1L) {
+                                    Text("Save profile")
                                 }
                             }
                             Text(profileSyncStatus, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
-                            Text("Profile editing is scoped exclusively to Profile. Cloud profile save remains locked until the backend RPC contract is verified.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
+                            Text("Profile changes are saved to the shared GATIVX account with version checks to prevent overwriting newer edits from another device.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
                         }
                     }
                 }
@@ -2030,7 +2030,7 @@ internal object SupabaseApi {
 
     suspend fun fetchMemberProfile(context: Context, session: GativxSession): Pair<GativxSession, GativxMemberProfile?> = withContext(Dispatchers.IO) {
         val fullSelect = "display_name,avatar_url,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,primary_wellness_goal"
-        val fallbackSelect = "display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg"
+        val fallbackSelect = "display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,primary_wellness_goal"
         var activeSession = session
         var path = "/rest/v1/profiles?select=$fullSelect&id=eq.${session.userId}"
         var response = request("GET", path, activeSession.accessToken, "")
