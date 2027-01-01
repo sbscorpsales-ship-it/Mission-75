@@ -6,7 +6,7 @@ enum GATIVXGuruLanguage: String, CaseIterable, Codable, Identifiable {
     case marathi = "mr-IN"
     case kannada = "kn-IN"
 
-    static let supportedCases: [GATIVXGuruLanguage] = [.english, .marathi]
+    static let supportedCases: [GATIVXGuruLanguage] = [.english, .hindi, .marathi, .kannada]
 
     var id: String { rawValue }
 
