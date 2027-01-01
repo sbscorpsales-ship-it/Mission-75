@@ -585,7 +585,7 @@
 <span class="launch-progress" aria-hidden="true"></span>
 </div>
 <div hidden="" id="appShell" style="display:flex;width:100%;min-height:100vh;">
-<!-- LEFT NAVIGATION SIDEBAR (ALL 15 HEADS FROM REFERENCE) -->
+<!-- LEFT NAVIGATION SIDEBAR (ALL 16 GATIVX DESTINATIONS) -->
 <aside class="sidebar">
 <div class="brand-header">
 <div class="brand-logo-row">
@@ -599,6 +599,10 @@
 <li class="nav-item active" data-sub="Your Live Daily Command Center • Hardware &amp; Health Sync" data-title="Home / Dashboard" data-view="dashboard">
 <svg viewbox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"></path></svg>
 <span>Home / Dashboard</span>
+</li>
+<li class="nav-item" data-sub="Your verified daily activity • Saved walks • Workout history" data-title="My Activity" data-view="my-activity">
+<svg viewbox="0 0 24 24"><path d="M3 12h4l2.2-6 4.1 12 2.1-6H21"></path></svg>
+<span>My Activity</span>
 </li>
 <li class="nav-item" data-sub="Milestones • Transformation Timeline • Consistency Log" data-title="My Journey" data-view="journey">
 <svg viewbox="0 0 24 24"><circle cx="6" cy="19" r="3"></circle><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"></path><circle cx="18" cy="5" r="3"></circle></svg>
@@ -762,6 +766,48 @@
 </div>
 </section>
 <!-- 2. MY JOURNEY -->
+<!-- MY ACTIVITY: distinct 16th Web Hub destination -->
+<section class="view-section" id="view-my-activity">
+<div class="hero-banner">
+<div>
+<span class="hero-pill">GATIVX™ · YOUR RECORD</span>
+<h2>My Activity</h2>
+<p class="sub">Your measured daily movement and saved activity sessions, consolidated from your signed-in mobile account.</p>
+<div class="hero-underline"></div>
+</div>
+<div class="hero-quote">“Consistency turns every recorded step into progress.”</div>
+</div>
+<div class="grid-4">
+<div class="card">
+<div class="card-header"><span class="card-title">👣 Today's Steps</span><span class="status-badge status-awaiting" data-bind-status="steps">Awaiting Sync</span></div>
+<div class="vital-val" data-bind="steps" style="font-size:28px;">—</div>
+<div class="vital-lbl">Verified HealthKit / Health Connect record</div>
+</div>
+<div class="card">
+<div class="card-header"><span class="card-title">📍 Recorded Distance</span><span class="card-meta">Saved sessions</span></div>
+<div class="vital-val" data-bind="distance" style="font-size:28px;">— km</div>
+<div class="vital-lbl">GPS distance only when a saved route exists</div>
+</div>
+<div class="card">
+<div class="card-header"><span class="card-title">🔥 Active Energy</span><span class="status-badge status-awaiting" data-bind-status="calories">Awaiting Sync</span></div>
+<div class="vital-val" data-bind="calories" style="font-size:28px;">— kcal</div>
+<div class="vital-lbl">Measured source value; no estimated substitution</div>
+</div>
+<div class="card">
+<div class="card-header"><span class="card-title">⏱️ Exercise Minutes</span><span class="card-meta">Recorded activity</span></div>
+<div class="vital-val" data-bind="activeMinutes" style="font-size:28px;">— min</div>
+<div class="vital-lbl">Shown only when a verified record is available</div>
+</div>
+</div>
+<div class="card">
+<div class="card-header"><span class="card-title">📋 My Saved Activity Sessions</span><span class="card-meta">Latest 30 · Authenticated account only</span></div>
+<ul class="clean-list" id="myActivitySessionsList"><li>Sign in to view your saved sessions.</li></ul>
+</div>
+<div class="card" style="margin-top:16px;">
+<div class="card-header"><span class="card-title">Data integrity</span><span class="status-badge status-live">Verified-only display</span></div>
+<p style="font-size:13px;line-height:1.6;color:var(--muted);">This page displays records belonging to the currently signed-in member. Missing sensor readings remain unavailable; GPS distance is not inferred from steps, and estimated calories are not presented as measured active energy.</p>
+</div>
+</section>
 <section class="view-section" id="view-journey">
 <div class="hero-banner sunrise">
 <div>
@@ -1708,7 +1754,7 @@ let client=null,user=null,profile=null,daily=[],motion=[],walks=[],activities=[]
 let profileIsStale=true,profileVersion=null;
 let sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING'};
 let lastRefresh=null,activeAccountLoads=new Set(),autoRefreshTimer=null,passwordRecoveryPending=false;
-const pages=['dashboard','journey','goals','activity','vitals','nutrition','sleep','hydration','media','guru','reports','community','challenges','settings','about'];
+const pages=['dashboard','my-activity','journey','goals','activity','vitals','nutrition','sleep','hydration','media','guru','reports','community','challenges','settings','about'];
 function setText(id,value){const el=$(id);if(el)el.textContent=value==null?'—':String(value)}
 function replaceListText(list,items){if(!list)return;list.replaceChildren(...items.map(value=>{const li=document.createElement('li');li.textContent=value;return li}))}
 function showMessage(message){const el=$('authStatus');if(el)el.textContent=message||''}
@@ -1954,22 +2000,19 @@ function updateData(){
   renderActivityHistory();renderJourney();renderNutrition();renderSleep();renderHydration();renderReports();
 }
 function renderActivityHistory(){
-  const target=$('activitySessionsList');if(!target)return;target.replaceChildren();
   const sessions=allWorkouts();
-  sessions.slice(0,30).forEach(w=>{
-    const li=document.createElement('li'),left=document.createElement('span'),right=document.createElement('strong');
-    const kind=Array.isArray(w.route_points)&&w.route_points.length?'GPS route':'Step-only / no route';
-    left.textContent=fmtDate(w.started_at)+' · '+kind;
-    const distance=workoutDistanceMeters(w),duration=num(w.duration_seconds),steps=num(w.steps);
-    right.textContent=(distance==null?'—':(distance/1000).toFixed(2)+' km')+' · '+(duration==null?'—':Math.round(duration/60)+' min')+' · '+(steps==null?'—':fmt(steps)+' steps');
-    li.append(left,right);target.append(li);
-  });
-  if(!sessions.length){const li=document.createElement('li');li.textContent='No saved activity sessions are available for this account.';target.append(li);return;}
-  return;
-  /* Legacy daily-history target intentionally omitted. */
-  const legacyTarget=$('#view-activity .grid-2 .card:nth-child(2) .clean-list');if(!legacyTarget)return;
-  const rows=combinedDailyRows(60);rows.slice(0,14).forEach(r=>{const li=document.createElement('li'),label=document.createElement('span'),value=document.createElement('strong');label.textContent=fmtDate(r.log_date);value.textContent=effectiveSteps(r)==null?'—':fmt(effectiveSteps(r))+' steps';li.append(label,value);target.append(li)});
-  if(!rows.length){const li=document.createElement('li');li.textContent='No daily activity records';target.append(li)}
+  for(const targetId of ['activitySessionsList','myActivitySessionsList']){
+    const target=$(targetId);if(!target)continue;target.replaceChildren();
+    sessions.slice(0,30).forEach(w=>{
+      const li=document.createElement('li'),left=document.createElement('span'),right=document.createElement('strong');
+      const kind=Array.isArray(w.route_points)&&w.route_points.length?'GPS route':'Step-only / no route';
+      left.textContent=fmtDate(w.started_at)+' · '+kind;
+      const distance=workoutDistanceMeters(w),duration=num(w.duration_seconds),steps=num(w.steps);
+      right.textContent=(distance==null?'—':(distance/1000).toFixed(2)+' km')+' · '+(duration==null?'—':Math.round(duration/60)+' min')+' · '+(steps==null?'—':fmt(steps)+' steps');
+      li.append(left,right);target.append(li);
+    });
+    if(!sessions.length){const li=document.createElement('li');li.textContent='No saved activity sessions are available for this account.';target.append(li);}
+  }
 }
 function renderJourney(){
   const root=$('#view-journey');if(!root)return;const card=root.querySelector('.card');const list=card?.querySelector('.clean-list');if(!list)return;
