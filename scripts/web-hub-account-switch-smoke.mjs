@@ -22,7 +22,10 @@ await page.addInitScript(()=>{
   let releaseA;const waitA=new Promise(resolve=>{releaseA=resolve});window.__releaseA=releaseA;
   const rowsFor=(table,id)=>{
     if(table==="profiles")return [{id,display_name:"Member "+id,goal_type:"Goal "+id,date_of_birth:"1990-01-15",height_cm:175,current_weight_kg:72,...(window.__omitProfileVersion?{}:{profile_version:id==="user-a"?2:3})}];
-    if(table==="daily_logs")return [{log_date:new Date().toISOString().slice(0,10),steps:id==="user-a"?1111:2222,steps_source:"apple_health",active_energy_kcal:id==="user-a"?100:350,active_energy_source:id==="user-a"?"apple_health":"health_connect",water_ml:id==="user-a"?500:1500,sleep_hours:id==="user-a"?5:7}];
+    if(table==="daily_logs")return [{log_date:new Date().toISOString().slice(0,10),steps:id==="user-a"?1111:null,steps_source:id==="user-a"?"apple_health":"manual",active_energy_kcal:id==="user-a"?100:350,active_energy_source:id==="user-a"?"apple_health":"health_connect",water_ml:id==="user-a"?500:1500,sleep_hours:id==="user-a"?5:7,food_notes:id==="user-a"?"Breakfast oats":"Breakfast eggs"}];
+    if(table==="motion_daily_steps")return [{log_date:new Date().toISOString().slice(0,10),steps:2222,distance_m:1250,source:"core_motion",measured_at:new Date().toISOString()}];
+    if(table==="water_intake_operations")return [{log_date:new Date().toISOString().slice(0,10),amount_ml:id==="user-a"?500:1500,created_at:new Date().toISOString()}];
+    if(table==="body_measurements")return [{measured_on:new Date().toISOString().slice(0,10),weight_kg:id==="user-a"?71:72,waist_cm:id==="user-a"?90:88,neck_cm:38,hip_cm:100,source:"manual"}];
     if(table==="health_measurements"){
       const start=new Date();start.setHours(8,0,0,0);
       const firstEnd=new Date(start.getTime()+(id==="user-a"?10:20)*60000);
@@ -61,16 +64,16 @@ try{
   await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-a",email:"member-a@example.com",user_metadata:{}}}));
   await page.waitForFunction(()=>window.__queriesStarted["user-a"]===true);
   await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-b",phone:"+919999000002",user_metadata:{}}}));
-  await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=6);
+  await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=8);
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Second account data must replace the first account view");
   assert.equal(await page.locator('[data-bind="heartPoints"]').first().textContent(),"30","Overlapping exercise intervals from Apple Health and Health Connect must count once.");
   assert.equal(await page.locator('[data-bind="activeCalories"]').first().textContent(),"350","Active calorie ring must use the signed-in account's measured energy.");
   assert.equal(await page.locator('[data-bind="hydration"]').first().textContent(),"1.50 L","Hydration ring must use the signed-in account's saved water total.");
   assert.equal(await page.locator('[data-bind="sleepRingHours"]').first().textContent(),"7.0","Sleep duration ring must use the signed-in account's measured duration.");
   assert.match(await page.locator("#view-journey").innerText(),/Goal user-b/,"My Journey must render the active account's profile data.");
-  assert.match(await page.locator("#view-nutrition").innerText(),/Protein is displayed only/,"Nutrition must render its account-contract guidance.");
+  assert.match(await page.locator("#view-nutrition").innerText(),/Breakfast eggs/,"Nutrition must render the member's saved meal note.");
   assert.match(await page.locator("#view-sleep").innerText(),/7\.0 h/,"Sleep page must display the active account's measured duration.");
-  assert.match(await page.locator("#view-hydration").innerText(),/Saved water-intake records are available/,"Hydration must render the active account's saved water records.");
+  assert.match(await page.locator("#view-hydration").innerText(),/1,500 ml/,"Hydration timeline must render the active account's saved water operations.");
   assert.match(await page.locator("#reportsInsightsList").innerText(),/Reports use authenticated activity and daily-log records only/,"Reports must render its authenticated data guidance.");
   assert.match(await page.locator("#reportsRecommendationsList").innerText(),/Recommendations are not generated from unsupported measurements/,"Reports recommendations must render their data-integrity guidance.");
   assert.match(await page.locator("#myActivitySessionsList").innerText(),/No saved activity sessions|GPS route|Step-only/,"My Activity must render its own authenticated session list.");
@@ -83,12 +86,12 @@ try{
   assert(await page.locator("#profileIntegrityBanner").isHidden(),"A profile with a positive cloud version must be verified.");
   assert.match(await page.locator("#profileIntegrityBanner").textContent(),/version 3/,"The active profile version must be visible.");
   await page.evaluate(()=>{window.__omitProfileVersion=true;window.__emitAuth("SIGNED_IN",{user:{id:"user-c",user_metadata:{}}})});
-  await page.waitForFunction(()=>window.__queriesFinished["user-c"]>=6&&document.getElementById("profileIntegrityBanner").hidden===false);
-  assert.match(await page.locator("#profileIntegrityBanner").textContent(),/stale or unverified/i,"A profile without a version must show the stale banner.");
+  await page.waitForFunction(()=>window.__queriesFinished["user-c"]>=8&&document.getElementById("profileIntegrityBanner").hidden===false);
+  assert.match(await page.locator("#profileIntegrityBanner").textContent(),/loaded read-only/i,"A legacy profile without profile_version must remain visible as read-only.");
   await page.evaluate(()=>{window.__omitProfileVersion=false;window.__emitAuth("SIGNED_IN",{user:{id:"user-d",user_metadata:{}}})});
-  await page.waitForFunction(()=>window.__queriesFinished["user-d"]>=6&&document.getElementById("profileIntegrityBanner").hidden===true);
+  await page.waitForFunction(()=>window.__queriesFinished["user-d"]>=8&&document.getElementById("profileIntegrityBanner").hidden===true);
   await page.evaluate(()=>window.__releaseA());
-  await page.waitForFunction(()=>window.__queriesFinished["user-a"]>=5);
+  await page.waitForFunction(()=>window.__queriesFinished["user-a"]>=8);
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Late previous-account data must not overwrite the active account");
   await page.locator("#authButton").click();
   await page.waitForFunction(()=>document.getElementById("appShell").hidden===true);
