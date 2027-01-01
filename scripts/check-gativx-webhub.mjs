@@ -92,7 +92,7 @@ assert.equal(stepContext.effectiveSteps({steps:3200,source:"core_motion"}),3200,
 assert.equal(stepContext.effectiveStepSource({steps:3200,source:"core_motion"}),"Apple Core Motion measured data","Core Motion source label must be exposed");
 assert.equal(stepContext.effectiveStepSource({steps:4321,steps_source:"health_connect"}),"Health Connect","Health Connect source label must be exposed");
 assert.equal(stepContext.effectiveSteps({steps:1200,steps_source:"manual"}),null,"Manual steps must not be represented as a measured HealthKit/Health Connect source");
-assert.equal(stepContext.effectiveStepSource({steps:1200,steps_source:"manual"}),"No HealthKit / Health Connect measurement");
+assert.equal(stepContext.effectiveStepSource({steps:1200,steps_source:"manual"}),"No verified device measurement");
 assert.equal(stepContext.effectiveSteps(null),null);
 assert.equal(stepContext.effectiveStepSource(null),"No measured source reading");
 assert.equal(stepContext.effectiveActiveEnergy({active_energy_kcal:350,active_energy_source:"apple_health"}),350,"Apple Health active energy must be accepted");
