@@ -1856,7 +1856,7 @@ function applyBindings(values){
     el.className='status-badge '+(ok?'status-live':'status-awaiting');
   });
 }
-function renderProfileIntegrity(){const banner=$('profileIntegrityBanner');if(!banner)return;banner.hidden=!profileIsStale;banner.textContent=profileIsStale?'Profile is stale or unverified. Profile-based health analysis is paused until the cloud profile version is verified.':'Verified cloud profile · version '+(profileVersion??'not created')+'.'}
+function renderProfileIntegrity(){const banner=$('profileIntegrityBanner');if(!banner)return;banner.hidden=profileIsStale;if(profileIsStale){banner.textContent='Cloud profile could not be verified. Profile-based analysis is paused.';return}banner.textContent=Number.isInteger(Number(profileVersion))&&Number(profileVersion)>0?'Verified cloud profile · version '+profileVersion+'.':'Cloud profile loaded read-only · versioned profile editing is not available in this release.'}
 function setMetricStatus(key,label,tone='awaiting'){
   document.querySelectorAll('[data-bind-status="'+key+'"]').forEach(el=>{el.textContent=label;el.className='status-badge '+(tone==='live'?'status-live':tone==='warn'?'status-warn':'status-awaiting')});
 }
@@ -2055,10 +2055,12 @@ function renderReports(){
 }
 async function queryProfileWithAvatarFallback(uid){
   const fullSelect='id,display_name,avatar_url,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,goal_type,goal_duration,goal_purpose,goal_feeling,goal_started_at,goal_updated_at,activity_level,primary_wellness_goal';
-  const baseSelect='id,display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,goal_type,goal_duration,goal_purpose,goal_feeling,goal_started_at,goal_updated_at,activity_level,primary_wellness_goal';
+  const legacyReadOnlySelect='id,display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,goal_type,goal_duration,goal_purpose,goal_feeling,goal_started_at,goal_updated_at,activity_level,primary_wellness_goal';
   const res=await client.from('profiles').select(fullSelect).eq('id',uid).maybeSingle();
-  if(res?.error&&/avatar_url/i.test(String(res.error.message||''))){
-    return client.from('profiles').select(baseSelect).eq('id',uid).maybeSingle();
+  if(res?.error&&/(avatar_url|profile_version)/i.test(String(res.error.message||''))){
+    // Older live schemas can still supply genuine profile readings. Load those
+    // columns read-only; do not make profile_version a prerequisite for display.
+    return client.from('profiles').select(legacyReadOnlySelect).eq('id',uid).maybeSingle();
   }
   return res;
 }
@@ -2076,7 +2078,7 @@ async function queryAccountData(uid){
 async function loadAccountData(showNotice){
   if(!client||!user)return;const uid=user.id;if(activeAccountLoads.has(uid))return;activeAccountLoads.add(uid);
   try{const results=await queryAccountData(uid);if(!user||user.id!==uid)return;
-    for(const [key,result,thrown] of results){const error=thrown||result?.error||null;sourceStatus[key]=error?'UNAVAILABLE':'CONNECTED';if(key==='profile'){const candidate=error?null:(result.data||null);profileVersion=candidate?.profile_version??null;profileIsStale=!!error||!!candidate&&(!Number.isInteger(Number(candidate.profile_version))||Number(candidate.profile_version)<=0);profile=profileIsStale?null:candidate;}if(key==='daily')daily=error?[]:(result.data||[]);if(key==='motion')motion=error?[]:(result.data||[]);if(key==='walks')walks=error?[]:(result.data||[]);if(key==='activities')activities=error?[]:(result.data||[]);if(key==='healthMeasurements')healthMeasurements=error?[]:(result.data||[]);if(error)console.warn('GATIVX '+key+' read unavailable',error.message||error)}
+    for(const [key,result,thrown] of results){const error=thrown||result?.error||null;sourceStatus[key]=error?'UNAVAILABLE':'CONNECTED';if(key==='profile'){const candidate=error?null:(result.data||null);profileVersion=candidate?.profile_version??null;profileIsStale=!!error||!candidate;profile=candidate||null;}if(key==='daily')daily=error?[]:(result.data||[]);if(key==='motion')motion=error?[]:(result.data||[]);if(key==='walks')walks=error?[]:(result.data||[]);if(key==='activities')activities=error?[]:(result.data||[]);if(key==='healthMeasurements')healthMeasurements=error?[]:(result.data||[]);if(error)console.warn('GATIVX '+key+' read unavailable',error.message||error)}
     lastRefresh=new Date();renderProfileIntegrity();updateData();if(showNotice)showMessage('Account data refreshed at '+fmtTime(lastRefresh));
   }catch(error){console.error('GATIVX account refresh failed',error);if(showNotice)showMessage('Could not refresh account data: '+(error.message||'Unknown error'))}
   finally{activeAccountLoads.delete(uid)}
