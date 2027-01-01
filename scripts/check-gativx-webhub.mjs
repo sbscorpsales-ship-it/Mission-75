@@ -58,6 +58,7 @@ assert.match(script,/setInterval/,"60-second refresh timer must exist");
 assert.match(script,/},60000\)/,"Refresh interval must be exactly 60 seconds");
 assert.match(script,/visibilitychange/,"Returning to a visible tab must refresh account data");
 assert.match(script,/function allWorkouts\(/,"Merge activity_sessions and walk_sessions");
+assert.doesNotMatch(script,/\$\(\x27#view-[^\x27]+\x27\)/,"Page renderers must use the ID helper with IDs, not CSS selectors");
 assert.match(script,/session_id/,"Match activity sessions by session id");
 assert.match(script,/sleep_hours/,"Use logged sleep duration only");
 assert.match(html,/Apple Health direct access/,"Disclose direct Apple Health limitation");
