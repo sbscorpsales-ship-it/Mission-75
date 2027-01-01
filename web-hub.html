@@ -1448,14 +1448,14 @@
 <div class="grid-3">
 <div class="card">
 <div class="card-header"><span class="card-title">💡 Key Insights</span></div>
-<ul class="clean-list">
+<ul class="clean-list" id="reportsInsightsList">
 <li><span><span class="check-green">✓</span> Available reports are calculated from authenticated account records only.</span></li>
 <li><span><span class="check-green">✓</span> Review your personal milestones as you make progress.</span></li>
 </ul>
 </div>
 <div class="card">
 <div class="card-header"><span class="card-title">🎯 Recommendations</span></div>
-<ul class="clean-list">
+<ul class="clean-list" id="reportsRecommendationsList">
 <li><span><span class="check-orange">✓</span> Review your saved activity history and personal goals.</span></li>
 <li><span><span class="check-orange">✓</span> Review logged sleep duration; sleep stages are not available here.</span></li>
 </ul>
@@ -2033,9 +2033,9 @@ function renderHydration(){
   if(cards[2]){const p=cards[2].querySelector('p');if(p)p.textContent=rows.length?'Trend values are based on saved daily_logs.water_ml records.':'Hydration trends will appear when real water records exist.'}
 }
 function renderReports(){
-  const root=$('view-reports');if(!root)return;const cards=root.querySelectorAll('.card');
-  if(cards[1]){const list=cards[1].querySelector('.clean-list');replaceListText(list,['Reports use authenticated activity and daily-log records only.','Unavailable health metrics are not estimated or fabricated.'])}
-  if(cards[2]){const list=cards[2].querySelector('.clean-list');replaceListText(list,['Recommendations are not generated from unsupported measurements.','Use synced records to review your progress.'])}
+  if(!$('view-reports'))return;
+  replaceListText($('reportsInsightsList'),['Reports use authenticated activity and daily-log records only.','Unavailable health metrics are not estimated or fabricated.']);
+  replaceListText($('reportsRecommendationsList'),['Recommendations are not generated from unsupported measurements.','Use synced records to review your progress.']);
 }
 async function queryProfileWithAvatarFallback(uid){
   const fullSelect='id,display_name,avatar_url,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,goal_type,goal_duration,goal_purpose,goal_feeling,goal_started_at,goal_updated_at,activity_level,primary_wellness_goal';
