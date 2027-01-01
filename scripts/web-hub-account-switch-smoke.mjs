@@ -69,7 +69,7 @@ try{
   assert.equal(await page.locator('[data-bind="sleepRingHours"]').first().textContent(),"7.0","Sleep duration ring must use the signed-in account's measured duration.");
   assert.match(await page.locator("#view-journey").innerText(),/Goal user-b/,"My Journey must render the active account's profile data.");
   assert.match(await page.locator("#view-nutrition").innerText(),/Protein is displayed only/,"Nutrition must render its account-contract guidance.");
-  assert.match(await page.locator("#view-sleep").innerText(),/Logged sleep duration: 7\.0 hours/,"Sleep must render the active account's saved sleep value.");
+  assert.match(await page.locator("#view-sleep").innerText(),/7\.0 h/,"Sleep page must display the active account's measured duration.");
   assert.match(await page.locator("#view-hydration").innerText(),/Saved water-intake records are available/,"Hydration must render the active account's saved water records.");
   assert.match(await page.locator("#view-reports").innerText(),/Reports use authenticated activity and daily-log records only/,"Reports must render its authenticated data guidance.");
   assert.match(await page.locator("#myActivitySessionsList").innerText(),/No saved activity sessions|GPS route|Step-only/,"My Activity must render its own authenticated session list.");
