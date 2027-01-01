@@ -46,6 +46,10 @@ assert.match(script,/latestHealthTimestamp/,"Display the source timestamp of the
 assert.match(script,/heartPoints:measuredExercise==null\?null:Math.round\(measuredExercise\)/,"Heart Points must use verified exercise-minute intervals only");
 assert.match(script,/if\(metric==='exercise_minutes'\)/,"Exercise intervals must be merged to avoid double-counting mirrored devices");
 assert.match(script,/function effectiveActiveEnergy\(row\)/,"Active calorie ring must reject values without a verified health source");
+assert.match(script,/v===undefined\|\|v===null\|\|v===''\?'Not recorded'/,"Missing metric values must never be rendered as fake zeroes or stale dash placeholders");
+assert.match(script,/data-gativx-empty-metric/,"Metric cards with no verified readings must be hidden");
+assert.match(script,/No verified reading/,"Unavailable metric status must be explicit");
+
 for(const ringId of ['ringSteps','ringActiveCalories','ringHeartPoints','ringSleep','ringHydration'])assert.ok(html.includes('id="'+ringId+'"'),"Missing measured ring: "+ringId);
 assert.match(html,/--navy:\s*#0A1A3A/,"Preserve GATIVX Midnight Navy");
 assert.match(html,/--orange:\s*#F36B16/,"Preserve GATIVX Orange");
