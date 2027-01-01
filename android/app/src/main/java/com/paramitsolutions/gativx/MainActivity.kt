@@ -1030,6 +1030,23 @@ private fun GativxAndroidScreen() {
         }
     }
 
+    fun requestPasswordReset() {
+        val cleanEmail = email.trim()
+        if (cleanEmail.isBlank()) {
+            status = "Enter your registered email address first."
+            return
+        }
+        scope.launch {
+            busy = true
+            try {
+                SupabaseApi.sendPasswordReset(cleanEmail)
+                status = "If this email belongs to a GATIVX account, a reset link has been sent. Open the latest email link and complete the new-password form on the GATIVX Web Hub."
+            } catch (error: Exception) {
+                status = error.message ?: "Password recovery could not be requested. Please try again."
+            } finally { busy = false }
+        }
+    }
+
     fun syncToCloud() {
         val currentSession = session
         if (currentSession == null) {
@@ -1608,6 +1625,11 @@ private fun GativxAndroidScreen() {
                             } else {
                                 Button(onClick = { signIn() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Signing in…" else "Sign in to GATIVX") }
                                 TextButtonCompat(
+                                    text = "Forgot password?",
+                                    enabled = !busy,
+                                    onClick = { requestPasswordReset() }
+                                )
+                                TextButtonCompat(
                                     text = "New to GATIVX? Create a free account",
                                     enabled = !busy,
                                     onClick = { isRegistering = true; password = ""; confirmPassword = "" }
@@ -1956,6 +1978,14 @@ internal object SupabaseApi {
         if (response.first !in 200..299) throw IllegalStateException(parseError(response.second, "Sign-in failed."))
         val json = JSONObject(response.second)
         GativxSession(json.getJSONObject("user").getString("id"), json.getString("access_token"), json.getString("refresh_token"))
+    }
+
+    suspend fun sendPasswordReset(email: String) = withContext(Dispatchers.IO) {
+        val response = request("POST", "/auth/v1/recover", null,
+            JSONObject().put("email", email).toString())
+        if (response.first !in 200..299) {
+            throw IllegalStateException(parseError(response.second, "Password recovery could not be requested."))
+        }
     }
 
     suspend fun signOut(session: GativxSession) = withContext(Dispatchers.IO) {

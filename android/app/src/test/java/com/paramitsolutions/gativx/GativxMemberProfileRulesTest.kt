@@ -8,6 +8,17 @@ import java.time.LocalDate
 
 class GativxMemberProfileRulesTest {
     @Test
+    fun allFourApprovedGuruLanguagesAreSelectable() {
+        assertEquals(
+            listOf(GativxGuruLanguage.ENGLISH, GativxGuruLanguage.HINDI, GativxGuruLanguage.MARATHI, GativxGuruLanguage.KANNADA),
+            GativxGuruLanguage.supported
+        )
+        assertEquals(GativxGuruLanguage.ENGLISH, GativxGuruLanguage.fromTag("en-IN"))
+        assertEquals(GativxGuruLanguage.HINDI, GativxGuruLanguage.fromTag("hi-IN"))
+        assertEquals(GativxGuruLanguage.MARATHI, GativxGuruLanguage.fromTag("mr-IN"))
+        assertEquals(GativxGuruLanguage.KANNADA, GativxGuruLanguage.fromTag("kn-IN"))
+    }
+    @Test
     fun profilePhotoPreferenceKeysAreIsolatedByAuthenticatedAccount() {
         assertEquals("photo_path_member-a", memberProfilePhotoPreferenceKey("member-a"))
         assertEquals("photo_path_member-b", memberProfilePhotoPreferenceKey("member-b"))
@@ -30,7 +41,7 @@ class GativxMemberProfileRulesTest {
         assertNull(GativxMemberProfileRules.ageFromDateOfBirth("not-a-date", today))
         assertEquals(
             "Enter a valid date of birth in YYYY-MM-DD format, not in the future.",
-            GativxMemberProfileRules.validationError(GativxMemberProfile(dateOfBirth = "2027-01-01"))
+            GativxMemberProfileRules.validationError(GativxMemberProfile(dateOfBirth = "2999-01-01"))
         )
     }
 
@@ -187,7 +198,9 @@ class GativxMemberProfileRulesTest {
 
     @Test
     fun androidBrandAccentMatchesApprovedGativxOrangeAndHasReadableInk() {
-        assertEquals(0xFFFF7A1AL, GativxAndroidPalette.BRAND_LIME_ARGB)
+        assertEquals(0xFFF36B16L, GativxAndroidPalette.BRAND_ORANGE_ARGB)
+        assertEquals(GativxAndroidPalette.BRAND_ORANGE_ARGB, GativxAndroidPalette.BRAND_LIME_ARGB)
+        assertEquals(GativxBrand.ORANGE_HEX.toLong() and 0xFFFFFFFFL, GativxAndroidPalette.BRAND_ORANGE_ARGB)
         assertTrue(
             "Dark text on the approved GATIVX orange accent must be readable",
             GativxAndroidPalette.contrastRatio(

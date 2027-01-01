@@ -25,7 +25,7 @@ internal enum class GativxGuruLanguage(
     KANNADA("kn-IN", "ಕನ್ನಡ", "KN", "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಟೈಪ್ ಮಾಡಿ ಅಥವಾ ಮಾತನಾಡಿ…", "ಗುರು ಜೊತೆ ಮಾತನಾಡಿ");
 
     companion object {
-        val supported: List<GativxGuruLanguage> = listOf(MARATHI, ENGLISH)
+        val supported: List<GativxGuruLanguage> = listOf(ENGLISH, HINDI, MARATHI, KANNADA)
 
         fun fromTag(tag: String?): GativxGuruLanguage =
             supported.firstOrNull { it.localeTag == tag } ?: MARATHI
