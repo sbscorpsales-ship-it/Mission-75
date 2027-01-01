@@ -71,7 +71,8 @@ try{
   assert.match(await page.locator("#view-nutrition").innerText(),/Protein is displayed only/,"Nutrition must render its account-contract guidance.");
   assert.match(await page.locator("#view-sleep").innerText(),/7\.0 h/,"Sleep page must display the active account's measured duration.");
   assert.match(await page.locator("#view-hydration").innerText(),/Saved water-intake records are available/,"Hydration must render the active account's saved water records.");
-  assert.match(await page.locator("#view-reports").innerText(),/Reports use authenticated activity and daily-log records only/,"Reports must render its authenticated data guidance.");
+  assert.match(await page.locator("#reportsInsightsList").innerText(),/Reports use authenticated activity and daily-log records only/,"Reports must render its authenticated data guidance.");
+  assert.match(await page.locator("#reportsRecommendationsList").innerText(),/Recommendations are not generated from unsupported measurements/,"Reports recommendations must render their data-integrity guidance.");
   assert.match(await page.locator("#myActivitySessionsList").innerText(),/No saved activity sessions|GPS route|Step-only/,"My Activity must render its own authenticated session list.");
   const ringProgress=await page.evaluate(()=>({steps:document.querySelector('#ringSteps').style.strokeDashoffset,calories:document.querySelector('#ringActiveCalories').style.strokeDashoffset,heart:document.querySelector('#ringHeartPoints').style.strokeDashoffset,water:document.querySelector('#ringHydration').style.strokeDashoffset,sleep:document.querySelector('#ringSleep').style.strokeDashoffset}));
   assert.equal(ringProgress.heart,'0',"Heart Points ring must reach 100% at 30 verified minutes.");
