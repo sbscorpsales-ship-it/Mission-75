@@ -1898,7 +1898,7 @@ function measurementsFor(metric){return healthMeasurements.filter(r=>r.metric_ke
 function latestHealthMeasurement(metric){return measurementsFor(metric)[0]||null}
 function todayHealthMeasurements(metric){return measurementsFor(metric).filter(r=>localDayKey(r.measured_at)===todayKey())}
 function todayHealthTotal(metric){const rows=todayHealthMeasurements(metric).filter(r=>r.numeric_value!=null);if(!rows.length)return null;if(metric==='exercise_minutes'){const intervals=rows.map(r=>({start:new Date(r.measured_at).getTime(),end:new Date(r.ended_at).getTime()})).filter(x=>Number.isFinite(x.start)&&Number.isFinite(x.end)&&x.end>x.start).sort((a,b)=>a.start-b.start);if(intervals.length){let start=intervals[0].start,end=intervals[0].end,total=0;for(const item of intervals.slice(1)){if(item.start<=end)end=Math.max(end,item.end);else{total+=end-start;start=item.start;end=item.end}}total+=end-start;return Math.floor(total/60000)}}return rows.reduce((sum,r)=>sum+Number(r.numeric_value),0)}
-function sleepStageHours(stage){return healthMeasurements.filter(r=>r.metric_key==='sleep_stage'&&r.text_value===stage).reduce((sum,r)=>{const a=new Date(r.measured_at).getTime(),b=new Date(r.ended_at).getTime();return Number.isFinite(a)&&Number.isFinite(b)&&b>=a?sum+(b-a)/3600000:sum},0)}
+function sleepStageHours(stage){const cutoff=Date.now()-36*3600000;return healthMeasurements.filter(r=>r.metric_key==='sleep_stage'&&r.text_value===stage&&new Date(r.ended_at||r.measured_at).getTime()>=cutoff).reduce((sum,r)=>{const a=new Date(r.measured_at).getTime(),b=new Date(r.ended_at).getTime();return Number.isFinite(a)&&Number.isFinite(b)&&b>=a?sum+(b-a)/3600000:sum},0)}
 function latestHealthTimestamp(){const times=healthMeasurements.map(r=>new Date(r.measured_at).getTime()).filter(Number.isFinite);return times.length?new Date(Math.max(...times)):null}
 
 function routeDistanceMeters(points){
@@ -1943,7 +1943,7 @@ function updateData(){
   const sessionDistance=todaySessions.map(workoutDistanceMeters).filter(x=>x!=null).reduce((a,b)=>a+b,0),dailyDistance=today?.walking_km!=null?num(today.walking_km):(today?.motion_distance_m!=null?num(today.motion_distance_m)/1000:null);
   const distance=dailyDistance!=null?dailyDistance:(todaySessions.some(w=>workoutDistanceMeters(w)!=null)?sessionDistance/1000:(measuredDistance==null?null:measuredDistance/1000));
   const activeMinutes=measuredExercise!=null?measuredExercise:todaySessions.reduce((sum,w)=>sum+(num(w.duration_seconds)||0),0)/60;
-  const ds=sessions.map(workoutDistanceMeters).filter(x=>x!=null),totalDistance=ds.length?ds.reduce((a,b)=>a+b,0)/1000:null;
+  const ds=sessions.map(workoutDistanceMeters).filter(x=>x!=null),dailyDistanceRows=combinedDailyRows().map(r=>r.walking_km!=null?num(r.walking_km):(r.motion_distance_m!=null?num(r.motion_distance_m)/1000:null)).filter(x=>x!=null),totalDistance=ds.length?ds.reduce((a,b)=>a+b,0)/1000:(dailyDistanceRows.length?dailyDistanceRows.reduce((a,b)=>a+b,0):null);
   const stepValues=combinedDailyRows().map(effectiveSteps).filter(x=>x!=null);
   const totalSteps=stepValues.length?stepValues.reduce((a,b)=>a+b,0):null;
   const bmi=!profileIsStale&&profile?.height_cm!=null&&weight!=null?weight/((Number(profile.height_cm)/100)**2):null;
@@ -1972,7 +1972,7 @@ function updateData(){
     fatsPct:null,fatsG:null,fibreG:null,sleepScore:null,
     sleepDuration:sleepHours==null?null:sleepHours.toFixed(1)+' h',sleepRingHours:sleepHours==null?null:sleepHours.toFixed(1),
     sleepDeep:deepHours>0?deepHours.toFixed(1)+' h':null,sleepLight:lightHours>0?lightHours.toFixed(1)+' h':null,sleepRem:remHours>0?remHours.toFixed(1)+' h':null,sleepAwake:awakeHours>0?awakeHours.toFixed(1)+' h':null,sleepAvg:sleepAvg==null?null:sleepAvg.toFixed(1)+' h',readiness:null,
-    hydrationRem:water==null?null:(Math.max(0,2000-water)/1000).toFixed(2)+' L',hydrationTime:null,stepsGoal:'Awaiting Guru plan'
+    hydrationRem:water==null?null:(Math.max(0,2000-water)/1000).toFixed(2)+' L',hydrationTime:waterOperations[0]?.created_at?fmtTime(waterOperations[0].created_at):null,stepsGoal:'Awaiting Guru plan'
   };
   applyBindings(values);
   setVerifiedRing('ringSteps',steps,10000);const hasProfileMetrics=!profileIsStale&&profile?.height_cm!=null&&weight!=null&&profile?.date_of_birth;setVerifiedRing('ringActiveCalories',hasProfileMetrics?energy:null,hasProfileMetrics?500:null);setVerifiedRing('ringHeartPoints',measuredExercise,30);setVerifiedRing('ringHealthScore',null,null);setVerifiedRing('ringNutrition',null,null);setVerifiedRing('ringSleep',sleepHours,8);setVerifiedRing('ringHydration',water,2000);
@@ -2074,7 +2074,7 @@ async function queryProfileWithAvatarFallback(uid){
 async function queryAccountData(uid){
   const specs=[
     ['profile',()=>queryProfileWithAvatarFallback(uid)],
-    ['daily',()=>client.from('daily_logs').select('log_date,steps,steps_source,steps_updated_at,active_energy_kcal,active_energy_source,active_energy_updated_at,walking_km,water_ml,protein_g,weight_kg,waist_cm,sleep_hours').eq('user_id',uid).order('log_date',{ascending:false}).limit(365)],
+    ['daily',()=>client.from('daily_logs').select('log_date,steps,steps_source,steps_updated_at,active_energy_kcal,active_energy_source,active_energy_updated_at,walking_km,water_ml,protein_g,weight_kg,waist_cm,sleep_hours,food_notes,energy,workout,mood,habits,updated_at').eq('user_id',uid).order('log_date',{ascending:false}).limit(365)],
     ['motion',()=>client.from('motion_daily_steps').select('log_date,steps,distance_m,source,measured_at').eq('user_id',uid).order('log_date',{ascending:false}).limit(365)],
     ['walks',()=>client.from('walk_sessions').select('id,started_at,finished_at,duration_seconds,distance_m,route_points,steps').eq('user_id',uid).order('started_at',{ascending:false}).limit(100)],
     ['activities',()=>client.from('activity_sessions').select('session_id,activity,started_at,finished_at,duration_seconds,steps,source,route_points').eq('user_id',uid).order('started_at',{ascending:false}).limit(100)],
