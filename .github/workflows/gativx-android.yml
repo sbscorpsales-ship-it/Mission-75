@@ -40,10 +40,10 @@ jobs:
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
-      - name: Set up Gradle 8.11.1
+      - name: Set up Gradle 8.14.3
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.11.1"
+          gradle-version: "8.14.3"
       - name: Verify WalkOn GPS, privacy and cloud-sync safeguards
         run: python android/scripts/check-walkon.py
       - name: Verify authoritative member profile architecture
@@ -86,34 +86,36 @@ jobs:
             android/app/build/outputs/androidTest-results/direct/
           if-no-files-found: warn
           retention-days: 14
-      - name: Build debug APK
+      - name: Build debug and unsigned release APKs
         if: always() && !cancelled()
-        run: gradle -p android :app:assembleDebug
-      - name: Record exact Android APK identity
+        run: gradle -p android :app:assembleDebug :app:assembleRelease
+      - name: Record Android APK build identities
         if: always() && !cancelled()
         shell: bash
         run: |
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          mkdir -p android/app/build/outputs/apk/debug
+          DEBUG_APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          RELEASE_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$DEBUG_APK"
+          test -s "$RELEASE_APK"
           {
             echo "product=GATIVX"
             echo "applicationId=com.paramitsolutions.gativx"
             echo "versionCode=$GITHUB_RUN_NUMBER"
-            echo "versionName=0.1.$GITHUB_RUN_NUMBER"
+            echo "versionName=0.2.0-beta.1+$GITHUB_RUN_NUMBER"
             echo "gitCommit=$GITHUB_SHA"
             echo "workflowRun=$GITHUB_RUN_ID"
             echo "builtAtUtc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            echo "apkSha256=$(sha256sum "$APK" | cut -d ' ' -f 1)"
-          } > android/app/build/outputs/apk/debug/GATIVX-Android-build-info.txt
-          cat android/app/build/outputs/apk/debug/GATIVX-Android-build-info.txt
-      - name: Upload debug APK and build identity
+            echo "debugApkSha256=$(sha256sum "$DEBUG_APK" | cut -d ' ' -f 1)"
+            echo "unsignedReleaseApkSha256=$(sha256sum "$RELEASE_APK" | cut -d ' ' -f 1)"
+          } | tee android/GATIVX-Android-build-info.txt
+      - name: Upload debug and unsigned release APKs
         if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: GATIVX-Android-debug-${{ github.run_number }}-${{ github.sha }}
+          name: GATIVX-Android-debug-and-unsigned-release-${{ github.run_number }}-${{ github.sha }}
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/apk/debug/GATIVX-Android-build-info.txt
+            android/app/build/outputs/apk/release/app-release-unsigned.apk
+            android/GATIVX-Android-build-info.txt
           if-no-files-found: error
           retention-days: 14
