@@ -54,6 +54,11 @@ await page.addInitScript(()=>{
         maybeSingle(){return this.run().then(r=>({...r,data:r.data[0]||null}))},
         then(resolve,reject){return this.run().then(resolve,reject)}
       };return query;
+    },
+    async rpc(name,args){
+      window.__lastProfileRpc={name,args};
+      if(window.__profileConflict)return {data:null,error:{code:"40001",message:"Profile version conflict: refresh before saving"}};
+      return {data:[{...args.p_profile,profile_version:args.p_expected_profile_version+1}],error:null};
     }
   };
   window.__fakeSupabase={createClient:()=>client};
@@ -93,9 +98,18 @@ try{
   assert.notEqual(ringProgress.sleep,'314',"Sleep duration ring must render measured progress.");
   assert(await page.locator("#profileIntegrityBanner").isHidden(),"A profile with a positive cloud version must be verified.");
   assert.match(await page.locator("#profileIntegrityBanner").textContent(),/version 3/,"The active profile version must be visible.");
+  assert.equal(await page.locator("#webProfileDisplayName").inputValue(),"Member user-b","The Web Hub profile editor must load the active member's cloud profile.");
+  assert.equal(await page.locator("#webProfileSaveButton").isEnabled(),true,"A verified versioned profile must enable shared profile saving.");
+  await page.locator("#webProfileDisplayName").fill("Updated Member B");
+  await page.locator("#webProfileSaveButton").click();
+  await page.waitForFunction(()=>window.__lastProfileRpc?.name==="gativx_save_member_profile"&&document.getElementById("webProfileSaveStatus").textContent.includes("version 4"));
+  const savedProfileCall=await page.evaluate(()=>window.__lastProfileRpc);
+  assert.equal(savedProfileCall.args.p_expected_profile_version,3,"Web Hub must pass the version it actually loaded.");
+  assert.equal(savedProfileCall.args.p_profile.id,"user-b","Web Hub must scope profile saves to the authenticated account.");
+  assert.equal(savedProfileCall.args.p_profile.display_name,"Updated Member B","Web Hub must send the edited profile values to the shared RPC.");
   await page.evaluate(()=>{window.__omitProfileVersion=true;window.__emitAuth("SIGNED_IN",{user:{id:"user-c",user_metadata:{}}})});
   await page.waitForFunction(()=>window.__queriesFinished["user-c"]>=9&&document.getElementById("profileIntegrityBanner").hidden===false);
-  assert.match(await page.locator("#profileIntegrityBanner").textContent(),/loaded read-only/i,"A legacy profile without profile_version must remain visible as read-only.");
+  assert.match(await page.locator("#profileIntegrityBanner").textContent(),/without a verified version/i,"A legacy profile without profile_version must remain visible with editing paused.");
   await page.evaluate(()=>{window.__omitProfileVersion=false;window.__emitAuth("SIGNED_IN",{user:{id:"user-d",user_metadata:{}}})});
   await page.waitForFunction(()=>window.__queriesFinished["user-d"]>=9&&document.getElementById("profileIntegrityBanner").hidden===true);
   await page.evaluate(()=>window.__releaseA());
