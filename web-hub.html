@@ -1950,7 +1950,7 @@ function updateData(){
   const asleepHours=sleepStageHours('core')+sleepStageHours('deep')+sleepStageHours('rem')+sleepStageHours('asleep_unspecified');
   const deepHours=sleepStageHours('deep'),lightHours=sleepStageHours('core'),remHours=sleepStageHours('rem'),awakeHours=sleepStageHours('awake');
 
-  const sessions=allWorkouts(),todaySessions=sessions.filter(w=>String(w.started_at||'').slice(0,10)===todayKey());
+  const sessions=allWorkouts(),todaySessions=sessions.filter(w=>localDayKey(w.started_at)===todayKey());
   const sessionDistance=todaySessions.map(workoutDistanceMeters).filter(x=>x!=null).reduce((a,b)=>a+b,0),dailyDistance=today?.walking_km!=null?num(today.walking_km):(today?.motion_distance_m!=null?num(today.motion_distance_m)/1000:null);
   const distance=dailyDistance!=null?dailyDistance:(todaySessions.some(w=>workoutDistanceMeters(w)!=null)?sessionDistance/1000:(measuredDistance==null?null:measuredDistance/1000));
   const activeMinutes=measuredExercise!=null?measuredExercise:todaySessions.reduce((sum,w)=>sum+(num(w.duration_seconds)||0),0)/60;
