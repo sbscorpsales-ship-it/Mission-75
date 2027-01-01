@@ -1560,7 +1560,7 @@
 <div class="hero-checklist">
 <div><span class="check-orange">✓</span> Secure &amp; Private</div>
 <div><span class="check-orange">✓</span> Mobile data sync status is verified separately</div>
-<div><span class="check-orange">✓</span> Read-only Web Hub access</div>
+<div><span class="check-orange">✓</span> Shared account profile editing</div>
 </div>
 </div>
 <div class="grid-3">
@@ -1574,10 +1574,21 @@
 <span class="status-badge" style="background:var(--purple);color:#fff;">GATIVX Member</span>
 </div>
 </div>
-<ul class="clean-list">
-<li><span>Registered Office</span><strong>Param IT Solutions™, Belgaum</strong></li>
-<li><span>Height / Goal Weight</span><strong>Not set</strong></li>
-</ul>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px;margin-top:12px;">
+<label style="font-size:12px;font-weight:700;">Display name<input id="webProfileDisplayName" maxlength="100" autocomplete="name" style="display:block;width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;margin-top:4px;"></label>
+<label style="font-size:12px;font-weight:700;">Date of birth<input id="webProfileDob" type="date" min="1900-01-01" style="display:block;width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;margin-top:4px;"></label>
+<label style="font-size:12px;font-weight:700;">Gender<select id="webProfileGender" style="display:block;width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;margin-top:4px;"><option value="prefer_not_to_say">Prefer not to say</option><option value="female">Female</option><option value="male">Male</option><option value="non_binary">Non-binary</option><option value="self_described">Self-described</option></select></label>
+<label style="font-size:12px;font-weight:700;">Height (cm)<input id="webProfileHeight" type="number" min="80" max="250" step="0.1" style="display:block;width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;margin-top:4px;"></label>
+<label style="font-size:12px;font-weight:700;">Current weight (kg)<input id="webProfileCurrentWeight" type="number" min="25" max="400" step="0.1" style="display:block;width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;margin-top:4px;"></label>
+<label style="font-size:12px;font-weight:700;">Starting weight (kg)<input id="webProfileStartingWeight" type="number" min="25" max="400" step="0.1" style="display:block;width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;margin-top:4px;"></label>
+<label style="font-size:12px;font-weight:700;">Target weight (kg)<input id="webProfileTargetWeight" type="number" min="25" max="300" step="0.1" style="display:block;width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;margin-top:4px;"></label>
+<label style="font-size:12px;font-weight:700;grid-column:1/-1;">Primary wellness goal<input id="webProfileGoal" maxlength="160" style="display:block;width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;margin-top:4px;"></label>
+</div>
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;">
+<button class="q-btn orange" id="webProfileSaveButton" type="button" onclick="saveWebProfile()">Save profile</button>
+<span id="webProfileSaveStatus" role="status" style="font-size:12px;color:var(--muted);">Load your verified cloud profile to edit.</span>
+</div>
+<p style="font-size:11px;color:var(--muted);margin-top:9px;">Changes sync to the same GATIVX account used by iOS and Android. Version checks protect newer edits made on another device.</p>
 </div>
 <div class="card">
 <div class="card-header"><span class="card-title">🎯 My Goals &amp; Preferences</span></div>
@@ -1617,7 +1628,7 @@
 </div>
 <div class="card" style="margin-bottom:14px;">
 <div class="card-header"><span class="card-title">16-Module Architecture</span><span class="status-badge status-live">Mobile &amp; Web Parity</span></div>
-<p style="font-size:12.5px;line-height:1.6;color:var(--muted);">Dashboard · My Activity · My Journey · My Goals &amp; Missions · Activity &amp; Workout (MapLibre + OSM) · Health &amp; Vitals · Nutrition &amp; Diet · Sleep · Hydration · Media / Motivation / Songs · Guru Mode · Reports &amp; Insights · Community (Coming Soon) · Challenges &amp; Events · Settings · About. Profile cloud saves remain locked until the backend RPC contract is verified.</p>
+<p style="font-size:12.5px;line-height:1.6;color:var(--muted);">Dashboard · My Activity · My Journey · My Goals &amp; Missions · Activity &amp; Workout (MapLibre + OSM) · Health &amp; Vitals · Nutrition &amp; Diet · Sleep · Hydration · Media / Motivation / Songs · Guru Mode · Reports &amp; Insights · Community (Coming Soon) · Challenges &amp; Events · Settings · About. Member profile edits sync through the shared versioned cloud-save contract.</p>
 </div>
 <div class="grid-3">
 <div class="card">
@@ -1709,7 +1720,7 @@
 <div style="font-size:11.5px;font-weight:800;color:var(--navy);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;">Per-Source Telemetry Ledger (Never Summed Across Devices)</div>
 <ul class="clean-list" id="perSourceTelemetryList"><li>No per-source telemetry records loaded yet.</li></ul>
 </div>
-<p style="font-size:12px;color:var(--muted);line-height:1.5;">Only authenticated records are displayed. Deterministic reconciliation applies source precedence (Apple HealthKit &gt; Android Health Connect &gt; CoreMotion), then newest synced timestamp. Web Hub is read-only; cloud profile saves remain locked until the backend RPC contract is verified.</p>
+<p style="font-size:12px;color:var(--muted);line-height:1.5;">Only authenticated records are displayed. Deterministic reconciliation applies source precedence (Apple HealthKit &gt; Android Health Connect &gt; CoreMotion), then newest synced timestamp. Sensor and activity records remain read-only here; member profile changes use the shared versioned cloud-save contract.</p>
 <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;"><button class="q-btn" onclick="closeSyncModal()">Close</button></div>
 </div>
 </div>
@@ -1864,7 +1875,54 @@ function applyBindings(values){
     el.className='status-badge '+(ok?'status-live':'status-awaiting');
   });
 }
-function renderProfileIntegrity(){const banner=$('profileIntegrityBanner');if(!banner)return;const versioned=Number.isInteger(Number(profileVersion))&&Number(profileVersion)>0;banner.hidden=!profileIsStale&&versioned;if(profileIsStale){banner.textContent='Cloud profile could not be verified. Profile-based analysis is paused.';return}banner.textContent=versioned?'Verified cloud profile · version '+profileVersion+'.':'Cloud profile loaded read-only · versioned profile editing is not available in this release.'}
+function renderProfileIntegrity(){const banner=$('profileIntegrityBanner');if(!banner)return;const versioned=Number.isInteger(Number(profileVersion))&&Number(profileVersion)>0;banner.hidden=!profileIsStale&&versioned;if(profileIsStale){banner.textContent='Cloud profile could not be verified. Profile-based analysis is paused.';return}banner.textContent=versioned?'Verified cloud profile · version '+profileVersion+'.':'Cloud profile loaded without a verified version; profile editing is paused.'}
+function renderMemberProfileEditor(){
+  const fields={
+    webProfileDisplayName:profile?.display_name??'',
+    webProfileDob:profile?.date_of_birth??'',
+    webProfileGender:profile?.gender??'prefer_not_to_say',
+    webProfileHeight:profile?.height_cm??'',
+    webProfileCurrentWeight:profile?.current_weight_kg??'',
+    webProfileStartingWeight:profile?.starting_weight_kg??'',
+    webProfileTargetWeight:profile?.target_weight_kg??'',
+    webProfileGoal:profile?.primary_wellness_goal??''
+  };
+  for(const [id,value] of Object.entries(fields)){const el=$(id);if(el&&document.activeElement!==el)el.value=String(value??'');}
+  const enabled=!!user&&!!profile&&!profileIsStale&&Number(profileVersion)>0;
+  const button=$('webProfileSaveButton');if(button)button.disabled=!enabled;
+  const status=$('webProfileSaveStatus');
+  if(status&&enabled)status.textContent='Verified cloud profile · version '+profileVersion+'.';
+  else if(status)status.textContent=profileIsStale?'Cloud profile unavailable or unverified. Refresh before editing.':'Profile save becomes available when a versioned cloud profile is loaded.';
+}
+async function saveWebProfile(){
+  if(!client||!user||!profile||profileIsStale||!(Number(profileVersion)>0)){setText('webProfileSaveStatus','A verified cloud profile is required before saving.');return;}
+  const ownerID=user.id,expectedVersion=Number(profileVersion);
+  const name=$('webProfileDisplayName').value.trim(),dob=$('webProfileDob').value,gender=$('webProfileGender').value,goal=$('webProfileGoal').value.trim();
+  const numeric=(id)=>{const raw=$(id).value.trim();return raw===''?null:Number(raw)};
+  const height=numeric('webProfileHeight'),current=numeric('webProfileCurrentWeight'),starting=numeric('webProfileStartingWeight'),target=numeric('webProfileTargetWeight');
+  const validRange=(v,min,max)=>v===null||(Number.isFinite(v)&&v>=min&&v<=max);
+  if(name.length>100||goal.length>160){setText('webProfileSaveStatus','Name must be ≤100 characters and goal ≤160 characters.');return;}
+  if(dob&&(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dob)||dob>todayKey())){setText('webProfileSaveStatus','Enter a valid date of birth that is not in the future.');return;}
+  if(!validRange(height,80,250)||!validRange(current,25,400)||!validRange(starting,25,400)||!validRange(target,25,300)){setText('webProfileSaveStatus','Check the accepted ranges: height 80–250 cm; current/starting weight 25–400 kg; target 25–300 kg.');return;}
+  const button=$('webProfileSaveButton');button.disabled=true;setText('webProfileSaveStatus','Saving shared profile…');
+  try{
+    const payload={id:ownerID,display_name:name||null,date_of_birth:dob||null,gender,height_cm:height,current_weight_kg:current,starting_weight_kg:starting,target_weight_kg:target,primary_wellness_goal:goal||'Improve overall fitness'};
+    const result=await client.rpc('gativx_save_member_profile',{p_expected_profile_version:expectedVersion,p_profile:payload});
+    if(result.error)throw result.error;
+    if(!user||user.id!==ownerID)return;
+    const saved=Array.isArray(result.data)?result.data[0]:result.data;
+    if(!saved||Number(saved.profile_version)<=expectedVersion)throw new Error('The server did not confirm a newer profile version.');
+    profile=saved;profileVersion=Number(saved.profile_version);profileIsStale=false;
+    renderProfileIntegrity();renderMemberProfileEditor();updateData();
+    setText('webProfileSaveStatus','Saved to your shared GATIVX account · version '+profileVersion+'.');
+  }catch(error){
+    if(user?.id===ownerID){
+      const message=String(error?.message||'Profile save failed.');
+      setText('webProfileSaveStatus',message.includes('version conflict')?'This profile changed on another device. Refreshing the latest version…':'Profile save failed; your existing cloud profile is unchanged. '+message);
+      if(message.includes('version conflict'))await loadAccountData(false);
+    }
+  }finally{if(user?.id===ownerID)button.disabled=!(profile&&!profileIsStale&&Number(profileVersion)>0);}
+}
 function setMetricStatus(key,label,tone='awaiting'){
   document.querySelectorAll('[data-bind-status="'+key+'"]').forEach(el=>{el.textContent=label;el.className='status-badge '+(tone==='live'?'status-live':tone==='warn'?'status-warn':'status-awaiting')});
 }
@@ -1943,7 +2001,7 @@ function renderGuruPersonalAnchor(){
 }
 function setVerifiedRing(id,metric,goal){const ring=$(id);if(!ring)return;const circumference=314;const valid=Number.isFinite(metric)&&metric>=0&&Number.isFinite(goal)&&goal>0;if(!valid){ring.style.strokeDashoffset=String(circumference);return}const percent=Math.max(0,Math.min(100,metric/goal*100));ring.style.strokeDashoffset=String(circumference-(circumference*percent/100))}
 function updateData(){
-  renderProfileIntegrity();
+  renderProfileIntegrity();renderMemberProfileEditor();
   const today=latestDaily(),steps=effectiveSteps(today),energy=effectiveActiveEnergy(today),water=latestWater(),weight=latestWeight();
   const hr=latestHealthMeasurement('heart_rate'),spo2=latestHealthMeasurement('oxygen_saturation'),sys=latestHealthMeasurement('blood_pressure_systolic'),dia=latestHealthMeasurement('blood_pressure_diastolic'),resp=latestHealthMeasurement('respiratory_rate');
   const measuredExercise=todayHealthTotal('exercise_minutes'),measuredDistance=todayHealthTotal('walking_running_distance');
@@ -2089,7 +2147,7 @@ function renderReports(){
 }
 async function queryProfileWithAvatarFallback(uid){
   const fullSelect='id,display_name,avatar_url,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,goal_type,goal_duration,goal_purpose,goal_feeling,goal_started_at,goal_updated_at,activity_level,primary_wellness_goal';
-  const legacyReadOnlySelect='id,display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,goal_type,goal_duration,goal_purpose,goal_feeling,goal_started_at,goal_updated_at,activity_level,primary_wellness_goal';
+  const legacyReadOnlySelect='id,display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,goal_type,goal_duration,goal_purpose,goal_feeling,goal_started_at,goal_updated_at,activity_level,primary_wellness_goal';
   const res=await client.from('profiles').select(fullSelect).eq('id',uid).maybeSingle();
   if(res?.error&&/(avatar_url|profile_version)/i.test(String(res.error.message||''))){
     // Older live schemas can still supply genuine profile readings. Load those
