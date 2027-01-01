@@ -2042,18 +2042,20 @@ function renderJourney(){
   list.replaceChildren();[['Account',user?.email||'Authenticated account'],['Personal goal',profile?.goal_type||'Not set'],['Mobile activity sync',sourceStatus.motion==='CONNECTED'||sourceStatus.activities==='CONNECTED'?'Records found':'Awaiting records']].forEach(([a,b])=>{const li=document.createElement('li'),span=document.createElement('span'),strong=document.createElement('strong');span.textContent=a;strong.textContent=b;li.append(span,strong);list.append(li)});
 }
 function renderNutrition(){
-  const root=$('view-nutrition');if(!root)return;const insight=root.querySelector('.card:last-child .clean-list');replaceListText(insight,['Protein is displayed only when a saved daily_logs.protein_g value exists.','Calories, carbohydrates, fats, fibre and meal diary are not in the current shared data contract.']);
+  const root=$('view-nutrition');if(!root)return;const cards=root.querySelectorAll('.card'),notes=daily.filter(r=>String(r.food_notes||'').trim()).slice(0,7);
+  if(cards[3]){const p=cards[3].querySelector('p');if(p)p.textContent=notes.length?notes.map(r=>fmtDate(r.log_date)+': '+String(r.food_notes).trim()).join(' · '):'No meal notes are saved in this account yet. Calories and macronutrients remain unavailable because no structured food-log data is connected.'}
+  const insight=root.querySelector('.card:last-child .clean-list');replaceListText(insight,[latestProtein()!=null?'Protein intake is from the latest saved daily log: '+Number(latestProtein()).toFixed(1)+' g.':'No saved protein reading is available.','Calories, carbohydrates, fats and fibre are not calculated from free-text meal notes.']);
 }
 function renderSleep(){
-  const root=$('view-sleep');if(!root)return;const cards=root.querySelectorAll('.card'),row=daily.find(r=>r.sleep_hours!=null),stages=healthMeasurements.filter(r=>r.metric_key==='sleep_stage');
-  if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=row?'Logged sleep duration: '+Number(row.sleep_hours).toFixed(1)+' hours on '+fmtDate(row.log_date):stages.length?'Sleep-stage records synced from Apple Health ('+stages.length+' samples).':'No measured sleep records have been saved for this account.'}
-  if(cards[2]){const p=cards[2].querySelector('p');if(p)p.textContent=stages.length?'Deep, core/light, REM and awake durations are calculated from measured stage intervals.':'No Apple Health sleep-stage samples are available.'}
-  if(cards[3]){const p=cards[3].querySelector('p');if(p)p.textContent=stages.length?'Sleep trend uses account-scoped Apple Health stage records.':'Sleep trends will appear when measured sleep records exist.'}
+  const root=$('view-sleep');if(!root)return;const cards=root.querySelectorAll('.card'),row=daily.find(r=>r.sleep_hours!=null),cutoff=Date.now()-36*3600000,stages=healthMeasurements.filter(r=>r.metric_key==='sleep_stage'&&new Date(r.ended_at||r.measured_at).getTime()>=cutoff);
+  if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=row?'Latest saved sleep duration: '+Number(row.sleep_hours).toFixed(1)+' hours on '+fmtDate(row.log_date):stages.length?'Recent measured sleep-stage records synced from Apple Health ('+stages.length+' samples).':'No recent measured sleep records are available.'}
+  if(cards[2]){const p=cards[2].querySelector('p');if(p)p.textContent=stages.length?'Last 36 hours only: deep '+sleepStageHours('deep').toFixed(1)+' h · core/light '+sleepStageHours('core').toFixed(1)+' h · REM '+sleepStageHours('rem').toFixed(1)+' h · awake '+sleepStageHours('awake').toFixed(1)+' h.':'No recent Apple Health sleep-stage samples are available.'}
+  if(cards[3]){const p=cards[3].querySelector('p');const rows=daily.filter(r=>r.sleep_hours!=null).slice(0,7);if(p)p.textContent=rows.length?rows.map(r=>fmtDate(r.log_date)+' · '+Number(r.sleep_hours).toFixed(1)+' h').join(' | '):'No saved sleep-duration history is available.'}
 }
 function renderHydration(){
-  const root=$('view-hydration');if(!root)return;const rows=daily.filter(r=>r.water_ml!=null),cards=root.querySelectorAll('.card');
-  if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=rows.length?'Saved water-intake records are available in your account.':'No water-intake records have been saved for this account.'}
-  if(cards[2]){const p=cards[2].querySelector('p');if(p)p.textContent=rows.length?'Trend values are based on saved daily_logs.water_ml records.':'Hydration trends will appear when real water records exist.'}
+  const root=$('view-hydration');if(!root)return;const cards=root.querySelectorAll('.card'),recent=waterOperations.slice(0,20);
+  if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=recent.length?recent.map(r=>fmtDate(r.log_date)+' · '+fmtTime(r.created_at)+' · '+fmt(r.amount_ml)+' ml').join(' | '):'No saved water-intake operations are available for this account.'}
+  if(cards[2]){const p=cards[2].querySelector('p');const days=[...new Set([...daily.map(r=>String(r.log_date)),...waterOperations.map(r=>String(r.log_date))])].filter(Boolean).sort().reverse().slice(0,7);const trend=days.map(day=>({day,total:waterTotalForDay(day)})).filter(x=>x.total!=null);if(p)p.textContent=trend.length?trend.map(x=>fmtDate(x.day)+' · '+(x.total/1000).toFixed(2)+' L').join(' | '):'No saved daily hydration totals are available for the last recorded days.'}
 }
 function renderReports(){
   if(!$('view-reports'))return;
