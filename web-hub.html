@@ -2044,7 +2044,8 @@ function renderActivityHistory(){
 }
 function renderJourney(){
   const root=$('view-journey');if(!root)return;const card=root.querySelector('.card');const list=card?.querySelector('.clean-list');if(!list)return;
-  list.replaceChildren();[['Account',user?.email||'Authenticated account'],['Personal goal',profile?.goal_type||'Not set'],['Mobile activity sync',sourceStatus.motion==='CONNECTED'||sourceStatus.activities==='CONNECTED'?'Records found':'Awaiting records']].forEach(([a,b])=>{const li=document.createElement('li'),span=document.createElement('span'),strong=document.createElement('strong');span.textContent=a;strong.textContent=b;li.append(span,strong);list.append(li)});
+  const sessionCount=allWorkouts().length,verifiedDays=combinedDailyRows().filter(r=>effectiveSteps(r)!=null).length;
+  list.replaceChildren();[['Account',user?.email||user?.phone||'Authenticated account'],['Personal goal',profile?.goal_type||profile?.primary_wellness_goal||'Not set'],['Verified movement days',String(verifiedDays)],['Saved activity sessions',String(sessionCount)],['Cloud profile',profileIsStale?'Unavailable':profileVersion?'Version '+profileVersion:'Read-only legacy profile']].forEach(([a,b])=>{const li=document.createElement('li'),span=document.createElement('span'),strong=document.createElement('strong');span.textContent=a;strong.textContent=b;li.append(span,strong);list.append(li)});
 }
 function renderNutrition(){
   const root=$('view-nutrition');if(!root)return;const cards=root.querySelectorAll('.card'),notes=daily.filter(r=>String(r.food_notes||'').trim()).slice(0,7);
@@ -2064,8 +2065,19 @@ function renderHydration(){
 }
 function renderReports(){
   if(!$('view-reports'))return;
-  replaceListText($('reportsInsightsList'),['Reports use authenticated activity and daily-log records only.','Unavailable health metrics are not estimated or fabricated.']);
-  replaceListText($('reportsRecommendationsList'),['Recommendations are not generated from unsupported measurements.','Use synced records to review your progress.']);
+  const rows=combinedDailyRows(),stepRows=rows.map(effectiveSteps).filter(v=>v!=null),energyRows=rows.map(effectiveActiveEnergy).filter(v=>v!=null),waterDays=[...new Set([...daily.filter(r=>r.water_ml!=null).map(r=>String(r.log_date)),...waterOperations.map(r=>String(r.log_date))])],waterRows=waterDays.map(waterTotalForDay).filter(v=>v!=null);
+  const insights=[];
+  if(stepRows.length)insights.push(stepRows.length+' days of verified movement history; latest recorded day: '+fmtDate(rows.find(r=>effectiveSteps(r)!=null)?.log_date)+'.');
+  if(energyRows.length)insights.push('Average measured active energy: '+fmt(Math.round(energyRows.reduce((a,b)=>a+b,0)/energyRows.length))+' kcal across '+energyRows.length+' recorded days.');
+  if(waterRows.length)insights.push('Average recorded hydration: '+(waterRows.reduce((a,b)=>a+b,0)/waterRows.length/1000).toFixed(2)+' L across '+waterRows.length+' recorded days.');
+  if(!insights.length)insights.push('No verified activity or hydration history has been returned for this account yet.');
+  replaceListText($('reportsInsightsList'),insights);
+  const recommendations=[];
+  if(!stepRows.length)recommendations.push('Connect Apple HealthKit or Android Health Connect and allow activity access to populate movement reports.');
+  if(!waterRows.length)recommendations.push('Record water intake in the mobile app to build a hydration trend.');
+  if(!energyRows.length)recommendations.push('Active-energy reports will appear only after a measured device value is synced.');
+  if(!recommendations.length)recommendations.push('Continue syncing measured activity and hydration; recommendations are based only on recorded data.');
+  replaceListText($('reportsRecommendationsList'),recommendations);
 }
 async function queryProfileWithAvatarFallback(uid){
   const fullSelect='id,display_name,avatar_url,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,goal_type,goal_duration,goal_purpose,goal_feeling,goal_started_at,goal_updated_at,activity_level,primary_wellness_goal';
