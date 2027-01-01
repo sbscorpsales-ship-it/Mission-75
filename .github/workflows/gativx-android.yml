@@ -54,8 +54,9 @@ jobs:
           profile = Path("android/app/src/main/java/com/paramitsolutions/gativx/GativxMemberProfile.kt").read_text()
           mission = Path("android/app/src/main/java/com/paramitsolutions/gativx/GativxMissionProfile.kt").read_text()
           assert "remember(session?.userId)" in main, "Profile view state must reset on account switch"
-          assert "CLOUD_WRITE_LOCK_MESSAGE" in main and "Cloud profile save unavailable until backend RPC contract is verified" in profile, "Cloud profile writes must remain explicitly locked until RPC verification"
-          assert "profile_version" in main and "profileVersion: Long = 0L" in profile, "Profile version must be fetched and modelled as Long"
+          assert "/rest/v1/rpc/gativx_save_member_profile" in main, "Android profile saves must use the shared authenticated versioned RPC"
+          assert '"p_expected_profile_version"' in main and '"p_profile"' in main, "Android profile saves must send the expected version and profile payload"
+          assert "profileVersion >= 1L" in main and "profileVersion: Long = 0L" in profile, "Only verified positive profile versions may be edited"
           assert "startingWeightKg = null" in mission and "targetWeightKg = null" in mission, "Mission store must not read profile-owned weight targets"
           assert "saveWeightTargets" not in mission, "Mission store must not write profile-owned weight targets"
           print("PASS: Android profile state is account-keyed, version-checked and has no local target-weight authority.")
