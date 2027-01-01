@@ -1902,7 +1902,7 @@ async function saveWebProfile(){
   const height=numeric('webProfileHeight'),current=numeric('webProfileCurrentWeight'),starting=numeric('webProfileStartingWeight'),target=numeric('webProfileTargetWeight');
   const validRange=(v,min,max)=>v===null||(Number.isFinite(v)&&v>=min&&v<=max);
   if(name.length>100||goal.length>160){setText('webProfileSaveStatus','Name must be ≤100 characters and goal ≤160 characters.');return;}
-  if(dob&&(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dob)||dob>todayKey())){setText('webProfileSaveStatus','Enter a valid date of birth that is not in the future.');return;}
+  if(dob&&(!/^\d{4}-\d{2}-\d{2}$/.test(dob)||dob>todayKey())){setText('webProfileSaveStatus','Enter a valid date of birth that is not in the future.');return;}
   if(!validRange(height,80,250)||!validRange(current,25,400)||!validRange(starting,25,400)||!validRange(target,25,300)){setText('webProfileSaveStatus','Check the accepted ranges: height 80–250 cm; current/starting weight 25–400 kg; target 25–300 kg.');return;}
   const button=$('webProfileSaveButton');button.disabled=true;setText('webProfileSaveStatus','Saving shared profile…');
   try{
