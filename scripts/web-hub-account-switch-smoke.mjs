@@ -20,6 +20,7 @@ await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0",ro
 await page.addInitScript(()=>{
   window.__queriesStarted={};window.__queriesFinished={};window.__omitProfileVersion=false;
   let releaseA;const waitA=new Promise(resolve=>{releaseA=resolve});window.__releaseA=releaseA;
+  let releaseC;const waitC=new Promise(resolve=>{releaseC=resolve});window.__releaseC=releaseC;
   const rowsFor=(table,id)=>{
     if(table==="profiles")return [{id,display_name:"Member "+id,goal_type:"Goal "+id,date_of_birth:"1990-01-15",height_cm:175,current_weight_kg:72,...(window.__omitProfileVersion?{}:{profile_version:id==="user-a"?2:3})}];
     if(table==="daily_logs")return [{log_date:new Date().toISOString().slice(0,10),steps:id==="user-a"?1111:null,steps_source:id==="user-a"?"apple_health":"manual",active_energy_kcal:id==="user-a"?100:350,active_energy_source:id==="user-a"?"apple_health":"health_connect",water_ml:id==="user-a"?500:1500,sleep_hours:id==="user-a"?5:7,food_notes:id==="user-a"?"Breakfast oats":"Breakfast eggs"}];
@@ -50,7 +51,7 @@ await page.addInitScript(()=>{
     },
     from(table){
       const query={userId:null,select(){return this},eq(column,value){if(column==="user_id"||(table==="profiles"&&column==="id"))this.userId=value;return this},order(){return this},limit(){return this},
-        async run(){const id=this.userId;window.__queriesStarted[id]=true;if(id==="user-a")await waitA;const data=rowsFor(table,id);window.__queriesFinished[id]=(window.__queriesFinished[id]||0)+1;return {data,error:null}},
+        async run(){const id=this.userId;window.__queriesStarted[id]=true;if(id==="user-a")await waitA;if(id==="user-c")await waitC;const data=rowsFor(table,id);window.__queriesFinished[id]=(window.__queriesFinished[id]||0)+1;return {data,error:null}},
         maybeSingle(){return this.run().then(r=>({...r,data:r.data[0]||null}))},
         then(resolve,reject){return this.run().then(resolve,reject)}
       };return query;
@@ -110,6 +111,10 @@ try{
   assert.equal(savedProfileCall.args.p_profile.id,"user-b","Web Hub must scope profile saves to the authenticated account.");
   assert.equal(savedProfileCall.args.p_profile.display_name,"Updated Member B","Web Hub must send the edited profile values to the shared RPC.");
   await page.evaluate(()=>{window.__omitProfileVersion=true;window.__emitAuth("SIGNED_IN",{user:{id:"user-c",user_metadata:{}}})});
+  await page.waitForFunction(()=>window.__queriesStarted["user-c"]===true);
+  assert.equal(await page.locator("#webProfileDisplayName").inputValue(),"","A previous account's profile values must clear immediately when the account changes.");
+  assert.equal(await page.locator("#webProfileSaveButton").isEnabled(),false,"Profile saving must stay disabled while the new account profile is loading.");
+  await page.evaluate(()=>window.__releaseC());
   await page.waitForFunction(()=>window.__queriesFinished["user-c"]>=9&&document.getElementById("profileIntegrityBanner").hidden===false);
   assert.match(await page.locator("#profileIntegrityBanner").textContent(),/without a verified version/i,"A legacy profile without profile_version must remain visible with editing paused.");
   await page.evaluate(()=>{window.__omitProfileVersion=false;window.__emitAuth("SIGNED_IN",{user:{id:"user-d",user_metadata:{}}})});
