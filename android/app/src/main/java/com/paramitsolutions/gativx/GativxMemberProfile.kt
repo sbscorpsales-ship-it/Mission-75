@@ -21,7 +21,7 @@ internal data class GativxMemberProfile(
 
 /** Validation and wire-value mapping shared by the Android profile UI and Supabase API. */
 internal object GativxMemberProfileRules {
-    const val CLOUD_WRITE_LOCK_MESSAGE = "Cloud profile save unavailable until backend RPC contract is verified"
+    const val CLOUD_WRITE_LOCK_MESSAGE = "Cloud profile editing is unavailable until a verified member profile is loaded"
 
     fun sanitizeAvatarUrl(value: String?): String? {
         val trimmed = value?.trim()?.takeIf { it.isNotEmpty() && it != "null" } ?: return null
