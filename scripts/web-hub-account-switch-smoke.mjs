@@ -98,6 +98,8 @@ try{
   assert.notEqual(ringProgress.sleep,'314',"Sleep duration ring must render measured progress.");
   assert(await page.locator("#profileIntegrityBanner").isHidden(),"A profile with a positive cloud version must be verified.");
   assert.match(await page.locator("#profileIntegrityBanner").textContent(),/version 3/,"The active profile version must be visible.");
+  await page.locator('#sidebarNav .nav-item[data-view="settings"]').click();
+  await page.locator("#webProfileDisplayName").waitFor({state:"visible"});
   assert.equal(await page.locator("#webProfileDisplayName").inputValue(),"Member user-b","The Web Hub profile editor must load the active member's cloud profile.");
   assert.equal(await page.locator("#webProfileSaveButton").isEnabled(),true,"A verified versioned profile must enable shared profile saving.");
   await page.locator("#webProfileDisplayName").fill("Updated Member B");
