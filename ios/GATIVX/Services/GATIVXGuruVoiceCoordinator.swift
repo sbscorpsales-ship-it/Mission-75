@@ -11,7 +11,7 @@ final class GATIVXGuruVoiceCoordinator: NSObject, ObservableObject, AVSpeechSynt
     @Published var isListening = false
     @Published var isSpeaking = false
     @Published var autoSpeakResponses = true
-    @Published var voiceStatus = "Tap the mic to speak or type below in English or मराठी."
+    @Published var voiceStatus = "Tap the mic to speak or type below in English, Hindi, Marathi or Kannada."
     @Published var avatarState: GuruGatiVisualState = .idle
 
     private let store: GATIVXGuruConversationStore
