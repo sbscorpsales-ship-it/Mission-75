@@ -1371,7 +1371,7 @@ private fun GativxAndroidScreen() {
                             Text(if (profileTargetWeightKg.isNotBlank()) "MEASURABLE TARGET · ${profileTargetWeightKg} kg" else "Measurable targets are optional and remain separate from your mission.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                         }
                     }
-                    selectedFeature == "Profile" -> Text("Member profile · Edit strictly in Profile · ${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
+                    selectedFeature == "Profile" -> Text("Member profile · changes sync across iOS, Android and Web Hub with version checks.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                     isActivityWorkoutModule -> Text("Activity & Workout · WalkOn GPS routes (MapLibre + OpenStreetMap) & hardware step activities.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                     isHomeModule -> GativxAcronymText(isNight = isNightAppearance, fontSizeSp = 8f)
                     activeModuleId == GativxModuleId.SETTINGS -> Text("Appearance, Health Connect permissions, and Email/Password (Non-OTP) cloud settings.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
@@ -1671,7 +1671,7 @@ private fun GativxAndroidScreen() {
                         } else {
                             Text("Signed in · ${session?.userId?.take(8)}…", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB))
                             Text("Auth: Email/Password (Non-OTP) · Device: $androidDeviceId", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            Text(if (profileIsStale) "PROFILE READ-ONLY / UNVERIFIED · ${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}" else "VERIFIED CLOUD PROFILE · VERSION $profileVersion", color = if (profileIsStale) Color(0xFFFFB74D) else Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
+                            Text(if (profileIsStale) "PROFILE READ-ONLY / UNVERIFIED · ${GativxMemberProfileRules.PROFILE_VERSION_REQUIRED_MESSAGE}" else "VERIFIED CLOUD PROFILE · VERSION $profileVersion", color = if (profileIsStale) Color(0xFFFFB74D) else Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(onClick = { syncToCloud() }, enabled = !busy && healthReady) { Text("Sync measured data") }
                                 Button(
@@ -1710,8 +1710,8 @@ private fun GativxAndroidScreen() {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("SHARED MEMBER PROFILE · Email/Password (Non-OTP)", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 10.sp)
                             Text(
-                                GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE,
-                                color = Color(0xFFFFB74D),
+                                "Profile edits sync to your shared GATIVX account with version checks.",
+                                color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
