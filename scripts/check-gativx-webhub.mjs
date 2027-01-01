@@ -121,3 +121,7 @@ assert.match(html,/EXCELLENCE/,"Universal Web Hub acronym must retain EXCELLENCE
 assert.doesNotMatch(html,/eXcellence/,"Legacy mixed-case acronym must be removed");
 new vm.Script(script,{filename:"gativx-webhub-inline.js"});
 console.log("PASS: finalized 16-page design, registered-only sign-in, user-scoped mission75-cloud reads, 60-second refresh, step-only/GPS session merge, measured health rings, interval de-duplication, no fake health data, read-only access.");
+
+assert.match(html,/id="reportsInsightsList"/,"Reports must have a stable insights list target");
+assert.match(html,/id="reportsRecommendationsList"/,"Reports must have a stable recommendations list target");
+assert.match(script,/replaceListText\(\$\('reportsInsightsList'\)/,"Reports insights must render through a stable target");
