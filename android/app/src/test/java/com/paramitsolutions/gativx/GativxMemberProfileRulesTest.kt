@@ -30,7 +30,7 @@ class GativxMemberProfileRulesTest {
         assertNull(GativxMemberProfileRules.ageFromDateOfBirth("not-a-date", today))
         assertEquals(
             "Enter a valid date of birth in YYYY-MM-DD format, not in the future.",
-            GativxMemberProfileRules.validationError(GativxMemberProfile(dateOfBirth = "2027-01-01"))
+            GativxMemberProfileRules.validationError(GativxMemberProfile(dateOfBirth = "2999-01-01"))
         )
     }
 
