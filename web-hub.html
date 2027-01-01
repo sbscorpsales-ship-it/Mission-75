@@ -2055,7 +2055,7 @@ function renderJourney(){
 }
 function renderNutrition(){
   const root=$('view-nutrition');if(!root)return;const cards=root.querySelectorAll('.card'),notes=daily.filter(r=>String(r.food_notes||'').trim()).slice(0,7);
-  if(cards[3]){const p=cards[3].querySelector('p');if(p)p.textContent=notes.length?notes.map(r=>fmtDate(r.log_date)+': '+String(r.food_notes).trim()).join(' · '):'No meal notes are saved in this account yet. Calories and macronutrients remain unavailable because no structured food-log data is connected.'}
+  if(cards[3]){cards[3].hidden=!notes.length;const p=cards[3].querySelector('p');if(p)p.textContent=notes.length?notes.map(r=>fmtDate(r.log_date)+': '+String(r.food_notes).trim()).join(' · '):'No meal notes are saved in this account yet. Calories and macronutrients remain unavailable because no structured food-log data is connected.'}
   const insight=root.querySelector('.card:last-child .clean-list');replaceListText(insight,[latestProtein()!=null?'Protein intake is from the latest saved daily log: '+Number(latestProtein()).toFixed(1)+' g.':'No saved protein reading is available.','Calories, carbohydrates, fats and fibre are not calculated from free-text meal notes.']);
 }
 function renderSleep(){
