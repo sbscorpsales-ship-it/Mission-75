@@ -1415,8 +1415,8 @@
 <div class="card-header"><span class="card-title">🔥 My Habit Streaks</span></div>
 <div class="grid-3" style="margin-bottom:0; text-align:center;">
 <div class="vital-box amber" style="background:#FFF7ED;justify-content:center;"><div><div class="vital-lbl">Steps</div><strong data-bind="streakDays">-- d</strong></div></div>
-<div class="vital-box blue" style="justify-content:center;"><div><div class="vital-lbl">Hydration</div><strong>-- d</strong></div></div>
-<div class="vital-box purple" style="justify-content:center;"><div><div class="vital-lbl">Sleep</div><strong>-- d</strong></div></div>
+<div class="vital-box blue" style="justify-content:center;"><div><div class="vital-lbl">Hydration</div><strong data-bind="hydrationStreak">Not recorded</strong></div></div>
+<div class="vital-box purple" style="justify-content:center;"><div><div class="vital-lbl">Sleep</div><strong data-bind="sleepStreak">Not recorded</strong></div></div>
 </div>
 </div>
 </div>
@@ -1917,6 +1917,9 @@ function allWorkouts(){
   return [...byId.values()].sort((a,b)=>new Date(b.started_at||0)-new Date(a.started_at||0));
 }
 function activeStreak(){const days=new Set(combinedDailyRows().filter(r=>effectiveSteps(r)>0).map(r=>String(r.log_date)));if(!days.size)return null;let d=new Date(),count=0;if(!days.has(todayKey()))d.setDate(d.getDate()-1);while(days.has(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))){count++;d.setDate(d.getDate()-1)}return count}
+function consecutiveRecordedDays(days){if(!days.size)return null;let d=new Date(),count=0;if(!days.has(todayKey()))d.setDate(d.getDate()-1);while(days.has(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))){count++;d.setDate(d.getDate()-1)}return count}
+function hydrationRecordStreak(){const days=new Set([...daily.filter(r=>Number(r.water_ml)>0).map(r=>String(r.log_date)),...waterOperations.filter(r=>Number(r.amount_ml)>0).map(r=>String(r.log_date))]);return consecutiveRecordedDays(days)}
+function sleepRecordStreak(){const days=new Set(daily.filter(r=>Number(r.sleep_hours)>0).map(r=>String(r.log_date)));for(const r of healthMeasurements.filter(x=>x.metric_key==='sleep_stage'&&x.ended_at))days.add(localDayKey(r.ended_at));return consecutiveRecordedDays(days)}
 function renderGuruPersonalAnchor(){
   const purpose=profile?.goal_purpose||'Your personal reason will appear here when you save it to your GATIVX member profile.';
   const goal=profile?.primary_wellness_goal||profile?.goal_type||'No long-term goal saved yet';
@@ -1965,7 +1968,7 @@ function updateData(){
     hydration:water==null?null:(water/1000).toFixed(2)+' L',goalStatus:profile?.goal_type?'Active mission':'Goal not set',
     weight:weight==null?null:weight.toFixed(1)+' kg',totalSteps:totalSteps==null?null:fmt(totalSteps),totalDistance:totalDistance==null?null:totalDistance.toFixed(2)+' km',
     totalWorkouts:(sourceStatus.walks==='UNAVAILABLE'&&sourceStatus.activities==='UNAVAILABLE')?null:sessions.length,
-    streakDays:activeStreak()==null?null:activeStreak()+' days',distance:distance==null?null:distance.toFixed(2)+' km',
+    streakDays:activeStreak()==null?null:activeStreak()+' days',hydrationStreak:hydrationRecordStreak()==null?null:hydrationRecordStreak()+' d',sleepStreak:sleepRecordStreak()==null?null:sleepRecordStreak()+' d',distance:distance==null?null:distance.toFixed(2)+' km',
     activeMinutes:activeMinutes>0?Math.round(activeMinutes)+' min':null,spo2:spo2?.numeric_value==null?null:Number(spo2.numeric_value).toFixed(1)+' %',bp:sys?.numeric_value==null&&dia?.numeric_value==null?null:(sys?.numeric_value==null?'—':Math.round(Number(sys.numeric_value)))+' / '+(dia?.numeric_value==null?'—':Math.round(Number(dia.numeric_value)))+' mmHg',respRate:resp?.numeric_value==null?null:Number(resp.numeric_value).toFixed(1)+' /min',heartPoints:measuredExercise==null?null:Math.round(measuredExercise),healthScore:null,
     bodyFat:null,bmi:bmi==null?null:bmi.toFixed(1),waist:waistRow?Number(waistRow.waist_cm).toFixed(1)+' cm':null,
     kcalIntake:null,kcalRemaining:null,carbsPct:null,carbsG:null,proteinPct:null,proteinG:latestProtein()==null?null:Number(latestProtein()).toFixed(1)+' g',
