@@ -1856,7 +1856,7 @@ function applyBindings(values){
     el.className='status-badge '+(ok?'status-live':'status-awaiting');
   });
 }
-function renderProfileIntegrity(){const banner=$('profileIntegrityBanner');if(!banner)return;banner.hidden=profileIsStale;if(profileIsStale){banner.textContent='Cloud profile could not be verified. Profile-based analysis is paused.';return}banner.textContent=Number.isInteger(Number(profileVersion))&&Number(profileVersion)>0?'Verified cloud profile · version '+profileVersion+'.':'Cloud profile loaded read-only · versioned profile editing is not available in this release.'}
+function renderProfileIntegrity(){const banner=$('profileIntegrityBanner');if(!banner)return;const versioned=Number.isInteger(Number(profileVersion))&&Number(profileVersion)>0;banner.hidden=!profileIsStale&&versioned;if(profileIsStale){banner.textContent='Cloud profile could not be verified. Profile-based analysis is paused.';return}banner.textContent=versioned?'Verified cloud profile · version '+profileVersion+'.':'Cloud profile loaded read-only · versioned profile editing is not available in this release.'}
 function setMetricStatus(key,label,tone='awaiting'){
   document.querySelectorAll('[data-bind-status="'+key+'"]').forEach(el=>{el.textContent=label;el.className='status-badge '+(tone==='live'?'status-live':tone==='warn'?'status-warn':'status-awaiting')});
 }
