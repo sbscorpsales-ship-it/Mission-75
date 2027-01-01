@@ -1837,8 +1837,24 @@ function clearSignedOutView(){
   setText('syncAccountStatus','Not signed in');setText('syncLastRefresh','—');
 }
 function applyBindings(values){
-  document.querySelectorAll('[data-bind]').forEach(el=>{const k=el.dataset.bind,v=values[k];el.textContent=v===undefined||v===null||v===''?defaultValue(k):String(v)});
-  document.querySelectorAll('[data-bind-status]').forEach(el=>{const k=el.dataset.bindStatus,ok=values[k]!==undefined&&values[k]!==null&&values[k]!=='';el.textContent=ok?'Synced':'No record today';el.className='status-badge '+(ok?'status-live':'status-awaiting')});
+  document.querySelectorAll('[data-bind]').forEach(el=>{
+    const k=el.dataset.bind,v=values[k];
+    el.textContent=v===undefined||v===null||v===''?'Not recorded':String(v);
+  });
+  // Remove metric cards that contain no verified values. Keep a mixed card only
+  // when at least one field is real; missing fields are labelled, never zero-filled.
+  document.querySelectorAll('.card').forEach(card=>{
+    const fields=[...card.querySelectorAll('[data-bind]')];
+    if(!fields.length)return;
+    const hasValue=fields.some(el=>values[el.dataset.bind]!==undefined&&values[el.dataset.bind]!==null&&values[el.dataset.bind]!=='');
+    if(!hasValue){card.dataset.gativxEmptyMetric='true';card.hidden=true;}
+    else if(card.dataset.gativxEmptyMetric==='true'){delete card.dataset.gativxEmptyMetric;card.hidden=false;}
+  });
+  document.querySelectorAll('[data-bind-status]').forEach(el=>{
+    const k=el.dataset.bindStatus,ok=values[k]!==undefined&&values[k]!==null&&values[k]!=='';
+    el.textContent=ok?'Synced':'No verified reading';
+    el.className='status-badge '+(ok?'status-live':'status-awaiting');
+  });
 }
 function renderProfileIntegrity(){const banner=$('profileIntegrityBanner');if(!banner)return;banner.hidden=!profileIsStale;banner.textContent=profileIsStale?'Profile is stale or unverified. Profile-based health analysis is paused until the cloud profile version is verified.':'Verified cloud profile · version '+(profileVersion??'not created')+'.'}
 function setMetricStatus(key,label,tone='awaiting'){
