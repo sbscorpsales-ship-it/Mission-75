@@ -1750,9 +1750,9 @@ const fmt=v=>v==null?'—':Math.round(v).toLocaleString('en-IN');
 const todayKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtDate=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})};
 const fmtTime=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})};
-let client=null,user=null,profile=null,daily=[],motion=[],walks=[],activities=[],healthMeasurements=[];
+let client=null,user=null,profile=null,daily=[],motion=[],walks=[],activities=[],healthMeasurements=[],bodyMeasurements=[],waterOperations=[];
 let profileIsStale=true,profileVersion=null;
-let sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING'};
+let sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING',bodyMeasurements:'WAITING',waterOperations:'WAITING'};
 let lastRefresh=null,activeAccountLoads=new Set(),autoRefreshTimer=null,passwordRecoveryPending=false;
 const pages=['dashboard','my-activity','journey','goals','activity','vitals','nutrition','sleep','hydration','media','guru','reports','community','challenges','settings','about'];
 function setText(id,value){const el=$(id);if(el)el.textContent=value==null?'—':String(value)}
@@ -1825,7 +1825,7 @@ function showApp(){
   const b=$('authButton');if(b)b.textContent='Sign out';
 }
 function showLogin(message){hideLaunchSplash();stopAutoRefresh();$('appShell').hidden=true;if(!passwordRecoveryPending)showSignInForm();$('authModal')?.classList.add('open');if(message)showMessage(message);const b=$('authButton');if(b)b.textContent='Sign in to sync'}
-function clearAccountData(){profile=null;profileVersion=null;profileIsStale=true;daily=[];motion=[];walks=[];activities=[];healthMeasurements=[];sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING'};lastRefresh=null;renderProfileIntegrity()}
+function clearAccountData(){profile=null;profileVersion=null;profileIsStale=true;daily=[];motion=[];walks=[];activities=[];healthMeasurements=[];bodyMeasurements=[];waterOperations=[];sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING',bodyMeasurements:'WAITING',waterOperations:'WAITING'};lastRefresh=null;renderProfileIntegrity()}
 function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',heartPoints:'—',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationRem:'— L',hydrationTime:'—',stepsGoal:null};return m[key]??'—'}
 function clearSignedOutView(){
   clearAccountData();
@@ -1862,18 +1862,20 @@ function setMetricStatus(key,label,tone='awaiting'){
 }
 function sourceLabel(v){
   if(!v)return 'No measured source reading';const k=String(v).toLowerCase();
-  if(k==='apple_health')return 'Apple HealthKit measured data';
+  if(k==='apple_health'||k==='apple_healthkit')return 'Apple HealthKit measured data';
   if(k==='health_connect')return 'Android Health Connect measured data';
+  if(k==='core_motion')return 'Apple Core Motion measured data';
   return 'Unverified or unsupported source';
 }
 function effectiveSteps(row){
   if(row?.steps==null)return null;
-  return ['apple_health','health_connect'].includes(String(row.steps_source||'').toLowerCase())?num(row.steps):null;
+  const source=String(row.steps_source||row.source||'').toLowerCase();
+  return ['apple_health','apple_healthkit','health_connect','core_motion'].includes(source)?num(row.steps):null;
 }
 function effectiveStepSource(row){
   if(row?.steps==null)return 'No measured source reading';
-  const source=String(row.steps_source||'').toLowerCase();
-  return ['apple_health','health_connect'].includes(source)?sourceLabel(source):'No HealthKit / Health Connect measurement';
+  const source=String(row.steps_source||row.source||'').toLowerCase();
+  return ['apple_health','apple_healthkit','health_connect','core_motion'].includes(source)?sourceLabel(source):'No verified device measurement';
 }
 function effectiveActiveEnergy(row){
   if(row?.active_energy_kcal==null)return null;
@@ -1881,11 +1883,14 @@ function effectiveActiveEnergy(row){
   return ['apple_health','apple_healthkit','health_connect'].includes(source)?num(row.active_energy_kcal):null;
 }
 function combinedDailyRows(limit=365){
-  return daily.slice().sort((a,b)=>String(b.log_date).localeCompare(String(a.log_date))).slice(0,limit)
+  const byDate=new Map(daily.map(r=>[String(r.log_date),{...r}]));
+  for(const m of motion){const day=String(m.log_date||'');if(!day)continue;const prior=byDate.get(day)||{log_date:day};if(effectiveSteps(prior)==null&&effectiveSteps(m)!=null){prior.steps=m.steps;prior.steps_source=m.source;prior.steps_updated_at=m.measured_at}if(prior.walking_km==null&&m.distance_m!=null)prior.motion_distance_m=num(m.distance_m);byDate.set(day,prior)}
+  return [...byDate.values()].sort((a,b)=>String(b.log_date).localeCompare(String(a.log_date))).slice(0,limit)
 }
-function latestDaily(){return daily.find(r=>String(r.log_date)===todayKey())||null}
-function latestWeight(){const measured=latestHealthMeasurement('weight');if(measured?.numeric_value!=null)return num(measured.numeric_value);if(profile?.current_weight_kg!=null)return num(profile.current_weight_kg);for(const r of daily){if(r.weight_kg!=null)return num(r.weight_kg)}return null}
-function latestWater(){const r=latestDaily();return r?.water_ml==null?null:num(r.water_ml)}
+function latestDaily(){return combinedDailyRows().find(r=>String(r.log_date)===todayKey())||null}
+function latestBodyMeasurement(metric){return bodyMeasurements.find(r=>r[metric]!=null)||null}
+function latestWeight(){const measured=latestHealthMeasurement('weight');if(measured?.numeric_value!=null)return num(measured.numeric_value);const body=latestBodyMeasurement('weight_kg');if(body)return num(body.weight_kg);if(profile?.current_weight_kg!=null)return num(profile.current_weight_kg);for(const r of daily){if(r.weight_kg!=null)return num(r.weight_kg)}return null}
+function latestWater(){const today=todayKey(),ops=waterOperations.filter(r=>String(r.log_date)===today);if(ops.length)return ops.reduce((sum,r)=>sum+Number(r.amount_ml||0),0);const r=latestDaily();return r?.water_ml==null?null:num(r.water_ml)}
 function latestProtein(){const r=latestDaily();return r?.protein_g==null?null:num(r.protein_g)}
 function localDayKey(value){const d=new Date(value);return Number.isNaN(d.getTime())?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function measurementsFor(metric){return healthMeasurements.filter(r=>r.metric_key===metric).sort((a,b)=>String(b.measured_at).localeCompare(String(a.measured_at)))}
@@ -1934,7 +1939,7 @@ function updateData(){
   const deepHours=sleepStageHours('deep'),lightHours=sleepStageHours('core'),remHours=sleepStageHours('rem'),awakeHours=sleepStageHours('awake');
 
   const sessions=allWorkouts(),todaySessions=sessions.filter(w=>String(w.started_at||'').slice(0,10)===todayKey());
-  const sessionDistance=todaySessions.map(workoutDistanceMeters).filter(x=>x!=null).reduce((a,b)=>a+b,0),dailyDistance=today?.walking_km==null?null:num(today.walking_km);
+  const sessionDistance=todaySessions.map(workoutDistanceMeters).filter(x=>x!=null).reduce((a,b)=>a+b,0),dailyDistance=today?.walking_km!=null?num(today.walking_km):(today?.motion_distance_m!=null?num(today.motion_distance_m)/1000:null);
   const distance=dailyDistance!=null?dailyDistance:(todaySessions.some(w=>workoutDistanceMeters(w)!=null)?sessionDistance/1000:(measuredDistance==null?null:measuredDistance/1000));
   const activeMinutes=measuredExercise!=null?measuredExercise:todaySessions.reduce((sum,w)=>sum+(num(w.duration_seconds)||0),0)/60;
   const ds=sessions.map(workoutDistanceMeters).filter(x=>x!=null),totalDistance=ds.length?ds.reduce((a,b)=>a+b,0)/1000:null;
@@ -1948,7 +1953,7 @@ function updateData(){
   const avgEnergy=energyRows.length?energyRows.reduce((a,b)=>a+b,0)/energyRows.length:null;
   const waterRows=daily.filter(r=>r.water_ml!=null).map(r=>Number(r.water_ml));
   const avgWater=waterRows.length?waterRows.reduce((a,b)=>a+b,0)/waterRows.length:null;
-  const waistRow=daily.find(r=>r.waist_cm!=null);
+  const waistRow=latestBodyMeasurement('waist_cm')||daily.find(r=>r.waist_cm!=null);
   const sleepRow=daily.find(r=>r.sleep_hours!=null);
   const sleepHours=sleepRow?Number(sleepRow.sleep_hours):(asleepHours>0?asleepHours:null);
   const values={
@@ -2071,14 +2076,16 @@ async function queryAccountData(uid){
     ['motion',()=>client.from('motion_daily_steps').select('log_date,steps,distance_m,source,measured_at').eq('user_id',uid).order('log_date',{ascending:false}).limit(365)],
     ['walks',()=>client.from('walk_sessions').select('id,started_at,finished_at,duration_seconds,distance_m,route_points,steps').eq('user_id',uid).order('started_at',{ascending:false}).limit(100)],
     ['activities',()=>client.from('activity_sessions').select('session_id,activity,started_at,finished_at,duration_seconds,steps,source,route_points').eq('user_id',uid).order('started_at',{ascending:false}).limit(100)],
-    ['healthMeasurements',()=>client.from('health_measurements').select('metric_key,numeric_value,text_value,unit,measured_at,ended_at,source,source_record_id').eq('user_id',uid).order('measured_at',{ascending:false}).limit(2000)]
+    ['healthMeasurements',()=>client.from('health_measurements').select('metric_key,numeric_value,text_value,unit,measured_at,ended_at,source,source_record_id').eq('user_id',uid).order('measured_at',{ascending:false}).limit(2000)],
+    ['bodyMeasurements',()=>client.from('body_measurements').select('measured_on,weight_kg,waist_cm,neck_cm,hip_cm,source,created_at').eq('user_id',uid).order('measured_on',{ascending:false}).limit(365)],
+    ['waterOperations',()=>client.from('water_intake_operations').select('log_date,amount_ml,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(2000)]
   ];
   return Promise.all(specs.map(async item=>{try{return [item[0],await item[1](),null]}catch(error){return [item[0],null,error]}}));
 }
 async function loadAccountData(showNotice){
   if(!client||!user)return;const uid=user.id;if(activeAccountLoads.has(uid))return;activeAccountLoads.add(uid);
   try{const results=await queryAccountData(uid);if(!user||user.id!==uid)return;
-    for(const [key,result,thrown] of results){const error=thrown||result?.error||null;sourceStatus[key]=error?'UNAVAILABLE':'CONNECTED';if(key==='profile'){const candidate=error?null:(result.data||null);profileVersion=candidate?.profile_version??null;profileIsStale=!!error||!candidate;profile=candidate||null;}if(key==='daily')daily=error?[]:(result.data||[]);if(key==='motion')motion=error?[]:(result.data||[]);if(key==='walks')walks=error?[]:(result.data||[]);if(key==='activities')activities=error?[]:(result.data||[]);if(key==='healthMeasurements')healthMeasurements=error?[]:(result.data||[]);if(error)console.warn('GATIVX '+key+' read unavailable',error.message||error)}
+    for(const [key,result,thrown] of results){const error=thrown||result?.error||null;sourceStatus[key]=error?'UNAVAILABLE':'CONNECTED';if(key==='profile'){const candidate=error?null:(result.data||null);profileVersion=candidate?.profile_version??null;profileIsStale=!!error||!candidate;profile=candidate||null;}if(key==='daily')daily=error?[]:(result.data||[]);if(key==='motion')motion=error?[]:(result.data||[]);if(key==='walks')walks=error?[]:(result.data||[]);if(key==='activities')activities=error?[]:(result.data||[]);if(key==='healthMeasurements')healthMeasurements=error?[]:(result.data||[]);if(key==='bodyMeasurements')bodyMeasurements=error?[]:(result.data||[]);if(key==='waterOperations')waterOperations=error?[]:(result.data||[]);if(error)console.warn('GATIVX '+key+' read unavailable',error.message||error)}
     lastRefresh=new Date();renderProfileIntegrity();updateData();if(showNotice)showMessage('Account data refreshed at '+fmtTime(lastRefresh));
   }catch(error){console.error('GATIVX account refresh failed',error);if(showNotice)showMessage('Could not refresh account data: '+(error.message||'Unknown error'))}
   finally{activeAccountLoads.delete(uid)}
