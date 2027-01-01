@@ -46,6 +46,21 @@ try {
   console.log("PASS: private Web Hub remains locked before registered-member authentication.");
   console.log("PASS: all 16 required destinations and page sections are present.");
   console.log("PASS: GATIVX™ identity and Param IT attribution are visible.");
+
+  // Exercise every route after the smoke harness explicitly opens the private shell.
+  await page.evaluate(() => {
+    document.querySelector("#appShell").hidden = false;
+    document.querySelector("#authModal").classList.remove("open");
+  });
+  for (const view of expected) {
+    const navItem = page.locator('#sidebarNav .nav-item[data-view="' + view + '"]');
+    await navItem.click();
+    await page.locator("#view-" + view + ".view-section.active").waitFor({ state: "visible" });
+    const active = await page.locator("#sidebarNav .nav-item.active").getAttribute("data-view");
+    assert(active === view, "Navigation did not activate the expected destination: " + view);
+  }
+  assert(errors.length === 0, "Browser errors during page navigation: " + errors.join("; "));
+  console.log("PASS: all 16 destinations open and activate their matching page sections.");
 } finally {
   await browser.close();
   server.close();
