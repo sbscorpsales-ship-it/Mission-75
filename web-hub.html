@@ -1023,6 +1023,8 @@
 <li><span>🔥 Body Fat</span><strong data-bind="bodyFat">-- %</strong></li>
 <li><span>📏 BMI</span><strong data-bind="bmi">--</strong></li>
 <li><span>📐 Waist</span><strong data-bind="waist">-- cm</strong></li>
+<li><span>📏 Neck</span><strong data-bind="neck">-- cm</strong></li>
+<li><span>📐 Hip</span><strong data-bind="hip">-- cm</strong></li>
 </ul>
 </div>
 <div class="card">
@@ -1964,7 +1966,7 @@ function updateData(){
   const waterDays=[...new Set([...daily.filter(r=>r.water_ml!=null).map(r=>String(r.log_date)),...waterOperations.map(r=>String(r.log_date))])];
   const waterRows=waterDays.map(waterTotalForDay).filter(v=>v!=null);
   const avgWater=waterRows.length?waterRows.reduce((a,b)=>a+b,0)/waterRows.length:null;
-  const waistRow=latestBodyMeasurement('waist_cm')||daily.find(r=>r.waist_cm!=null);
+  const waistRow=latestBodyMeasurement('waist_cm')||daily.find(r=>r.waist_cm!=null),neckRow=latestBodyMeasurement('neck_cm'),hipRow=latestBodyMeasurement('hip_cm');
   const sleepRow=daily.find(r=>r.sleep_hours!=null);
   const sleepHours=sleepRow?Number(sleepRow.sleep_hours):(asleepHours>0?asleepHours:null);
   const values={
@@ -1976,7 +1978,7 @@ function updateData(){
     totalWorkouts:(sourceStatus.walks==='UNAVAILABLE'&&sourceStatus.activities==='UNAVAILABLE')?null:sessions.length,
     streakDays:activeStreak()==null?null:activeStreak()+' days',hydrationStreak:hydrationRecordStreak()==null?null:hydrationRecordStreak()+' d',sleepStreak:sleepRecordStreak()==null?null:sleepRecordStreak()+' d',distance:distance==null?null:distance.toFixed(2)+' km',
     activeMinutes:activeMinutes>0?Math.round(activeMinutes)+' min':null,spo2:spo2?.numeric_value==null?null:Number(spo2.numeric_value).toFixed(1)+' %',bp:sys?.numeric_value==null&&dia?.numeric_value==null?null:(sys?.numeric_value==null?'—':Math.round(Number(sys.numeric_value)))+' / '+(dia?.numeric_value==null?'—':Math.round(Number(dia.numeric_value)))+' mmHg',respRate:resp?.numeric_value==null?null:Number(resp.numeric_value).toFixed(1)+' /min',heartPoints:measuredExercise==null?null:Math.round(measuredExercise),healthScore:null,
-    bodyFat:null,bmi:bmi==null?null:bmi.toFixed(1),waist:waistRow?Number(waistRow.waist_cm).toFixed(1)+' cm':null,
+    bodyFat:null,bmi:bmi==null?null:bmi.toFixed(1),waist:waistRow?Number(waistRow.waist_cm).toFixed(1)+' cm':null,neck:neckRow?Number(neckRow.neck_cm).toFixed(1)+' cm':null,hip:hipRow?Number(hipRow.hip_cm).toFixed(1)+' cm':null,
     kcalIntake:null,kcalRemaining:null,carbsPct:null,carbsG:null,proteinPct:null,proteinG:latestProtein()==null?null:Number(latestProtein()).toFixed(1)+' g',
     fatsPct:null,fatsG:null,fibreG:null,sleepScore:null,
     sleepDuration:sleepHours==null?null:sleepHours.toFixed(1)+' h',sleepRingHours:sleepHours==null?null:sleepHours.toFixed(1),
