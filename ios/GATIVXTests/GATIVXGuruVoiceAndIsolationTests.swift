@@ -138,7 +138,7 @@ final class GATIVXGuruVoiceAndIsolationTests: XCTestCase {
         XCTAssertTrue(store.loadMessages(for: nil).isEmpty)
     }
     @MainActor
-    func testLegacyUnsupportedGuruLanguageFallsBackToMarathi() throws {
+    func testAllFourGuruLanguagesRemainSelectableAndPersisted() throws {
         let suiteName = "GATIVXGuruLegacyLanguageTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
@@ -146,8 +146,8 @@ final class GATIVXGuruVoiceAndIsolationTests: XCTestCase {
         store.saveLanguage(.hindi, for: "legacy-member")
         let coordinator = GATIVXGuruVoiceCoordinator(store: store)
         coordinator.bindAccountScope("legacy-member")
-        XCTAssertEqual(coordinator.selectedLanguage, .marathi)
-        XCTAssertEqual(GATIVXGuruLanguage.supportedCases, [.english, .marathi])
+        XCTAssertEqual(coordinator.selectedLanguage, .hindi)
+        XCTAssertEqual(GATIVXGuruLanguage.supportedCases, [.english, .hindi, .marathi, .kannada])
     }
 
 
