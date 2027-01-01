@@ -26,6 +26,7 @@ await page.addInitScript(()=>{
     if(table==="motion_daily_steps")return [{log_date:new Date().toISOString().slice(0,10),steps:2222,distance_m:1250,source:"core_motion",measured_at:new Date().toISOString()}];
     if(table==="water_intake_operations")return [{log_date:new Date().toISOString().slice(0,10),amount_ml:id==="user-a"?500:1500,created_at:new Date().toISOString()}];
     if(table==="body_measurements")return [{measured_on:new Date().toISOString().slice(0,10),weight_kg:id==="user-a"?71:72,waist_cm:id==="user-a"?90:88,neck_cm:38,hip_cm:100,source:"manual"}];
+    if(table==="health_source_status")return [{source_platform:"apple_healthkit",status:"ready",detail:"HealthKit permission granted",checked_at:new Date().toISOString()},{source_platform:"android_health_connect",status:"no_data",detail:"No records in selected range",checked_at:new Date().toISOString()}];
     if(table==="health_measurements"){
       const start=new Date();start.setHours(8,0,0,0);
       const firstEnd=new Date(start.getTime()+(id==="user-a"?10:20)*60000);
@@ -64,7 +65,7 @@ try{
   await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-a",email:"member-a@example.com",user_metadata:{}}}));
   await page.waitForFunction(()=>window.__queriesStarted["user-a"]===true);
   await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-b",phone:"+919999000002",user_metadata:{}}}));
-  await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=8);
+  await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=9);
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Second account data must replace the first account view");
   assert.equal(await page.locator('[data-bind="weight"]').first().textContent(),"72.0 kg","Body-measurement records must feed the member's weight across pages.");
   assert.equal(await page.locator('[data-bind="waist"]').first().textContent(),"88.0 cm","Body-measurement records must feed the waist reading.");
@@ -90,12 +91,12 @@ try{
   assert(await page.locator("#profileIntegrityBanner").isHidden(),"A profile with a positive cloud version must be verified.");
   assert.match(await page.locator("#profileIntegrityBanner").textContent(),/version 3/,"The active profile version must be visible.");
   await page.evaluate(()=>{window.__omitProfileVersion=true;window.__emitAuth("SIGNED_IN",{user:{id:"user-c",user_metadata:{}}})});
-  await page.waitForFunction(()=>window.__queriesFinished["user-c"]>=8&&document.getElementById("profileIntegrityBanner").hidden===false);
+  await page.waitForFunction(()=>window.__queriesFinished["user-c"]>=9&&document.getElementById("profileIntegrityBanner").hidden===false);
   assert.match(await page.locator("#profileIntegrityBanner").textContent(),/loaded read-only/i,"A legacy profile without profile_version must remain visible as read-only.");
   await page.evaluate(()=>{window.__omitProfileVersion=false;window.__emitAuth("SIGNED_IN",{user:{id:"user-d",user_metadata:{}}})});
-  await page.waitForFunction(()=>window.__queriesFinished["user-d"]>=8&&document.getElementById("profileIntegrityBanner").hidden===true);
+  await page.waitForFunction(()=>window.__queriesFinished["user-d"]>=9&&document.getElementById("profileIntegrityBanner").hidden===true);
   await page.evaluate(()=>window.__releaseA());
-  await page.waitForFunction(()=>window.__queriesFinished["user-a"]>=8);
+  await page.waitForFunction(()=>window.__queriesFinished["user-a"]>=9);
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Late previous-account data must not overwrite the active account");
   await page.locator("#authButton").click();
   await page.waitForFunction(()=>document.getElementById("appShell").hidden===true);
