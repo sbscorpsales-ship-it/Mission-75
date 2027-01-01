@@ -62,9 +62,11 @@ jobs:
         run: brew install xcodegen
 
       - name: Generate GATIVX project
+        id: generate_project
         run: xcodegen generate --spec ios/gativx-project.yml --project ios
 
       - name: Validate project and scheme
+        id: validate_project
         run: xcodebuild -list -project ios/GATIVX.xcodeproj
 
       - name: Verify GATIVX first-run auth, portrait layout and permissions
@@ -649,7 +651,7 @@ jobs:
 
       - name: Build GATIVX for iPhone Simulator
         id: simulator_build
-        if: always()
+        if: steps.generate_project.outcome == 'success' && steps.validate_project.outcome == 'success'
         run: |
           xcodebuild \
             -project ios/GATIVX.xcodeproj \
@@ -663,7 +665,7 @@ jobs:
 
       - name: Verify simulator HealthKit privacy and capability declarations
         id: simulator_privacy
-        if: always()
+        if: steps.simulator_build.outcome == 'success'
         run: |
           APP="build/GATIVX-Simulator/Build/Products/Debug-iphonesimulator/GATIVX.app"
           test -f "$APP/Info.plist"
@@ -716,7 +718,7 @@ jobs:
       # It can be signed for personal device testing by AltStore/AltServer on Windows with an Apple ID.
       - name: Build unsigned iPhone Release app
         id: release_build
-        if: always()
+        if: steps.generate_project.outcome == 'success' && steps.validate_project.outcome == 'success'
         run: |
           xcodebuild \
             -project ios/GATIVX.xcodeproj \
@@ -730,7 +732,7 @@ jobs:
 
       - name: Package unsigned iPhone Release IPA
         id: ipa_package
-        if: always()
+        if: steps.release_build.outcome == 'success'
         run: |
           APP="build/GATIVX-Device/Build/Products/Release-iphoneos/GATIVX.app"
           test -d "$APP"

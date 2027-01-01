@@ -621,7 +621,7 @@ private fun GativxAndroidScreen() {
                 }
                 profileIsStale = true
                 missionProfile = missionProfileStore.load(userId)
-                profileSyncStatus = "No cloud profile row found. ${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}."
+                profileSyncStatus = "No cloud profile row exists for this account. Profile setup must complete before editing."
             } else if (remote.profileVersion <= 0) {
                 profileName = remote.displayName.orEmpty()
                 profileAvatarUrl = GativxMemberProfileRules.sanitizeAvatarUrl(remote.avatarUrl).orEmpty()
@@ -639,7 +639,7 @@ private fun GativxAndroidScreen() {
                     startingWeightKg = remote.startingWeightKg,
                     targetWeightKg = remote.targetWeightKg
                 )
-                profileSyncStatus = "${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}. Canonical profile loaded read-only."
+                profileSyncStatus = "Canonical profile loaded without a verified version. Refresh before editing."
             } else {
                 profileName = remote.displayName.orEmpty()
                 profileAvatarUrl = GativxMemberProfileRules.sanitizeAvatarUrl(remote.avatarUrl).orEmpty()
@@ -657,7 +657,7 @@ private fun GativxAndroidScreen() {
                     startingWeightKg = remote.startingWeightKg,
                     targetWeightKg = remote.targetWeightKg
                 )
-                profileSyncStatus = "Verified cloud profile · version ${remote.profileVersion}. ${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}."
+                profileSyncStatus = "Verified cloud profile · version ${remote.profileVersion}. Ready to save changes."
             }
         } catch (error: Exception) {
             // Preserve the last successfully hydrated profile on transient/offline errors.
@@ -671,14 +671,47 @@ private fun GativxAndroidScreen() {
     }
 
     fun saveMemberProfile() {
-        // Explicit profile write lock: Android must not issue unverified cloud profile RPC writes
-        // until the backend RPC contract is approved and verified.
         val currentSession = session ?: run {
             profileSyncStatus = "Sign in to load your shared member profile."
             return
         }
-        if (currentSession.userId.isNotBlank()) {
-            profileSyncStatus = GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE
+        if (profileIsStale || profileVersion < 1L) {
+            profileSyncStatus = "Refresh the verified cloud profile before saving."
+            return
+        }
+        val candidate = GativxMemberProfile(
+            displayName = profileName.trim().takeIf { it.isNotEmpty() },
+            gender = profileGender,
+            heightCm = profileHeightCm.toDoubleOrNull(),
+            currentWeightKg = profileCurrentWeightKg.toDoubleOrNull(),
+            targetWeightKg = profileTargetWeightKg.toDoubleOrNull(),
+            startingWeightKg = profileStartingWeightKg.toDoubleOrNull(),
+            dateOfBirth = profileDateOfBirth.trim().takeIf { it.isNotEmpty() },
+            profileVersion = profileVersion,
+            primaryWellnessGoal = profilePrimaryWellnessGoal.trim().takeIf { it.isNotEmpty() }
+        )
+        GativxMemberProfileRules.validationError(candidate)?.let {
+            profileSyncStatus = it
+            return
+        }
+        val expectedVersion = profileVersion
+        profileSyncStatus = "Saving your shared GATIVX profile…"
+        scope.launch {
+            try {
+                val (refreshedSession, savedVersion) = SupabaseApi.saveMemberProfile(
+                    context, currentSession, candidate, expectedVersion
+                )
+                if (session?.userId != currentSession.userId) return@launch
+                SessionVault.save(context, refreshedSession)
+                session = refreshedSession
+                profileVersion = savedVersion
+                profileIsStale = false
+                profileSyncStatus = "Shared member profile saved · version $savedVersion."
+            } catch (error: Exception) {
+                if (session?.userId == currentSession.userId) {
+                    profileSyncStatus = "Profile save failed; your existing cloud profile is unchanged. ${error.message ?: "Retry after refreshing."}"
+                }
+            }
         }
     }
 
@@ -1338,7 +1371,7 @@ private fun GativxAndroidScreen() {
                             Text(if (profileTargetWeightKg.isNotBlank()) "MEASURABLE TARGET · ${profileTargetWeightKg} kg" else "Measurable targets are optional and remain separate from your mission.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                         }
                     }
-                    selectedFeature == "Profile" -> Text("Member profile · Edit strictly in Profile · ${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
+                    selectedFeature == "Profile" -> Text("Member profile · changes sync across iOS, Android and Web Hub with version checks.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                     isActivityWorkoutModule -> Text("Activity & Workout · WalkOn GPS routes (MapLibre + OpenStreetMap) & hardware step activities.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
                     isHomeModule -> GativxAcronymText(isNight = isNightAppearance, fontSizeSp = 8f)
                     activeModuleId == GativxModuleId.SETTINGS -> Text("Appearance, Health Connect permissions, and Email/Password (Non-OTP) cloud settings.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 12.sp)
@@ -1638,7 +1671,7 @@ private fun GativxAndroidScreen() {
                         } else {
                             Text("Signed in · ${session?.userId?.take(8)}…", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB))
                             Text("Auth: Email/Password (Non-OTP) · Device: $androidDeviceId", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            Text(if (profileIsStale) "PROFILE READ-ONLY / UNVERIFIED · ${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}" else "VERIFIED CLOUD PROFILE · VERSION $profileVersion", color = if (profileIsStale) Color(0xFFFFB74D) else Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
+                            Text(if (profileIsStale) "PROFILE READ-ONLY / UNVERIFIED · ${GativxMemberProfileRules.PROFILE_VERSION_REQUIRED_MESSAGE}" else "VERIFIED CLOUD PROFILE · VERSION $profileVersion", color = if (profileIsStale) Color(0xFFFFB74D) else Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(onClick = { syncToCloud() }, enabled = !busy && healthReady) { Text("Sync measured data") }
                                 Button(
@@ -1677,8 +1710,8 @@ private fun GativxAndroidScreen() {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("SHARED MEMBER PROFILE · Email/Password (Non-OTP)", color = Color(GativxAndroidPalette.BRAND_LIME_ARGB), fontWeight = FontWeight.Bold, fontSize = 10.sp)
                             Text(
-                                GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE,
-                                color = Color(0xFFFFB74D),
+                                "Profile edits sync to your shared GATIVX account with version checks.",
+                                color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -1747,12 +1780,12 @@ private fun GativxAndroidScreen() {
                                 Button(onClick = { session?.userId?.let { userId -> scope.launch { refreshMemberProfile(userId) } } }, enabled = !busy) {
                                     Text("Refresh profile")
                                 }
-                                Button(onClick = { saveMemberProfile() }, enabled = false) {
-                                    Text("Save locked")
+                                Button(onClick = { saveMemberProfile() }, enabled = !profileIsStale && profileVersion >= 1L) {
+                                    Text("Save profile")
                                 }
                             }
                             Text(profileSyncStatus, color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 11.sp)
-                            Text("Profile editing is scoped exclusively to Profile. Cloud profile save remains locked until the backend RPC contract is verified.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
+                            Text("Profile changes are saved to the shared GATIVX account with version checks to prevent overwriting newer edits from another device.", color = Color(GativxAndroidPalette.SECONDARY_TEXT_ARGB), fontSize = 10.sp)
                         }
                     }
                 }
@@ -1997,7 +2030,7 @@ internal object SupabaseApi {
 
     suspend fun fetchMemberProfile(context: Context, session: GativxSession): Pair<GativxSession, GativxMemberProfile?> = withContext(Dispatchers.IO) {
         val fullSelect = "display_name,avatar_url,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,primary_wellness_goal"
-        val fallbackSelect = "display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg"
+        val fallbackSelect = "display_name,date_of_birth,gender,height_cm,current_weight_kg,target_weight_kg,starting_weight_kg,profile_version,primary_wellness_goal"
         var activeSession = session
         var path = "/rest/v1/profiles?select=$fullSelect&id=eq.${session.userId}"
         var response = request("GET", path, activeSession.accessToken, "")
@@ -2043,8 +2076,41 @@ internal object SupabaseApi {
         profile: GativxMemberProfile,
         expectedProfileVersion: Long
     ): Pair<GativxSession, Long> = withContext(Dispatchers.IO) {
-        // Cloud profile writes remain blocked on Android until the backend RPC contract is verified.
-        throw IllegalStateException(GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE)
+        GativxMemberProfileRules.validationError(profile)?.let { throw IllegalArgumentException(it) }
+        if (expectedProfileVersion < 1L || profile.profileVersion != expectedProfileVersion) {
+            throw IllegalStateException("Profile version is stale. Refresh the cloud profile before saving.")
+        }
+        val payload = JSONObject()
+            .put("id", session.userId)
+            .put("display_name", profile.displayName ?: JSONObject.NULL)
+            .put("date_of_birth", profile.dateOfBirth ?: JSONObject.NULL)
+            .put("gender", GativxMemberProfileRules.databaseGender(profile.gender ?: "Prefer not to say"))
+            .put("height_cm", profile.heightCm ?: JSONObject.NULL)
+            .put("current_weight_kg", profile.currentWeightKg ?: JSONObject.NULL)
+            .put("target_weight_kg", profile.targetWeightKg ?: JSONObject.NULL)
+            .put("starting_weight_kg", profile.startingWeightKg ?: JSONObject.NULL)
+            .put("primary_wellness_goal", profile.primaryWellnessGoal ?: "Improve overall fitness")
+        val body = JSONObject()
+            .put("p_expected_profile_version", expectedProfileVersion)
+            .put("p_profile", payload)
+        var activeSession = session
+        var response = request("POST", "/rest/v1/rpc/gativx_save_member_profile", activeSession.accessToken, body.toString())
+        if (response.first == 401) {
+            activeSession = refresh(activeSession)
+            SessionVault.save(context, activeSession)
+            response = request("POST", "/rest/v1/rpc/gativx_save_member_profile", activeSession.accessToken, body.toString())
+        }
+        if (response.first !in 200..299) {
+            throw IllegalStateException(parseError(response.second, "Could not save your shared member profile."))
+        }
+        val rows = JSONArray(response.second)
+        val saved = rows.optJSONObject(0)
+            ?: throw IllegalStateException("The profile save response did not include a verified profile.")
+        val savedVersion = saved.optLong("profile_version", 0L)
+        if (savedVersion <= expectedProfileVersion) {
+            throw IllegalStateException("The server did not confirm a newer profile version. Refresh before editing again.")
+        }
+        activeSession to savedVersion
     }
 
     suspend fun fetchRemotePerSourceMetrics(

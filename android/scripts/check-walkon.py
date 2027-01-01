@@ -174,10 +174,14 @@ checks = {
         "profileDateOfBirth" in activity
         and "ageFromDateOfBirth(profileDateOfBirth)" in activity
     ),
-    "Android cloud profile writes are explicitly locked until backend RPC contract is verified": (
-        "CLOUD_WRITE_LOCK_MESSAGE" in activity
-        and "Cloud profile save unavailable until backend RPC contract is verified" in profile
-        and "throw IllegalStateException(GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE)" in activity
+    "Android profile saves use the authenticated versioned shared-profile RPC": (
+        "/rest/v1/rpc/gativx_save_member_profile" in activity
+        and '"p_expected_profile_version"' in activity
+        and '"p_profile"' in activity
+        and "profile.profileVersion != expectedProfileVersion" in activity
+        and "savedVersion <= expectedProfileVersion" in activity
+        and "profileVersion >= 1L" in activity
+        and "throw IllegalStateException(GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE)" not in activity
     ),
     "Android profile sync refreshes expired sessions and persists rotated tokens": (
         "suspend fun fetchMemberProfile" in activity

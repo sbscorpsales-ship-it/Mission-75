@@ -416,7 +416,7 @@ internal fun GativxDedicatedModuleSection(
                 Text("• 100% real hardware/sensor telemetry only (Health Connect & Core Location/Step Counter). Zero fabricated metrics.", color = secondaryText, fontSize = 11.sp)
                 Text("• Map rendering powered by MapLibre Native & OpenStreetMap (© OpenStreetMap contributors).", color = secondaryText, fontSize = 11.sp)
                 Text("• Authentication: Email/Password (Non-OTP) via encrypted Android Keystore session vault.", color = secondaryText, fontSize = 11.sp)
-                Text("• ${GativxMemberProfileRules.CLOUD_WRITE_LOCK_MESSAGE}.", color = Color(0xFFFFB74D), fontSize = 11.sp)
+                Text("• ${GativxMemberProfileRules.PROFILE_VERSION_REQUIRED_MESSAGE}.", color = Color(0xFFFFB74D), fontSize = 11.sp)
             }
         }
 
