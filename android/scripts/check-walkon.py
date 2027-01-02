@@ -5,7 +5,7 @@ manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text()
 service = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnLocationService.kt").read_text()
 store = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnStore.kt").read_text()
 activity = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/MainActivity.kt").read_text()
-migration = (ROOT / "supabase/migrations/20270102112000_gativx_source_aware_daily_health_sync.sql").read_text()
+migration = (ROOT / "supabase/migrations/20270102112228_gativx_source_aware_daily_health_sync.sql").read_text()
 
 checks = {
     "Android Health Connect uses the shared source-aware daily metric RPC": (
