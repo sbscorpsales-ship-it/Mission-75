@@ -254,6 +254,11 @@ struct ContentView: View {
         return min(Double(steps) / 10_000, 1)
     }
 
+    private var activeEnergyDescription: String {
+        let measuredValue = health.todayActiveEnergyKcal.map { "\($0) kcal" } ?? "—"
+        return "Active energy: \(measuredValue) · Apple Health measured active calories, not total calories."
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -268,7 +273,7 @@ struct ContentView: View {
                     Text(displayedStepSource + (displayedDailySteps == nil ? "" : " · Goal: 10,000"))
                         .font(.subheadline).foregroundStyle(.secondary)
                     ProgressView(value: stepProgress).tint(.yellow)
-                    Text("Active energy: " + (health.todayActiveEnergyKcal.map { "\($0) kcal" } ?? "—") + " · Apple Health measured active calories, not total calories.")
+                    Text(activeEnergyDescription)
                         .font(.caption).foregroundStyle(.secondary)
                     Text("The daily total comes only from Apple Health. The iPhone motion reading below is a separate live preview and is not substituted for the all-source daily total.")
                         .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -366,7 +371,7 @@ struct ContentView: View {
 
                 Button("Refresh Apple Health now") {
                     health.refreshRecentDays()
-                    health.refreshTodayEnergy()
+                    health.refreshRecentActiveEnergy()
                 }
                 .buttonStyle(.bordered)
                 .disabled(!health.isAvailable || health.isRefreshing)
@@ -458,7 +463,7 @@ struct ContentView: View {
                     }
                     Task { await cloud.retryPendingHealthSyncs() }
                     health.refreshRecentDays()
-                    health.refreshTodayEnergy()
+                    health.refreshRecentActiveEnergy()
                     syncCurrentMotionSnapshotToCloud()
                     syncSavedActivitySessions()
                 }
