@@ -98,6 +98,8 @@ assert.match(html,/Apple Health records/,"Disclose the Apple Health records stat
 assert.match(html,/Not available in this iOS build/,"Do not imply direct Apple Health access is available in this iOS build");
 assert.match(html,/unavailable in the current shared data contract/i,"Unsupported metrics must be identified");
 assert.match(html,/id="activitySessionsList"/,"Show saved GPS and step-only session history");
+assert.match(html,/Last cloud check/,"Sync status must label the Web Hub cloud-check time accurately");
+assert.match(html,/does not mean your phone uploaded new data at that time/,"Explain that a Web Hub refresh timestamp is not a device-upload timestamp");
 assert.match(html,/id="myActivitySessionsList"/,"My Activity must show the authenticated saved-session history");
 assert.match(html,/id="view-my-activity"/,"The distinct My Activity destination must exist");
 assert.match(script,/\x27my-activity\x27/,"My Activity must be included in the navigation allowlist");
