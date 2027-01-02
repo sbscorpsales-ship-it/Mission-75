@@ -28,6 +28,7 @@ private struct GATIVXQuantityMetric {
 final class HealthKitManager: ObservableObject {
     @Published private(set) var todaySteps: Int?
     @Published private(set) var todayActiveEnergyKcal: Int?
+    @Published private(set) var todayHeartPoints: Int?
     @Published private(set) var isAvailable = HKHealthStore.isHealthDataAvailable()
     @Published private(set) var isRefreshing = false
     @Published private(set) var lastRefresh: Date?
@@ -261,10 +262,28 @@ final class HealthKitManager: ObservableObject {
             }
 
             if let exercise = HKObjectType.quantityType(forIdentifier: .appleExerciseTime) {
-                results.append(contentsOf: await queryDailyAggregates(
+                let exerciseRecords = await queryDailyAggregates(
                     type: exercise, metricKey: "exercise_minutes", metricType: "exercise_minutes",
                     unit: .minute(), unitLabel: "min", start: start, end: Date(), anchor: today
-                ))
+                )
+                results.append(contentsOf: exerciseRecords)
+                // Apple Health does not expose a native "Heart Points" metric.
+                // GATIVX uses Apple's measured Exercise Time as a transparent,
+                // GPS-independent equivalent: one point per measured exercise minute.
+                // Do not infer points from steps alone or manufacture zero values.
+                let dayFormatter = DateFormatter()
+                dayFormatter.locale = Locale(identifier: "en_US_POSIX")
+                dayFormatter.timeZone = TimeZone.current
+                dayFormatter.dateFormat = "yyyy-MM-dd"
+                results.append(contentsOf: exerciseRecords.map { record in
+                    GATIVXHealthMeasurement(
+                        metricKey: "heart_points", metricType: "heart_points",
+                        numericValue: record.numericValue, textValue: nil, unit: "points",
+                        measuredAt: record.measuredAt, endedAt: record.endedAt,
+                        sourceRecordID: "gativx-daily-heart-points-" + dayFormatter.string(from: record.measuredAt),
+                        sourceDevice: "GATIVX · derived 1:1 from Apple Health Exercise Time"
+                    )
+                })
             }
             if let distance = HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning) {
                 results.append(contentsOf: await queryDailyAggregates(
@@ -293,6 +312,9 @@ final class HealthKitManager: ObservableObject {
                     ))
                 }
             }
+            self.todayHeartPoints = results.first(where: {
+                $0.metricKey == "heart_points" && calendar.isDate($0.measuredAt, inSameDayAs: today)
+            })?.numericValue.map { max(0, Int($0.rounded())) }
             if !results.isEmpty { self.onMeasurements?(results) }
             self.lastRefresh = Date()
             self.statusMessage = results.isEmpty
@@ -401,6 +423,7 @@ final class HealthKitManager: ObservableObject {
         for type in readTypes { store.disableBackgroundDelivery(for: type) { _, _ in } }
         todaySteps = nil
         todayActiveEnergyKcal = nil
+        todayHeartPoints = nil
         lastRefresh = nil
         statusMessage = "Apple Health disconnected in GATIVX."
     }
