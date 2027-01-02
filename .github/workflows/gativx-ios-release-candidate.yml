@@ -1,6 +1,13 @@
 name: GATIVX iOS Release Candidate
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "ios/GATIVX/**"
+      - "ios/gativx-project.yml"
+      - ".github/workflows/gativx-ios-release-candidate.yml"
   workflow_dispatch:
     inputs:
       marketing_version:
@@ -40,6 +47,7 @@ jobs:
         env:
           MARKETING_VERSION: ${{ inputs.marketing_version }}
           RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           set -euo pipefail
           if [[ ! "$MARKETING_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -48,8 +56,9 @@ jobs:
           fi
           STAMP="$(TZ=Asia/Kolkata date +%Y%m%d-%H%M)"
           RUN_PAD="$(printf '%04d' "$RUN_NUMBER")"
-          BUILD_NUMBER="$RUN_NUMBER"
-          RELEASE_ID="GATIVX-${STAMP}-BUILD${RUN_PAD}"
+          ATTEMPT_PAD="$(printf '%02d' "$RUN_ATTEMPT")"
+          BUILD_NUMBER="${RUN_NUMBER}.${RUN_ATTEMPT}"
+          RELEASE_ID="GATIVX-${STAMP}-BUILD${RUN_PAD}-R${ATTEMPT_PAD}"
           echo "stamp=$STAMP" >> "$GITHUB_OUTPUT"
           echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
           echo "release_id=$RELEASE_ID" >> "$GITHUB_OUTPUT"
@@ -149,14 +158,14 @@ jobs:
           HealthKit: source entitlements checked; provisioning and physical-device behavior NOT verified
           EOF
           cd build/release-output
-          /usr/bin/zip -qry "../GATIVX-$RELEASE_STAMP-BUILD$(printf '%04d' "$GITHUB_RUN_NUMBER")-unsigned-Release.ipa" Payload
-          /usr/bin/unzip -t "../GATIVX-$RELEASE_STAMP-BUILD$(printf '%04d' "$GITHUB_RUN_NUMBER")-unsigned-Release.ipa"
-          test -s "../GATIVX-$RELEASE_STAMP-BUILD$(printf '%04d' "$GITHUB_RUN_NUMBER")-unsigned-Release.ipa"
+          /usr/bin/zip -qry "../${RELEASE_ID}-unsigned-Release.ipa" Payload
+          /usr/bin/unzip -t "../${RELEASE_ID}-unsigned-Release.ipa"
+          test -s "../${RELEASE_ID}-unsigned-Release.ipa"
 
       - name: Upload dated Release candidate and archive
         uses: actions/upload-artifact@v4
         with:
-          name: GATIVX-${{ steps.identity.outputs.stamp }}-BUILD${{ github.run_number }}-Release-Candidate
+          name: ${{ steps.identity.outputs.release_id }}-Release-Candidate
           path: |
             build/GATIVX.xcarchive
             build/GATIVX-*-unsigned-Release.ipa
