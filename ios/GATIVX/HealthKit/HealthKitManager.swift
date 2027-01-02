@@ -24,6 +24,21 @@ private struct GATIVXQuantityMetric {
     let unitLabel: String
 }
 
+private enum HealthKitQueryOutcome<Element> {
+    case samples([Element])
+    case empty
+    case error(NSError)
+}
+
+struct HealthKitMetricQueryState {
+    let state: String
+    let sampleCount: Int
+    let errorDomain: String?
+    let errorCode: Int?
+    let message: String?
+    let updatedAt: Date
+}
+
 @MainActor
 final class HealthKitManager: ObservableObject {
     @Published private(set) var todaySteps: Int?
@@ -33,6 +48,7 @@ final class HealthKitManager: ObservableObject {
     @Published private(set) var isRefreshing = false
     @Published private(set) var lastRefresh: Date?
     @Published private(set) var statusMessage = "Apple Health is not connected."
+    @Published private(set) var metricQueryStates: [String: HealthKitMetricQueryState] = [:]
 
     var onDailyTotal: ((Date, Int) -> Void)?
     var onActiveEnergy: ((Date, Int) -> Void)?
@@ -62,6 +78,32 @@ final class HealthKitManager: ObservableObject {
             .init(identifier: .bodyTemperature, metricKey: "body_temperature", metricType: "body_temperature", unit: HKUnit.degreeCelsius(), unitLabel: "°C"),
             .init(identifier: .bodyMass, metricKey: "weight", metricType: "weight", unit: HKUnit.gramUnit(with: .kilo), unitLabel: "kg")
         ]
+    }
+
+    private func recordQueryOutcome<Element>(_ outcome: HealthKitQueryOutcome<Element>, metricKey: String) -> [Element] {
+        let state: HealthKitMetricQueryState
+        let values: [Element]
+        switch outcome {
+        case .samples(let samples):
+            values = samples
+            state = HealthKitMetricQueryState(state: "samples", sampleCount: samples.count, errorDomain: nil, errorCode: nil, message: nil, updatedAt: Date())
+        case .empty:
+            values = []
+            state = HealthKitMetricQueryState(state: "empty", sampleCount: 0, errorDomain: nil, errorCode: nil, message: nil, updatedAt: Date())
+        case .error(let error):
+            values = []
+            state = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: error.domain, errorCode: error.code, message: error.localizedDescription, updatedAt: Date())
+        }
+        metricQueryStates[metricKey] = state
+        switch state.state {
+        case "samples":
+            print("[HealthKit][\(metricKey)] samples count=\(state.sampleCount)")
+        case "empty":
+            print("[HealthKit][\(metricKey)] empty — query succeeded with 0 samples")
+        default:
+            print("[HealthKit][\(metricKey)] error domain=\(state.errorDomain ?? "unknown") code=\(state.errorCode ?? -1) message=\(state.message ?? "unknown error")")
+        }
+        return values
     }
 
     private var readTypes: Set<HKObjectType> {
@@ -257,7 +299,8 @@ final class HealthKitManager: ObservableObject {
             var measuredHeartPointsToday: Int?
             for metric in quantityMetrics {
                 guard let type = HKObjectType.quantityType(forIdentifier: metric.identifier) else { continue }
-                let samples = await queryQuantitySamples(type: type, predicate: predicate, limit: HKObjectQueryNoLimit)
+                let outcome = await queryQuantitySamples(type: type, predicate: predicate, limit: HKObjectQueryNoLimit)
+                let samples = recordQueryOutcome(outcome, metricKey: metric.metricKey)
                 results.append(contentsOf: samples.map { sample in
                     GATIVXHealthMeasurement(
                         metricKey: metric.metricKey,
@@ -274,10 +317,11 @@ final class HealthKitManager: ObservableObject {
             }
 
             if let exercise = HKObjectType.quantityType(forIdentifier: .appleExerciseTime) {
-                let exerciseRecords = await queryDailyAggregates(
+                let exerciseOutcome = await queryDailyAggregates(
                     type: exercise, metricKey: "exercise_minutes", metricType: "exercise_minutes",
                     unit: .minute(), unitLabel: "min", start: start, end: Date(), anchor: today
                 )
+                let exerciseRecords = recordQueryOutcome(exerciseOutcome, metricKey: "exercise_minutes")
                 results.append(contentsOf: exerciseRecords)
                 // Exercise Time remains a separate measured duration, never a
                 // substitute for HR intensity or a Heart Points score.
@@ -294,13 +338,15 @@ final class HealthKitManager: ObservableObject {
                 }
             }
             if let distance = HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning) {
-                results.append(contentsOf: await queryDailyAggregates(
+                let distanceOutcome = await queryDailyAggregates(
                     type: distance, metricKey: "walking_running_distance", metricType: "walking_running_distance",
                     unit: HKUnit.meterUnit(with: .kilo), unitLabel: "km", start: start, end: Date(), anchor: today
-                ))
+                )
+                results.append(contentsOf: recordQueryOutcome(distanceOutcome, metricKey: "walking_running_distance"))
             }
             if let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) {
-                let samples = await queryCategorySamples(type: sleep, predicate: predicate, limit: 2000)
+                let outcome = await queryCategorySamples(type: sleep, predicate: predicate, limit: 2000)
+                let samples = recordQueryOutcome(outcome, metricKey: "sleep_stage")
                 for sample in samples {
                     let stage: String
                     switch sample.value {
@@ -348,7 +394,8 @@ final class HealthKitManager: ObservableObject {
               age > 0 else { return 0 }
         let baselineStart = Calendar.current.date(byAdding: .day, value: -90, to: end) ?? start
         let baselinePredicate = HKQuery.predicateForSamples(withStart: baselineStart, end: end, options: .strictStartDate)
-        let restingSamples = await queryQuantitySamples(type: restingType, predicate: baselinePredicate, limit: HKObjectQueryNoLimit)
+        let restingOutcome = await queryQuantitySamples(type: restingType, predicate: baselinePredicate, limit: HKObjectQueryNoLimit)
+        let restingSamples = recordQueryOutcome(restingOutcome, metricKey: "resting_heart_rate_baseline")
         guard let resting = restingSamples.first?.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute())), resting > 0 else { return 0 }
 
         // HRmax is an age-based estimate; the reserve threshold is explicitly
@@ -356,9 +403,12 @@ final class HealthKitManager: ObservableObject {
         let estimatedMaximum = 208.0 - (0.7 * Double(age))
         let threshold = resting + 0.40 * (estimatedMaximum - resting)
         let periodPredicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
-        let workouts = await queryWalkingWorkouts(predicate: periodPredicate)
-        let heartRateSamples = await queryQuantitySamples(type: heartRateType, predicate: periodPredicate, limit: HKObjectQueryNoLimit)
-        let stepSamples = await queryQuantitySamples(type: stepType, predicate: periodPredicate, limit: HKObjectQueryNoLimit)
+        let workoutOutcome = await queryWalkingWorkouts(predicate: periodPredicate)
+        let workouts = recordQueryOutcome(workoutOutcome, metricKey: "walking_workouts")
+        let heartRateOutcome = await queryQuantitySamples(type: heartRateType, predicate: periodPredicate, limit: HKObjectQueryNoLimit)
+        let heartRateSamples = recordQueryOutcome(heartRateOutcome, metricKey: "heart_rate_for_heart_points")
+        let stepOutcome = await queryQuantitySamples(type: stepType, predicate: periodPredicate, limit: HKObjectQueryNoLimit)
+        let stepSamples = recordQueryOutcome(stepOutcome, metricKey: "step_cadence_for_heart_points")
 
         let minuteFormatter = DateFormatter()
         minuteFormatter.locale = Locale(identifier: "en_US_POSIX")
@@ -447,32 +497,38 @@ final class HealthKitManager: ObservableObject {
         return qualifyingMinutes.count
     }
 
-    private func queryWalkingWorkouts(predicate: NSPredicate) async -> [HKWorkout] {
+    private func queryWalkingWorkouts(predicate: NSPredicate) async -> HealthKitQueryOutcome<HKWorkout> {
         await withCheckedContinuation { continuation in
             let query = HKSampleQuery(sampleType: HKObjectType.workoutType(), predicate: predicate,
                                       limit: HKObjectQueryNoLimit,
-                                      sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]) { _, samples, _ in
-                continuation.resume(returning: samples as? [HKWorkout] ?? [])
+                                      sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]) { _, samples, error in
+                if let error { continuation.resume(returning: .error(error as NSError)); return }
+                let values = samples as? [HKWorkout] ?? []
+                continuation.resume(returning: values.isEmpty ? .empty : .samples(values))
             }
             store.execute(query)
         }
     }
 
-    private func queryQuantitySamples(type: HKQuantityType, predicate: NSPredicate, limit: Int) async -> [HKQuantitySample] {
+    private func queryQuantitySamples(type: HKQuantityType, predicate: NSPredicate, limit: Int) async -> HealthKitQueryOutcome<HKQuantitySample> {
         await withCheckedContinuation { continuation in
             let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: limit,
-                                      sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]) { _, samples, _ in
-                continuation.resume(returning: samples as? [HKQuantitySample] ?? [])
+                                      sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]) { _, samples, error in
+                if let error { continuation.resume(returning: .error(error as NSError)); return }
+                let values = samples as? [HKQuantitySample] ?? []
+                continuation.resume(returning: values.isEmpty ? .empty : .samples(values))
             }
             store.execute(query)
         }
     }
 
-    private func queryCategorySamples(type: HKCategoryType, predicate: NSPredicate, limit: Int) async -> [HKCategorySample] {
+    private func queryCategorySamples(type: HKCategoryType, predicate: NSPredicate, limit: Int) async -> HealthKitQueryOutcome<HKCategorySample> {
         await withCheckedContinuation { continuation in
             let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: limit,
-                                      sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]) { _, samples, _ in
-                continuation.resume(returning: samples as? [HKCategorySample] ?? [])
+                                      sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]) { _, samples, error in
+                if let error { continuation.resume(returning: .error(error as NSError)); return }
+                let values = samples as? [HKCategorySample] ?? []
+                continuation.resume(returning: values.isEmpty ? .empty : .samples(values))
             }
             store.execute(query)
         }
@@ -480,14 +536,18 @@ final class HealthKitManager: ObservableObject {
 
     private func queryDailyAggregates(type: HKQuantityType, metricKey: String, metricType: String,
                                       unit: HKUnit, unitLabel: String, start: Date, end: Date,
-                                      anchor: Date) async -> [GATIVXHealthMeasurement] {
+                                      anchor: Date) async -> HealthKitQueryOutcome<GATIVXHealthMeasurement> {
         await withCheckedContinuation { continuation in
             let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
             let query = HKStatisticsCollectionQuery(quantityType: type, quantitySamplePredicate: predicate,
                                                     options: .cumulativeSum, anchorDate: anchor,
                                                     intervalComponents: DateComponents(day: 1))
-            query.initialResultsHandler = { _, collection, _ in
-                guard let collection else { continuation.resume(returning: []); return }
+            query.initialResultsHandler = { _, collection, error in
+                if let error { continuation.resume(returning: .error(error as NSError)); return }
+                guard let collection else {
+                    continuation.resume(returning: .error(NSError(domain: "GATIVX.HealthKit.\(metricKey)", code: -1, userInfo: [NSLocalizedDescriptionKey: "HealthKit returned no statistics collection without an error."])))
+                    return
+                }
                 var records: [GATIVXHealthMeasurement] = []
                 collection.enumerateStatistics(from: start, to: end) { statistics, _ in
                     guard let quantity = statistics.sumQuantity() else { return }
@@ -505,7 +565,7 @@ final class HealthKitManager: ObservableObject {
                         sourceDevice: "Apple Health · deduplicated daily aggregate"
                     ))
                 }
-                continuation.resume(returning: records)
+                continuation.resume(returning: records.isEmpty ? .empty : .samples(records))
             }
             store.execute(query)
         }
