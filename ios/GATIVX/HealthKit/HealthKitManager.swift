@@ -24,13 +24,13 @@ private struct GATIVXQuantityMetric {
     let unitLabel: String
 }
 
-private enum HealthKitQueryOutcome<Element> {
+enum HealthKitQueryOutcome<Element> {
     case samples([Element])
     case empty
     case error(NSError)
 }
 
-struct HealthKitMetricQueryState {
+struct HealthKitMetricQueryState: Codable {
     let state: String
     let sampleCount: Int
     let errorDomain: String?
@@ -49,7 +49,9 @@ final class HealthKitManager: ObservableObject {
     @Published private(set) var lastRefresh: Date?
     @Published private(set) var statusMessage = "Apple Health is not connected."
     @Published private(set) var metricQueryStates: [String: HealthKitMetricQueryState] = [:]
+    @Published private(set) var latestHeartRateBPM: Double?
 
+    var onQueryStates: (([String: HealthKitMetricQueryState]) -> Void)?
     var onDailyTotal: ((Date, Int) -> Void)?
     var onActiveEnergy: ((Date, Int) -> Void)?
     var onMeasurements: (([GATIVXHealthMeasurement]) -> Void)?
@@ -80,29 +82,75 @@ final class HealthKitManager: ObservableObject {
         ]
     }
 
+    static func observerMetricKey(for identifier: String) -> String? {
+        switch identifier {
+        case HKQuantityTypeIdentifier.stepCount.rawValue: return "steps"
+        case HKQuantityTypeIdentifier.activeEnergyBurned.rawValue: return "active_energy"
+        case HKQuantityTypeIdentifier.heartRate.rawValue: return "heart_rate"
+        case HKQuantityTypeIdentifier.restingHeartRate.rawValue: return "resting_heart_rate"
+        case HKQuantityTypeIdentifier.bodyMass.rawValue: return "weight"
+        case HKQuantityTypeIdentifier.appleExerciseTime.rawValue: return "exercise_minutes"
+        case HKQuantityTypeIdentifier.distanceWalkingRunning.rawValue: return "walking_running_distance"
+        case HKCategoryTypeIdentifier.sleepAnalysis.rawValue: return "sleep_stage"
+        case HKObjectType.workoutType().identifier: return "walking_workouts"
+        default: return nil
+        }
+    }
+
+    static func state<Element>(for outcome: HealthKitQueryOutcome<Element>, updatedAt: Date = Date()) -> HealthKitMetricQueryState {
+        switch outcome {
+        case .samples(let samples):
+            return HealthKitMetricQueryState(state: "samples", sampleCount: samples.count, errorDomain: nil, errorCode: nil, message: nil, updatedAt: updatedAt)
+        case .empty:
+            return HealthKitMetricQueryState(state: "empty", sampleCount: 0, errorDomain: nil, errorCode: nil, message: nil, updatedAt: updatedAt)
+        case .error(let error):
+            return observerFailureState(metricKey: "", error: error, updatedAt: updatedAt)
+        }
+    }
+
+    static func observerFailureState(metricKey: String, error: NSError, updatedAt: Date = Date()) -> HealthKitMetricQueryState {
+        HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: error.domain, errorCode: error.code, message: error.localizedDescription, updatedAt: updatedAt)
+    }
+
+    private func setMetricState(_ state: HealthKitMetricQueryState, for metricKey: String) {
+        metricQueryStates[metricKey] = state
+        onQueryStates?(metricQueryStates)
+        if state.state == "error" {
+            if metricKey == "steps" { todaySteps = nil }
+            if metricKey == "active_energy" { todayActiveEnergyKcal = nil }
+            if metricKey == "heart_rate" { latestHeartRateBPM = nil }
+            updateFailureSummary()
+        }
+    }
+
+    private func updateFailureSummary() {
+        let failures = metricQueryStates.filter { $0.value.state == "error" }.sorted { $0.key < $1.key }
+        guard !failures.isEmpty else { return }
+        let details = failures.map { key, state in
+            "\(key): \(state.errorDomain ?? "unknown") / \(state.errorCode ?? -1) — \(state.message ?? "Unknown HealthKit error")"
+        }.joined(separator: "; ")
+        statusMessage = "Apple Health partial failure — \(details)"
+    }
+
     private func recordQueryOutcome<Element>(_ outcome: HealthKitQueryOutcome<Element>, metricKey: String) -> [Element] {
-        let state: HealthKitMetricQueryState
+        let state = Self.state(for: outcome)
         let values: [Element]
         switch outcome {
         case .samples(let samples):
             values = samples
-            state = HealthKitMetricQueryState(state: "samples", sampleCount: samples.count, errorDomain: nil, errorCode: nil, message: nil, updatedAt: Date())
+            print("[HealthKit][\(metricKey)] samples count=\(state.sampleCount)")
+            if metricKey == "heart_rate" {
+                latestHeartRateBPM = (samples.first as? HKQuantitySample)?.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
+            }
         case .empty:
             values = []
-            state = HealthKitMetricQueryState(state: "empty", sampleCount: 0, errorDomain: nil, errorCode: nil, message: nil, updatedAt: Date())
+            if metricKey == "heart_rate" { latestHeartRateBPM = nil }
+            print("[HealthKit][\(metricKey)] empty — query succeeded with 0 samples")
         case .error(let error):
             values = []
-            state = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: error.domain, errorCode: error.code, message: error.localizedDescription, updatedAt: Date())
+            print("[HealthKit][\(metricKey)] error domain=\(error.domain) code=\(error.code) message=\(error.localizedDescription)")
         }
-        metricQueryStates[metricKey] = state
-        switch state.state {
-        case "samples":
-            print("[HealthKit][\(metricKey)] samples count=\(state.sampleCount)")
-        case "empty":
-            print("[HealthKit][\(metricKey)] empty — query succeeded with 0 samples")
-        default:
-            print("[HealthKit][\(metricKey)] error domain=\(state.errorDomain ?? "unknown") code=\(state.errorCode ?? -1) message=\(state.message ?? "unknown error")")
-        }
+        setMetricState(state, for: metricKey)
         return values
     }
 
@@ -185,13 +233,14 @@ final class HealthKitManager: ObservableObject {
                 defer { self.finishStepRefresh(days: safeDays) }
                 if let error {
                     let queryError = error as NSError
-                    self.metricQueryStates["steps"] = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: queryError.domain, errorCode: queryError.code, message: queryError.localizedDescription, updatedAt: Date())
+                    self.todaySteps = nil
+                    self.setMetricState(.init(state: "error", sampleCount: 0, errorDomain: queryError.domain, errorCode: queryError.code, message: queryError.localizedDescription, updatedAt: Date()), for: "steps")
                     self.statusMessage = "Apple Health steps query failed: \(error.localizedDescription)"
                     return
                 }
                 guard let collection else {
                     self.todaySteps = nil
-                    self.metricQueryStates["steps"] = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: "GATIVX.HealthKit.steps", errorCode: -1, message: "HealthKit returned no statistics collection without an error.", updatedAt: Date())
+                    self.setMetricState(.init(state: "error", sampleCount: 0, errorDomain: "GATIVX.HealthKit.steps", errorCode: -1, message: "HealthKit returned no statistics collection without an error.", updatedAt: Date()), for: "steps")
                     self.lastRefresh = Date()
                     self.statusMessage = "Apple Health steps query failed: no statistics collection returned."
                     return
@@ -205,7 +254,7 @@ final class HealthKitManager: ObservableObject {
                     if calendar.isDate(statistics.startDate, inSameDayAs: today) { self.todaySteps = total }
                     self.onDailyTotal?(statistics.startDate, total)
                 }
-                self.metricQueryStates["steps"] = HealthKitMetricQueryState(state: importedDays == 0 ? "empty" : "samples", sampleCount: importedDays, errorDomain: nil, errorCode: nil, message: nil, updatedAt: Date())
+                self.setMetricState(.init(state: importedDays == 0 ? "empty" : "samples", sampleCount: importedDays, errorDomain: nil, errorCode: nil, message: nil, updatedAt: Date()), for: "steps")
                 self.lastRefresh = Date()
                 self.statusMessage = importedDays == 0
                     ? "Apple Health steps query succeeded: 0 samples."
@@ -253,13 +302,14 @@ final class HealthKitManager: ObservableObject {
                 defer { onComplete?() }
                 if let error {
                     let queryError = error as NSError
-                    self.metricQueryStates["active_energy"] = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: queryError.domain, errorCode: queryError.code, message: queryError.localizedDescription, updatedAt: Date())
+                    self.todayActiveEnergyKcal = nil
+                    self.setMetricState(.init(state: "error", sampleCount: 0, errorDomain: queryError.domain, errorCode: queryError.code, message: queryError.localizedDescription, updatedAt: Date()), for: "active_energy")
                     self.statusMessage = "Apple Health Active Energy query failed: \(error.localizedDescription)"
                     return
                 }
                 guard let collection else {
                     self.todayActiveEnergyKcal = nil
-                    self.metricQueryStates["active_energy"] = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: "GATIVX.HealthKit.active_energy", errorCode: -1, message: "HealthKit returned no statistics collection without an error.", updatedAt: Date())
+                    self.setMetricState(.init(state: "error", sampleCount: 0, errorDomain: "GATIVX.HealthKit.active_energy", errorCode: -1, message: "HealthKit returned no statistics collection without an error.", updatedAt: Date()), for: "active_energy")
                     self.statusMessage = "Apple Health Active Energy query failed: no statistics collection returned."
                     return
                 }
@@ -272,7 +322,7 @@ final class HealthKitManager: ObservableObject {
                     if calendar.isDate(statistics.startDate, inSameDayAs: today) { self.todayActiveEnergyKcal = kcal }
                     self.onActiveEnergy?(statistics.startDate, kcal)
                 }
-                self.metricQueryStates["active_energy"] = HealthKitMetricQueryState(state: importedDays == 0 ? "empty" : "samples", sampleCount: importedDays, errorDomain: nil, errorCode: nil, message: nil, updatedAt: Date())
+                self.setMetricState(.init(state: importedDays == 0 ? "empty" : "samples", sampleCount: importedDays, errorDomain: nil, errorCode: nil, message: nil, updatedAt: Date()), for: "active_energy")
                 self.lastRefresh = Date()
                 self.statusMessage = importedDays == 0
                     ? "Apple Health Active Energy query succeeded: 0 samples."
@@ -377,9 +427,15 @@ final class HealthKitManager: ObservableObject {
             self.todayHeartPoints = measuredHeartPointsToday
             if !results.isEmpty { self.onMeasurements?(results) }
             self.lastRefresh = Date()
-            self.statusMessage = results.isEmpty
-                ? "No supported fitness or wellness samples are visible in the selected period. Apple does not disclose individual read-permission decisions."
-                : "Read \(results.count) genuine Apple Health fitness and wellness measurement(s) across the supported categories."
+            let failures = self.metricQueryStates.filter { $0.value.state == "error" }.sorted { $0.key < $1.key }
+            if !failures.isEmpty {
+                self.updateFailureSummary()
+                self.statusMessage += results.isEmpty ? " No successful samples were returned." : " Partial data: \(results.count) genuine measurement(s) were returned."
+            } else {
+                self.statusMessage = results.isEmpty
+                    ? "No supported fitness or wellness samples are visible in the selected period. Apple does not disclose individual read-permission decisions."
+                    : "Read \(results.count) genuine Apple Health fitness and wellness measurement(s) across the supported categories."
+            }
         }
     }
 
@@ -594,8 +650,8 @@ final class HealthKitManager: ObservableObject {
                 if let error {
                     let queryError = error as NSError
                     Task { @MainActor in
-                        let metricKey = "observer_\(observedType.identifier)"
-                        self.metricQueryStates[metricKey] = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: queryError.domain, errorCode: queryError.code, message: queryError.localizedDescription, updatedAt: Date())
+                        let metricKey = Self.observerMetricKey(for: observedType.identifier) ?? "observer_\(observedType.identifier)"
+                        self.setMetricState(Self.observerFailureState(metricKey: metricKey, error: queryError), for: metricKey)
                         print("[HealthKit][\(metricKey)] error domain=\(queryError.domain) code=\(queryError.code) message=\(queryError.localizedDescription)")
                         completion()
                     }
@@ -638,6 +694,9 @@ final class HealthKitManager: ObservableObject {
         todaySteps = nil
         todayActiveEnergyKcal = nil
         todayHeartPoints = nil
+        latestHeartRateBPM = nil
+        metricQueryStates = [:]
+        onQueryStates?(metricQueryStates)
         lastRefresh = nil
         statusMessage = "Apple Health disconnected in GATIVX."
     }
