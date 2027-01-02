@@ -44,7 +44,7 @@ try {
   assert(state.hasGativxMark && state.hasAttribution, "GATIVX™ identity or Param IT attribution is missing.");
   assert(errors.length === 0, "Browser errors: " + errors.join("; "));
   console.log("PASS: private Web Hub remains locked before registered-member authentication.");
-  console.log("PASS: all 16 required destinations and page sections are present.");
+  console.log("PASS: all 14 active destinations and page sections are present.");
   console.log("PASS: GATIVX™ identity and Param IT attribution are visible.");
 
   // Exercise every route after the smoke harness explicitly opens the private shell.
