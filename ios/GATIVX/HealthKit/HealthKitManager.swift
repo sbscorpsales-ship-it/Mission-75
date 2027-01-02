@@ -83,18 +83,25 @@ final class HealthKitManager: ObservableObject {
     }
 
     static func observerMetricKey(for identifier: String) -> String? {
-        switch identifier {
-        case HKQuantityTypeIdentifier.stepCount.rawValue: return "steps"
-        case HKQuantityTypeIdentifier.activeEnergyBurned.rawValue: return "active_energy"
-        case HKQuantityTypeIdentifier.heartRate.rawValue: return "heart_rate"
-        case HKQuantityTypeIdentifier.restingHeartRate.rawValue: return "resting_heart_rate"
-        case HKQuantityTypeIdentifier.bodyMass.rawValue: return "weight"
-        case HKQuantityTypeIdentifier.appleExerciseTime.rawValue: return "exercise_minutes"
-        case HKQuantityTypeIdentifier.distanceWalkingRunning.rawValue: return "walking_running_distance"
-        case HKCategoryTypeIdentifier.sleepAnalysis.rawValue: return "sleep_stage"
-        case HKObjectType.workoutType().identifier: return "walking_workouts"
-        default: return nil
-        }
+        let mappings: [String: String] = [
+            HKQuantityTypeIdentifier.stepCount.rawValue: "steps",
+            HKQuantityTypeIdentifier.activeEnergyBurned.rawValue: "active_energy",
+            HKQuantityTypeIdentifier.heartRate.rawValue: "heart_rate",
+            HKQuantityTypeIdentifier.restingHeartRate.rawValue: "resting_heart_rate",
+            HKQuantityTypeIdentifier.basalEnergyBurned.rawValue: "basal_energy",
+            HKQuantityTypeIdentifier.heartRateVariabilitySDNN.rawValue: "heart_rate_variability_sdnn",
+            HKQuantityTypeIdentifier.oxygenSaturation.rawValue: "oxygen_saturation",
+            HKQuantityTypeIdentifier.bloodPressureSystolic.rawValue: "blood_pressure_systolic",
+            HKQuantityTypeIdentifier.bloodPressureDiastolic.rawValue: "blood_pressure_diastolic",
+            HKQuantityTypeIdentifier.respiratoryRate.rawValue: "respiratory_rate",
+            HKQuantityTypeIdentifier.bodyTemperature.rawValue: "body_temperature",
+            HKQuantityTypeIdentifier.bodyMass.rawValue: "weight",
+            HKQuantityTypeIdentifier.appleExerciseTime.rawValue: "exercise_minutes",
+            HKQuantityTypeIdentifier.distanceWalkingRunning.rawValue: "walking_running_distance",
+            HKCategoryTypeIdentifier.sleepAnalysis.rawValue: "sleep_stage",
+            HKObjectType.workoutType().identifier: "walking_workouts"
+        ]
+        return mappings[identifier]
     }
 
     static func state<Element>(for outcome: HealthKitQueryOutcome<Element>, updatedAt: Date = Date()) -> HealthKitMetricQueryState {
@@ -120,6 +127,9 @@ final class HealthKitManager: ObservableObject {
             if metricKey == "active_energy" { todayActiveEnergyKcal = nil }
             if metricKey == "heart_rate" { latestHeartRateBPM = nil }
             updateFailureSummary()
+        } else if !metricQueryStates.values.contains(where: { $0.state == "error" }),
+                  statusMessage.hasPrefix("Apple Health partial failure") {
+            statusMessage = "Apple Health query refresh completed without reported errors."
         }
     }
 
