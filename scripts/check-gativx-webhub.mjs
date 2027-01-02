@@ -60,7 +60,10 @@ assert.match(html,/A Product of Param IT Solutions™, Belgaum/,"Preserve the ex
 assert.match(script,/if\(!user\|\|user\.id!==uid\)return/,"Late responses must not overwrite a different signed-in account");
 assert.match(script,/setInterval/,"60-second refresh timer must exist");
 assert.doesNotMatch(html,/data-view="community"|data-view="challenges"|id="view-community"|id="view-challenges"/,"Unconnected Community and preview-only Challenges must not be exposed as live modules");
-assert.doesNotMatch(html,/selectSubTab|requestLiveGPS|Test Live Hardware GPS Fix|Read-Only Mobile-App Required/,"No-op tabs, browser-only GPS probes and fake disabled-control labels must remain");
+assert.doesNotMatch(html,/selectSubTab|requestLiveGPS|Test Live Hardware GPS Fix|title="Notifications"/,"Dead tabs, browser-only GPS probes and fake notification controls must not remain");
+assert.match(script,/function renderHealthValueGuides\(\)/,"Health modules must explain metric meaning, use and limitations");
+assert.match(script,/function pruneUnsupportedUi\(\)/,"Unsupported Web Hub controls must be pruned before use");
+assert.doesNotMatch(html,/selectSubTab|requestLiveGPS|Test Live Hardware GPS Fix|Read-Only Mobile-App Required|title="Notifications"/,"No-op tabs, browser-only GPS probes, fake disabled-control labels and notification placeholders must remain");
 assert.doesNotMatch(html,/title="Notifications"/,"Do not show a non-functional notification bell or fabricated unread count");
 assert.match(script,/},60000\)/,"Refresh interval must be exactly 60 seconds");
 assert.match(script,/visibilitychange/,"Returning to a visible tab must refresh account data");
@@ -129,7 +132,7 @@ assert.match(energyMigration,/active_energy_source = excluded\.active_energy_sou
 assert.match(html,/EXCELLENCE/,"Universal Web Hub acronym must retain EXCELLENCE");
 assert.doesNotMatch(html,/eXcellence/,"Legacy mixed-case acronym must be removed");
 new vm.Script(script,{filename:"gativx-webhub-inline.js"});
-console.log("PASS: finalized 16-page design, registered-only sign-in, user-scoped mission75-cloud reads, 60-second refresh, step-only/GPS session merge, measured health rings, interval de-duplication, no fake health data, read-only access.");
+console.log("PASS: finalized 14-page design, registered-only sign-in, user-scoped mission75-cloud reads, 60-second refresh, step-only/GPS session merge, measured health rings, interval de-duplication, no fake health data, read-only access.");
 
 assert.match(html,/id="reportsInsightsList"/,"Reports must have a stable insights list target");
 assert.match(html,/id="reportsRecommendationsList"/,"Reports must have a stable recommendations list target");
