@@ -58,7 +58,13 @@ assert.match(script,/visibilitychange/,"Refresh when the member returns to the t
 assert.match(script,/function measurementStatus\(record\)/,"Measurements must have explicit status");
 assert.match(script,/function measurementFresh\(/,"Stale measurements must be identified");
 assert.match(html,/Apple Health records/,"Disclose Apple Health record availability");
-assert.match(html,/Not available in this iOS build/,"Do not imply direct Apple Health access in this build");
+assert.match(html,/id="syncAppleHealthStatus"/,"Apple Health Shortcut bridge status must be visible");
+assert.match(script,/shortcuts:\/\/x-callback-url\/run-shortcut/,"Web Hub must be able to launch the Apple Health Shortcut");
+assert.match(script,/gativx_shortcut=1/,"Apple Shortcut must return to the authenticated Web Hub callback");
+assert.match(script,/sync_healthkit_daily_energy/,"Shortcut Active Energy must use the authenticated health-energy RPC");
+assert.match(script,/window\.confirm\(/,"Member must confirm Apple Health import before cloud writes");
+assert.match(script,/existing\.active_energy_source==='apple_health'/,"Do not overwrite another device's existing Active Energy record");
+assert.match(script,/history\.replaceState/,"Remove the health payload from the visible callback URL");
 assert.match(html,/id="activitySessionsList"/,"Show saved activity sessions");
 assert.match(html,/id="myActivitySessionsList"/,"My Activity must show saved sessions");
 assert.match(script,/sleep_hours/,"Only recorded sleep duration may be used");
