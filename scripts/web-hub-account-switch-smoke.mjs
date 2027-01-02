@@ -22,7 +22,7 @@ await page.addInitScript(()=>{
   let releaseA;const waitA=new Promise(resolve=>{releaseA=resolve});window.__releaseA=releaseA;
   let releaseC;const waitC=new Promise(resolve=>{releaseC=resolve});window.__releaseC=releaseC;
   const rowsFor=(table,id)=>{
-    if(table==="profiles")return [{id,display_name:"Member "+id,goal_type:"Goal "+id,date_of_birth:"1990-01-15",height_cm:175,current_weight_kg:72,...(window.__omitProfileVersion?{}:{profile_version:id==="user-a"?2:3})}];
+    if(table==="profiles")return [{id,display_name:"Member "+id,goal_type:"Goal "+id,date_of_birth:id==="user-a"?"1990-01-15":null,height_cm:id==="user-a"?175:null,current_weight_kg:72,...(window.__omitProfileVersion?{}:{profile_version:id==="user-a"?2:3})}];
     if(table==="daily_logs")return [{log_date:new Date().toISOString().slice(0,10),steps:id==="user-a"?1111:null,steps_source:id==="user-a"?"apple_health":"manual",active_energy_kcal:id==="user-a"?100:350,active_energy_source:id==="user-a"?"apple_health":"health_connect",water_ml:id==="user-a"?500:1500,sleep_hours:id==="user-a"?5:7,food_notes:id==="user-a"?"Breakfast oats":"Breakfast eggs"}];
     if(table==="motion_daily_steps")return [{log_date:new Date().toISOString().slice(0,10),steps:2222,distance_m:1250,source:"core_motion",measured_at:new Date().toISOString()}];
     if(table==="water_intake_operations")return [{log_date:new Date().toISOString().slice(0,10),amount_ml:id==="user-a"?500:1500,created_at:new Date().toISOString()}];
@@ -81,6 +81,7 @@ try{
   assert.match(await page.locator("#statusIos").textContent(),/Core Motion|HealthKit records found/,"Dashboard must recognize real iPhone movement sync.");
   assert.equal(await page.locator('[data-bind="exerciseMinutes"]').first().textContent(),"30 min","Overlapping exercise intervals from Apple Health and Health Connect must count once as exercise duration, not Heart Points.");
   assert.equal(await page.locator('[data-bind="activeCalories"]').first().textContent(),"350","Active calorie ring must use the signed-in account's measured energy.");
+  assert.equal(await page.locator('[data-bind="bmi"]').first().textContent(),"Not recorded","BMI must remain unavailable without verified profile height.");
   assert.equal(await page.locator('[data-bind="hydration"]').first().textContent(),"1.50 L","Hydration reading must use the signed-in account's saved water total.");
   assert.equal(await page.locator('[data-bind="sleepRingHours"]').first().textContent(),"7.0","Sleep duration ring must use the signed-in account's measured duration.");
   assert.match(await page.locator("#view-journey").innerText(),/Goal user-b/,"My Journey must render the active account's profile data.");
