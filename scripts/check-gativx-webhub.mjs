@@ -87,7 +87,7 @@ assert.match(androidSource,/activity_sessions\?on_conflict=user_id,session_id/,"
 assert.match(androidSource,/\.put\("steps", JSONObject\.NULL\)/,"Sports without step data must store NULL, not a fabricated zero");
 const sportLabels=readFileSync(new URL("../android/app/src/main/java/com/paramitsolutions/gativx/HealthConnectActivityLabels.kt",import.meta.url),"utf8");
 for(const sport of ["Walking","Running","Cycling","Pool Swimming","Strength Training","Boxing","Hiking","Badminton"])assert.ok(sportLabels.includes('"'+sport+'"'),"Missing Health Connect sport label: "+sport);
-const sportMigration=readFileSync(new URL("../supabase/migrations/20270102110000_allow_health_connect_sessions_without_steps.sql",import.meta.url),"utf8");
+const sportMigration=readFileSync(new URL("../supabase/migrations/20270102032701_allow_health_connect_sessions_without_steps.sql",import.meta.url),"utf8");
 assert.match(sportMigration,/alter column steps drop not null/,"Sport session schema must allow unknown steps without inventing zero");
 assert.doesNotMatch(script,/\$\(\x27#view-[^\x27]+\x27\)/,"Page renderers must use the ID helper with IDs, not CSS selectors");
 assert.match(script,/session_id/,"Match activity sessions by session id");
