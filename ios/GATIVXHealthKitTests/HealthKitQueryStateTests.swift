@@ -5,7 +5,7 @@ import HealthKit
 final class HealthKitQueryStateTests: XCTestCase {
     func testSuccessfulEmptyQueryIsNotAnError() {
         let outcome: HealthKitQueryOutcome<[Int]> = .empty
-        let state = HealthKitMetricQueryState.state(for: outcome)
+        let state = HealthKitMetricQueryState.makeState(for: outcome)
 
         XCTAssertEqual(state.state, "empty")
         XCTAssertEqual(state.sampleCount, 0)
