@@ -652,6 +652,14 @@
 </li>
 
 
+<li class="nav-item" data-sub="Connect • Share • Learn • Support • Grow Together" data-title="Community" data-view="community">
+<svg viewbox="0 0 24 24"><circle cx="9" cy="7" r="4"></circle><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"></path><circle cx="17" cy="9" r="3"></circle><path d="M21 21v-2a3 3 0 0 0-2-2.8"></path></svg>
+<span>Community</span>
+</li>
+<li class="nav-item" data-sub="Join Challenges • Participate in Events • Stay Motivated" data-title="Challenges &amp; Events" data-view="challenges">
+<svg viewbox="0 0 24 24"><path d="M6 9H4a2 2 0 0 1-2-2V5h4M18 9h2a2 2 0 0 0 2-2V5h-4M6 4h12v6a6 6 0 0 1-12 0V4zM12 16v4M8 20h8"></path></svg>
+<span>Challenges &amp; Events</span>
+</li>
 <li class="nav-item" data-sub="Manage your profile, goals, devices, preferences and account" data-title="Settings" data-view="settings">
 <svg viewbox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.42 1.13H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
 <span>Settings</span>
@@ -1447,9 +1455,79 @@
 </div>
 </div>
 </section>
-<!-- 12. COMMUNITY (EXACT MATCH TO UPLOADED SCREEN 8) -->
+<section class="view-section" id="view-community">
+<div class="hero-banner">
+<div>
+<span class="hero-pill">GATIVX™ · COMING SOON</span>
+<h2>Community · Coming Soon</h2>
+<p class="sub">Community is not connected in this build yet. Member posts, groups, and events remain intentionally unavailable until the backend service is ready.</p>
+</div>
+<div class="hero-checklist">
+<div><span class="check-orange">✓</span> Stay Motivated</div>
+<div><span class="check-orange">✓</span> Share Your Journey</div>
+<div><span class="check-orange">✓</span> Learn from Others</div>
+<div><span class="check-orange">✓</span> Achieve Together</div>
+</div>
+</div>
+<div class="grid-main-aside">
+<div>
+<div class="card" style="margin-bottom:16px;">
+<div style="display:flex; gap:10px; align-items:center;">
+<div class="avatar-circle">RR</div>
+<input disabled="" id="communityPostInput" placeholder="Community posting is not connected in this Web Hub release." style="flex:1;padding:10px 14px;border-radius:999px;border:1px solid var(--border);" type="text"/>
+<button class="q-btn orange" disabled="" title="Community sync is not yet connected" type="button">➤ Post</button>
+</div>
+</div>
+<div id="communityFeed">
+<div class="card" id="communityEmptyState"><p style="font-size:13.5px;line-height:1.5;color:var(--muted);">Your posts will appear here. Community sharing across devices will be available when cloud community sync is configured.</p></div>
+</div>
+</div>
+<div style="display:flex; flex-direction:column; gap:16px;">
+<div class="card">
+<div class="card-header"><span class="card-title">👥 My Groups</span></div>
+<ul class="clean-list"><li>Community and event records are not connected to the shared account backend yet.</li></ul>
+</div>
+<div class="card">
+<div class="card-header"><span class="card-title">📅 Upcoming Community Events</span></div>
+<ul class="clean-list"><li>Community and event records are not connected to the shared account backend yet.</li></ul>
+</div>
+</div>
+</div>
+</section>
 
-<!-- 13. CHALLENGES & EVENTS (EXACT MATCH TO UPLOADED SCREEN 9) -->
+<section class="view-section" id="view-challenges">
+<div class="hero-banner">
+<div>
+<span class="hero-pill">GATIVX™ · CONNECTIVITY PENDING</span>
+<h2>Challenges &amp; Events</h2>
+<p class="sub">Your personal challenge progress will appear here when the shared GATIVX challenge service is connected. No challenge enrolment, rankings, rewards or event schedule is being presented as live in this build.</p>
+</div>
+<div class="hero-checklist">
+<div><span class="check-orange">✓</span> Your measured activity remains available</div>
+<div><span class="check-orange">✓</span> No fabricated challenges or rewards</div>
+<div><span class="check-orange">✓</span> Member-specific challenges are pending cloud integration</div>
+</div>
+</div>
+<div class="card" style="margin-bottom:16px;">
+<div class="card-header"><span class="card-title">Your recorded activity</span><span class="status-badge status-awaiting">Measured history only</span></div>
+<p style="font-size:13px;color:var(--muted);line-height:1.55;margin-bottom:12px;">These totals come from saved activity records already loaded for your signed-in account. They are not challenge scores or reward eligibility.</p>
+<div class="vital-grid">
+<div class="vital-box amber" style="background:#FFF7ED;"><div><div class="vital-val" data-bind="totalSteps">Not recorded</div><div class="vital-lbl">Recorded Steps</div></div></div>
+<div class="vital-box blue"><div><div class="vital-val" data-bind="totalDistance">Not recorded</div><div class="vital-lbl">Recorded Distance</div></div></div>
+<div class="vital-box purple"><div><div class="vital-val" data-bind="totalWorkouts">Not recorded</div><div class="vital-lbl">Saved Sessions</div></div></div>
+</div>
+</div>
+<div class="grid-2">
+<div class="card">
+<div class="card-header"><span class="card-title">Challenge catalogue</span><span class="status-badge status-awaiting">Not connected</span></div>
+<p style="font-size:13px;line-height:1.6;color:var(--muted);">The shared challenge catalogue, enrolment, progress rules and reward ledger are not connected yet. No sample challenge is shown as an active offer.</p>
+</div>
+<div class="card">
+<div class="card-header"><span class="card-title">Events &amp; community schedule</span><span class="status-badge status-awaiting">Not connected</span></div>
+<p style="font-size:13px;line-height:1.6;color:var(--muted);">Member-specific events and schedules will appear after the shared events service and account permissions are implemented and verified.</p>
+</div>
+</div>
+</section>
 
 <!-- 14. SETTINGS (EXACT MATCH TO UPLOADED SCREEN 10) -->
 <section class="view-section" id="view-settings">
@@ -1675,7 +1753,7 @@ let client=null,user=null,profile=null,daily=[],motion=[],walks=[],activities=[]
 let profileIsStale=true,profileVersion=null;
 let sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING',bodyMeasurements:'WAITING',waterOperations:'WAITING',healthSourceStatus:'WAITING'};
 let lastRefresh=null,activeAccountLoads=new Set(),autoRefreshTimer=null,passwordRecoveryPending=false;
-const pages=['dashboard','my-activity','journey','goals','activity','vitals','nutrition','sleep','hydration','media','guru','reports','settings','about'];
+const pages=['dashboard','my-activity','journey','goals','activity','vitals','nutrition','sleep','hydration','media','guru','reports','community','challenges','settings','about'];
 function setText(id,value){const el=$(id);if(el)el.textContent=value==null?'—':String(value)}
 function replaceListText(list,items){if(!list)return;list.replaceChildren(...items.map(value=>{const li=document.createElement('li');li.textContent=value;return li}))}
 function showMessage(message){const el=$('authStatus');if(el)el.textContent=message||''}
