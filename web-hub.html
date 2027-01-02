@@ -1835,6 +1835,16 @@ function sourceLabel(v){
   if(k==='core_motion')return 'Apple Core Motion measured data';
   return 'Unverified or unsupported source';
 }
+function measurementFresh(record,maxAgeHours=24){
+  const stamp=new Date(record?.measured_at||record?.ended_at||0).getTime();
+  const age=Date.now()-stamp;
+  return Number.isFinite(stamp)&&stamp>0&&age>=-5*60*1000&&age<=maxAgeHours*60*60*1000;
+}
+function measurementStatus(record){
+  if(!record)return 'No measured record';
+  const stamp=record.measured_at||record.ended_at;
+  return sourceLabel(record.source)+' · '+(stamp?fmtDate(stamp)+' '+fmtTime(stamp):'timestamp unavailable')+(measurementFresh(record)?'':' · older than 24 h');
+}
 function effectiveSteps(row){
   if(row?.steps==null)return null;
   const source=String(row.steps_source||row.source||'').toLowerCase();
@@ -1948,15 +1958,19 @@ function updateData(){
   applyBindings(values);
   setVerifiedRing('ringSteps',steps,10000);setVerifiedRing('ringActiveCalories',energy,500);setVerifiedRing('ringHealthScore',null,null);setVerifiedRing('ringNutrition',null,null);setVerifiedRing('ringSleep',sleepHours,8);setVerifiedRing('ringHydration',null,null);
   const calorieRecord=energy!=null;
-  setMetricStatus('calories',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':calorieRecord?'Synced':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':calorieRecord?'live':'awaiting');
-  setMetricStatus('hydration',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':water!=null?'Recorded today':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':water!=null?'live':'awaiting');
-  setMetricStatus('heartRate',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':hr?'Measured '+fmtDate(hr.measured_at):'No measured record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':hr?'live':'awaiting');
-  setMetricStatus('spo2',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':spo2?'Apple Health · '+fmtDate(spo2.measured_at)+' '+fmtTime(spo2.measured_at):'No measured record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':spo2?'live':'awaiting');
-  setMetricStatus('bp',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':sys||dia?'Apple Health · '+fmtDate((sys||dia).measured_at)+' '+fmtTime((sys||dia).measured_at):'No measured record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':sys||dia?'live':'awaiting');
-  setMetricStatus('respRate',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':resp?'Apple Health · '+fmtDate(resp.measured_at)+' '+fmtTime(resp.measured_at):'No measured record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':resp?'live':'awaiting');
-  setMetricStatus('activeMinutes',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measuredExercise!=null?'Apple Exercise Minutes · '+fmtDate(todayKey()):'No measured exercise record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':measuredExercise!=null?'live':'awaiting');
+  const exerciseSample=todayHealthMeasurements('exercise_minutes')[0]||null;
+  const waterStamp=waterOperations[0]?.created_at||today?.updated_at||null;
+  const energyStamp=today?.active_energy_updated_at||today?.log_date||null;
+  const stepsStamp=today?.steps_updated_at||today?.log_date||null;
+  setMetricStatus('calories',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':calorieRecord?sourceLabel(today.active_energy_source)+' · '+fmtDate(energyStamp)+' '+fmtTime(energyStamp):'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':calorieRecord?'live':'awaiting');
+  setMetricStatus('hydration',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':water!=null?'Recorded today'+(waterStamp?' · '+fmtTime(waterStamp):''):'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':water!=null?'live':'awaiting');
+  setMetricStatus('heartRate',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(hr),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':hr?(measurementFresh(hr)?'live':'warn'):'awaiting');
+  setMetricStatus('spo2',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(spo2),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':spo2?(measurementFresh(spo2)?'live':'warn'):'awaiting');
+  setMetricStatus('bp',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(sys||dia),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':(sys||dia)?(measurementFresh(sys||dia)?'live':'warn'):'awaiting');
+  setMetricStatus('respRate',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(resp),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':resp?(measurementFresh(resp)?'live':'warn'):'awaiting');
+  setMetricStatus('activeMinutes',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measuredExercise!=null?measurementStatus(exerciseSample):'No measured exercise record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':measuredExercise!=null?(measurementFresh(exerciseSample)?'live':'warn'):'awaiting');
 
-  setMetricStatus('steps',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'Sources unavailable':steps!=null?'Recorded today':'No record today',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'warn':steps!=null?'live':'awaiting');
+  setMetricStatus('steps',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'Sources unavailable':steps!=null?effectiveStepSource(today)+' · '+fmtDate(stepsStamp)+' '+fmtTime(stepsStamp):'No record today',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'warn':steps!=null?'live':'awaiting');
   const goalStart=!profileIsStale?num(profile?.starting_weight_kg):null,goalTarget=!profileIsStale?num(profile?.target_weight_kg):null,goalCurrent=weight;
   setText('goalStartingWeight',goalStart==null?'— kg':goalStart.toFixed(1)+' kg');
   setText('goalTargetWeight',goalTarget==null?'— kg':goalTarget.toFixed(1)+' kg');
