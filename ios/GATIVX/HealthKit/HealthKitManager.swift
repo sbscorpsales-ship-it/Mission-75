@@ -28,7 +28,7 @@ final class HealthKitManager: ObservableObject {
         guard isAvailable else { statusMessage = "Apple Health is unavailable on this iPhone."; return }
         startObserving()
         refreshRecentDays()
-        refreshTodayEnergy()
+        refreshRecentActiveEnergy()
     }
 
     func requestReadAccessAndStart() {
@@ -42,10 +42,10 @@ final class HealthKitManager: ObservableObject {
                 }
                 // HealthKit intentionally does not reveal whether read access was denied.
                 UserDefaults.standard.set(true, forKey: self.connectionRequestedKey)
-                self.statusMessage = "Apple Health access was requested. Checking today's measured steps…"
+                self.statusMessage = "Apple Health authorisation was requested. Checking measured steps and active energy; Apple does not disclose read permission decisions to apps."
                 self.startObserving()
                 self.refreshRecentDays()
-                self.refreshTodayEnergy()
+                self.refreshRecentActiveEnergy()
             }
         }
     }
@@ -130,27 +130,59 @@ final class HealthKitManager: ObservableObject {
         store.execute(query)
     }
 
-    func refreshTodayEnergy(onComplete: (() -> Void)? = nil) {
+    /// Import measured Active Energy for each local calendar day in the recent window.
+    /// Days without HealthKit samples remain nil and are never uploaded as zero.
+    func refreshRecentActiveEnergy(days: Int = 30, onComplete: (() -> Void)? = nil) {
         guard UserDefaults.standard.bool(forKey: connectionRequestedKey), isAvailable else {
             onComplete?()
             return
         }
-        let start = Calendar.current.startOfDay(for: Date())
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: Date(), options: .strictStartDate)
-        let query = HKStatisticsQuery(quantityType: energyType, quantitySamplePredicate: predicate, options: .cumulativeSum) { [weak self] _, statistics, error in
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let safeDays = max(1, min(days, 365))
+        guard let start = calendar.date(byAdding: .day, value: -(safeDays - 1), to: today) else {
+            statusMessage = "Could not calculate the Apple Health active-energy date range."
+            onComplete?()
+            return
+        }
+        let end = Date()
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        let query = HKStatisticsCollectionQuery(
+            quantityType: energyType,
+            quantitySamplePredicate: predicate,
+            options: .cumulativeSum,
+            anchorDate: today,
+            intervalComponents: DateComponents(day: 1)
+        )
+        query.initialResultsHandler = { [weak self] _, collection, error in
             Task { @MainActor in
                 guard let self else { onComplete?(); return }
+                defer { onComplete?() }
                 if let error {
                     self.statusMessage = "Apple Health active-energy read failed: \(error.localizedDescription)"
-                    onComplete?()
                     return
                 }
-                let total = statistics?.sumQuantity().map {
-                    max(0, Int($0.doubleValue(for: .kilocalorie()).rounded()))
+                guard let collection else {
+                    self.todayActiveEnergyKcal = nil
+                    self.statusMessage = "No Active Energy samples are visible to GATIVX for this period. Apple does not reveal whether read access was denied, so verify that Active Energy exists in Apple Health and that GATIVX is allowed to read it. No zero has been assumed."
+                    return
                 }
-                self.todayActiveEnergyKcal = total
-                if let total { self.onActiveEnergy?(start, total) }
-                onComplete?()
+
+                self.todayActiveEnergyKcal = nil
+                var importedDays = 0
+                collection.enumerateStatistics(from: start, to: end) { statistics, _ in
+                    guard let quantity = statistics.sumQuantity() else { return }
+                    let kcal = max(0, Int(quantity.doubleValue(for: .kilocalorie()).rounded()))
+                    importedDays += 1
+                    if calendar.isDate(statistics.startDate, inSameDayAs: today) {
+                        self.todayActiveEnergyKcal = kcal
+                    }
+                    self.onActiveEnergy?(statistics.startDate, kcal)
+                }
+                self.lastRefresh = Date()
+                self.statusMessage = importedDays == 0
+                    ? "No Active Energy samples are visible to GATIVX for this period. This can mean no samples exist or Apple Health read access is not available; Apple does not disclose which. Check Apple Health data and GATIVX access. No zero has been assumed."
+                    : "Imported measured Apple Health active energy for \(importedDays) day(s)."
             }
         }
         store.execute(query)
@@ -167,7 +199,7 @@ final class HealthKitManager: ObservableObject {
                 guard error == nil else { completion(); return }
                 Task { @MainActor in
                     if observedType.identifier == HKQuantityTypeIdentifier.activeEnergyBurned.rawValue {
-                        self.refreshTodayEnergy(onComplete: completion)
+                        self.refreshRecentActiveEnergy(onComplete: completion)
                     } else {
                         self.refreshRecentDays(onComplete: completion)
                     }
@@ -186,7 +218,7 @@ final class HealthKitManager: ObservableObject {
 
     func refreshOnForeground() {
         refreshRecentDays()
-        refreshTodayEnergy()
+        refreshRecentActiveEnergy()
     }
 
     func disconnect() {
