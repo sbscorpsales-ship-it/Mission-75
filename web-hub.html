@@ -1802,39 +1802,27 @@ function applyProfileAvatar(displayName,avatarUrl){
     }
   });
 }
-const SOURCE_PRECEDENCE={apple_healthkit:20,android_health_connect:10,core_motion:5};
 function reconcilePerSourceRecords(records){
   const byKey=new Map();
   for(const rec of records){
-    const key=[rec.user_id||'',rec.local_date||'',rec.source_platform||'',rec.device_id||''].join('|');
+    const key=[rec.log_date||'',rec.metric_key||'',rec.source_platform||'',rec.source_device||''].join('|');
     const prev=byKey.get(key);
     if(!prev||String(rec.synced_at||'')>=String(prev.synced_at||''))byKey.set(key,rec);
   }
-  const deduped=[...byKey.values()];
-  const dayWinners=new Map();
-  for(const rec of deduped){
-    const day=String(rec.local_date||'');
-    const prev=dayWinners.get(day);
-    const pRec=SOURCE_PRECEDENCE[String(rec.source_platform||'').toLowerCase()]||0;
-    const pPrev=prev?(SOURCE_PRECEDENCE[String(prev.source_platform||'').toLowerCase()]||0):-1;
-    if(!prev||pRec>pPrev||(pRec===pPrev&&String(rec.synced_at||'')>String(prev.synced_at||'')))dayWinners.set(day,rec);
-  }
-  return {deduped,dayWinners};
+  return [...byKey.values()];
 }
 function renderPerSourceTelemetry(records){
   const list=$('perSourceTelemetryList');if(!list)return;
   list.replaceChildren();
-  const {deduped,dayWinners}=reconcilePerSourceRecords(records||[]);
-  if(!deduped.length){const li=document.createElement('li');li.textContent='No per-source telemetry records loaded yet.';list.append(li);return;}
-  deduped.sort((a,b)=>String(b.local_date||'').localeCompare(String(a.local_date||''))||String(a.source_platform||'').localeCompare(String(b.source_platform||'')));
-  deduped.slice(0,12).forEach(rec=>{
-    const winner=dayWinners.get(String(rec.local_date||''));
-    const isPrimary=winner&&winner.source_platform===rec.source_platform&&winner.device_id===rec.device_id;
+  const deduped=reconcilePerSourceRecords(records||[]);
+  if(!deduped.length){const li=document.createElement('li');li.textContent='No actual per-source ledger rows loaded for the selected period.';list.append(li);return;}
+  deduped.sort((a,b)=>String(b.log_date||'').localeCompare(String(a.log_date||''))||String(a.metric_key||'').localeCompare(String(b.metric_key||''))||String(a.source_platform||'').localeCompare(String(b.source_platform||'')));
+  deduped.slice(0,30).forEach(rec=>{
     const li=document.createElement('li');
     const left=document.createElement('span');
-    left.textContent=fmtDate(rec.local_date)+' · '+rec.source_platform+' · '+rec.device_id+(isPrimary?' [PRIMARY]':' [SEPARATE]');
+    left.textContent=fmtDate(rec.log_date)+' · '+rec.metric_key+' · '+rec.source_platform+' · '+rec.source_device+' [RAW / NOT ADDED]';
     const right=document.createElement('strong');
-    right.textContent=(rec.steps==null?'—':fmt(rec.steps)+' steps')+' · '+(rec.active_kcal==null?'—':fmt(rec.active_kcal)+' kcal');
+    right.textContent=String(rec.metric_value)+' '+rec.unit+' · synced '+fmtTime(rec.synced_at);
     li.append(left,right);list.append(li);
   });
 }
