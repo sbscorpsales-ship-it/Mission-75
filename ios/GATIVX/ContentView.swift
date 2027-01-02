@@ -241,12 +241,11 @@ struct ContentView: View {
     /// Prefer HealthKit's all-source aggregate as the only displayed daily total.
     /// CoreMotion remains a separate iPhone-only live preview and is never
     /// presented as a substitute for the member's complete daily total.
-    private var displayedDailySteps: Int? { health.todaySteps ?? liveMotionSteps }
+    private var displayedDailySteps: Int? { health.todaySteps }
 
     private var displayedStepSource: String {
         if health.todaySteps != nil { return "Apple Health · combined available sources" }
-        if let liveMotionSteps { return "iPhone pedometer · since midnight · " + liveMotionSteps.formatted() + " steps" }
-        return motionStatus
+        return "Apple Health daily total unavailable · iPhone motion is shown separately below"
     }
 
     private var stepProgress: Double {
