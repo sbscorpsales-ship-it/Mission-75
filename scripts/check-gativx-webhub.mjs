@@ -44,7 +44,8 @@ assert.match(script,/!profileIsStale&&profile\?\.height_cm/,"BMI must not use an
 assert.match(script,/profileVersion,profileIsStale/,"Read-only telemetry export must tag the profile version and stale state");
 assert.match(script,/latestHealthTimestamp/,"Display the source timestamp of the latest measured Apple Health record");
 assert.match(script,/exerciseMinutes:measuredExercise==null\?null:Math.round\(measuredExercise\)\+' min'/,"Exercise Minutes must show verified interval duration, not Heart Points");
-assert.doesNotMatch(script,/heartPoints:|ringHeartPoints/,"Exercise minutes must never be labelled or calculated as Heart Points");
+assert.doesNotMatch(script,/heartPoints:|ringHeartPoints|2000-water/,"Exercise minutes must never be labelled as Heart Points and no universal hydration remainder may be calculated");
+assert.doesNotMatch(html,/Heart Points|ringHeartPoints|data-bind="heartPoints"/,"Do not expose an unsupported Heart Points metric");
 assert.match(script,/setVerifiedRing\('ringActiveCalories',energy,500\)/,"Verified device active energy must display even when optional profile fields are absent");
 assert.match(script,/if\(metric==='exercise_minutes'\)/,"Exercise intervals must be merged to avoid double-counting mirrored devices");
 assert.match(script,/function effectiveActiveEnergy\(row\)/,"Active calorie ring must reject values without a verified health source");
