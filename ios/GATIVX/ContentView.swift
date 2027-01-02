@@ -465,6 +465,9 @@ struct ContentView: View {
                     health.onActiveEnergy = { day, total in
                         Task { await cloud.syncActiveEnergy(date: day, kilocalories: total) }
                     }
+                    health.onMeasurements = { measurements in
+                        Task { await cloud.syncHealthMeasurements(measurements) }
+                    }
                     Task { await cloud.retryPendingHealthSyncs() }
                     health.refreshRecentDays()
                     health.refreshRecentActiveEnergy()
