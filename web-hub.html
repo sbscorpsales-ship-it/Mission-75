@@ -1958,10 +1958,20 @@ function combinedDailyRows(limit=365){
 function latestDaily(){return combinedDailyRows().find(r=>String(r.log_date)===todayKey())||null}
 function latestBodyMeasurement(metric){return bodyMeasurements.filter(r=>r[metric]!=null).sort((a,b)=>String(b.measured_on||'').localeCompare(String(a.measured_on||''))||String(b.created_at||'').localeCompare(String(a.created_at||'')))[0]||null}
 function latestDailyWeightRow(){return daily.filter(r=>r.weight_kg!=null).sort((a,b)=>String(b.log_date||'').localeCompare(String(a.log_date||'')))[0]||null}
-function latestWeight(){const body=latestBodyMeasurement('weight_kg');if(body)return num(body.weight_kg);const row=latestDailyWeightRow();if(row)return num(row.weight_kg);if(profile?.current_weight_kg!=null)return num(profile.current_weight_kg);return null}
+// Compare all dated member-entered weight records together. A newer daily-log
+// entry must not lose merely because an older body_measurements row exists.
+function latestSavedWeightRecord(){
+  const candidates=[
+    ...bodyMeasurements.filter(r=>r.weight_kg!=null).map(r=>({value:num(r.weight_kg),date:String(r.measured_on||''),created:String(r.created_at||''),source:String(r.source||'member entry'),kind:'body'})),
+    ...daily.filter(r=>r.weight_kg!=null).map(r=>({value:num(r.weight_kg),date:String(r.log_date||''),created:String(r.created_at||''),source:'daily log',kind:'daily'}))
+  ].filter(r=>r.value!=null&&r.date);
+  candidates.sort((a,b)=>b.date.localeCompare(a.date)||b.created.localeCompare(a.created)||(a.kind==='body'?-1:1));
+  return candidates[0]||null;
+}
+function latestWeight(){const saved=latestSavedWeightRecord();if(saved)return saved.value;if(profile?.current_weight_kg!=null)return num(profile.current_weight_kg);return null}
 function latestWeightContext(){
-  const body=latestBodyMeasurement('weight_kg');
-  if(body)return 'Saved body measurement · '+fmtDate(body.measured_on)+' · '+String(body.source||'member entry');
+  const saved=latestSavedWeightRecord();
+  if(saved)return 'Saved '+(saved.kind==='body'?'body measurement':'daily log weight')+' · '+fmtDate(saved.date)+' · '+saved.source;
   const row=latestDailyWeightRow();
   if(row)return 'Saved daily log weight · '+fmtDate(row.log_date);
   if(profile?.current_weight_kg!=null)return 'Saved member profile weight · date not provided';
