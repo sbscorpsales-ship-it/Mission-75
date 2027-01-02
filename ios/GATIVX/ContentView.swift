@@ -391,6 +391,9 @@ struct ContentView: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("HEALTHKIT QUERY RESULTS").font(.caption.weight(.bold))
+                    if let bpm = health.latestHeartRateBPM {
+                        Text("Latest measured heart rate: \(Int(bpm.rounded())) bpm").font(.caption2)
+                    }
                     ForEach(health.metricQueryStates.keys.sorted(), id: \.self) { metric in
                         if let result = health.metricQueryStates[metric] {
                             Text("\(metric): \(result.state)" + (result.state == "samples" ? " (\(result.sampleCount))" : "") + (result.state == "error" ? " · \(result.errorDomain ?? "unknown") / \(result.errorCode ?? -1): \(result.message ?? "Unknown error")" : ""))
@@ -463,6 +466,10 @@ struct ContentView: View {
                     guard cloud.isSignedIn else { return }
                     Task { await cloud.syncHealthMeasurements(measurements) }
                 }
+                health.onQueryStates = { states in
+                    guard cloud.isSignedIn else { return }
+                    Task { await cloud.syncHealthQueryStates(states) }
+                }
                 health.resumeIfPreviouslyConnected()
                 health.refreshOnForeground()
                 startLiveMotionMonitor()
@@ -488,6 +495,10 @@ struct ContentView: View {
                     health.onMeasurements = { measurements in
                         Task { await cloud.syncHealthMeasurements(measurements) }
                     }
+                    health.onQueryStates = { states in
+                        Task { await cloud.syncHealthQueryStates(states) }
+                    }
+                    Task { await cloud.syncHealthQueryStates(health.metricQueryStates) }
                     Task { await cloud.retryPendingHealthSyncs() }
                     health.refreshRecentDays()
                     health.refreshRecentActiveEnergy()
