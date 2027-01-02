@@ -956,11 +956,9 @@
 <ul class="clean-list"><li>Measured active energy only. Resting energy and estimated calories are excluded.</li></ul></div>
 </div>
 <div class="card">
-<div class="card-header"><span class="card-title">🧡 Heart Points</span><span class="card-meta">Target: 30 points</span></div>
-<div class="ring-wrap"><div class="ring-svg-box">
-<svg viewbox="0 0 120 120"><circle cx="60" cy="60" fill="none" r="50" stroke="#E5E7EB" stroke-width="11"></circle><circle cx="60" cy="60" fill="none" id="ringHeartPoints" r="50" stroke="#C5A16B" stroke-dasharray="314" stroke-dashoffset="314" stroke-linecap="round" stroke-width="11"></circle></svg>
-<div class="ring-center"><span class="big" data-bind="heartPoints">--</span><span class="small">/ 30-point reference</span></div></div>
-<ul class="clean-list"><li>One GATIVX point per verified exercise minute. Overlapping HealthKit and Health Connect intervals are counted once.</li></ul></div>
+<div class="card-header"><span class="card-title">🏃 Recorded Exercise Minutes</span><span class="card-meta">Today</span></div>
+<div class="vital-val" data-bind="exerciseMinutes">— min</div>
+<p style="font-size:12px;line-height:1.55;color:var(--muted);margin-top:8px;">Duration from verified exercise intervals recorded by the connected health source. Overlapping intervals are merged. This is time, not a Heart Points score.</p>
 </div>
 </div>
 <div class="card">
@@ -1420,7 +1418,7 @@
 <div class="grid-6">
 <div class="card"><div class="vital-lbl">Avg. Steps / day</div><div class="vital-val" data-bind="avgSteps">--</div></div>
 <div class="card"><div class="vital-lbl">Active kcal / day</div><div class="vital-val" data-bind="avgCalories">--</div></div>
-<div class="card"><div class="vital-lbl">Heart Points / day</div><div class="vital-val" data-bind="heartPoints">--</div></div>
+<div class="card"><div class="vital-lbl">Exercise Minutes / day</div><div class="vital-val" data-bind="heartPoints">--</div></div>
 <div class="card"><div class="vital-lbl">Avg. Sleep / night</div><div class="vital-val" data-bind="sleepAvg">--</div></div>
 <div class="card"><div class="vital-lbl">Avg. Hydration / day</div><div class="vital-val" data-bind="avgHydration">--</div></div>
 <div class="card"><div class="vital-lbl">Current Weight</div><div class="vital-val" data-bind="weight">-- kg</div></div>
@@ -1749,7 +1747,7 @@ function showApp(){
 }
 function showLogin(message){hideLaunchSplash();stopAutoRefresh();$('appShell').hidden=true;if(!passwordRecoveryPending)showSignInForm();$('authModal')?.classList.add('open');if(message)showMessage(message);const b=$('authButton');if(b)b.textContent='Sign in to sync'}
 function clearAccountData(){profile=null;profileVersion=null;profileIsStale=true;daily=[];motion=[];walks=[];activities=[];healthMeasurements=[];bodyMeasurements=[];waterOperations=[];healthSourceStatus=[];sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING',bodyMeasurements:'WAITING',waterOperations:'WAITING',healthSourceStatus:'WAITING'};lastRefresh=null;renderProfileIntegrity();renderMemberProfileEditor()}
-function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',heartPoints:'—',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationRem:'— L',hydrationTime:'—',stepsGoal:null};return m[key]??'—'}
+function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',exerciseMinutes:'— min',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationRem:'— L',hydrationTime:'—',stepsGoal:null};return m[key]??'—'}
 function clearSignedOutView(){
   clearAccountData();
   document.querySelectorAll('[data-bind]').forEach(el=>el.textContent=defaultValue(el.dataset.bind));
@@ -1939,7 +1937,7 @@ function updateData(){
     weight:weight==null?null:weight.toFixed(1)+' kg',totalSteps:totalSteps==null?null:fmt(totalSteps),totalDistance:totalDistance==null?null:totalDistance.toFixed(2)+' km',
     totalWorkouts:(sourceStatus.walks==='UNAVAILABLE'&&sourceStatus.activities==='UNAVAILABLE')?null:sessions.length,
     streakDays:activeStreak()==null?null:activeStreak()+' days',hydrationStreak:hydrationRecordStreak()==null?null:hydrationRecordStreak()+' d',sleepStreak:sleepRecordStreak()==null?null:sleepRecordStreak()+' d',distance:distance==null?null:distance.toFixed(2)+' km',
-    activeMinutes:activeMinutes>0?Math.round(activeMinutes)+' min':null,spo2:spo2?.numeric_value==null?null:Number(spo2.numeric_value).toFixed(1)+' %',bp:sys?.numeric_value==null&&dia?.numeric_value==null?null:(sys?.numeric_value==null?'—':Math.round(Number(sys.numeric_value)))+' / '+(dia?.numeric_value==null?'—':Math.round(Number(dia.numeric_value)))+' mmHg',respRate:resp?.numeric_value==null?null:Number(resp.numeric_value).toFixed(1)+' /min',heartPoints:measuredExercise==null?null:Math.round(measuredExercise),healthScore:null,
+    activeMinutes:activeMinutes>0?Math.round(activeMinutes)+' min':null,spo2:spo2?.numeric_value==null?null:Number(spo2.numeric_value).toFixed(1)+' %',bp:sys?.numeric_value==null&&dia?.numeric_value==null?null:(sys?.numeric_value==null?'—':Math.round(Number(sys.numeric_value)))+' / '+(dia?.numeric_value==null?'—':Math.round(Number(dia.numeric_value)))+' mmHg',respRate:resp?.numeric_value==null?null:Number(resp.numeric_value).toFixed(1)+' /min',exerciseMinutes:measuredExercise==null?null:Math.round(measuredExercise)+' min',healthScore:null,
     bodyFat:null,bmi:bmi==null?null:bmi.toFixed(1),waist:waistRow?Number(waistRow.waist_cm).toFixed(1)+' cm':null,neck:neckRow?Number(neckRow.neck_cm).toFixed(1)+' cm':null,hip:hipRow?Number(hipRow.hip_cm).toFixed(1)+' cm':null,
     kcalIntake:null,kcalRemaining:null,carbsPct:null,carbsG:null,proteinPct:null,proteinG:latestProtein()==null?null:Number(latestProtein()).toFixed(1)+' g',
     fatsPct:null,fatsG:null,fibreG:null,sleepScore:null,
@@ -1948,7 +1946,7 @@ function updateData(){
     hydrationRem:water==null?null:(Math.max(0,2000-water)/1000).toFixed(2)+' L',hydrationTime:waterOperations[0]?.created_at?fmtTime(waterOperations[0].created_at):null,stepsGoal:null
   };
   applyBindings(values);
-  setVerifiedRing('ringSteps',steps,10000);const hasProfileMetrics=!profileIsStale&&profile?.height_cm!=null&&weight!=null&&profile?.date_of_birth;setVerifiedRing('ringActiveCalories',hasProfileMetrics?energy:null,hasProfileMetrics?500:null);setVerifiedRing('ringHeartPoints',measuredExercise,30);setVerifiedRing('ringHealthScore',null,null);setVerifiedRing('ringNutrition',null,null);setVerifiedRing('ringSleep',sleepHours,8);setVerifiedRing('ringHydration',null,null);
+  setVerifiedRing('ringSteps',steps,10000);setVerifiedRing('ringActiveCalories',energy,500);setVerifiedRing('ringHealthScore',null,null);setVerifiedRing('ringNutrition',null,null);setVerifiedRing('ringSleep',sleepHours,8);setVerifiedRing('ringHydration',null,null);
   const calorieRecord=energy!=null;
   setMetricStatus('calories',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':calorieRecord?'Synced':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':calorieRecord?'live':'awaiting');
   setMetricStatus('hydration',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':water!=null?'Recorded today':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':water!=null?'live':'awaiting');
