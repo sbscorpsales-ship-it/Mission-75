@@ -2,7 +2,7 @@ import SwiftUI
 import CoreMotion
 import CoreLocation
 
-private struct ActivitySessionRecord: Codable, Identifiable { let id: UUID; let activity: String; let startedAt: Date; let finishedAt: Date; let steps: Int?; let routePoints: [GATIVXRoutePoint]?; let motionDistanceMeters: Double?; var gpsDistanceMeters: Double { guard let routePoints, routePoints.count > 1 else { return 0 }; return zip(routePoints, routePoints.dropFirst()).reduce(0.0) { total, pair in guard !pair.1.breakBefore else { return total }; let a = CLLocation(latitude: pair.0.latitude, longitude: pair.0.longitude); let b = CLLocation(latitude: pair.1.latitude, longitude: pair.1.longitude); return total + b.distance(from: a) } }; var durationText: String { let seconds = max(0, Int(finishedAt.timeIntervalSince(startedAt))); return String(format: "%d:%02d", seconds / 60, seconds % 60) } }
+struct ActivitySessionRecord: Codable, Identifiable { let id: UUID; let activity: String; let startedAt: Date; let finishedAt: Date; let steps: Int?; let routePoints: [GATIVXRoutePoint]?; let motionDistanceMeters: Double?; var gpsDistanceMeters: Double { guard let routePoints, routePoints.count > 1 else { return 0 }; return zip(routePoints, routePoints.dropFirst()).reduce(0.0) { total, pair in guard !pair.1.breakBefore else { return total }; let a = CLLocation(latitude: pair.0.latitude, longitude: pair.0.longitude); let b = CLLocation(latitude: pair.1.latitude, longitude: pair.1.longitude); return total + b.distance(from: a) } }; var durationText: String { let seconds = max(0, Int(finishedAt.timeIntervalSince(startedAt))); return String(format: "%d:%02d", seconds / 60, seconds % 60) } }
 
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
@@ -343,15 +343,29 @@ struct ContentView: View {
                         Text(historyStatus.isEmpty ? "Completed walks will appear here with steps, GPS distance and duration." : historyStatus).font(.caption).foregroundStyle(.secondary)
                     } else {
                         ForEach(activityHistory.prefix(10)) { item in
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack { Text(item.activity).fontWeight(.semibold); Spacer(); Text(item.startedAt.formatted(date: .abbreviated, time: .shortened)).font(.caption2).foregroundStyle(.secondary) }
-                                HStack(spacing: 12) {
-                                    Label(item.steps.map { $0.formatted() } ?? "—", systemImage: "figure.walk")
-                                    Label(String(format: "%.2f km", item.gpsDistanceMeters / 1000), systemImage: "location")
-                                    Label(item.durationText, systemImage: "clock")
-                                }.font(.caption).foregroundStyle(.secondary)
-                                Text("GPS points: \((item.routePoints ?? []).count)" + (item.motionDistanceMeters.map { " · Motion: " + String(format: "%.2f km", $0 / 1000) } ?? "")).font(.caption2).foregroundStyle(.secondary)
-                            }.padding(.vertical, 6)
+                            NavigationLink {
+                                ActivityRouteDetailView(
+                                    activity: item.activity,
+                                    startedAt: item.startedAt,
+                                    finishedAt: item.finishedAt,
+                                    steps: item.steps,
+                                    routePoints: item.routePoints ?? [],
+                                    motionDistanceMeters: item.motionDistanceMeters
+                                )
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack { Text(item.activity).fontWeight(.semibold); Spacer(); Text(item.startedAt.formatted(date: .abbreviated, time: .shortened)).font(.caption2).foregroundStyle(.secondary) }
+                                    HStack(spacing: 12) {
+                                        Label(item.steps.map { $0.formatted() } ?? "—", systemImage: "figure.walk")
+                                        Label(String(format: "%.2f km", item.gpsDistanceMeters / 1000), systemImage: "location")
+                                        Label(item.durationText, systemImage: "clock")
+                                    }.font(.caption).foregroundStyle(.secondary)
+                                    Text("GPS points: \((item.routePoints ?? []).count)" + (item.motionDistanceMeters.map { " · Motion: " + String(format: "%.2f km", $0 / 1000) } ?? "")).font(.caption2).foregroundStyle(.secondary)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.vertical, 6)
                             Divider()
                         }
                     }
