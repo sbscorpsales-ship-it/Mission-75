@@ -87,6 +87,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
+import java.util.UUID
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -2389,6 +2390,49 @@ internal object SupabaseApi {
         }
         if (response.first !in 200..299) {
             throw IllegalStateException(parseError(response.second, "Exercise-minute sync failed."))
+        }
+
+        // Keep the actual sport/session type in the shared activity history as well as
+        // the interval measurement. A Health Connect workout can be valid without steps.
+        val activityRows = JSONArray()
+        sessions.forEach { record ->
+            val seconds = java.time.Duration.between(record.startTime, record.endTime).seconds
+            if (seconds <= 0L || seconds > 86_400L) return@forEach
+            val sessionId = runCatching { UUID.fromString(record.metadata.id).toString() }.getOrNull()
+                ?: return@forEach
+            activityRows.put(JSONObject()
+                .put("user_id", activeSession.userId)
+                .put("session_id", sessionId)
+                .put("activity", HealthConnectActivityLabels.label(record.exerciseType))
+                .put("started_at", record.startTime.toString())
+                .put("finished_at", record.endTime.toString())
+                .put("duration_seconds", seconds.toInt())
+                .put("steps", JSONObject.NULL)
+                .put("source", "health_connect")
+                .put("route_points", JSONArray()))
+        }
+        if (activityRows.length() > 0) {
+            var activityResponse = request(
+                "POST",
+                "/rest/v1/activity_sessions?on_conflict=user_id,session_id",
+                activeSession.accessToken,
+                activityRows.toString(),
+                true
+            )
+            if (activityResponse.first == 401) {
+                activeSession = refresh(activeSession)
+                SessionVault.save(context, activeSession)
+                activityResponse = request(
+                    "POST",
+                    "/rest/v1/activity_sessions?on_conflict=user_id,session_id",
+                    activeSession.accessToken,
+                    activityRows.toString(),
+                    true
+                )
+            }
+            if (activityResponse.first !in 200..299) {
+                throw IllegalStateException(parseError(activityResponse.second, "Sport-session sync failed."))
+            }
         }
         activeSession
     }

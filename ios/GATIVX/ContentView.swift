@@ -1815,7 +1815,10 @@ struct ContentView: View {
                 if isGuestDemoMode {
                     Label("Guest tester session", systemImage: "person.crop.circle.badge.questionmark")
                         .accessibilityIdentifier("gativx-guest-tester-active")
-                    Text("You are exploring GATIVX as a brand-new member. No email, phone number or cloud account is used. Your demo profile and activity are kept separate from your real account.")
+                    Text("Local-only demo profile")
+                        .font(.body.weight(.semibold))
+                        .accessibilityIdentifier("gativx-member-login-id")
+                    Text("You are exploring GATIVX as a brand-new member. No email, phone number or cloud account is used. Your demo profile and activity are kept separate from your real account. Temporary profile edits stay on this device and are not synced.")
                         .font(.caption).foregroundStyle(.secondary)
                     Button("Exit guest tester and restore my profile", role: .destructive) {
                         endGuestDemo()
@@ -1851,7 +1854,7 @@ struct ContentView: View {
                         }
                     }
                     .accessibilityIdentifier("gativx-profile-height")
-                    .disabled(profileIsStale)
+                    .disabled(profileIsStale && !isGuestDemoMode)
                 TextField("Current weight (kg) — add measurement", text: $profileWeightInput)
                     .keyboardType(.decimalPad)
                     .focused($focusedProfileMeasurement, equals: .weight)
@@ -1861,7 +1864,7 @@ struct ContentView: View {
                         }
                     }
                     .accessibilityIdentifier("gativx-profile-weight")
-                    .disabled(profileIsStale)
+                    .disabled(profileIsStale && !isGuestDemoMode)
                     .onChange(of: profileWeightKilograms) { _, value in
                         if profileStartingWeightKilograms <= 0, value > 0 {
                             profileStartingWeightKilograms = value
@@ -1876,7 +1879,7 @@ struct ContentView: View {
                         }
                     }
                     .accessibilityIdentifier("gativx-profile-target-weight")
-                    .disabled(profileIsStale)
+                    .disabled(profileIsStale && !isGuestDemoMode)
                 Text("Profile edits remain in memory until you explicitly save and verify them with your GATIVX account. Target weight is separate from current weight.")
                     .font(.caption2).foregroundStyle(.secondary)
                 DatePicker("Measurement date", selection: $bodyMeasurementDate, in: ...Date(), displayedComponents: .date)
@@ -1931,12 +1934,12 @@ struct ContentView: View {
                 TextField("Full name", text: $profileName)
                     .textContentType(.name)
                     .accessibilityIdentifier("gativx-profile-name")
-                    .disabled(profileIsStale)
+                    .disabled(profileIsStale && !isGuestDemoMode)
                 TextField("Date of birth (YYYY-MM-DD)", text: $profileDateOfBirth)
                     .keyboardType(.numbersAndPunctuation)
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("gativx-profile-date-of-birth")
-                    .disabled(profileIsStale)
+                    .disabled(profileIsStale && !isGuestDemoMode)
                     .onChange(of: profileDateOfBirth) { _, value in
                         if let age = GATIVXMemberProfile.age(from: value) {
                             profileAge = age
@@ -1971,7 +1974,7 @@ struct ContentView: View {
                 .accessibilityLabel("Gender")
                 .accessibilityValue(profileGender)
                 .accessibilityIdentifier("gativx-profile-gender")
-                .disabled(profileIsStale)
+                .disabled(profileIsStale && !isGuestDemoMode)
                 Text("Prefer not to share your gender? GATIVX will show the couple hero banner by default.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -2015,7 +2018,12 @@ struct ContentView: View {
             }
             if !isGuestDemoMode {
             Section("Cloud profile sync") {
-                if profileIsStale {
+                if isGuestDemoMode {
+                    Label("Temporary demo profile · edits stay on this iPhone and are not synced.",
+                          systemImage: "iphone")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("gativx-profile-local-demo-banner")
+                } else if profileIsStale {
                     Label(profileSetupCompleted && profileVersion == 0
                           ? "Cloud profile is visible but read-only until profile-version support is installed."
                           : "Profile is stale or not verified. Profile-based health analysis is paused.",

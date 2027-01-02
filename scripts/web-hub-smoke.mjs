@@ -44,7 +44,7 @@ try {
   assert(state.hasGativxMark && state.hasAttribution, "GATIVX™ identity or Param IT attribution is missing.");
   assert(errors.length === 0, "Browser errors: " + errors.join("; "));
   console.log("PASS: private Web Hub remains locked before registered-member authentication.");
-  console.log("PASS: all 16 required destinations and page sections are present.");
+  console.log("PASS: all 16 approved destinations and page sections are present.");
   console.log("PASS: GATIVX™ identity and Param IT attribution are visible.");
 
   // Exercise every route after the smoke harness explicitly opens the private shell.
@@ -59,6 +59,17 @@ try {
     const active = await page.locator("#sidebarNav .nav-item.active").getAttribute("data-view");
     assert(active === view, "Navigation did not activate the expected destination: " + view);
   }
+  const cleaned = await page.evaluate(() => ({
+    vitalsHasScore: document.querySelector("#view-vitals")?.textContent.includes("Health Score") === true,
+    vitalsHasPlaceholderTrend: document.querySelector("#view-vitals")?.textContent.includes("Heart Rate Trend") === true,
+    nutritionHasDeadActions: [...(document.querySelectorAll("#view-nutrition button")||[])].some(button => /Add Food|My Diet Plan|Sync Meal/.test(button.textContent)),
+    sleepHasDeadActions: [...document.querySelectorAll("#view-sleep button")].some(button => /Set Sleep Goal|Bedtime Reminder|Sync Sleep Data/.test(button.textContent)),
+    hydrationHasDeadActions: [...document.querySelectorAll("#view-hydration button")].some(button => /Set Daily Goal|Water Reminder|Sync Water Intake/.test(button.textContent)),
+    explanationGuides: document.querySelectorAll(".health-value-guide").length
+  }));
+  assert(!cleaned.vitalsHasScore && !cleaned.vitalsHasPlaceholderTrend, "Unsupported score and placeholder heart-rate trend must not be visible.");
+  assert(!cleaned.nutritionHasDeadActions && !cleaned.sleepHasDeadActions && !cleaned.hydrationHasDeadActions, "Non-working nutrition, sleep and hydration actions must not be visible.");
+  assert(cleaned.explanationGuides >= 11, "Health-related modules must show their metric meaning, practical use and limitations.");
   assert(errors.length === 0, "Browser errors during page navigation: " + errors.join("; "));
   console.log("PASS: all 16 destinations open and activate their matching page sections.");
 } finally {

@@ -273,6 +273,12 @@
   .card { transition: transform .18s ease, box-shadow .18s ease; }
   .card:hover { box-shadow: 0 8px 24px rgba(10,26,58,.09); }
 
+
+  .health-value-guide{background:#fff;border:1px solid var(--border);border-left:4px solid var(--orange);border-radius:12px;padding:14px 16px;margin:0 0 16px;box-shadow:var(--shadow)}
+  .health-value-guide h3{font-size:14px;color:var(--navy);margin-bottom:8px}
+  .health-value-guide p{font-size:12px;line-height:1.55;color:var(--text);margin-top:5px}
+  .health-value-guide strong{color:var(--navy)}
+
   /* SUB-TABS */
   .sub-tabs {
     display: grid;
@@ -644,6 +650,8 @@
 <svg viewbox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10"></line><line x1="12" x2="12" y1="20" y2="4"></line><line x1="6" x2="6" y1="20" y2="14"></line></svg>
 <span>Reports &amp; Insights</span>
 </li>
+
+
 <li class="nav-item" data-sub="Connect • Share • Learn • Support • Grow Together" data-title="Community" data-view="community">
 <svg viewbox="0 0 24 24"><circle cx="9" cy="7" r="4"></circle><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"></path><circle cx="17" cy="9" r="3"></circle><path d="M21 21v-2a3 3 0 0 0-2-2.8"></path></svg>
 <span>Community</span>
@@ -684,10 +692,6 @@
 <span class="sync-dot" id="syncDot"></span>
 <span id="syncStatusText">Awaiting App Sync (iOS / Android)</span>
 </div>
-<button class="icon-btn" title="Notifications">
-<svg fill="none" height="18" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="18"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-<span class="badge">1</span>
-</button>
 <button class="icon-btn" onclick="switchView('about')" title="Help &amp; About GATIVX™">
 <svg fill="none" height="18" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="18"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" x2="12.01" y1="17" y2="17"></line></svg>
 </button>
@@ -729,7 +733,7 @@
 <div class="vital-lbl" style="margin-top:6px;">Source: Saved account record (when available)</div>
 </div>
 <div class="card">
-<div class="card-header"><span class="card-title">❤️ Resting Heart Rate</span><span class="status-badge status-awaiting" data-bind-status="heartRate">Awaiting Sync</span></div>
+<div class="card-header"><span class="card-title">❤️ Heart Rate</span><span class="status-badge status-awaiting" data-bind-status="heartRate">Awaiting Sync</span></div>
 <div class="vital-val" data-bind="heartRate" style="font-size:28px;">-- bpm</div>
 <div class="vital-lbl" style="margin-top:6px;">Not available in shared data</div>
 </div>
@@ -891,11 +895,6 @@
 <div class="card"><div class="card-title">🔥 Active Energy</div><div class="vital-val" data-bind="calories" style="margin-top:8px;">-- kcal</div><div class="vital-lbl">Saved mobile-app record</div></div>
 <div class="card"><div class="card-title">⏱️ Active Minutes</div><div class="vital-val" data-bind="activeMinutes" style="margin-top:8px;">-- min</div><div class="vital-lbl">Move Minutes</div></div>
 </div>
-<div class="card">
-<div class="card-header"><span class="card-title">🛰️ Live Browser location test (not activity sync) Check</span><span class="card-meta" id="gpsCoords">GPS Standby</span></div>
-<p style="font-size:13px; color:var(--muted); margin-bottom:12px;">Start a live hardware GPS check right from your browser, or sync completed morning walks from your iOS / Android app.</p>
-<button class="q-btn orange" onclick="requestLiveGPS()">📍 Test Live Hardware GPS Fix</button>
-</div>
 <div class="card" style="margin-top:16px;">
 <div class="card-header"><span class="card-title">📋 Saved Activity Sessions</span><span class="card-meta">Authenticated account history</span></div>
 <div class="clean-list" id="activitySessionsList"><li>Sign in to view saved sessions.</li></div>
@@ -911,13 +910,6 @@
 <div class="hero-underline"></div>
 </div>
 <div class="hero-quote">“Know your health,<br/>Grow your strength.”</div>
-</div>
-<div class="sub-tabs" data-tab-group="vitals">
-<button class="sub-tab active" onclick="selectSubTab(this)">❤️ Overview</button>
-<button class="sub-tab" onclick="selectSubTab(this)">💓 Heart Health</button>
-<button class="sub-tab" onclick="selectSubTab(this)">🧍 Body Metrics</button>
-<button class="sub-tab" onclick="selectSubTab(this)">📋 Health Records</button>
-<button class="sub-tab" onclick="selectSubTab(this)">📈 Trends &amp; History</button>
 </div>
 <div class="grid-3">
 <div class="card">
@@ -958,25 +950,23 @@
 </div>
 <div class="grid-3">
 <div class="card">
-<div class="card-header"><span class="card-title">👟 Steps</span><span class="card-meta">Target: 10,000</span></div>
+<div class="card-header"><span class="card-title">👟 Steps</span><span class="card-meta">Reference: 10,000</span></div>
 <div class="ring-wrap"><div class="ring-svg-box">
 <svg viewbox="0 0 120 120"><circle cx="60" cy="60" fill="none" r="50" stroke="#E5E7EB" stroke-width="11"></circle><circle cx="60" cy="60" fill="none" id="ringSteps" r="50" stroke="#16A34A" stroke-dasharray="314" stroke-dashoffset="314" stroke-linecap="round" stroke-width="11"></circle></svg>
-<div class="ring-center"><span class="big" data-bind="steps">--</span><span class="small">/ 10,000 steps</span></div></div>
+<div class="ring-center"><span class="big" data-bind="steps">--</span><span class="small">/ 10,000-step reference</span></div></div>
 <ul class="clean-list"><li>Measured daily steps from the signed-in member's connected health source.</li></ul></div>
 </div>
 <div class="card">
-<div class="card-header"><span class="card-title">🔥 Active Calories</span><span class="card-meta">Target: 500 kcal</span></div>
+<div class="card-header"><span class="card-title">🔥 Active Calories</span><span class="card-meta">Reference: 500 kcal</span></div>
 <div class="ring-wrap"><div class="ring-svg-box">
 <svg viewbox="0 0 120 120"><circle cx="60" cy="60" fill="none" r="50" stroke="#E5E7EB" stroke-width="11"></circle><circle cx="60" cy="60" fill="none" id="ringActiveCalories" r="50" stroke="#F36B16" stroke-dasharray="314" stroke-dashoffset="314" stroke-linecap="round" stroke-width="11"></circle></svg>
-<div class="ring-center"><span class="big" data-bind="activeCalories">--</span><span class="small">/ 500 kcal</span></div></div>
+<div class="ring-center"><span class="big" data-bind="activeCalories">--</span><span class="small">/ 500 kcal reference</span></div></div>
 <ul class="clean-list"><li>Measured active energy only. Resting energy and estimated calories are excluded.</li></ul></div>
 </div>
 <div class="card">
-<div class="card-header"><span class="card-title">🧡 Heart Points</span><span class="card-meta">Target: 30 points</span></div>
-<div class="ring-wrap"><div class="ring-svg-box">
-<svg viewbox="0 0 120 120"><circle cx="60" cy="60" fill="none" r="50" stroke="#E5E7EB" stroke-width="11"></circle><circle cx="60" cy="60" fill="none" id="ringHeartPoints" r="50" stroke="#C5A16B" stroke-dasharray="314" stroke-dashoffset="314" stroke-linecap="round" stroke-width="11"></circle></svg>
-<div class="ring-center"><span class="big" data-bind="heartPoints">--</span><span class="small">/ 30 points</span></div></div>
-<ul class="clean-list"><li>One GATIVX point per verified exercise minute. Overlapping HealthKit and Health Connect intervals are counted once.</li></ul></div>
+<div class="card-header"><span class="card-title">🏃 Recorded Exercise Minutes</span><span class="card-meta">Today</span></div>
+<div class="vital-val" data-bind="exerciseMinutes">— min</div>
+<p style="font-size:12px;line-height:1.55;color:var(--muted);margin-top:8px;">Duration from verified exercise intervals recorded by the connected health source. Overlapping intervals are merged. This is recorded duration, not a points score.</p>
 </div>
 </div>
 <div class="card">
@@ -1017,11 +1007,11 @@
 </div>
 </div>
 <div class="card">
-<div class="card-header"><span class="card-title">🧍 Body Metrics</span><span class="card-meta" style="color:var(--orange);">Saved profile and daily-log values</span></div>
+<div class="card-header"><span class="card-title">🧍 Body Metrics</span><span class="card-meta" style="color:var(--orange);">Latest available measurements</span></div>
 <ul class="clean-list">
 <li><span>⚖️ Weight</span><strong data-bind="weight">-- kg</strong></li>
-<li><span>🔥 Body Fat</span><strong data-bind="bodyFat">-- %</strong></li>
-<li><span>📏 BMI</span><strong data-bind="bmi">--</strong></li>
+<li><span>📏 BMI</span><strong data-bind="bmi">Not recorded</strong></li>
+<li><span id="bmiSourceStatus" class="status-badge status-awaiting" data-bind-status="bmi">Awaiting verified height and weight</span></li>
 <li><span>📐 Waist</span><strong data-bind="waist">-- cm</strong></li>
 <li><span>📏 Neck</span><strong data-bind="neck">-- cm</strong></li>
 <li><span>📐 Hip</span><strong data-bind="hip">-- cm</strong></li>
@@ -1031,17 +1021,17 @@
 <div class="card-header"><span class="card-title">💡 Health Insights</span></div>
 <ul class="clean-list" id="healthInsightsList">
 <li><span><span class="check-green">✓</span> Heart-rate and SpO₂ values are unavailable in the current shared data contract.</span></li>
-<li><span><span class="check-green">✓</span> Heart Points are shown only when a verified source is available.</span></li>
+<li><span><span class="check-green">✓</span> Exercise minutes are shown separately from heart-rate readings.</span></li>
 <li><span><span class="check-green">✓</span> Keep up your daily morning walk and hydration routine.</span></li>
 </ul>
 </div>
 </div>
 <div class="quick-strip">
 <span class="quick-label">⚡ Quick Actions</span>
-<button class="q-btn soft-pink" onclick="openSyncModal()">❤️ Sync Vitals</button>
-<button class="q-btn soft-purple" onclick="openSyncModal()">⚖️ Sync Weight</button>
+
+
 <button class="q-btn soft-blue" onclick="switchView('reports')">📄 Health Note</button>
-<button class="q-btn soft-green" onclick="openSyncModal()">☁️ Mobile app sync status</button>
+<button class="q-btn soft-green" onclick="openSyncModal()">View source status</button>
 <button class="q-btn soft-amber" onclick="switchView('reports')">🕒 View History</button>
 </div>
 </section>
@@ -1055,14 +1045,6 @@
 <div class="hero-underline"></div>
 </div>
 <div class="hero-quote">“Right Nutrition<br/>Builds a Fitter You.”</div>
-</div>
-<div class="sub-tabs" data-tab-group="nutrition">
-<button class="sub-tab active" onclick="selectSubTab(this)">🍴 Overview</button>
-<button class="sub-tab" onclick="selectSubTab(this)">📅 Meal Log</button>
-<button class="sub-tab" onclick="selectSubTab(this)">🥗 Diet Plan</button>
-<button class="sub-tab" onclick="selectSubTab(this)">📊 Nutrition Analysis</button>
-<button class="sub-tab" onclick="selectSubTab(this)">📖 Food Library</button>
-<button class="sub-tab" onclick="selectSubTab(this)">👨‍🍳 Recipes</button>
 </div>
 <div class="grid-3">
 <div class="card">
@@ -1118,9 +1100,9 @@
 </div>
 <div class="quick-strip">
 <span class="quick-label">⚡ Quick Actions</span>
-<button class="q-btn soft-amber" onclick="openSyncModal()">➕ Sync Meal</button>
-<button class="q-btn soft-purple" disabled="" title="This data contract is not yet connected" type="button">🍎 Add Food</button>
-<button class="q-btn soft-green" disabled="" title="This data contract is not yet connected" type="button">🥗 My Diet Plan</button>
+
+
+
 <button class="q-btn soft-blue" onclick="switchView('vitals')">⚖️ Track Weight</button>
 <button class="q-btn soft-pink" onclick="switchView('reports')">📈 Nutrition Report</button>
 </div>
@@ -1135,13 +1117,6 @@
 <div class="hero-underline"></div>
 </div>
 <div class="hero-quote">“Quality Sleep<br/>Builds a Stronger, Healthier You.”</div>
-</div>
-<div class="sub-tabs" data-tab-group="sleep">
-<button class="sub-tab active" onclick="selectSubTab(this)">🛏️ Overview</button>
-<button class="sub-tab" onclick="selectSubTab(this)">📅 Sleep History</button>
-<button class="sub-tab" onclick="selectSubTab(this)">📊 Sleep Trends</button>
-<button class="sub-tab" onclick="selectSubTab(this)">🎯 Sleep Goal</button>
-<button class="sub-tab" onclick="selectSubTab(this)">🌙 Bedtime Routine</button>
 </div>
 <div class="grid-3">
 <div class="card">
@@ -1198,9 +1173,9 @@
 </div>
 <div class="quick-strip">
 <span class="quick-label">⚡ Quick Actions</span>
-<button class="q-btn orange" onclick="openSyncModal()">➕ Sync Sleep Data</button>
-<button class="q-btn soft-purple" disabled="" title="This data contract is not yet connected" type="button">🎯 Set Sleep Goal</button>
-<button class="q-btn soft-green" disabled="" title="This data contract is not yet connected" type="button">🌙 Bedtime Reminder</button>
+
+
+
 <button class="q-btn soft-blue" onclick="switchView('media')">🪷 Start Meditation</button>
 <button class="q-btn soft-pink" onclick="switchView('reports')">📈 Sleep Report</button>
 </div>
@@ -1216,13 +1191,6 @@
 </div>
 <div class="hero-quote">“Hydration Fuels<br/>Energy, Focus and Performance.”</div>
 </div>
-<div class="sub-tabs" data-tab-group="hydration">
-<button class="sub-tab active" onclick="selectSubTab(this)">💧 Overview</button>
-<button class="sub-tab" onclick="selectSubTab(this)">🥤 Water Log</button>
-<button class="sub-tab" onclick="selectSubTab(this)">📊 Trends</button>
-<button class="sub-tab" onclick="selectSubTab(this)">🎯 Hydration Goal</button>
-<button class="sub-tab" onclick="selectSubTab(this)">🔔 Reminders</button>
-</div>
 <div class="grid-3">
 <div class="card">
 <div class="card-header"><span class="card-title">💧 Today's Hydration</span></div>
@@ -1232,12 +1200,10 @@
 <circle cx="60" cy="60" fill="none" r="50" stroke="#E5E7EB" stroke-width="11"></circle>
 <circle cx="60" cy="60" fill="none" id="ringHydration" r="50" stroke="#0284C7" stroke-dasharray="314" stroke-dashoffset="314" stroke-linecap="round" stroke-width="11"></circle>
 </svg>
-<div class="ring-center"><span class="big" data-bind="hydration">-- L</span><span class="small">/ 2.0 L baseline</span></div>
+<div class="ring-center"><span class="big" data-bind="hydration">-- L</span><span class="small">recorded today</span></div>
 </div>
 <ul class="clean-list" style="flex:1;">
-<li><span>💧 Baseline</span><strong>2.0 L</strong></li>
 <li><span>✅ Consumed</span><strong data-bind="hydration">-- L</strong></li>
-<li><span>🥤 Remaining</span><strong data-bind="hydrationRem">-- L</strong></li>
 <li><span>🕒 Last Sync</span><strong data-bind="hydrationTime">--</strong></li>
 </ul>
 </div>
@@ -1271,9 +1237,9 @@
 </div>
 <div class="quick-strip">
 <span class="quick-label">⚡ Quick Actions</span>
-<button class="q-btn orange" onclick="openSyncModal()">➕ Sync Water Intake</button>
-<button class="q-btn soft-blue" disabled="" title="This data contract is not yet connected" type="button">🎯 Set Daily Goal</button>
-<button class="q-btn soft-green" disabled="" title="This data contract is not yet connected" type="button">🔔 Water Reminder</button>
+
+
+
 <button class="q-btn soft-pink" onclick="switchView('reports')">📊 Hydration Report</button>
 </div>
 </section>
@@ -1460,7 +1426,7 @@
 <div class="grid-6">
 <div class="card"><div class="vital-lbl">Avg. Steps / day</div><div class="vital-val" data-bind="avgSteps">--</div></div>
 <div class="card"><div class="vital-lbl">Active kcal / day</div><div class="vital-val" data-bind="avgCalories">--</div></div>
-<div class="card"><div class="vital-lbl">Heart Points / day</div><div class="vital-val" data-bind="heartPoints">--</div></div>
+<div class="card"><div class="vital-lbl">Exercise Minutes / day</div><div class="vital-val" data-bind="exerciseMinutes">--</div></div>
 <div class="card"><div class="vital-lbl">Avg. Sleep / night</div><div class="vital-val" data-bind="sleepAvg">--</div></div>
 <div class="card"><div class="vital-lbl">Avg. Hydration / day</div><div class="vital-val" data-bind="avgHydration">--</div></div>
 <div class="card"><div class="vital-lbl">Current Weight</div><div class="vital-val" data-bind="weight">-- kg</div></div>
@@ -1489,7 +1455,6 @@
 </div>
 </div>
 </section>
-<!-- 12. COMMUNITY (EXACT MATCH TO UPLOADED SCREEN 8) -->
 <section class="view-section" id="view-community">
 <div class="hero-banner">
 <div>
@@ -1529,44 +1494,41 @@
 </div>
 </div>
 </section>
-<!-- 13. CHALLENGES & EVENTS (EXACT MATCH TO UPLOADED SCREEN 9) -->
+
 <section class="view-section" id="view-challenges">
 <div class="hero-banner">
 <div>
-<span class="hero-pill">GATIVX™</span>
+<span class="hero-pill">GATIVX™ · CONNECTIVITY PENDING</span>
 <h2>Challenges &amp; Events</h2>
-<p class="sub">Take on new challenges, join exciting events and move closer to your goals with the GATIVX™ community.</p>
+<p class="sub">Your personal challenge progress will appear here when the shared GATIVX challenge service is connected. No challenge enrolment, rankings, rewards or event schedule is being presented as live in this build.</p>
 </div>
 <div class="hero-checklist">
-<div><span class="check-orange">✓</span> Build Consistency</div>
-<div><span class="check-orange">✓</span> Stay Accountable</div>
-<div><span class="check-orange">✓</span> Earn Badges &amp; Rewards</div>
+<div><span class="check-orange">✓</span> Your measured activity remains available</div>
+<div><span class="check-orange">✓</span> No fabricated challenges or rewards</div>
+<div><span class="check-orange">✓</span> Member-specific challenges are pending cloud integration</div>
+</div>
+</div>
+<div class="card" style="margin-bottom:16px;">
+<div class="card-header"><span class="card-title">Your recorded activity</span><span class="status-badge status-awaiting">Measured history only</span></div>
+<p style="font-size:13px;color:var(--muted);line-height:1.55;margin-bottom:12px;">These totals come from saved activity records already loaded for your signed-in account. They are not challenge scores or reward eligibility.</p>
+<div class="vital-grid">
+<div class="vital-box amber" style="background:#FFF7ED;"><div><div class="vital-val" data-bind="totalSteps">Not recorded</div><div class="vital-lbl">Recorded Steps</div></div></div>
+<div class="vital-box blue"><div><div class="vital-val" data-bind="totalDistance">Not recorded</div><div class="vital-lbl">Recorded Distance</div></div></div>
+<div class="vital-box purple"><div><div class="vital-val" data-bind="totalWorkouts">Not recorded</div><div class="vital-lbl">Saved Sessions</div></div></div>
 </div>
 </div>
 <div class="grid-2">
 <div class="card">
-<div class="card-header"><span class="card-title">🏃 Personal Activity</span><span class="status-badge status-awaiting">Ready to start</span></div>
-<p style="font-size:13px; color:var(--muted); margin-bottom:12px;">Track your movement and build a routine at your own pace.</p>
-<div class="vital-grid">
-<div class="vital-box amber" style="background:#FFF7ED;"><div><div class="vital-val" data-bind="totalSteps">--</div><div class="vital-lbl">Total Steps</div></div></div>
-<div class="vital-box blue"><div><div class="vital-val" data-bind="totalDistance">-- km</div><div class="vital-lbl">Total Distance</div></div></div>
-</div>
+<div class="card-header"><span class="card-title">Challenge catalogue</span><span class="status-badge status-awaiting">Not connected</span></div>
+<p style="font-size:13px;line-height:1.6;color:var(--muted);">The shared challenge catalogue, enrolment, progress rules and reward ledger are not connected yet. No sample challenge is shown as an active offer.</p>
 </div>
 <div class="card">
-<div class="card-header"><span class="card-title">Community &amp; Event Schedule</span></div>
-<ul class="clean-list"><li>Challenge and event schedules will appear here after a verified shared data contract is available.</li></ul>
-</div>
-</div>
-<div class="card">
-<div class="card-header"><span class="card-title">🎯 Explore Challenges</span></div>
-<div class="grid-4" style="margin-bottom:0;">
-<div class="vital-box amber" style="background:#FFF7ED;flex-direction:column;align-items:flex-start;"><strong>🔥 Daily Movement</strong><span class="vital-lbl">Build a consistent routine</span><span class="status-badge status-awaiting">Preview only</span></div>
-<div class="vital-box blue" style="flex-direction:column;align-items:flex-start;"><strong>👟 10K Steps Daily</strong><span class="vital-lbl">30 Days Walking Habit</span><span class="status-badge status-awaiting">Preview only</span></div>
-<div class="vital-box teal" style="flex-direction:column;align-items:flex-start;"><strong>🥗 Nutrition Reset</strong><span class="vital-lbl">21 Days Clean Veg</span><span class="status-badge status-awaiting">Preview only</span></div>
-<div class="vital-box purple" style="flex-direction:column;align-items:flex-start;"><strong>💧 Hydration Hero</strong><span class="vital-lbl">30 Days 2.5–3 L Daily</span><span class="status-badge status-awaiting">Preview only</span></div>
+<div class="card-header"><span class="card-title">Events &amp; community schedule</span><span class="status-badge status-awaiting">Not connected</span></div>
+<p style="font-size:13px;line-height:1.6;color:var(--muted);">Member-specific events and schedules will appear after the shared events service and account permissions are implemented and verified.</p>
 </div>
 </div>
 </section>
+
 <!-- 14. SETTINGS (EXACT MATCH TO UPLOADED SCREEN 10) -->
 <section class="view-section" id="view-settings">
 <div class="hero-banner">
@@ -1640,13 +1602,13 @@
 <div><span class="check-orange">✓</span> Fitness</div>
 <div><span class="check-orange">✓</span> Habits &amp; Mindset</div>
 <div><span class="check-orange">✓</span> Guided by Guru (AI)</div>
-<div><span class="check-orange">✓</span> Community Support</div>
+
 <div><span class="check-orange">✓</span> Real Hardware Progress</div>
 </div>
 </div>
 <div class="card" style="margin-bottom:14px;">
-<div class="card-header"><span class="card-title">16-Module Architecture</span><span class="status-badge status-live">Mobile &amp; Web Parity</span></div>
-<p style="font-size:12.5px;line-height:1.6;color:var(--muted);">Dashboard · My Activity · My Journey · My Goals &amp; Missions · Activity &amp; Workout (MapLibre + OSM) · Health &amp; Vitals · Nutrition &amp; Diet · Sleep · Hydration · Media / Motivation / Songs · Guru Mode · Reports &amp; Insights · Community (Coming Soon) · Challenges &amp; Events · Settings · About. Member profile edits sync through the shared versioned cloud-save contract.</p>
+<div class="card-header"><span class="card-title">Active Web Hub Modules</span><span class="status-badge status-live">Mobile &amp; Web Parity</span></div>
+<p style="font-size:12.5px;line-height:1.6;color:var(--muted);">Dashboard · My Activity · My Journey · My Goals · Activity &amp; Workouts · Health &amp; Vitals · Nutrition Records · Sleep · Hydration · Media / Motivation · Guru Mode · Reports &amp; Insights · Settings · About. Member profile edits sync through the shared versioned cloud-save contract.</p>
 </div>
 <div class="grid-3">
 <div class="card">
@@ -1725,20 +1687,20 @@
 <div aria-labelledby="syncModalTitle" aria-modal="true" class="modal-backdrop" id="syncModal" role="dialog">
 <div class="modal-card">
 <h3 id="syncModalTitle">📡 GATIVX Account Sync Status</h3>
-<p style="font-size:13px;color:var(--muted);line-height:1.5;">This Web Hub reads records from your authenticated GATIVX account in mission75-cloud. It does not directly access phone sensors or write activity records.</p>
+<p style="font-size:13px;color:var(--muted);line-height:1.5;">This page shows genuine activity and health records saved to your signed-in GATIVX account. Your iPhone or Android app collects data from the device and authorised health services; the Web Hub displays records after they reach the GATIVX secure cloud.</p>
 <ul class="clean-list" style="margin:14px 0;">
-<li><span>GATIVX account</span><strong id="syncAccountStatus">Not signed in</strong></li>
-<li><span>iOS Core Motion / app records</span><strong id="syncIosStatus">Not verified</strong></li>
-<li><span>Android activity records</span><strong id="syncAndroidStatus">Not verified</strong></li>
-<li><span>Apple Health direct access</span><strong>Unavailable in current free-sideload iOS build</strong></li>
-<li><span>Heart rate / SpO₂ / BP / sleep stages</span><strong>Not in current shared data contract</strong></li>
-<li><span>Last account refresh</span><strong id="syncLastRefresh">—</strong></li>
+<li><span>Your GATIVX account</span><strong id="syncAccountStatus">Not signed in</strong></li>
+<li><span>iPhone movement and app records</span><strong id="syncIosStatus">Not verified</strong></li>
+<li><span>Android Health Connect records</span><strong id="syncAndroidStatus">Not verified</strong></li>
+<li><span>Apple Health records</span><strong>Not available in this iOS build</strong></li>
+<li><span>Heart rate / SpO₂ / blood pressure / sleep stages</span><strong>Not yet available in the shared data service</strong></li>
+<li><span>Last cloud check</span><strong id="syncLastRefresh">—</strong></li>
 </ul>
 <div style="margin:10px 0;">
-<div style="font-size:11.5px;font-weight:800;color:var(--navy);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;">Per-Source Telemetry Ledger (Never Summed Across Devices)</div>
-<ul class="clean-list" id="perSourceTelemetryList"><li>No per-source telemetry records loaded yet.</li></ul>
+<div style="font-size:11.5px;font-weight:800;color:var(--navy);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;">Synced data by source</div>
+<ul class="clean-list" id="perSourceTelemetryList"><li>No source records have been received yet.</li></ul>
 </div>
-<p style="font-size:12px;color:var(--muted);line-height:1.5;">Only authenticated records are displayed. Deterministic reconciliation applies source precedence (Apple HealthKit &gt; Android Health Connect &gt; CoreMotion), then newest synced timestamp. Sensor and activity records remain read-only here; member profile changes use the shared versioned cloud-save contract.</p>
+<p style="font-size:12px;color:var(--muted);line-height:1.5;">The time above shows when this Web Hub last checked your cloud account; it does not mean your phone uploaded new data at that time. Each reading’s own source and measurement timestamp show when it was recorded. Only records belonging to your signed-in account are shown. If an expected record is missing, the mobile-to-cloud sync path still needs checking. Activity and health readings are view-only in the Web Hub. You can update supported profile details in your account settings.</p>
 <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;"><button class="q-btn" onclick="closeSyncModal()">Close</button></div>
 </div>
 </div>
@@ -1795,7 +1757,7 @@ const pages=['dashboard','my-activity','journey','goals','activity','vitals','nu
 function setText(id,value){const el=$(id);if(el)el.textContent=value==null?'—':String(value)}
 function replaceListText(list,items){if(!list)return;list.replaceChildren(...items.map(value=>{const li=document.createElement('li');li.textContent=value;return li}))}
 function showMessage(message){const el=$('authStatus');if(el)el.textContent=message||''}
-function openAuth(){$('authModal')?.classList.add('open');setTimeout(()=>$('authPhone')?.focus(),30)}
+function openAuth(){$('authModal')?.classList.add('open');setTimeout(()=>$('authEmail')?.focus(),30)}
 function closeAuth(){if(user||passwordRecoveryPending)$('authModal')?.classList.remove('open')}
 function showSignInForm(){ $('authForm').hidden=false; $('passwordResetForm').hidden=true; $('authTitle').textContent='Sign in to your WebHub'; }
 function showPasswordRecovery(){passwordRecoveryPending=true;$('authForm').hidden=true;$('passwordResetForm').hidden=false;$('authTitle').textContent='Create a new GATIVX password';$('authModal')?.classList.add('open');showMessage('Use the latest password-reset email link. Choose a password with at least 8 characters.');setTimeout(()=>$('newPassword')?.focus(),30);}
@@ -1863,7 +1825,7 @@ function showApp(){
 }
 function showLogin(message){hideLaunchSplash();stopAutoRefresh();$('appShell').hidden=true;if(!passwordRecoveryPending)showSignInForm();$('authModal')?.classList.add('open');if(message)showMessage(message);const b=$('authButton');if(b)b.textContent='Sign in to sync'}
 function clearAccountData(){profile=null;profileVersion=null;profileIsStale=true;daily=[];motion=[];walks=[];activities=[];healthMeasurements=[];bodyMeasurements=[];waterOperations=[];healthSourceStatus=[];sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING',bodyMeasurements:'WAITING',waterOperations:'WAITING',healthSourceStatus:'WAITING'};lastRefresh=null;renderProfileIntegrity();renderMemberProfileEditor()}
-function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',heartPoints:'—',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationRem:'— L',hydrationTime:'—',stepsGoal:null};return m[key]??'—'}
+function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',exerciseMinutes:'— min',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationTime:'—',stepsGoal:null};return m[key]??'—'}
 function clearSignedOutView(){
   clearAccountData();
   document.querySelectorAll('[data-bind]').forEach(el=>el.textContent=defaultValue(el.dataset.bind));
@@ -1951,6 +1913,17 @@ function sourceLabel(v){
   if(k==='core_motion')return 'Apple Core Motion measured data';
   return 'Unverified or unsupported source';
 }
+function measurementFresh(record,maxAgeHours=24){
+  const stamp=new Date(record?.measured_at||record?.ended_at||0).getTime();
+  const age=Date.now()-stamp;
+  return Number.isFinite(stamp)&&stamp>0&&age>=-5*60*1000&&age<=maxAgeHours*60*60*1000;
+}
+function measurementStatus(record){
+  if(!record)return 'No measured record';
+  const stamp=record.measured_at||record.ended_at,ms=new Date(stamp||0).getTime(),age=Date.now()-ms;
+  const ageNote=!Number.isFinite(ms)||ms<=0?'timestamp unavailable':age< -5*60*1000?'timestamp is in the future':age>24*60*60*1000?'older than 24 h':'';
+  return sourceLabel(record.source)+' · '+(stamp?fmtDate(stamp)+' '+fmtTime(stamp):'timestamp unavailable')+(ageNote?' · '+ageNote:'');
+}
 function effectiveSteps(row){
   if(row?.steps==null)return null;
   const source=String(row.steps_source||row.source||'').toLowerCase();
@@ -1974,6 +1947,15 @@ function combinedDailyRows(limit=365){
 function latestDaily(){return combinedDailyRows().find(r=>String(r.log_date)===todayKey())||null}
 function latestBodyMeasurement(metric){return bodyMeasurements.find(r=>r[metric]!=null)||null}
 function latestWeight(){const measured=latestHealthMeasurement('weight');if(measured?.numeric_value!=null)return num(measured.numeric_value);const body=latestBodyMeasurement('weight_kg');if(body)return num(body.weight_kg);if(profile?.current_weight_kg!=null)return num(profile.current_weight_kg);for(const r of daily){if(r.weight_kg!=null)return num(r.weight_kg)}return null}
+function latestWeightContext(){
+  const measured=latestHealthMeasurement('weight');
+  if(measured?.numeric_value!=null)return sourceLabel(measured.source)+' · '+fmtDate(measured.measured_at)+' '+fmtTime(measured.measured_at);
+  const body=latestBodyMeasurement('weight_kg');
+  if(body)return 'Saved body measurement · '+fmtDate(body.measured_on);
+  if(profile?.current_weight_kg!=null)return 'Saved member profile weight · date not provided';
+  const row=daily.find(r=>r.weight_kg!=null);
+  return row?'Saved daily log weight · '+fmtDate(row.log_date):'No saved weight measurement';
+}
 function waterTotalForDay(day){const ops=waterOperations.filter(r=>String(r.log_date)===String(day));if(ops.length)return ops.reduce((sum,r)=>sum+Number(r.amount_ml||0),0);const row=daily.find(r=>String(r.log_date)===String(day));return row?.water_ml==null?null:num(row.water_ml)}
 function latestWater(){return waterTotalForDay(todayKey())}
 function latestProtein(){const r=latestDaily();return r?.protein_g==null?null:num(r.protein_g)}
@@ -2053,26 +2035,31 @@ function updateData(){
     weight:weight==null?null:weight.toFixed(1)+' kg',totalSteps:totalSteps==null?null:fmt(totalSteps),totalDistance:totalDistance==null?null:totalDistance.toFixed(2)+' km',
     totalWorkouts:(sourceStatus.walks==='UNAVAILABLE'&&sourceStatus.activities==='UNAVAILABLE')?null:sessions.length,
     streakDays:activeStreak()==null?null:activeStreak()+' days',hydrationStreak:hydrationRecordStreak()==null?null:hydrationRecordStreak()+' d',sleepStreak:sleepRecordStreak()==null?null:sleepRecordStreak()+' d',distance:distance==null?null:distance.toFixed(2)+' km',
-    activeMinutes:activeMinutes>0?Math.round(activeMinutes)+' min':null,spo2:spo2?.numeric_value==null?null:Number(spo2.numeric_value).toFixed(1)+' %',bp:sys?.numeric_value==null&&dia?.numeric_value==null?null:(sys?.numeric_value==null?'—':Math.round(Number(sys.numeric_value)))+' / '+(dia?.numeric_value==null?'—':Math.round(Number(dia.numeric_value)))+' mmHg',respRate:resp?.numeric_value==null?null:Number(resp.numeric_value).toFixed(1)+' /min',heartPoints:measuredExercise==null?null:Math.round(measuredExercise),healthScore:null,
+    activeMinutes:activeMinutes>0?Math.round(activeMinutes)+' min':null,spo2:spo2?.numeric_value==null?null:Number(spo2.numeric_value).toFixed(1)+' %',bp:sys?.numeric_value==null&&dia?.numeric_value==null?null:(sys?.numeric_value==null?'—':Math.round(Number(sys.numeric_value)))+' / '+(dia?.numeric_value==null?'—':Math.round(Number(dia.numeric_value)))+' mmHg',respRate:resp?.numeric_value==null?null:Number(resp.numeric_value).toFixed(1)+' /min',exerciseMinutes:measuredExercise==null?null:Math.round(measuredExercise)+' min',healthScore:null,
     bodyFat:null,bmi:bmi==null?null:bmi.toFixed(1),waist:waistRow?Number(waistRow.waist_cm).toFixed(1)+' cm':null,neck:neckRow?Number(neckRow.neck_cm).toFixed(1)+' cm':null,hip:hipRow?Number(hipRow.hip_cm).toFixed(1)+' cm':null,
     kcalIntake:null,kcalRemaining:null,carbsPct:null,carbsG:null,proteinPct:null,proteinG:latestProtein()==null?null:Number(latestProtein()).toFixed(1)+' g',
     fatsPct:null,fatsG:null,fibreG:null,sleepScore:null,
     sleepDuration:sleepHours==null?null:sleepHours.toFixed(1)+' h',sleepRingHours:sleepHours==null?null:sleepHours.toFixed(1),
     sleepDeep:deepHours>0?deepHours.toFixed(1)+' h':null,sleepLight:lightHours>0?lightHours.toFixed(1)+' h':null,sleepRem:remHours>0?remHours.toFixed(1)+' h':null,sleepAwake:awakeHours>0?awakeHours.toFixed(1)+' h':null,sleepAvg:sleepAvg==null?null:sleepAvg.toFixed(1)+' h',readiness:null,
-    hydrationRem:water==null?null:(Math.max(0,2000-water)/1000).toFixed(2)+' L',hydrationTime:waterOperations[0]?.created_at?fmtTime(waterOperations[0].created_at):null,stepsGoal:null
+    hydrationTime:waterOperations[0]?.created_at?fmtTime(waterOperations[0].created_at):null,stepsGoal:null
   };
   applyBindings(values);
-  setVerifiedRing('ringSteps',steps,10000);const hasProfileMetrics=!profileIsStale&&profile?.height_cm!=null&&weight!=null&&profile?.date_of_birth;setVerifiedRing('ringActiveCalories',hasProfileMetrics?energy:null,hasProfileMetrics?500:null);setVerifiedRing('ringHeartPoints',measuredExercise,30);setVerifiedRing('ringHealthScore',null,null);setVerifiedRing('ringNutrition',null,null);setVerifiedRing('ringSleep',sleepHours,8);setVerifiedRing('ringHydration',water,2000);
+  setVerifiedRing('ringSteps',steps,10000);setVerifiedRing('ringActiveCalories',energy,500);setVerifiedRing('ringHealthScore',null,null);setVerifiedRing('ringNutrition',null,null);setVerifiedRing('ringSleep',sleepHours,8);setVerifiedRing('ringHydration',null,null);
   const calorieRecord=energy!=null;
-  setMetricStatus('calories',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':calorieRecord?'Synced':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':calorieRecord?'live':'awaiting');
-  setMetricStatus('hydration',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':water!=null?'Recorded today':'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':water!=null?'live':'awaiting');
-  setMetricStatus('heartRate',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':hr?'Measured '+fmtDate(hr.measured_at):'No measured record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':hr?'live':'awaiting');
-  setMetricStatus('spo2',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':spo2?'Apple Health · '+fmtDate(spo2.measured_at)+' '+fmtTime(spo2.measured_at):'No measured record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':spo2?'live':'awaiting');
-  setMetricStatus('bp',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':sys||dia?'Apple Health · '+fmtDate((sys||dia).measured_at)+' '+fmtTime((sys||dia).measured_at):'No measured record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':sys||dia?'live':'awaiting');
-  setMetricStatus('respRate',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':resp?'Apple Health · '+fmtDate(resp.measured_at)+' '+fmtTime(resp.measured_at):'No measured record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':resp?'live':'awaiting');
-  setMetricStatus('activeMinutes',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measuredExercise!=null?'Apple Exercise Minutes · '+fmtDate(todayKey()):'No measured exercise record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':measuredExercise!=null?'live':'awaiting');
+  const exerciseSample=todayHealthMeasurements('exercise_minutes')[0]||null;
+  const waterStamp=waterOperations[0]?.created_at||today?.updated_at||null;
+  const energyStamp=today?.active_energy_updated_at||null;
+  const stepsStamp=today?.steps_updated_at||null;
+  setMetricStatus('calories',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':calorieRecord?sourceLabel(today.active_energy_source)+' · '+(energyStamp?fmtDate(energyStamp)+' '+fmtTime(energyStamp):'recorded '+fmtDate(today.log_date)):'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':calorieRecord?'live':'awaiting');
+  setMetricStatus('hydration',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':water!=null?'Recorded today'+(waterStamp?' · '+fmtTime(waterStamp):''):'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':water!=null?'live':'awaiting');
+  setMetricStatus('heartRate',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(hr),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':hr?(measurementFresh(hr)?'live':'warn'):'awaiting');
+  setMetricStatus('spo2',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(spo2),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':spo2?(measurementFresh(spo2)?'live':'warn'):'awaiting');
+  setMetricStatus('bp',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(sys||dia),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':(sys||dia)?(measurementFresh(sys||dia)?'live':'warn'):'awaiting');
+  setMetricStatus('respRate',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(resp),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':resp?(measurementFresh(resp)?'live':'warn'):'awaiting');
+  setMetricStatus('activeMinutes',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measuredExercise!=null?measurementStatus(exerciseSample):'No measured exercise record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':measuredExercise!=null?(measurementFresh(exerciseSample)?'live':'warn'):'awaiting');
+  setMetricStatus('bmi',bmi==null?'BMI requires verified height and a saved weight':latestWeightContext(),'awaiting');
 
-  setMetricStatus('steps',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'Sources unavailable':steps!=null?'Recorded today':'No record today',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'warn':steps!=null?'live':'awaiting');
+  setMetricStatus('steps',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'Sources unavailable':steps!=null?effectiveStepSource(today)+' · '+(stepsStamp?fmtDate(stepsStamp)+' '+fmtTime(stepsStamp):'recorded '+fmtDate(today.log_date)):'No record today',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'warn':steps!=null?'live':'awaiting');
   const goalStart=!profileIsStale?num(profile?.starting_weight_kg):null,goalTarget=!profileIsStale?num(profile?.target_weight_kg):null,goalCurrent=weight;
   setText('goalStartingWeight',goalStart==null?'— kg':goalStart.toFixed(1)+' kg');
   setText('goalTargetWeight',goalTarget==null?'— kg':goalTarget.toFixed(1)+' kg');
@@ -2090,24 +2077,27 @@ function updateData(){
   setText('syncStatusText',lastRefresh?'Account refreshed: '+fmtTime(lastRefresh):'Awaiting App Sync (iOS / Android)');
   const cutoff=Date.now()-30*86400000;
   const recent=(items,dateField)=>items.filter(x=>{const d=new Date(x?.[dateField]||0).getTime();return Number.isFinite(d)&&d>=cutoff});
-  const iosFound=recent(daily,'steps_updated_at').some(r=>['apple_health','apple_healthkit'].includes(String(r.steps_source||'').toLowerCase()))||recent(motion,'measured_at').some(r=>String(r.source||'').toLowerCase()==='core_motion')||recent(daily,'active_energy_updated_at').some(r=>['apple_health','apple_healthkit'].includes(String(r.active_energy_source||'').toLowerCase()))||healthMeasurements.some(r=>['apple_health','apple_healthkit'].includes(String(r.source||'').toLowerCase()));
-  const androidFound=recent(daily,'steps_updated_at').some(r=>r.steps_source==='health_connect')||recent(daily,'active_energy_updated_at').some(r=>r.active_energy_source==='health_connect');
-  const watchMeasurements=healthMeasurements.filter(r=>/watch|garmin|fitbit|polar|wear|galaxy|samsung|whoop|oura/i.test(String(r.source||'')));
+  const recentHealth=recent(healthMeasurements,'measured_at');
+  const appleHealthFound=recent(daily,'steps_updated_at').some(r=>['apple_health','apple_healthkit'].includes(String(r.steps_source||'').toLowerCase()))||recent(daily,'active_energy_updated_at').some(r=>['apple_health','apple_healthkit'].includes(String(r.active_energy_source||'').toLowerCase()))||recentHealth.some(r=>['apple_health','apple_healthkit'].includes(String(r.source||'').toLowerCase()));
+  const coreMotionFound=recent(motion,'measured_at').some(r=>String(r.source||'').toLowerCase()==='core_motion');
+  const iosFound=appleHealthFound||coreMotionFound;
+  const androidFound=recent(daily,'steps_updated_at').some(r=>r.steps_source==='health_connect')||recent(daily,'active_energy_updated_at').some(r=>r.active_energy_source==='health_connect')||recent(motion,'measured_at').some(r=>String(r.source||'').toLowerCase()==='health_connect')||recentHealth.some(r=>String(r.source||'').toLowerCase()==='health_connect');
+  const watchMeasurements=recentHealth.filter(r=>/watch|garmin|fitbit|polar|wear|galaxy|samsung|whoop|oura/i.test(String(r.source||'')));
   const perSourceRecords=(function(){const map=new Map();const uid=user?.id||'';for(const r of daily){const src=String(r.steps_source||r.active_energy_source||'').toLowerCase();if(!src||src==='manual')continue;const platform=src==='apple_health'?'apple_healthkit':src==='health_connect'?'android_health_connect':src;const key=[uid,r.log_date,platform,'cloud-'+platform].join('|');const next={user_id:uid,local_date:r.log_date,source_platform:platform,device_id:'cloud-'+platform,steps:r.steps??null,active_kcal:r.active_energy_kcal??null,synced_at:r.steps_updated_at||r.active_energy_updated_at||''};const prev=map.get(key);if(!prev||String(next.synced_at)>=String(prev.synced_at))map.set(key,next)}for(const m of motion){const key=[uid,m.log_date,'core_motion','iphone-core-motion'].join('|');map.set(key,{user_id:uid,local_date:m.log_date,source_platform:'core_motion',device_id:'iphone-core-motion',steps:m.steps??null,active_kcal:null,synced_at:m.measured_at||''})}return [...map.values()]})();
   const iosSourceState=healthSourceStatus.find(r=>r.source_platform==='apple_healthkit'),androidSourceState=healthSourceStatus.find(r=>r.source_platform==='android_health_connect');
   const sourceStateText=(row,found,label,unavailable)=>{if(row?.status==='permission_needed')return 'Permission needed'+(row.detail?': '+row.detail:'');if(row?.status==='unavailable')return 'Unavailable'+(row.detail?': '+row.detail:'');if(row?.status==='no_data')return 'Connected · no measured records';if(row?.status==='ready')return found?label+' records found':'Connected · awaiting first record';return unavailable?'Source unavailable':found?label+' records found (30 days)':'No recent '+label+' records'};
-  const iosStatus=sourceStateText(iosSourceState,iosFound,'Apple HealthKit',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE');
+  const iosStatus=appleHealthFound?sourceStateText(iosSourceState,true,'Apple HealthKit',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'):coreMotionFound?'Core Motion movement records found · no recent Apple HealthKit samples':sourceStateText(iosSourceState,false,'Apple HealthKit',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE');
   const androidStatus=sourceStateText(androidSourceState,androidFound,'Health Connect',sourceStatus.daily==='UNAVAILABLE');
   const wearableStatus=watchMeasurements.length?'Watch / companion synced ('+watchMeasurements[0].source+')':'Watch / companion data not yet in HealthKit / Health Connect';
   setText('statusIos',iosStatus);setText('statusAndroid',androidStatus);setText('statusWearable',wearableStatus);setText('statusWebSensor','Not connected to account sync');
-  setText('syncStatusText',lastRefresh?'Account refreshed: '+fmtTime(lastRefresh)+' · '+perSourceRecords.length+' source record(s)':'Awaiting App Sync (iOS / Android)');
-  setText('syncAccountStatus',user?.email||'Not signed in');setText('syncIosStatus',iosFound?'HealthKit records found':'No verified HealthKit records');setText('syncAndroidStatus',androidFound?'Health Connect records found':'No verified Health Connect records');setText('syncLastRefresh',lastRefresh?fmtTime(lastRefresh):'—');
+  setText('syncStatusText',lastRefresh?'Cloud checked: '+fmtTime(lastRefresh)+' · '+perSourceRecords.length+' source record(s)':'Awaiting App Sync (iOS / Android)');
+  setText('syncAccountStatus',user?.email||'Not signed in');setText('syncIosStatus',appleHealthFound?'HealthKit records found':coreMotionFound?'Core Motion movement records found · no HealthKit records':'No verified HealthKit records');setText('syncAndroidStatus',androidFound?'Health Connect records found':'No verified Health Connect records');setText('syncLastRefresh',lastRefresh?fmtTime(lastRefresh):'—');
   renderPerSourceTelemetry(perSourceRecords);
   const name=profile?.display_name||user?.user_metadata?.display_name||user?.user_metadata?.full_name||user?.email?.split('@')[0]||'GATIVX Member';setText('settingsProfileName',name);setText('profileName',name);applyProfileAvatar(name,profile?.avatar_url||user?.user_metadata?.avatar_url);
   const settingsLists=document.querySelectorAll('#view-settings .clean-list');
   if(settingsLists[0]){const st=settingsLists[0].querySelectorAll('strong');if(st[1])st[1].textContent=(profile?.height_cm!=null?profile.height_cm+' cm':'Height not set')+' / '+(profile?.target_weight_kg!=null?profile.target_weight_kg+' kg':'Goal weight not set')}
   if(settingsLists[1]){const st=settingsLists[1].querySelectorAll('strong');if(st[0])st[0].textContent=profile?.primary_wellness_goal||profile?.goal_type||'Not set';if(st[1])st[1].textContent=profile?.activity_level||'Not set';if(st[2])st[2].textContent='Not available in shared profile';if(st[3])st[3].textContent='Not set';if(st[4])st[4].textContent='Not set'}
-  const insights=$('healthInsightsList');replaceListText(insights,['Only measurements saved to your GATIVX account are displayed.','Heart rate, blood pressure, SpO₂, HRV, respiratory rate, temperature and sleep stages use measured Apple Health samples when available.','Exercise minutes are displayed separately; Heart Points remain unavailable until a separate calculation rule is approved.','Core Motion records are distinct from Apple Health data.']);
+  const insights=$('healthInsightsList');replaceListText(insights,['Only measurements saved to your GATIVX account are displayed.','Heart rate, blood pressure, SpO₂, HRV, respiratory rate, temperature and sleep stages use measured Apple Health samples when available.','Exercise minutes are displayed separately from heart-rate readings.','Core Motion records are distinct from Apple Health data.']);
   renderGuruPersonalAnchor();
   renderActivityHistory();renderJourney();renderNutrition();renderSleep();renderHydration();renderReports();
 }
@@ -2117,8 +2107,9 @@ function renderActivityHistory(){
     const target=$(targetId);if(!target)continue;target.replaceChildren();
     sessions.slice(0,30).forEach(w=>{
       const li=document.createElement('li'),left=document.createElement('span'),right=document.createElement('strong');
-      const kind=Array.isArray(w.route_points)&&w.route_points.length?'GPS route':'Step-only / no route';
-      left.textContent=fmtDate(w.started_at)+' · '+kind;
+      const sport=String(w.activity|| (w.session_id?'Activity session':'Walking')).replace(/[_-]+/g,' ');
+      const kind=Array.isArray(w.route_points)&&w.route_points.length?'GPS route':'No GPS route';
+      left.textContent=fmtDate(w.started_at)+' · '+sport+' · '+kind;
       const distance=workoutDistanceMeters(w),duration=num(w.duration_seconds),steps=num(w.steps);
       right.textContent=(distance==null?'—':(distance/1000).toFixed(2)+' km')+' · '+(duration==null?'—':Math.round(duration/60)+' min')+' · '+(steps==null?'—':fmt(steps)+' steps');
       li.append(left,right);target.append(li);
@@ -2132,20 +2123,27 @@ function renderJourney(){
   list.replaceChildren();[['Account',user?.email||user?.phone||'Authenticated account'],['Personal goal',profile?.goal_type||profile?.primary_wellness_goal||'Not set'],['Verified movement days',String(verifiedDays)],['Saved activity sessions',String(sessionCount)],['Cloud profile',profileIsStale?'Unavailable':profileVersion?'Version '+profileVersion:'Read-only legacy profile']].forEach(([a,b])=>{const li=document.createElement('li'),span=document.createElement('span'),strong=document.createElement('strong');span.textContent=a;strong.textContent=b;li.append(span,strong);list.append(li)});
 }
 function renderNutrition(){
-  const root=$('view-nutrition');if(!root)return;const cards=root.querySelectorAll('.card'),notes=daily.filter(r=>String(r.food_notes||'').trim()).slice(0,7);
-  if(cards[3]){cards[3].hidden=!notes.length;const p=cards[3].querySelector('p');if(p)p.textContent=notes.length?notes.map(r=>fmtDate(r.log_date)+': '+String(r.food_notes).trim()).join(' · '):'No meal notes are saved in this account yet. Calories and macronutrients remain unavailable because no structured food-log data is connected.'}
-  const insight=root.querySelector('.card:last-child .clean-list');replaceListText(insight,[latestProtein()!=null?'Protein intake is from the latest saved daily log: '+Number(latestProtein()).toFixed(1)+' g.':'No saved protein reading is available.','Calories, carbohydrates, fats and fibre are not calculated from free-text meal notes.']);
+  const root=$('view-nutrition');if(!root)return;const notes=daily.filter(r=>String(r.food_notes||'').trim()).slice(0,7);
+  const cards=[...root.querySelectorAll('.card')];
+  cards.forEach(card=>{const text=card.textContent||'';if(/Today's Nutrition|Macronutrients|Nutrition Summary|Diet Plan – Today/.test(text))card.hidden=true});
+  const mealCard=cards.find(card=>(card.textContent||'').includes("Today's Meals"));if(mealCard){mealCard.hidden=!notes.length;const p=mealCard.querySelector('p');if(p)p.textContent=notes.length?notes.map(r=>fmtDate(r.log_date)+': '+String(r.food_notes).trim()).join(' · '):'No saved meal notes are available.'}
+  const insight=root.querySelector('.card:last-child .clean-list');
+  const items=[];
+  if(latestProtein()!=null)items.push('Latest recorded protein: '+Number(latestProtein()).toFixed(1)+' g. This is one logged nutrient value, not a complete diet assessment.');
+  if(notes.length)items.push(notes.length+' saved meal-note day(s) are available in the account history.');
+  if(!items.length)items.push('No nutrition records are available in the shared account data. Structured food logging is not connected in this Web Hub release.');
+  replaceListText(insight,items);
 }
 function renderSleep(){
-  const root=$('view-sleep');if(!root)return;const cards=root.querySelectorAll('.card'),row=daily.find(r=>r.sleep_hours!=null),cutoff=Date.now()-36*3600000,stages=healthMeasurements.filter(r=>r.metric_key==='sleep_stage'&&new Date(r.ended_at||r.measured_at).getTime()>=cutoff);
+  const root=$('view-sleep');if(!root)return;const cards=[...root.querySelectorAll('.card')],row=daily.find(r=>r.sleep_hours!=null),cutoff=Date.now()-36*3600000,stages=healthMeasurements.filter(r=>r.metric_key==='sleep_stage'&&new Date(r.ended_at||r.measured_at).getTime()>=cutoff);
   if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=row?'Latest saved sleep duration: '+Number(row.sleep_hours).toFixed(1)+' hours on '+fmtDate(row.log_date):stages.length?'Recent measured sleep-stage records synced from Apple Health ('+stages.length+' samples).':'No recent measured sleep records are available.'}
-  if(cards[2]){const p=cards[2].querySelector('p');if(p)p.textContent=stages.length?'Last 36 hours only: deep '+sleepStageHours('deep').toFixed(1)+' h · core/light '+sleepStageHours('core').toFixed(1)+' h · REM '+sleepStageHours('rem').toFixed(1)+' h · awake '+sleepStageHours('awake').toFixed(1)+' h.':'No recent Apple Health sleep-stage samples are available.'}
-  if(cards[3]){const p=cards[3].querySelector('p');const rows=daily.filter(r=>r.sleep_hours!=null).slice(0,7);if(p)p.textContent=rows.length?rows.map(r=>fmtDate(r.log_date)+' · '+Number(r.sleep_hours).toFixed(1)+' h').join(' | '):'No saved sleep-duration history is available.'}
+  if(cards[2]){const p=cards[2].querySelector('p');if(p)p.textContent=stages.length?'Last 36 hours only: deep '+sleepStageHours('deep').toFixed(1)+' h · core/light '+sleepStageHours('core').toFixed(1)+' h · REM '+sleepStageHours('rem').toFixed(1)+' h · awake '+sleepStageHours('awake').toFixed(1)+' h.':'No recent Apple Health sleep-stage samples are available.';cards[2].hidden=!stages.length}
+  if(cards[3]){const p=cards[3].querySelector('p');const rows=daily.filter(r=>r.sleep_hours!=null).slice(0,7);if(p)p.textContent=rows.length?rows.map(r=>fmtDate(r.log_date)+' · '+Number(r.sleep_hours).toFixed(1)+' h').join(' | '):'No saved sleep-duration history is available.';cards[3].hidden=!rows.length}if(cards[4])cards[4].hidden=!row&&!stages.length;
 }
 function renderHydration(){
   const root=$('view-hydration');if(!root)return;const cards=root.querySelectorAll('.card'),recent=waterOperations.slice(0,20);
-  if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=recent.length?recent.map(r=>fmtDate(r.log_date)+' · '+fmtTime(r.created_at)+' · '+fmt(r.amount_ml)+' ml').join(' | '):'No saved water-intake operations are available for this account.'}
-  if(cards[2]){const p=cards[2].querySelector('p');const days=[...new Set([...daily.map(r=>String(r.log_date)),...waterOperations.map(r=>String(r.log_date))])].filter(Boolean).sort().reverse().slice(0,7);const trend=days.map(day=>({day,total:waterTotalForDay(day)})).filter(x=>x.total!=null);if(p)p.textContent=trend.length?trend.map(x=>fmtDate(x.day)+' · '+(x.total/1000).toFixed(2)+' L').join(' | '):'No saved daily hydration totals are available for the last recorded days.'}
+  if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=recent.length?recent.map(r=>fmtDate(r.log_date)+' · '+fmtTime(r.created_at)+' · '+fmt(r.amount_ml)+' ml').join(' | '):'No saved water-intake operations are available for this account.';cards[1].hidden=!recent.length}
+  if(cards[2]){const p=cards[2].querySelector('p');const days=[...new Set([...daily.map(r=>String(r.log_date)),...waterOperations.map(r=>String(r.log_date))])].filter(Boolean).sort().reverse().slice(0,7);const trend=days.map(day=>({day,total:waterTotalForDay(day)})).filter(x=>x.total!=null);if(p)p.textContent=trend.length?trend.map(x=>fmtDate(x.day)+' · '+(x.total/1000).toFixed(2)+' L').join(' | '):'No saved daily hydration totals are available for the last recorded days.';cards[2].hidden=!trend.length}
 }
 function renderReports(){
   if(!$('view-reports'))return;
@@ -2256,12 +2254,6 @@ function switchView(viewKey){
   document.querySelectorAll('#sidebarNav .nav-item').forEach(item=>{const active=item.dataset.view===viewKey;item.classList.toggle('active',active);if(active){setText('topPageTitle',item.dataset.title);setText('topPageSub',item.dataset.sub)}});
   document.querySelectorAll('.view-section').forEach(sec=>sec.classList.toggle('active',sec.id==='view-'+viewKey));if(viewKey==='guru')void loadGuruHistory();window.scrollTo({top:0,behavior:'smooth'});
 }
-function selectSubTab(){return false}
-function requestLiveGPS(){
-  const label=$('gpsCoords');if(!label)return;if(!navigator.geolocation){label.textContent='Geolocation unsupported on this browser';return}
-  label.textContent='Requesting a one-time browser GPS fix (not saved to activity)…';
-  navigator.geolocation.getCurrentPosition(pos=>{label.textContent='Browser GPS fix (not synced): '+pos.coords.latitude.toFixed(5)+', '+pos.coords.longitude.toFixed(5)+' (±'+Math.round(pos.coords.accuracy)+'m)'},err=>{label.textContent='GPS permission unavailable: '+err.message},{enableHighAccuracy:true,timeout:10000});
-}
 function exportTelemetryJSON(){
   const data={exportedAt:new Date().toISOString(),account:user?.phone||null,profile,profileVersion,profileIsStale,daily,motion,healthMeasurements,walkSessions:walks,activitySessions:activities,notice:'Read-only export of records returned for the authenticated account. Unsupported metrics are excluded.'};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='gativx-account-data-export.json';a.click();URL.revokeObjectURL(url);
@@ -2350,12 +2342,47 @@ async function clearGuruMemory(){
   }catch(error){setText('guruStatus','Could not clear Guru history. Please try again.');console.warn('GATIVX Guru clear failed',error?.message||error)}
   finally{guruRequestBusy=false;updateGuruControls()}
 }
-function publishPost(){showMessage('Community posting is not connected to a shared data contract yet. No post was saved.')}
 function markReadOnlyControls(){document.querySelectorAll('button[disabled]').forEach(button=>{if(!button.textContent.includes('Read-Only Mobile-App Required'))button.textContent=button.textContent.trim()+' — Read-Only Mobile-App Required';button.title='Read-Only Mobile-App Required';button.setAttribute('aria-label',button.textContent.trim())})}
+
+function renderHealthValueGuides(){
+  const guides={
+    dashboard:{title:"How to use your daily dashboard",meaning:"Steps and saved activity describe movement; active energy is energy recorded during activity; hydration is the water recorded in your account. Goal progress appears only when the required profile measurements are verified.",action:"Use the day view to choose one realistic next action. Compare like-for-like days and adjust gradually; do not treat a missing reading as zero.",limit:"A missing value means no verified record was returned, not that your body or device measured zero."},
+    "my-activity":{title:"What your activity record tells you",meaning:"Saved sessions show when an activity was recorded and, when available, its route distance, duration and steps. These describe movement volume, not fitness or medical status.",action:"Look for a repeatable routine. Increase duration or frequency gradually and allow recovery between harder sessions.",limit:"A session without a saved GPS route will not be assigned an invented distance."},
+    journey:{title:"How your journey is measured",meaning:"The timeline counts verified movement days and saved sessions alongside your saved personal goal. It is a record of consistency, not a health grade.",action:"Use the timeline to notice patterns and set a manageable next milestone.",limit:"Only records returned for the signed-in account are included."},
+    goals:{title:"Make goals measurable",meaning:"Your goal and body measurements provide a personal reference for progress. Steps and activity records show whether daily routines are moving toward that goal.",action:"Choose one primary goal, review progress periodically, and update measurements when they genuinely change.",limit:"Reference targets are not personalised medical prescriptions. Edit profile goals in Settings."},
+    activity:{title:"What activity measurements mean",meaning:"Steps describe movement count; duration describes time spent; GPS distance is available only when a saved session contains a route; active energy is a device-reported estimate of energy used during movement.",action:"Build consistency first. Review duration and route history together rather than chasing a single number.",limit:"A browser location permission check is not an activity record and is not used here."},
+    vitals:{title:"Understand each health measurement",meaning:"Heart rate is pulse frequency; blood pressure is the pressure in arteries (systolic/diastolic); SpO₂ estimates blood oxygen saturation; respiratory rate counts breaths; weight and waist track body-size changes; BMI compares weight with height and does not measure body fat or diagnose health.",action:"Compare repeated readings taken under similar conditions and look for sustained personal trends. Use the relevant device source and discuss concerning or persistent changes with a qualified health professional.",limit:"These readings are context, not a diagnosis. Values appear only when a verified source supplies them; no combined health rating is calculated."},
+    nutrition:{title:"What nutrition records currently show",meaning:"This page can display saved meal notes and a recorded protein value when present. It does not calculate calories, macros, fibre or a complete diet assessment.",action:"Use notes to spot routine patterns and keep entries factual. Do not infer calorie or nutrient totals from free text.",limit:"Structured food logging and diet-plan management are not connected in this Web Hub release."},
+    sleep:{title:"What sleep data can tell you",meaning:"Sleep duration shows recorded time asleep. Sleep stages, when supplied by a connected source, describe the source's deep, core/light, REM and awake classifications; they are not a standalone sleep-quality score.",action:"Review several nights, keep a consistent sleep/wake routine, and note how you feel and perform during the day.",limit:"No sleep score or recovery-readiness score is calculated. Missing stages mean the source did not provide them."},
+    hydration:{title:"Read hydration without false targets",meaning:"The total is the water intake recorded in GATIVX for the selected day. It may not include every drink or fluid source.",action:"Use your own routine, activity and conditions when planning fluids; review trends rather than treating a fixed litre value as a universal requirement.",limit:"There is no universal 2 L target applied here and the Web Hub does not prescribe an individual fluid target."},
+    media:{title:"Use the media shortcuts with intention",meaning:"External workout, mindfulness and music links are optional supporting resources; they are not GATIVX measurements and do not update your health record.",action:"Choose material that matches your ability and stop if it causes pain, dizziness or unusual symptoms.",limit:"External content is not monitored or medically reviewed by GATIVX."},
+    guru:{title:"How GATIVX Guru uses your information",meaning:"Guru can use your own profile, selected wellness readings and conversation to provide fitness and wellness coaching only after you opt in.",action:"Ask for practical routine, activity, nutrition education, hydration, sleep and recovery guidance. Review suggestions against your real-world needs.",limit:"Guru is not a clinician and does not diagnose conditions or advise on medicines. AI personalisation is optional and can be switched off."},
+    reports:{title:"Turn records into useful decisions",meaning:"Reports summarise verified movement, active energy and hydration records over the dates available. Averages describe the records returned, not your entire health.",action:"Use trends to decide whether a routine is becoming more consistent. Change one habit at a time and check the next period.",limit:"No missing days are filled with zeroes, and no health score or unsupported metric is estimated."}
+  };
+  Object.entries(guides).forEach(([key,guide])=>{
+    const root=document.getElementById("view-"+key);if(!root||root.querySelector(".health-value-guide"))return;
+    const box=document.createElement("aside");box.className="health-value-guide";box.setAttribute("aria-label",guide.title);
+    const heading=document.createElement("h3");heading.textContent=guide.title;box.append(heading);
+    [["What it tells you",guide.meaning],["How to use it",guide.action],["Important limit",guide.limit]].forEach(([label,value])=>{
+      const item=document.createElement("p"),strong=document.createElement("strong");strong.textContent=label+": ";item.append(strong,document.createTextNode(value));box.append(item);
+    });
+    const anchor=root.querySelector(".hero-banner")||root.firstElementChild;
+    if(anchor?.parentNode)anchor.parentNode.insertBefore(box,anchor.nextSibling);else root.prepend(box);
+  });
+}
+function pruneUnsupportedUi(){
+  document.querySelectorAll("#view-vitals .card").forEach(card=>{const text=card.textContent||"";if(/Health Score|Heart Rate Trend|Awaiting live wearable heart-rate stream/.test(text))card.remove()});
+  document.querySelectorAll("#view-nutrition button[disabled],#view-sleep button[disabled],#view-hydration button[disabled]").forEach(button=>button.remove());
+  document.querySelectorAll("#view-nutrition button[onclick^='openSyncModal'],#view-sleep button[onclick^='openSyncModal'],#view-hydration button[onclick^='openSyncModal']").forEach(button=>button.remove());
+  const hydrationCard=document.querySelector("#view-hydration .ring-wrap");
+  if(hydrationCard){const svg=hydrationCard.querySelector(".ring-svg-box svg");if(svg)svg.remove();const center=hydrationCard.querySelector(".ring-center");if(center){center.style.position="static";center.style.inset="auto";center.style.alignItems="flex-start";center.style.textAlign="left";center.style.marginBottom="8px"}}
+  document.querySelectorAll("#view-vitals button[onclick^='openSyncModal']").forEach(button=>button.remove());
+  renderHealthValueGuides();
+}
+
 function init(){
-  markReadOnlyControls();
+  pruneUnsupportedUi();
   document.querySelectorAll('#sidebarNav .nav-item').forEach(item=>item.addEventListener('click',()=>switchView(item.dataset.view)));
-  document.querySelectorAll('.sub-tab').forEach(btn=>btn.addEventListener('click',()=>selectSubTab(btn)));
   $('globalSearch')?.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=e.target.value.trim().toLowerCase();const item=[...document.querySelectorAll('#sidebarNav .nav-item')].find(x=>(x.dataset.title||'').toLowerCase().includes(q)||(x.dataset.view||'').includes(q));if(item)switchView(item.dataset.view)});
   $('authForm')?.addEventListener('submit',signIn);$('authForgotButton')?.addEventListener('click',requestPasswordReset);$('passwordResetForm')?.addEventListener('submit',completePasswordReset);$('cancelPasswordResetButton')?.addEventListener('click',()=>{passwordRecoveryPending=false;showSignInForm();showMessage('Enter your existing account email and password.');});$('authButton')?.addEventListener('click',handleAuthButton);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&client&&user)loadAccountData(false)});
@@ -2368,7 +2395,7 @@ function init(){
   client.auth.getSession().then(({data,error})=>{if(error){showLogin(error.message||'Could not restore your GATIVX session.');return}if(passwordRecoveryPending){showPasswordRecovery();return}if(data.session?.user)activateAccount(data.session.user);else showLogin()}).catch(error=>showLogin(error.message||'Could not restore your GATIVX session.'));
 }
 window.GATIVX_Cloud={handleAuthButton,closeAuthModal:closeAuth,openSyncModal,closeSyncModal};
-window.switchView=switchView;window.saveWebProfile=saveWebProfile;window.selectSubTab=selectSubTab;window.requestLiveGPS=requestLiveGPS;window.exportTelemetryJSON=exportTelemetryJSON;window.sendGuruPrompt=sendGuruPrompt;window.sendGuruMessage=sendGuruMessage;window.publishPost=publishPost;window.openSyncModal=openSyncModal;window.closeSyncModal=closeSyncModal;
+window.switchView=switchView;window.saveWebProfile=saveWebProfile;window.exportTelemetryJSON=exportTelemetryJSON;window.sendGuruPrompt=sendGuruPrompt;window.sendGuruMessage=sendGuruMessage;window.openSyncModal=openSyncModal;window.closeSyncModal=closeSyncModal;
 try { init(); } catch (error) { hideLaunchSplash(); showLogin(error?.message || 'GATIVX could not finish loading. Please refresh.'); }
 })();
 
