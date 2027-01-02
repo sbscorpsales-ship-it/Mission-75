@@ -87,6 +87,16 @@ Use a common session record (sport/activity type, start/end time, duration, sour
 - Compare progress primarily with the member's own previous sessions of the same sport and comparable duration/conditions. Do not rank unlike sports by raw calories or distance.
 - Explain each displayed measure: what it represents, how it was obtained, what it can and cannot tell the member, and one sensible training/routine action. Do not diagnose or prescribe medical treatment.
 
+### Multi-sport implementation status — 2027-01-02 refinement
+
+- Web Hub saved-session history now displays the stored activity label (for example, Cycling) instead of classifying every saved record only as GPS-route or step-only.
+- Android Health Connect already reads `ExerciseSessionRecord` records. This branch now maps the official Health Connect exercise type to a stable GATIVX sport label and upserts the session into the signed-in member's `activity_sessions` history, while preserving the existing exercise-minute interval record.
+- Health Connect sessions may have no step count. The accompanying migration makes `activity_sessions.steps` nullable so GATIVX stores NULL (not a fabricated zero) for sports such as swimming or boxing where no step count is supplied.
+- The shared `activity_sessions` contract still contains only sport label, start/end, duration, optional steps, source and route points. It does not yet persist sport-specific laps/strokes, cycling power/cadence, elevation gain, boxing rounds, repetitions/load or per-session heart-rate/energy streams.
+- iOS activity records preserve an activity label, steps and route/distance data, but the existing native calorie estimate explicitly supports walking only. Web Hub continues to show only device-reported active energy; it does not estimate calories for other sports.
+- Member sport favourites, the onboarding sport picker and the editable Add Sport catalogue are not implemented yet. The five prominent sports and expandable catalogue remain a product requirement, not a live feature.
+- This code and migration are in a draft PR only. The migration has not been applied to the live database. Android build/tests and real Health Connect-to-Web Hub end-to-end validation are still required before calling this feature available.
+
 ### Data and release gates before enabling sport-specific panels
 1. Add a member-scoped sport-preferences data contract with safe defaults and account-isolation tests; do not store preferences in browser-only local state as the authority.
 2. Confirm platform source mapping for each metric on iOS and Android, including units, sample aggregation, permissions, timestamps and duplicate suppression.
