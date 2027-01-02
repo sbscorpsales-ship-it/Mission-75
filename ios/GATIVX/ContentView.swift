@@ -389,6 +389,19 @@ struct ContentView: View {
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("apple-health-status")
 
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("HEALTHKIT QUERY RESULTS").font(.caption.weight(.bold))
+                    ForEach(health.metricQueryStates.keys.sorted(), id: \.self) { metric in
+                        if let result = health.metricQueryStates[metric] {
+                            Text("\(metric): \(result.state)" + (result.state == "samples" ? " (\(result.sampleCount))" : "") + (result.state == "error" ? " · \(result.errorDomain ?? "unknown") / \(result.errorCode ?? -1): \(result.message ?? "Unknown error")" : ""))
+                                .font(.caption2)
+                                .foregroundStyle(result.state == "error" ? .orange : .secondary)
+                                .accessibilityIdentifier("healthkit-query-\(metric)")
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
                 if !cloud.isSignedIn {
                     VStack(spacing: 10) {
                         Text("Sign in with your existing GATIVX account")
