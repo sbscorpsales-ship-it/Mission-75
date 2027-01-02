@@ -121,7 +121,6 @@ final class HealthKitManager: ObservableObject {
 
     private func setMetricState(_ state: HealthKitMetricQueryState, for metricKey: String) {
         metricQueryStates[metricKey] = state
-        onQueryStates?(metricQueryStates)
         if state.state == "error" {
             if metricKey == "steps" { todaySteps = nil }
             if metricKey == "active_energy" { todayActiveEnergyKcal = nil }
@@ -131,6 +130,10 @@ final class HealthKitManager: ObservableObject {
                   statusMessage.hasPrefix("Apple Health partial failure") {
             statusMessage = "Apple Health query refresh completed without reported errors."
         }
+    }
+
+    private func publishQueryStates() {
+        onQueryStates?(metricQueryStates)
     }
 
     private func updateFailureSummary() {
@@ -246,6 +249,7 @@ final class HealthKitManager: ObservableObject {
                     self.todaySteps = nil
                     self.setMetricState(.init(state: "error", sampleCount: 0, errorDomain: queryError.domain, errorCode: queryError.code, message: queryError.localizedDescription, updatedAt: Date()), for: "steps")
                     self.statusMessage = "Apple Health steps query failed: \(error.localizedDescription)"
+                    self.publishQueryStates()
                     return
                 }
                 guard let collection else {
@@ -253,6 +257,7 @@ final class HealthKitManager: ObservableObject {
                     self.setMetricState(.init(state: "error", sampleCount: 0, errorDomain: "GATIVX.HealthKit.steps", errorCode: -1, message: "HealthKit returned no statistics collection without an error.", updatedAt: Date()), for: "steps")
                     self.lastRefresh = Date()
                     self.statusMessage = "Apple Health steps query failed: no statistics collection returned."
+                    self.publishQueryStates()
                     return
                 }
                 self.todaySteps = nil
@@ -269,6 +274,7 @@ final class HealthKitManager: ObservableObject {
                 self.statusMessage = importedDays == 0
                     ? "Apple Health steps query succeeded: 0 samples."
                     : "Imported measured Apple Health steps for \(importedDays) day(s)."
+                self.publishQueryStates()
             }
         }
         store.execute(query)
@@ -315,12 +321,14 @@ final class HealthKitManager: ObservableObject {
                     self.todayActiveEnergyKcal = nil
                     self.setMetricState(.init(state: "error", sampleCount: 0, errorDomain: queryError.domain, errorCode: queryError.code, message: queryError.localizedDescription, updatedAt: Date()), for: "active_energy")
                     self.statusMessage = "Apple Health Active Energy query failed: \(error.localizedDescription)"
+                    self.publishQueryStates()
                     return
                 }
                 guard let collection else {
                     self.todayActiveEnergyKcal = nil
                     self.setMetricState(.init(state: "error", sampleCount: 0, errorDomain: "GATIVX.HealthKit.active_energy", errorCode: -1, message: "HealthKit returned no statistics collection without an error.", updatedAt: Date()), for: "active_energy")
                     self.statusMessage = "Apple Health Active Energy query failed: no statistics collection returned."
+                    self.publishQueryStates()
                     return
                 }
                 self.todayActiveEnergyKcal = nil
@@ -337,6 +345,7 @@ final class HealthKitManager: ObservableObject {
                 self.statusMessage = importedDays == 0
                     ? "Apple Health Active Energy query succeeded: 0 samples."
                     : "Imported measured Apple Health active energy for \(importedDays) day(s)."
+                self.publishQueryStates()
             }
         }
         store.execute(query)
@@ -435,6 +444,7 @@ final class HealthKitManager: ObservableObject {
                 }
             }
             self.todayHeartPoints = measuredHeartPointsToday
+            self.publishQueryStates()
             if !results.isEmpty { self.onMeasurements?(results) }
             self.lastRefresh = Date()
             let failures = self.metricQueryStates.filter { $0.value.state == "error" }.sorted { $0.key < $1.key }
@@ -662,6 +672,7 @@ final class HealthKitManager: ObservableObject {
                     Task { @MainActor in
                         let metricKey = Self.observerMetricKey(for: observedType.identifier) ?? "observer_\(observedType.identifier)"
                         self.setMetricState(Self.observerFailureState(metricKey: metricKey, error: queryError), for: metricKey)
+                        self.publishQueryStates()
                         print("[HealthKit][\(metricKey)] error domain=\(queryError.domain) code=\(queryError.code) message=\(queryError.localizedDescription)")
                         completion()
                     }
