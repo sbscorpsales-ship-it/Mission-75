@@ -79,7 +79,7 @@ try{
   assert.equal(await page.locator('[data-bind="hip"]').first().textContent(),"100.0 cm","Saved hip measurements must populate Vitals.");
   assert.equal(await page.locator('[data-bind="distance"]').first().textContent(),"1.25 km","Core Motion distance must populate activity readings.");
   assert.match(await page.locator("#statusIos").textContent(),/Core Motion|HealthKit records found/,"Dashboard must recognize real iPhone movement sync.");
-  assert.equal(await page.locator('[data-bind="heartPoints"]').first().textContent(),"30","Overlapping exercise intervals from Apple Health and Health Connect must count once.");
+  assert.equal(await page.locator('[data-bind="exerciseMinutes"]').first().textContent(),"30 min","Overlapping exercise intervals from Apple Health and Health Connect must count once as exercise duration, not Heart Points.");
   assert.equal(await page.locator('[data-bind="activeCalories"]').first().textContent(),"350","Active calorie ring must use the signed-in account's measured energy.");
   assert.equal(await page.locator('[data-bind="hydration"]').first().textContent(),"1.50 L","Hydration reading must use the signed-in account's saved water total.");
   assert.equal(await page.locator('[data-bind="sleepRingHours"]').first().textContent(),"7.0","Sleep duration ring must use the signed-in account's measured duration.");
