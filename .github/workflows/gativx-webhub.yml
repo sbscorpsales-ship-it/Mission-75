@@ -14,6 +14,9 @@ on:
   push:
     branches: ["main", "feat/gativx/**"]
     paths:
+      - "index.html"
+      - "manifest.webmanifest"
+      - "README.txt"
       - "web-hub.html"
       - "scripts/check-gativx-webhub.mjs"
       - "scripts/web-hub-account-switch-smoke.mjs"
