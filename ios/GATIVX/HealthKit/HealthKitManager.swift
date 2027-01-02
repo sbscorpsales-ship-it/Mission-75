@@ -184,13 +184,15 @@ final class HealthKitManager: ObservableObject {
                 guard let self else { onComplete?(); return }
                 defer { self.finishStepRefresh(days: safeDays) }
                 if let error {
-                    self.statusMessage = "Apple Health step read failed: \(error.localizedDescription)"
+                    self.metricQueryStates["steps"] = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: error._domain, errorCode: error._code, message: error.localizedDescription, updatedAt: Date())
+                    self.statusMessage = "Apple Health steps query failed: \(error.localizedDescription)"
                     return
                 }
                 guard let collection else {
                     self.todaySteps = nil
+                    self.metricQueryStates["steps"] = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: "GATIVX.HealthKit.steps", errorCode: -1, message: "HealthKit returned no statistics collection without an error.", updatedAt: Date())
                     self.lastRefresh = Date()
-                    self.statusMessage = "Apple Health returned no step statistics. No zero has been assumed."
+                    self.statusMessage = "Apple Health steps query failed: no statistics collection returned."
                     return
                 }
                 self.todaySteps = nil
@@ -202,9 +204,10 @@ final class HealthKitManager: ObservableObject {
                     if calendar.isDate(statistics.startDate, inSameDayAs: today) { self.todaySteps = total }
                     self.onDailyTotal?(statistics.startDate, total)
                 }
+                self.metricQueryStates["steps"] = HealthKitMetricQueryState(state: importedDays == 0 ? "empty" : "samples", sampleCount: importedDays, errorDomain: nil, errorCode: nil, message: nil, updatedAt: Date())
                 self.lastRefresh = Date()
                 self.statusMessage = importedDays == 0
-                    ? "No measured step samples were returned. No zero has been assumed."
+                    ? "Apple Health steps query succeeded: 0 samples."
                     : "Imported measured Apple Health steps for \(importedDays) day(s)."
             }
         }
@@ -248,12 +251,14 @@ final class HealthKitManager: ObservableObject {
                 guard let self else { onComplete?(); return }
                 defer { onComplete?() }
                 if let error {
-                    self.statusMessage = "Apple Health active-energy read failed: \(error.localizedDescription)"
+                    self.metricQueryStates["active_energy"] = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: error._domain, errorCode: error._code, message: error.localizedDescription, updatedAt: Date())
+                    self.statusMessage = "Apple Health Active Energy query failed: \(error.localizedDescription)"
                     return
                 }
                 guard let collection else {
                     self.todayActiveEnergyKcal = nil
-                    self.statusMessage = "No Active Energy samples are visible. Apple does not disclose whether this means no samples or unavailable read access."
+                    self.metricQueryStates["active_energy"] = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: "GATIVX.HealthKit.active_energy", errorCode: -1, message: "HealthKit returned no statistics collection without an error.", updatedAt: Date())
+                    self.statusMessage = "Apple Health Active Energy query failed: no statistics collection returned."
                     return
                 }
                 self.todayActiveEnergyKcal = nil
@@ -265,9 +270,10 @@ final class HealthKitManager: ObservableObject {
                     if calendar.isDate(statistics.startDate, inSameDayAs: today) { self.todayActiveEnergyKcal = kcal }
                     self.onActiveEnergy?(statistics.startDate, kcal)
                 }
+                self.metricQueryStates["active_energy"] = HealthKitMetricQueryState(state: importedDays == 0 ? "empty" : "samples", sampleCount: importedDays, errorDomain: nil, errorCode: nil, message: nil, updatedAt: Date())
                 self.lastRefresh = Date()
                 self.statusMessage = importedDays == 0
-                    ? "No Active Energy samples are visible. No zero has been assumed."
+                    ? "Apple Health Active Energy query succeeded: 0 samples."
                     : "Imported measured Apple Health active energy for \(importedDays) day(s)."
             }
         }
