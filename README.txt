@@ -12,8 +12,9 @@ Current Web Hub scope
 - Authenticated, member-scoped, read-only reads from mission75-cloud.
 - Activity and walk sessions are combined by session ID to avoid duplicate
   GPS-route and step-only sessions.
-- Fourteen active member destinations; unsupported or non-functional
-  destinations are not presented as working features.
+- All 16 approved member destinations remain visible. Community and Challenges
+  & Events disclose their missing shared-service integrations instead of
+  being removed or filled with fabricated activity.
 - Account data refreshes every 60 seconds while visible and when the tab
   becomes visible again.
 - Missing, stale or unsupported values are identified; readings are never
@@ -29,7 +30,7 @@ Current Web Hub scope
 Entry points and checks
 -----------------------
 - `index.html`: canonical entry/splash route for the authenticated Web Hub.
-- `web-hub.html`: canonical 14-destination authenticated Web Hub.
+- `web-hub.html`: canonical 16-destination authenticated Web Hub.
 - `manifest.webmanifest`: PWA metadata points to the Web Hub.
 - `app-v2.html`: retained separately; not the canonical Web Hub entry.
 - `scripts/check-gativx-webhub.mjs`: static structure, security and contract checks.
