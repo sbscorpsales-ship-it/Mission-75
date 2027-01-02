@@ -1349,19 +1349,37 @@
 <div style="display:flex; flex-direction:column; gap:16px;">
 <div class="grid-2" style="margin-bottom:0;">
 <div class="card">
-<div class="card-header"><span class="card-title">💬 Chat with GATIVX™ Guru</span></div>
-<div class="chat-box" id="guruChatBox">
-<div class="msg-bubble msg-bot">Guru conversations are not connected in this Web Hub release. Your saved goals and activity context remain visible here; use the mobile Guru experience for conversations.</div>
+<div class="card-header"><span class="card-title">💬 Private GATIVX™ Guru</span><span class="card-meta">Your account only</span></div>
+<div id="guruConsentPanel" style="padding:12px;border:1px solid var(--border);border-radius:12px;background:#F8FAFC;margin-bottom:12px;">
+  <strong style="display:block;color:var(--navy);font-size:13px;margin-bottom:6px;">Private AI coaching permission</strong>
+  <p style="font-size:12px;line-height:1.55;color:var(--muted);margin:0 0 10px;">If you opt in, GATIVX sends the minimum profile details, your selected GATIVX wellness readings and your Guru conversation to OpenAI's API to generate personalised fitness and wellness coaching. This is optional. It is not used for advertising. Guru does not provide diagnoses or medicine advice. You can switch this off or clear your Guru history at any time.</p>
+  <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--navy);"><input id="guruAiConsentCheck" type="checkbox" style="margin-top:2px;"/><span>I agree to use my GATIVX profile and wellness readings for private AI coaching.</span></label>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+    <button class="q-btn orange" id="guruEnableButton" type="button" onclick="setGuruConsent(true)">Enable private Guru</button>
+    <button class="q-btn soft-blue" id="guruDisableButton" type="button" onclick="setGuruConsent(false)" hidden>Turn off AI personalisation</button>
+  </div>
+  <p id="guruConsentStatus" role="status" style="font-size:11px;color:var(--muted);margin:8px 0 0;">Sign in and choose whether to enable private AI coaching.</p>
+</div>
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+  <label for="guruLanguage" style="font-size:12px;font-weight:700;color:var(--navy);">Language</label>
+  <select id="guruLanguage" style="padding:7px;border:1px solid var(--border);border-radius:8px;"><option value="en-IN">English</option><option value="hi-IN">हिन्दी</option><option value="mr-IN">मराठी</option><option value="kn-IN">ಕನ್ನಡ</option></select>
+</div>
+<div class="chat-box" id="guruChatBox" aria-live="polite" style="min-height:120px;">
+<div class="msg-bubble msg-bot">I am GATIVX Guru. Enable private AI coaching to start a personalised conversation based on your own GATIVX records.</div>
 </div>
 <div class="prompt-chips">
 <button class="prompt-chip" onclick="sendGuruPrompt('Help me stay consistent')">🎯 Help me stay consistent</button>
-<button class="prompt-chip" onclick="sendGuruPrompt('Plan my morning walk &amp; workouts')">🏃 Plan my workouts</button>
-<button class="prompt-chip" onclick="sendGuruPrompt('Guide my pure-veg diet')">🥗 Guide my diet &amp; nutrition</button>
-<button class="prompt-chip" onclick="sendGuruPrompt('Improve my sleep recovery')">🌙 Improve my sleep</button>
+<button class="prompt-chip" onclick="sendGuruPrompt('Plan my morning walk and workouts')">🏃 Plan my workouts</button>
+<button class="prompt-chip" onclick="sendGuruPrompt('Guide my vegetarian nutrition')">🥗 Nutrition guidance</button>
+<button class="prompt-chip" onclick="sendGuruPrompt('Help me improve sleep and recovery habits')">🌙 Sleep and recovery</button>
 </div>
 <div class="chat-input-row">
-<input id="guruInput" onkeydown="if(event.key==='Enter') sendGuruMessage()" placeholder="Type your question or goal..." type="text"/>
-<button class="q-btn orange" disabled="" title="Web Hub AI conversation is not connected" type="button">➤</button>
+<input id="guruInput" onkeydown="if(event.key==='Enter') sendGuruMessage()" placeholder="Ask your personal fitness and wellness coach..." type="text" disabled/>
+<button class="q-btn orange" id="guruSendButton" onclick="sendGuruMessage()" disabled type="button">➤</button>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;">
+  <span id="guruStatus" role="status" style="font-size:11px;color:var(--muted);">Guru chat is private to your signed-in account.</span>
+  <button type="button" id="guruClearButton" onclick="clearGuruMemory()" disabled style="font-size:11px;border:0;background:transparent;color:#B91C1C;text-decoration:underline;">Clear my Guru history</button>
 </div>
 </div>
 <div style="display:flex; flex-direction:column; gap:16px;">
@@ -2182,7 +2200,7 @@ function stopAutoRefresh(){if(autoRefreshTimer){clearInterval(autoRefreshTimer);
 function startAutoRefresh(){stopAutoRefresh();autoRefreshTimer=setInterval(()=>{if(document.visibilityState==='visible'&&client&&user)loadAccountData(false)},60000)}
 function activateAccount(nextUser){
   const changed=!user||user.id!==nextUser.id;if(changed){clearAccountData();user=nextUser;clearSignedOutView()}
-  user=nextUser;showApp();startAutoRefresh();void loadAccountData(false);
+  user=nextUser;showApp();startAutoRefresh();void loadAccountData(false);void loadGuruHistory();
 }
 async function requestPasswordReset(){
   if(!client){showMessage('Secure password recovery is unavailable. Open the hosted HTTPS Web Hub.');return}
@@ -2228,7 +2246,7 @@ async function signOut(){
   if(!client)return;
   const r=await client.auth.signOut({scope:'local'});
   if(r.error){showMessage(r.error.message);return}
-  stopAutoRefresh();user=null;clearSignedOutView();showLogin('You have signed out on this browser. Other devices remain signed in.');
+  stopAutoRefresh();user=null;guruAiEnabled=false;updateGuruControls();clearSignedOutView();showLogin('You have signed out on this browser. Other devices remain signed in.');
 }
 function handleAuthButton(){if(user)signOut();else openAuth()}
 function openSyncModal(){$('syncModal')?.classList.add('open');if(user)loadAccountData(false)}
@@ -2236,7 +2254,7 @@ function closeSyncModal(){$('syncModal')?.classList.remove('open')}
 function switchView(viewKey){
   if(!pages.includes(viewKey))return;
   document.querySelectorAll('#sidebarNav .nav-item').forEach(item=>{const active=item.dataset.view===viewKey;item.classList.toggle('active',active);if(active){setText('topPageTitle',item.dataset.title);setText('topPageSub',item.dataset.sub)}});
-  document.querySelectorAll('.view-section').forEach(sec=>sec.classList.toggle('active',sec.id==='view-'+viewKey));window.scrollTo({top:0,behavior:'smooth'});
+  document.querySelectorAll('.view-section').forEach(sec=>sec.classList.toggle('active',sec.id==='view-'+viewKey));if(viewKey==='guru')void loadGuruHistory();window.scrollTo({top:0,behavior:'smooth'});
 }
 function selectSubTab(){return false}
 function requestLiveGPS(){
@@ -2248,8 +2266,90 @@ function exportTelemetryJSON(){
   const data={exportedAt:new Date().toISOString(),account:user?.phone||null,profile,profileVersion,profileIsStale,daily,motion,healthMeasurements,walkSessions:walks,activitySessions:activities,notice:'Read-only export of records returned for the authenticated account. Unsupported metrics are excluded.'};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='gativx-account-data-export.json';a.click();URL.revokeObjectURL(url);
 }
-function sendGuruPrompt(){const notice=$('guruStatus')||$('guruNotice');if(notice)notice.textContent='Guru conversations require the GATIVX mobile app. Web Hub is read-only.';}
-function sendGuruMessage(){sendGuruPrompt()}
+let guruAiEnabled=false,guruRequestBusy=false,guruLanguage='en-IN';
+function guruBubble(role,text){
+  const box=$('guruChatBox');if(!box)return;
+  const node=document.createElement('div');node.className='msg-bubble '+(role==='guru'?'msg-bot':'msg-user');node.textContent=String(text||'');box.append(node);box.scrollTop=box.scrollHeight;
+}
+function updateGuruControls(){
+  const enabled=!!user&&guruAiEnabled&&!guruRequestBusy;
+  const input=$('guruInput'),send=$('guruSendButton'),clear=$('guruClearButton');
+  if(input)input.disabled=!enabled;
+  if(send)send.disabled=!enabled;
+  if(clear)clear.disabled=!user||guruRequestBusy;
+  const on=$('guruEnableButton'),off=$('guruDisableButton'),check=$('guruAiConsentCheck');
+  if(on)on.hidden=guruAiEnabled;
+  if(off)off.hidden=!guruAiEnabled;
+  if(check){check.checked=guruAiEnabled;check.disabled=guruAiEnabled||!user}
+}
+async function loadGuruHistory(){
+  const box=$('guruChatBox');if(!client||!user){guruAiEnabled=false;updateGuruControls();return}
+  try{
+    const {data,error}=await client.functions.invoke('gativx-guru',{body:{action:'history'}});
+    if(error)throw error;
+    if(!user)return;
+    const prefs=data?.preferences||{};guruAiEnabled=prefs.ai_personalization_consent===true;
+    guruLanguage=prefs.language||'en-IN';const language=$('guruLanguage');if(language)language.value=guruLanguage;
+    if(box){box.replaceChildren();const messages=Array.isArray(data?.messages)?data.messages:[];if(messages.length){messages.forEach(m=>guruBubble(m.role,m.content))}else guruBubble('guru',guruAiEnabled?'Welcome back. I am GATIVX Guru. Your private coaching history is ready.':'I am GATIVX Guru. Enable private AI coaching to begin.')}
+    const status=$('guruConsentStatus');if(status)status.textContent=guruAiEnabled?'Private AI coaching is enabled for this account. You can turn it off at any time.':'AI personalisation is off. Your profile and readings will not be sent for AI coaching.';
+    const memory=data?.memory? 'Your coaching memory is saved privately for this account.':'Your coaching memory will build from your conversations.';
+    const chatStatus=$('guruStatus');if(chatStatus)chatStatus.textContent=memory;
+    updateGuruControls();
+  }catch(error){
+    guruAiEnabled=false;updateGuruControls();
+    const status=$('guruConsentStatus');if(status)status.textContent='Could not load Guru privacy settings. Please refresh and try again.';
+    console.warn('GATIVX Guru history unavailable',error?.message||error);
+  }
+}
+async function setGuruConsent(enabled){
+  if(!client||!user){setText('guruConsentStatus','Sign in to manage your private Guru settings.');return}
+  if(enabled&&!$('guruAiConsentCheck')?.checked){setText('guruConsentStatus','Please tick the consent box before enabling AI personalisation.');return}
+  const button=enabled?$('guruEnableButton'):$('guruDisableButton');if(button)button.disabled=true;
+  try{
+    const language=$('guruLanguage')?.value||guruLanguage;
+    const {data,error}=await client.functions.invoke('gativx-guru',{body:{action:'consent',enabled,language}});
+    if(error)throw error;
+    guruAiEnabled=data?.ai_personalization_consent===true;guruLanguage=data?.language||language;
+    setText('guruConsentStatus',guruAiEnabled?'Private AI coaching is enabled. Your own GATIVX wellness context may now be used for coaching.':'AI personalisation is off. New AI coaching requests are blocked.');
+    updateGuruControls();if(guruAiEnabled)await loadGuruHistory();
+  }catch(error){setText('guruConsentStatus','Could not save your Guru privacy choice. Please try again.');console.warn('GATIVX Guru consent save failed',error?.message||error)}
+  finally{if(button)button.disabled=false;updateGuruControls()}
+}
+async function sendGuruPrompt(prompt){
+  if(!client||!user){setText('guruStatus','Sign in to use your private GATIVX Guru.');return}
+  if(!guruAiEnabled){setText('guruStatus','Enable private AI coaching first. Your profile and readings are not shared until you opt in.');return}
+  if(guruRequestBusy)return;
+  const input=$('guruInput'),text=String(prompt||input?.value||'').trim();
+  if(!text)return;
+  guruRequestBusy=true;updateGuruControls();guruBubble('member',text);if(input)input.value='';
+  setText('guruStatus','GATIVX Guru is preparing your personalised response…');
+  const ownerID=user.id;
+  try{
+    const {data,error}=await client.functions.invoke('gativx-guru',{body:{prompt:text,language:$('guruLanguage')?.value||guruLanguage}});
+    if(error)throw error;
+    if(!user||user.id!==ownerID)return;
+    if(data?.error)throw new Error(data.message||data.error);
+    guruBubble('guru',data.reply||'I could not prepare a response. Please try again.');
+    setText('guruStatus',data?.remaining_daily_prompts==null?'Your private conversation is saved to your GATIVX account.':data.remaining_daily_prompts+' personalised coaching prompts remain today.');
+  }catch(error){
+    setText('guruStatus',error?.message||'Guru could not respond. Please try again.');
+    if(error?.context?.status===403)setText('guruConsentStatus','Enable private AI coaching before starting a personalised conversation.');
+    console.warn('GATIVX Guru chat failed',error?.message||error);
+  }finally{guruRequestBusy=false;updateGuruControls()}
+}
+function sendGuruMessage(){return sendGuruPrompt()}
+async function clearGuruMemory(){
+  if(!client||!user||guruRequestBusy)return;
+  if(!window.confirm('Clear your GATIVX Guru conversation and saved coaching memory for this account? This cannot be undone.'))return;
+  guruRequestBusy=true;updateGuruControls();
+  try{
+    const {data,error}=await client.functions.invoke('gativx-guru',{body:{action:'clear'}});
+    if(error||!data?.cleared)throw error||new Error('Clear was not confirmed by the server.');
+    const box=$('guruChatBox');if(box){box.replaceChildren();guruBubble('guru','Your GATIVX Guru conversation and saved coaching memory have been cleared for this account.')}
+    setText('guruStatus','Your Guru history and saved coaching memory were cleared.');
+  }catch(error){setText('guruStatus','Could not clear Guru history. Please try again.');console.warn('GATIVX Guru clear failed',error?.message||error)}
+  finally{guruRequestBusy=false;updateGuruControls()}
+}
 function publishPost(){showMessage('Community posting is not connected to a shared data contract yet. No post was saved.')}
 function markReadOnlyControls(){document.querySelectorAll('button[disabled]').forEach(button=>{if(!button.textContent.includes('Read-Only Mobile-App Required'))button.textContent=button.textContent.trim()+' — Read-Only Mobile-App Required';button.title='Read-Only Mobile-App Required';button.setAttribute('aria-label',button.textContent.trim())})}
 function init(){
