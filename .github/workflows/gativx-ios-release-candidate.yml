@@ -86,7 +86,7 @@ jobs:
 
       - name: Archive optimized iPhone Release build (unsigned candidate)
         env:
-          MARKETING_VERSION: ${{ inputs.marketing_version }}
+          MARKETING_VERSION: ${{ inputs.marketing_version || '1.0.0' }}
           BUILD_NUMBER: ${{ steps.identity.outputs.build_number }}
           RELEASE_ID: ${{ steps.identity.outputs.release_id }}
         run: |
@@ -106,7 +106,7 @@ jobs:
 
       - name: Verify Release archive and package unsigned IPA candidate
         env:
-          MARKETING_VERSION: ${{ inputs.marketing_version }}
+          MARKETING_VERSION: ${{ inputs.marketing_version || '1.0.0' }}
           BUILD_NUMBER: ${{ steps.identity.outputs.build_number }}
           RELEASE_ID: ${{ steps.identity.outputs.release_id }}
           RELEASE_STAMP: ${{ steps.identity.outputs.stamp }}
