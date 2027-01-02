@@ -77,10 +77,9 @@ final class HealthKitManager: ObservableObject {
 
     func resumeIfPreviouslyConnected() {
         guard isAvailable else { statusMessage = "Apple Health is unavailable on this iPhone."; return }
-        guard UserDefaults.standard.bool(forKey: connectionRequestedKey) else {
-            statusMessage = "Apple Health is not connected in GATIVX. Tap Connect Apple Health to request access; iPhone motion steps are a separate source."
-            return
-        }
+        // HealthKit read queries do not prompt for permission. Run them on every
+        // launch and report visible samples/errors; the OS does not expose per-type
+        // read authorization. The explicit Connect action remains the only prompt.
         startObserving()
         refreshRecentDays()
         refreshRecentActiveEnergy()
@@ -108,7 +107,7 @@ final class HealthKitManager: ObservableObject {
     }
 
     func refreshRecentDays(days: Int = 30, onComplete: (() -> Void)? = nil) {
-        guard UserDefaults.standard.bool(forKey: connectionRequestedKey), isAvailable else {
+        guard isAvailable else {
             onComplete?()
             return
         }
@@ -231,7 +230,7 @@ final class HealthKitManager: ObservableObject {
     /// statistics are used for distance and exercise time to avoid adding
     /// overlapping source-device samples together.
     func refreshRecentMeasurements(days: Int = 90) {
-        guard UserDefaults.standard.bool(forKey: connectionRequestedKey), isAvailable else { return }
+        guard isAvailable else { return }
         guard !isRefreshingMeasurements else { refreshMeasurementsAgain = true; return }
         isRefreshingMeasurements = true
         let safeDays = max(1, min(days, 365))
