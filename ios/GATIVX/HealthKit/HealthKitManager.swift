@@ -334,22 +334,22 @@ final class HealthKitManager: ObservableObject {
 
     /// Heart Points are GPS-independent and count each local minute at most once.
     /// A walking workout qualifies only when at least 70% of its minutes have HR samples.
-    private func calculateHeartPointsForWalkingWorkouts(from start: Date, to end: Date) async -> Int? {
+    private func calculateHeartPointsForWalkingWorkouts(from start: Date, to end: Date) async -> Int {
         guard let restingType = HKObjectType.quantityType(forIdentifier: .restingHeartRate),
               let heartRateType = HKObjectType.quantityType(forIdentifier: .heartRate),
               let birth = try? store.dateOfBirthComponents(),
               let birthDate = Calendar.current.date(from: birth),
               let age = Calendar.current.dateComponents([.year], from: birthDate, to: Date()).year,
-              age > 0 else { return nil }
+              age > 0 else { return 0 }
         let baselineStart = Calendar.current.date(byAdding: .day, value: -90, to: end) ?? start
         let baselinePredicate = HKQuery.predicateForSamples(withStart: baselineStart, end: end, options: .strictStartDate)
         let restingSamples = await queryQuantitySamples(type: restingType, predicate: baselinePredicate, limit: HKObjectQueryNoLimit)
-        guard let resting = restingSamples.first?.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute())), resting > 0 else { return nil }
+        guard let resting = restingSamples.first?.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute())), resting > 0 else { return 0 }
         let estimatedMaximum = 208.0 - (0.7 * Double(age))
         let threshold = resting + 0.40 * (estimatedMaximum - resting)
         let workoutPredicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
         let workouts = await queryWalkingWorkouts(predicate: workoutPredicate)
-        guard !workouts.isEmpty else { return nil }
+        guard !workouts.isEmpty else { return 0 }
         var qualifyingMinutes = Set<String>()
         let minuteFormatter = DateFormatter()
         minuteFormatter.locale = Locale(identifier: "en_US_POSIX")
