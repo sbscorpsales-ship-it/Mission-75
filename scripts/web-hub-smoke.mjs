@@ -36,7 +36,7 @@ try {
     hasGativxMark: document.body.innerText.includes("GATIVX™"),
     hasAttribution: document.body.innerText.includes("A Product of Param IT Solutions™, Belgaum")
   }));
-  const expected = ["dashboard","my-activity","journey","goals","activity","vitals","nutrition","sleep","hydration","media","guru","reports","settings","about"];
+  const expected = ["dashboard","my-activity","journey","goals","activity","vitals","nutrition","sleep","hydration","media","guru","reports","community","challenges","settings","about"];
   const assert = (ok, message) => { if (!ok) throw new Error(message); };
   assert(state.locked && state.authOpen, "The Web Hub must remain locked behind registered-member authentication.");
   assert(expected.every(view => state.navItems.includes(view)), "One or more required Web Hub destinations are missing.");
@@ -44,7 +44,7 @@ try {
   assert(state.hasGativxMark && state.hasAttribution, "GATIVX™ identity or Param IT attribution is missing.");
   assert(errors.length === 0, "Browser errors: " + errors.join("; "));
   console.log("PASS: private Web Hub remains locked before registered-member authentication.");
-  console.log("PASS: all 14 active destinations and page sections are present.");
+  console.log("PASS: all 16 approved destinations and page sections are present.");
   console.log("PASS: GATIVX™ identity and Param IT attribution are visible.");
 
   // Exercise every route after the smoke harness explicitly opens the private shell.
