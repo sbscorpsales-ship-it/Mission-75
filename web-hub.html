@@ -985,7 +985,7 @@
 <div class="card">
 <div class="card-header"><span class="card-title">❤️ Heart Points</span><span class="card-meta">Today</span></div>
 <div class="vital-val" data-bind="heartPoints">— pts</div>
-<p style="font-size:12px;line-height:1.55;color:var(--muted);margin-top:8px;">GATIVX awards 1 point per measured Apple Health Exercise minute. Points are independent of GPS tracking; steps alone are not treated as verified exercise intensity.</p>
+<p style="font-size:12px;line-height:1.55;color:var(--muted);margin-top:8px;">GATIVX awards points only for walking-workout minutes that meet the HR-intensity and heart-rate-coverage rule. GPS is not used; steps and Exercise minutes alone do not qualify.</p>
 </div>
 </div>
 <div class="card">
@@ -1964,16 +1964,16 @@ function combinedDailyRows(limit=365){
   return [...byDate.values()].sort((a,b)=>String(b.log_date).localeCompare(String(a.log_date))).slice(0,limit)
 }
 function latestDaily(){return combinedDailyRows().find(r=>String(r.log_date)===todayKey())||null}
-function latestBodyMeasurement(metric){return bodyMeasurements.find(r=>r[metric]!=null)||null}
-function latestWeight(){const measured=latestHealthMeasurement('weight');if(measured?.numeric_value!=null)return num(measured.numeric_value);const body=latestBodyMeasurement('weight_kg');if(body)return num(body.weight_kg);if(profile?.current_weight_kg!=null)return num(profile.current_weight_kg);for(const r of daily){if(r.weight_kg!=null)return num(r.weight_kg)}return null}
+function latestBodyMeasurement(metric){return bodyMeasurements.filter(r=>r[metric]!=null).sort((a,b)=>String(b.measured_on||'').localeCompare(String(a.measured_on||''))||String(b.created_at||'').localeCompare(String(a.created_at||'')))[0]||null}
+function latestDailyWeightRow(){return daily.filter(r=>r.weight_kg!=null).sort((a,b)=>String(b.log_date||'').localeCompare(String(a.log_date||'')))[0]||null}
+function latestWeight(){const body=latestBodyMeasurement('weight_kg');if(body)return num(body.weight_kg);const row=latestDailyWeightRow();if(row)return num(row.weight_kg);if(profile?.current_weight_kg!=null)return num(profile.current_weight_kg);return null}
 function latestWeightContext(){
-  const measured=latestHealthMeasurement('weight');
-  if(measured?.numeric_value!=null)return sourceLabel(measured.source)+' · '+fmtDate(measured.measured_at)+' '+fmtTime(measured.measured_at);
   const body=latestBodyMeasurement('weight_kg');
-  if(body)return 'Saved body measurement · '+fmtDate(body.measured_on);
+  if(body)return 'Saved body measurement · '+fmtDate(body.measured_on)+' · '+String(body.source||'member entry');
+  const row=latestDailyWeightRow();
+  if(row)return 'Saved daily log weight · '+fmtDate(row.log_date);
   if(profile?.current_weight_kg!=null)return 'Saved member profile weight · date not provided';
-  const row=daily.find(r=>r.weight_kg!=null);
-  return row?'Saved daily log weight · '+fmtDate(row.log_date):'No saved weight measurement';
+  return 'No saved manual weight measurement';
 }
 function waterTotalForDay(day){const ops=waterOperations.filter(r=>String(r.log_date)===String(day));if(ops.length)return ops.reduce((sum,r)=>sum+Number(r.amount_ml||0),0);const row=daily.find(r=>String(r.log_date)===String(day));return row?.water_ml==null?null:num(row.water_ml)}
 function latestWater(){return waterTotalForDay(todayKey())}
@@ -2023,7 +2023,7 @@ function updateData(){
   renderProfileIntegrity();renderMemberProfileEditor();
   const today=latestDaily(),steps=effectiveSteps(today),energy=effectiveActiveEnergy(today),water=latestWater(),weight=latestWeight();
   const hr=latestHealthMeasurement('heart_rate'),spo2=latestHealthMeasurement('oxygen_saturation'),sys=latestHealthMeasurement('blood_pressure_systolic'),dia=latestHealthMeasurement('blood_pressure_diastolic'),resp=latestHealthMeasurement('respiratory_rate'),hrv=latestHealthMeasurement('heart_rate_variability_sdnn'),temperature=latestHealthMeasurement('body_temperature');
-  const measuredExercise=todayHealthTotal('exercise_minutes'),measuredDistance=todayHealthTotal('walking_running_distance'),heartPoints=measuredExercise;
+  const measuredExercise=todayHealthTotal('exercise_minutes'),measuredDistance=todayHealthTotal('walking_running_distance'),heartPoints=todayHealthTotal('heart_points');
   const asleepHours=sleepStageHours('core')+sleepStageHours('deep')+sleepStageHours('rem')+sleepStageHours('asleep_unspecified');
   const deepHours=sleepStageHours('deep'),lightHours=sleepStageHours('core'),remHours=sleepStageHours('rem'),awakeHours=sleepStageHours('awake');
 
