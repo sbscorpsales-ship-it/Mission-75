@@ -184,7 +184,8 @@ final class HealthKitManager: ObservableObject {
                 guard let self else { onComplete?(); return }
                 defer { self.finishStepRefresh(days: safeDays) }
                 if let error {
-                    self.metricQueryStates["steps"] = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: error._domain, errorCode: error._code, message: error.localizedDescription, updatedAt: Date())
+                    let queryError = error as NSError
+                    self.metricQueryStates["steps"] = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: queryError.domain, errorCode: queryError.code, message: queryError.localizedDescription, updatedAt: Date())
                     self.statusMessage = "Apple Health steps query failed: \(error.localizedDescription)"
                     return
                 }
@@ -251,7 +252,8 @@ final class HealthKitManager: ObservableObject {
                 guard let self else { onComplete?(); return }
                 defer { onComplete?() }
                 if let error {
-                    self.metricQueryStates["active_energy"] = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: error._domain, errorCode: error._code, message: error.localizedDescription, updatedAt: Date())
+                    let queryError = error as NSError
+                    self.metricQueryStates["active_energy"] = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: queryError.domain, errorCode: queryError.code, message: queryError.localizedDescription, updatedAt: Date())
                     self.statusMessage = "Apple Health Active Energy query failed: \(error.localizedDescription)"
                     return
                 }
@@ -589,7 +591,16 @@ final class HealthKitManager: ObservableObject {
         for observedType in observed {
             let query = HKObserverQuery(sampleType: observedType, predicate: nil) { [weak self] _, completion, error in
                 guard let self else { completion(); return }
-                guard error == nil else { completion(); return }
+                if let error {
+                    let queryError = error as NSError
+                    Task { @MainActor in
+                        let metricKey = "observer_\(observedType.identifier)"
+                        self.metricQueryStates[metricKey] = HealthKitMetricQueryState(state: "error", sampleCount: 0, errorDomain: queryError.domain, errorCode: queryError.code, message: queryError.localizedDescription, updatedAt: Date())
+                        print("[HealthKit][\(metricKey)] error domain=\(queryError.domain) code=\(queryError.code) message=\(queryError.localizedDescription)")
+                        completion()
+                    }
+                    return
+                }
                 Task { @MainActor in
                     if observedType.identifier == HKQuantityTypeIdentifier.stepCount.rawValue {
                         self.refreshRecentDays(onComplete: completion)
