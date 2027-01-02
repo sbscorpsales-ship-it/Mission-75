@@ -12,7 +12,7 @@ create table if not exists public.daily_metric_sources (
   ),
   source_platform text not null check (source_platform in ('apple_healthkit', 'health_connect')),
   source_device text not null default 'platform aggregate',
-  measured_at timestamptz not null,
+  source_updated_at timestamptz not null,
   synced_at timestamptz not null default now(),
   calculation_method text not null default 'platform_daily_aggregate',
   unique (user_id, log_date, metric_key, source_platform)
@@ -49,7 +49,7 @@ create or replace function public.sync_daily_metric_source(
   p_unit text,
   p_source_platform text,
   p_source_device text default 'platform aggregate',
-  p_measured_at timestamptz default now()
+  p_source_updated_at timestamptz default now()
 ) returns void
 language plpgsql
 set search_path = public
@@ -65,7 +65,7 @@ begin
   if p_log_date is null or p_metric_key not in ('steps', 'active_energy')
      or p_metric_value is null or p_metric_value < 0
      or p_source_platform not in ('apple_healthkit', 'health_connect')
-     or p_measured_at is null then
+     or p_source_updated_at is null then
     raise exception 'Invalid daily health metric payload';
   end if;
   if p_metric_key = 'steps' and (p_unit <> 'count' or p_metric_value > 1000000) then
@@ -82,21 +82,21 @@ begin
 
   insert into public.daily_metric_sources (
     user_id, log_date, metric_key, metric_value, unit,
-    source_platform, source_device, measured_at, synced_at, calculation_method
+    source_platform, source_device, source_updated_at, synced_at, calculation_method
   ) values (
     v_user_id, p_log_date, p_metric_key, p_metric_value, p_unit,
     p_source_platform, coalesce(nullif(p_source_device, ''), 'platform aggregate'),
-    p_measured_at, now(), 'platform_daily_aggregate'
+    p_source_updated_at, now(), 'platform_daily_aggregate'
   )
   on conflict (user_id, log_date, metric_key, source_platform)
   do update set
     metric_value = excluded.metric_value,
     unit = excluded.unit,
     source_device = excluded.source_device,
-    measured_at = excluded.measured_at,
+    source_updated_at = excluded.source_updated_at,
     synced_at = now(),
     calculation_method = excluded.calculation_method
-  where public.daily_metric_sources.measured_at <= excluded.measured_at;
+  where public.daily_metric_sources.source_updated_at <= excluded.source_updated_at;
 
   get diagnostics v_rows = row_count;
   if v_rows = 0 then
@@ -109,7 +109,7 @@ begin
   -- never overwrites the canonical value or gets blindly added to it.
   if p_metric_key = 'steps' then
     insert into public.daily_logs (user_id, log_date, steps, steps_source, steps_updated_at)
-    values (v_user_id, p_log_date, p_metric_value::integer, v_legacy_source, p_measured_at)
+    values (v_user_id, p_log_date, p_metric_value::integer, v_legacy_source, p_source_updated_at)
     on conflict (user_id, log_date) do update
       set steps = excluded.steps,
           steps_source = excluded.steps_source,
@@ -120,7 +120,7 @@ begin
     insert into public.daily_logs (
       user_id, log_date, active_energy_kcal, active_energy_source, active_energy_updated_at
     )
-    values (v_user_id, p_log_date, round(p_metric_value)::integer, v_legacy_source, p_measured_at)
+    values (v_user_id, p_log_date, round(p_metric_value)::integer, v_legacy_source, p_source_updated_at)
     on conflict (user_id, log_date) do update
       set active_energy_kcal = excluded.active_energy_kcal,
           active_energy_source = excluded.active_energy_source,
