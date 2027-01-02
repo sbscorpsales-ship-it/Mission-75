@@ -140,7 +140,7 @@ try{
   assert(await page.locator("#appShell").isHidden(),"A reload after sign-out must remain behind the sign-in gate.");
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"—","No previous account steps may reappear after reload.");
   assert.equal(await page.locator('[data-bind="weight"]').first().textContent(),"— kg","No previous account weight may reappear after reload.");
-  assert.equal(await page.locator('[data-bind="activeCalories"]').first().textContent(),"— kcal","No previous account active energy may reappear after reload.");
+  assert.equal(await page.locator('[data-bind="activeCalories"]').first().textContent(),"—","No previous account active energy may reappear after reload.");
   assert.deepEqual(pageErrors,[],"Account switching must not create browser errors");
   console.log("PASS: account switching, stale-response protection and sign-out privacy.");
 }finally{
