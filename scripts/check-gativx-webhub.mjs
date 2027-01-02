@@ -43,14 +43,16 @@ assert.match(script,/profileIntegrityBanner/,"Web Hub must display an explicit p
 assert.match(script,/!profileIsStale&&profile\?\.height_cm/,"BMI must not use an unverified profile");
 assert.match(script,/profileVersion,profileIsStale/,"Read-only telemetry export must tag the profile version and stale state");
 assert.match(script,/latestHealthTimestamp/,"Display the source timestamp of the latest measured Apple Health record");
-assert.match(script,/heartPoints:measuredExercise==null\?null:Math.round\(measuredExercise\)/,"Heart Points must use verified exercise-minute intervals only");
+assert.match(script,/exerciseMinutes:measuredExercise==null\?null:Math.round\(measuredExercise\)\+' min'/,"Exercise Minutes must show verified interval duration, not Heart Points");
+assert.doesNotMatch(script,/heartPoints:|ringHeartPoints/,"Exercise minutes must never be labelled or calculated as Heart Points");
+assert.match(script,/setVerifiedRing\('ringActiveCalories',energy,500\)/,"Verified device active energy must display even when optional profile fields are absent");
 assert.match(script,/if\(metric==='exercise_minutes'\)/,"Exercise intervals must be merged to avoid double-counting mirrored devices");
 assert.match(script,/function effectiveActiveEnergy\(row\)/,"Active calorie ring must reject values without a verified health source");
 assert.match(script,/v===undefined\|\|v===null\|\|v===''\?'Not recorded'/,"Missing metric values must never be rendered as fake zeroes or stale dash placeholders");
 assert.match(script,/gativxEmptyMetric/,"Metric cards with no verified readings must be hidden");
 assert.match(script,/No verified reading/,"Unavailable metric status must be explicit");
 
-for(const ringId of ['ringSteps','ringActiveCalories','ringHeartPoints','ringSleep','ringHydration'])assert.ok(html.includes('id="'+ringId+'"'),"Missing measured ring: "+ringId);
+for(const ringId of ['ringSteps','ringActiveCalories','ringSleep','ringHydration'])assert.ok(html.includes('id="'+ringId+'"'),"Missing measured ring: "+ringId);
 assert.match(html,/--navy:\s*#0A1A3A/,"Preserve GATIVX Midnight Navy");
 assert.match(html,/--orange:\s*#F36B16/,"Preserve GATIVX Orange");
 assert.match(html,/--gold:\s*#C5A16B/,"Preserve GATIVX Champagne Gold");
