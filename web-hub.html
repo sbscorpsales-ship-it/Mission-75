@@ -1609,20 +1609,20 @@
 <div aria-labelledby="syncModalTitle" aria-modal="true" class="modal-backdrop" id="syncModal" role="dialog">
 <div class="modal-card">
 <h3 id="syncModalTitle">📡 GATIVX Account Sync Status</h3>
-<p style="font-size:13px;color:var(--muted);line-height:1.5;">This Web Hub reads records from your authenticated GATIVX account in mission75-cloud. It does not directly access phone sensors or write activity records.</p>
+<p style="font-size:13px;color:var(--muted);line-height:1.5;">This page shows genuine activity and health records saved to your signed-in GATIVX account. Your iPhone or Android app collects data from the device and authorised health services; the Web Hub displays records after they reach the GATIVX secure cloud.</p>
 <ul class="clean-list" style="margin:14px 0;">
-<li><span>GATIVX account</span><strong id="syncAccountStatus">Not signed in</strong></li>
-<li><span>iOS Core Motion / app records</span><strong id="syncIosStatus">Not verified</strong></li>
-<li><span>Android activity records</span><strong id="syncAndroidStatus">Not verified</strong></li>
-<li><span>Apple Health direct access</span><strong>Unavailable in current free-sideload iOS build</strong></li>
-<li><span>Heart rate / SpO₂ / BP / sleep stages</span><strong>Not in current shared data contract</strong></li>
-<li><span>Last account refresh</span><strong id="syncLastRefresh">—</strong></li>
+<li><span>Your GATIVX account</span><strong id="syncAccountStatus">Not signed in</strong></li>
+<li><span>iPhone movement and app records</span><strong id="syncIosStatus">Not verified</strong></li>
+<li><span>Android Health Connect records</span><strong id="syncAndroidStatus">Not verified</strong></li>
+<li><span>Apple Health records</span><strong>Not available in this iOS build</strong></li>
+<li><span>Heart rate / SpO₂ / blood pressure / sleep stages</span><strong>Not yet available in the shared data service</strong></li>
+<li><span>Last successful account refresh</span><strong id="syncLastRefresh">—</strong></li>
 </ul>
 <div style="margin:10px 0;">
-<div style="font-size:11.5px;font-weight:800;color:var(--navy);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;">Per-Source Telemetry Ledger (Never Summed Across Devices)</div>
-<ul class="clean-list" id="perSourceTelemetryList"><li>No per-source telemetry records loaded yet.</li></ul>
+<div style="font-size:11.5px;font-weight:800;color:var(--navy);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;">Synced data by source</div>
+<ul class="clean-list" id="perSourceTelemetryList"><li>No source records have been received yet.</li></ul>
 </div>
-<p style="font-size:12px;color:var(--muted);line-height:1.5;">Only authenticated records are displayed. Deterministic reconciliation applies source precedence (Apple HealthKit &gt; Android Health Connect &gt; CoreMotion), then newest synced timestamp. Sensor and activity records remain read-only here; member profile changes use the shared versioned cloud-save contract.</p>
+<p style="font-size:12px;color:var(--muted);line-height:1.5;">Only records belonging to your signed-in account are shown. A record appearing here confirms that it reached the cloud; if it is missing, the mobile-to-cloud sync path still needs checking. Activity and health readings are view-only in the Web Hub. You can update supported profile details in your account settings.</p>
 <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;"><button class="q-btn" onclick="closeSyncModal()">Close</button></div>
 </div>
 </div>
