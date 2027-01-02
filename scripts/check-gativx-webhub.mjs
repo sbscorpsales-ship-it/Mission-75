@@ -92,7 +92,8 @@ assert.match(sportMigration,/alter column steps drop not null/,"Sport session sc
 assert.doesNotMatch(script,/\$\(\x27#view-[^\x27]+\x27\)/,"Page renderers must use the ID helper with IDs, not CSS selectors");
 assert.match(script,/session_id/,"Match activity sessions by session id");
 assert.match(script,/sleep_hours/,"Use logged sleep duration only");
-assert.match(html,/Apple Health direct access/,"Disclose direct Apple Health limitation");
+assert.match(html,/Apple Health records/,"Disclose the Apple Health records status in the member sync summary");
+assert.match(html,/Not available in this iOS build/,"Do not imply direct Apple Health access is available in this iOS build");
 assert.match(html,/unavailable in the current shared data contract/i,"Unsupported metrics must be identified");
 assert.match(html,/id="activitySessionsList"/,"Show saved GPS and step-only session history");
 assert.match(html,/id="myActivitySessionsList"/,"My Activity must show the authenticated saved-session history");
