@@ -760,7 +760,10 @@
 <li><span>🤖 Android Health Connect measured data</span><span class="status-badge status-awaiting" id="statusAndroid">Standby</span></li>
 <li><span>⌚ Not available in shared data</span><span class="status-badge status-awaiting" id="statusWearable">Standby</span></li>
 <li><span>🧭 Browser location test (not activity sync)</span><span class="status-badge status-awaiting" id="statusWebSensor">Not connected</span></li>
+<li><span>🗂️ Daily metric source ledger (raw, not additive)</span><span class="status-badge status-awaiting" id="statusSourceLedger">Not queried</span></li>
 </ul>
+<div class="vital-lbl" style="margin-top:10px;">Raw platform source records · no cross-device totals are added here.</div>
+<ul class="clean-list" id="dailyMetricSourcesList"><li>No source-ledger query has run.</li></ul>
 </div>
 <div class="card">
 <div class="card-header"><span class="card-title">🤖 Guru Quick Guidance</span><span class="card-meta">Ikigai + Atomic Habits</span></div>
@@ -946,6 +949,20 @@
 <span class="status-badge status-awaiting" data-bind-status="respRate">Awaiting Sync</span>
 </div>
 </div>
+<div class="vital-box blue">
+<div>
+<div class="vital-lbl">Heart Rate Variability</div>
+<div class="vital-val" data-bind="heartRateVariability">— ms</div>
+<span class="status-badge status-awaiting" data-bind-status="heartRateVariability">Awaiting Sync</span>
+</div>
+</div>
+<div class="vital-box purple">
+<div>
+<div class="vital-lbl">Body Temperature</div>
+<div class="vital-val" data-bind="bodyTemperature">— °C</div>
+<span class="status-badge status-awaiting" data-bind-status="bodyTemperature">Awaiting Sync</span>
+</div>
+</div>
 </div>
 </div>
 <div class="grid-3">
@@ -967,6 +984,11 @@
 <div class="card-header"><span class="card-title">🏃 Recorded Exercise Minutes</span><span class="card-meta">Today</span></div>
 <div class="vital-val" data-bind="exerciseMinutes">— min</div>
 <p style="font-size:12px;line-height:1.55;color:var(--muted);margin-top:8px;">Duration from verified exercise intervals recorded by the connected health source. Overlapping intervals are merged. This is recorded duration, not a points score.</p>
+</div>
+<div class="card">
+<div class="card-header"><span class="card-title">❤️ Heart Points</span><span class="card-meta">Today</span></div>
+<div class="vital-val" data-bind="heartPoints">— pts</div>
+<p style="font-size:12px;line-height:1.55;color:var(--muted);margin-top:8px;">GATIVX awards points for walking-workout or cadence-detected walking minutes only when the HR-reserve intensity threshold and at least 70% heart-rate coverage are met. GPS is not used; steps alone do not qualify.</p>
 </div>
 </div>
 <div class="card">
@@ -1009,7 +1031,8 @@
 <div class="card">
 <div class="card-header"><span class="card-title">🧍 Body Metrics</span><span class="card-meta" style="color:var(--orange);">Latest available measurements</span></div>
 <ul class="clean-list">
-<li><span>⚖️ Weight</span><strong data-bind="weight">-- kg</strong></li>
+<li><span>⚖️ Saved member weight</span><strong data-bind="weight">-- kg</strong></li>
+<li><span>Apple Health body mass</span><strong data-bind="healthKitWeight">—</strong></li>
 <li><span>📏 BMI</span><strong data-bind="bmi">Not recorded</strong></li>
 <li><span id="bmiSourceStatus" class="status-badge status-awaiting" data-bind-status="bmi">Awaiting verified height and weight</span></li>
 <li><span>📐 Waist</span><strong data-bind="waist">-- cm</strong></li>
@@ -1749,9 +1772,9 @@ const fmt=v=>v==null?'—':Math.round(v).toLocaleString('en-IN');
 const todayKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtDate=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})};
 const fmtTime=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})};
-let client=null,user=null,profile=null,daily=[],motion=[],walks=[],activities=[],healthMeasurements=[],bodyMeasurements=[],waterOperations=[],healthSourceStatus=[];
+let client=null,user=null,profile=null,daily=[],motion=[],walks=[],activities=[],healthMeasurements=[],bodyMeasurements=[],waterOperations=[],healthSourceStatus=[],dailyMetricSources=[];
 let profileIsStale=true,profileVersion=null;
-let sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING',bodyMeasurements:'WAITING',waterOperations:'WAITING',healthSourceStatus:'WAITING'};
+let sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING',bodyMeasurements:'WAITING',waterOperations:'WAITING',healthSourceStatus:'WAITING',dailyMetricSources:'WAITING'};
 let lastRefresh=null,activeAccountLoads=new Set(),autoRefreshTimer=null,passwordRecoveryPending=false;
 const pages=['dashboard','my-activity','journey','goals','activity','vitals','nutrition','sleep','hydration','media','guru','reports','community','challenges','settings','about'];
 function setText(id,value){const el=$(id);if(el)el.textContent=value==null?'—':String(value)}
@@ -1779,39 +1802,27 @@ function applyProfileAvatar(displayName,avatarUrl){
     }
   });
 }
-const SOURCE_PRECEDENCE={apple_healthkit:20,android_health_connect:10,core_motion:5};
 function reconcilePerSourceRecords(records){
   const byKey=new Map();
   for(const rec of records){
-    const key=[rec.user_id||'',rec.local_date||'',rec.source_platform||'',rec.device_id||''].join('|');
+    const key=[rec.log_date||'',rec.metric_key||'',rec.source_platform||'',rec.source_device||''].join('|');
     const prev=byKey.get(key);
     if(!prev||String(rec.synced_at||'')>=String(prev.synced_at||''))byKey.set(key,rec);
   }
-  const deduped=[...byKey.values()];
-  const dayWinners=new Map();
-  for(const rec of deduped){
-    const day=String(rec.local_date||'');
-    const prev=dayWinners.get(day);
-    const pRec=SOURCE_PRECEDENCE[String(rec.source_platform||'').toLowerCase()]||0;
-    const pPrev=prev?(SOURCE_PRECEDENCE[String(prev.source_platform||'').toLowerCase()]||0):-1;
-    if(!prev||pRec>pPrev||(pRec===pPrev&&String(rec.synced_at||'')>String(prev.synced_at||'')))dayWinners.set(day,rec);
-  }
-  return {deduped,dayWinners};
+  return [...byKey.values()];
 }
 function renderPerSourceTelemetry(records){
   const list=$('perSourceTelemetryList');if(!list)return;
   list.replaceChildren();
-  const {deduped,dayWinners}=reconcilePerSourceRecords(records||[]);
-  if(!deduped.length){const li=document.createElement('li');li.textContent='No per-source telemetry records loaded yet.';list.append(li);return;}
-  deduped.sort((a,b)=>String(b.local_date||'').localeCompare(String(a.local_date||''))||String(a.source_platform||'').localeCompare(String(b.source_platform||'')));
-  deduped.slice(0,12).forEach(rec=>{
-    const winner=dayWinners.get(String(rec.local_date||''));
-    const isPrimary=winner&&winner.source_platform===rec.source_platform&&winner.device_id===rec.device_id;
+  const deduped=reconcilePerSourceRecords(records||[]);
+  if(!deduped.length){const li=document.createElement('li');li.textContent='No actual per-source ledger rows loaded for the selected period.';list.append(li);return;}
+  deduped.sort((a,b)=>String(b.log_date||'').localeCompare(String(a.log_date||''))||String(a.metric_key||'').localeCompare(String(b.metric_key||''))||String(a.source_platform||'').localeCompare(String(b.source_platform||'')));
+  deduped.slice(0,30).forEach(rec=>{
     const li=document.createElement('li');
     const left=document.createElement('span');
-    left.textContent=fmtDate(rec.local_date)+' · '+rec.source_platform+' · '+rec.device_id+(isPrimary?' [PRIMARY]':' [SEPARATE]');
+    left.textContent=fmtDate(rec.log_date)+' · '+rec.metric_key+' · '+rec.source_platform+' · '+rec.source_device+' [RAW / NOT ADDED]';
     const right=document.createElement('strong');
-    right.textContent=(rec.steps==null?'—':fmt(rec.steps)+' steps')+' · '+(rec.active_kcal==null?'—':fmt(rec.active_kcal)+' kcal');
+    right.textContent=String(rec.metric_value)+' '+rec.unit+' · synced '+fmtTime(rec.synced_at);
     li.append(left,right);list.append(li);
   });
 }
@@ -1824,15 +1835,15 @@ function showApp(){
   const b=$('authButton');if(b)b.textContent='Sign out';
 }
 function showLogin(message){hideLaunchSplash();stopAutoRefresh();$('appShell').hidden=true;if(!passwordRecoveryPending)showSignInForm();$('authModal')?.classList.add('open');if(message)showMessage(message);const b=$('authButton');if(b)b.textContent='Sign in to sync'}
-function clearAccountData(){profile=null;profileVersion=null;profileIsStale=true;daily=[];motion=[];walks=[];activities=[];healthMeasurements=[];bodyMeasurements=[];waterOperations=[];healthSourceStatus=[];sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING',bodyMeasurements:'WAITING',waterOperations:'WAITING',healthSourceStatus:'WAITING'};lastRefresh=null;renderProfileIntegrity();renderMemberProfileEditor()}
-function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',exerciseMinutes:'— min',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationTime:'—',stepsGoal:null};return m[key]??'—'}
+function clearAccountData(){profile=null;profileVersion=null;profileIsStale=true;daily=[];motion=[];walks=[];activities=[];healthMeasurements=[];bodyMeasurements=[];waterOperations=[];healthSourceStatus=[];dailyMetricSources=[];sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING',bodyMeasurements:'WAITING',waterOperations:'WAITING',healthSourceStatus:'WAITING',dailyMetricSources:'WAITING'};lastRefresh=null;renderProfileIntegrity();renderMemberProfileEditor()}
+function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',heartRateVariability:'— ms',bodyTemperature:'— °C',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',exerciseMinutes:'— min',heartPoints:'— pts',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationTime:'—',stepsGoal:null};return m[key]??'—'}
 function clearSignedOutView(){
   clearAccountData();
   document.querySelectorAll('[data-bind]').forEach(el=>el.textContent=defaultValue(el.dataset.bind));
   document.querySelectorAll('[data-bind-status]').forEach(el=>{el.textContent='Awaiting Sync';el.className='status-badge status-awaiting'});
   setText('profileName','GATIVX Member');setText('settingsProfileName','GATIVX Member');
   setText('vitalsUpdated','Last Updated: Awaiting Sync');setText('syncStatusText','Awaiting App Sync (iOS / Android)');
-  setText('statusIos','Standby');setText('statusAndroid','Standby');setText('statusWearable','Not verified');
+  setText('statusIos','Standby');setText('statusAndroid','Standby');setText('statusWearable','Not verified');setText('statusSourceLedger','Not queried');replaceListText($('dailyMetricSourcesList'),['No source-ledger query has run.']);
   setText('syncAccountStatus','Not signed in');setText('syncLastRefresh','—');
 }
 function applyBindings(values){
@@ -1924,9 +1935,20 @@ function measurementStatus(record){
   const ageNote=!Number.isFinite(ms)||ms<=0?'timestamp unavailable':age< -5*60*1000?'timestamp is in the future':age>24*60*60*1000?'older than 24 h':'';
   return sourceLabel(record.source)+' · '+(stamp?fmtDate(stamp)+' '+fmtTime(stamp):'timestamp unavailable')+(ageNote?' · '+ageNote:'');
 }
+function appleHealthMetricQueryState(metric){
+  const row=healthSourceStatus.find(r=>r.source_platform==='apple_healthkit');
+  if(!row?.detail)return null;
+  try{return JSON.parse(row.detail)?.[metric]?.state||null}catch{return null}
+}
+function appleHealthMetricQueryInvalid(metric){
+  const row=healthSourceStatus.find(r=>r.source_platform==='apple_healthkit');
+  if(!row?.detail)return null;
+  try{const state=JSON.parse(row.detail)?.[metric];return state&&state.state!=='samples'?state:null}catch{return null}
+}
 function effectiveSteps(row){
+  const source=String(row?.steps_source||row?.source||'').toLowerCase();
+  if(['apple_health','apple_healthkit'].includes(source)&&appleHealthMetricQueryInvalid('steps'))return null;
   if(row?.steps==null)return null;
-  const source=String(row.steps_source||row.source||'').toLowerCase();
   return ['apple_health','apple_healthkit','health_connect','core_motion'].includes(source)?num(row.steps):null;
 }
 function effectiveStepSource(row){
@@ -1935,8 +1957,9 @@ function effectiveStepSource(row){
   return ['apple_health','apple_healthkit','health_connect','core_motion'].includes(source)?sourceLabel(source):'No verified device measurement';
 }
 function effectiveActiveEnergy(row){
+  const source=String(row?.active_energy_source||'').toLowerCase();
+  if(['apple_health','apple_healthkit'].includes(source)&&appleHealthMetricQueryInvalid('active_energy'))return null;
   if(row?.active_energy_kcal==null)return null;
-  const source=String(row.active_energy_source||'').toLowerCase();
   return ['apple_health','apple_healthkit','health_connect'].includes(source)?num(row.active_energy_kcal):null;
 }
 function combinedDailyRows(limit=365){
@@ -1945,25 +1968,35 @@ function combinedDailyRows(limit=365){
   return [...byDate.values()].sort((a,b)=>String(b.log_date).localeCompare(String(a.log_date))).slice(0,limit)
 }
 function latestDaily(){return combinedDailyRows().find(r=>String(r.log_date)===todayKey())||null}
-function latestBodyMeasurement(metric){return bodyMeasurements.find(r=>r[metric]!=null)||null}
-function latestWeight(){const measured=latestHealthMeasurement('weight');if(measured?.numeric_value!=null)return num(measured.numeric_value);const body=latestBodyMeasurement('weight_kg');if(body)return num(body.weight_kg);if(profile?.current_weight_kg!=null)return num(profile.current_weight_kg);for(const r of daily){if(r.weight_kg!=null)return num(r.weight_kg)}return null}
+function latestBodyMeasurement(metric){return bodyMeasurements.filter(r=>r[metric]!=null).sort((a,b)=>String(b.measured_on||'').localeCompare(String(a.measured_on||''))||String(b.created_at||'').localeCompare(String(a.created_at||'')))[0]||null}
+function latestDailyWeightRow(){return daily.filter(r=>r.weight_kg!=null).sort((a,b)=>String(b.log_date||'').localeCompare(String(a.log_date||'')))[0]||null}
+// Compare all dated member-entered weight records together. A newer daily-log
+// entry must not lose merely because an older body_measurements row exists.
+function latestSavedWeightRecord(){
+  const candidates=[
+    ...bodyMeasurements.filter(r=>r.weight_kg!=null).map(r=>({value:num(r.weight_kg),date:String(r.measured_on||''),created:String(r.created_at||''),source:String(r.source||'member entry'),kind:'body'})),
+    ...daily.filter(r=>r.weight_kg!=null).map(r=>({value:num(r.weight_kg),date:String(r.log_date||''),created:String(r.created_at||''),source:'daily log',kind:'daily'}))
+  ].filter(r=>r.value!=null&&r.date);
+  candidates.sort((a,b)=>b.date.localeCompare(a.date)||b.created.localeCompare(a.created)||(a.kind==='body'?-1:1));
+  return candidates[0]||null;
+}
+function latestWeight(){const saved=latestSavedWeightRecord();if(saved)return saved.value;if(profile?.current_weight_kg!=null)return num(profile.current_weight_kg);return null}
 function latestWeightContext(){
-  const measured=latestHealthMeasurement('weight');
-  if(measured?.numeric_value!=null)return sourceLabel(measured.source)+' · '+fmtDate(measured.measured_at)+' '+fmtTime(measured.measured_at);
-  const body=latestBodyMeasurement('weight_kg');
-  if(body)return 'Saved body measurement · '+fmtDate(body.measured_on);
+  const saved=latestSavedWeightRecord();
+  if(saved)return 'Saved '+(saved.kind==='body'?'body measurement':'daily log weight')+' · '+fmtDate(saved.date)+' · '+saved.source;
+  const row=latestDailyWeightRow();
+  if(row)return 'Saved daily log weight · '+fmtDate(row.log_date);
   if(profile?.current_weight_kg!=null)return 'Saved member profile weight · date not provided';
-  const row=daily.find(r=>r.weight_kg!=null);
-  return row?'Saved daily log weight · '+fmtDate(row.log_date):'No saved weight measurement';
+  return 'No saved manual weight measurement';
 }
 function waterTotalForDay(day){const ops=waterOperations.filter(r=>String(r.log_date)===String(day));if(ops.length)return ops.reduce((sum,r)=>sum+Number(r.amount_ml||0),0);const row=daily.find(r=>String(r.log_date)===String(day));return row?.water_ml==null?null:num(row.water_ml)}
 function latestWater(){return waterTotalForDay(todayKey())}
 function latestProtein(){const r=latestDaily();return r?.protein_g==null?null:num(r.protein_g)}
 function localDayKey(value){const d=new Date(value);return Number.isNaN(d.getTime())?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function measurementsFor(metric){return healthMeasurements.filter(r=>r.metric_key===metric).sort((a,b)=>String(b.measured_at).localeCompare(String(a.measured_at)))}
+function measurementsFor(metric){if(appleHealthMetricQueryInvalid(metric))return [];return healthMeasurements.filter(r=>r.metric_key===metric).sort((a,b)=>String(b.measured_at).localeCompare(String(a.measured_at)))}
 function latestHealthMeasurement(metric){return measurementsFor(metric)[0]||null}
 function todayHealthMeasurements(metric){return measurementsFor(metric).filter(r=>localDayKey(r.measured_at)===todayKey())}
-function todayHealthTotal(metric){const rows=todayHealthMeasurements(metric).filter(r=>r.numeric_value!=null);if(!rows.length)return null;if(metric==='exercise_minutes'){const intervals=rows.map(r=>({start:new Date(r.measured_at).getTime(),end:new Date(r.ended_at).getTime()})).filter(x=>Number.isFinite(x.start)&&Number.isFinite(x.end)&&x.end>x.start).sort((a,b)=>a.start-b.start);if(intervals.length){let start=intervals[0].start,end=intervals[0].end,total=0;for(const item of intervals.slice(1)){if(item.start<=end)end=Math.max(end,item.end);else{total+=end-start;start=item.start;end=item.end}}total+=end-start;return Math.floor(total/60000)}}return rows.reduce((sum,r)=>sum+Number(r.numeric_value),0)}
+function todayHealthTotal(metric){const rows=todayHealthMeasurements(metric).filter(r=>r.numeric_value!=null);if(!rows.length)return null;if(metric==='exercise_minutes'){const dailyAggregate=rows.find(r=>String(r.source_device||'').toLowerCase().includes('deduplicated daily aggregate'));if(dailyAggregate)return Math.max(0,Number(dailyAggregate.numeric_value));const intervals=rows.map(r=>({start:new Date(r.measured_at).getTime(),end:new Date(r.ended_at).getTime()})).filter(x=>Number.isFinite(x.start)&&Number.isFinite(x.end)&&x.end>x.start).sort((a,b)=>a.start-b.start);if(intervals.length){let start=intervals[0].start,end=intervals[0].end,total=0;for(const item of intervals.slice(1)){if(item.start<=end)end=Math.max(end,item.end);else{total+=end-start;start=item.start;end=item.end}}total+=end-start;return Math.floor(total/60000)}}return rows.reduce((sum,r)=>sum+Number(r.numeric_value),0)}
 function sleepStageHours(stage){const cutoff=Date.now()-36*3600000;return healthMeasurements.filter(r=>r.metric_key==='sleep_stage'&&r.text_value===stage&&new Date(r.ended_at||r.measured_at).getTime()>=cutoff).reduce((sum,r)=>{const a=new Date(r.measured_at).getTime(),b=new Date(r.ended_at).getTime();return Number.isFinite(a)&&Number.isFinite(b)&&b>=a?sum+(b-a)/3600000:sum},0)}
 function latestHealthTimestamp(){const times=healthMeasurements.map(r=>new Date(r.measured_at).getTime()).filter(Number.isFinite);return times.length?new Date(Math.max(...times)):null}
 
@@ -2003,8 +2036,11 @@ function setVerifiedRing(id,metric,goal){const ring=$(id);if(!ring)return;const 
 function updateData(){
   renderProfileIntegrity();renderMemberProfileEditor();
   const today=latestDaily(),steps=effectiveSteps(today),energy=effectiveActiveEnergy(today),water=latestWater(),weight=latestWeight();
-  const hr=latestHealthMeasurement('heart_rate'),spo2=latestHealthMeasurement('oxygen_saturation'),sys=latestHealthMeasurement('blood_pressure_systolic'),dia=latestHealthMeasurement('blood_pressure_diastolic'),resp=latestHealthMeasurement('respiratory_rate');
-  const measuredExercise=todayHealthTotal('exercise_minutes'),measuredDistance=todayHealthTotal('walking_running_distance');
+  const todayHRRows=todayHealthMeasurements('heart_rate').filter(r=>r.numeric_value!=null&&Number.isFinite(Number(r.numeric_value)));
+  const averageTodayHR=todayHRRows.length?todayHRRows.reduce((sum,r)=>sum+Number(r.numeric_value),0)/todayHRRows.length:null;
+  const hr=todayHRRows.length?{...todayHRRows[0],numeric_value:averageTodayHR}:null;
+  const spo2=latestHealthMeasurement('oxygen_saturation'),sys=latestHealthMeasurement('blood_pressure_systolic'),dia=latestHealthMeasurement('blood_pressure_diastolic'),resp=latestHealthMeasurement('respiratory_rate'),hrv=latestHealthMeasurement('heart_rate_variability_sdnn'),temperature=latestHealthMeasurement('body_temperature');
+  const measuredExercise=todayHealthTotal('exercise_minutes'),measuredDistance=todayHealthTotal('walking_running_distance'),heartPoints=todayHealthTotal('heart_points');
   const asleepHours=sleepStageHours('core')+sleepStageHours('deep')+sleepStageHours('rem')+sleepStageHours('asleep_unspecified');
   const deepHours=sleepStageHours('deep'),lightHours=sleepStageHours('core'),remHours=sleepStageHours('rem'),awakeHours=sleepStageHours('awake');
 
@@ -2030,12 +2066,12 @@ function updateData(){
   const values={
     steps:steps==null?null:fmt(steps),avgSteps:avgSteps==null?null:fmt(avgSteps),
     avgCalories:avgEnergy==null?null:fmt(avgEnergy)+' kcal',avgHydration:avgWater==null?null:(avgWater/1000).toFixed(2)+' L',
-    calories:energy==null?null:fmt(energy)+' kcal',activeCalories:energy==null?null:fmt(energy),heartRate:hr?.numeric_value==null?null:Math.round(Number(hr.numeric_value))+' bpm',
+    calories:energy==null?null:fmt(energy)+' kcal',activeCalories:energy==null?null:fmt(energy),heartRate:hr?.numeric_value==null?null:Math.round(Number(hr.numeric_value))+' bpm',heartRateVariability:hrv?.numeric_value==null?null:Number(hrv.numeric_value).toFixed(1)+' ms',bodyTemperature:temperature?.numeric_value==null?null:Number(temperature.numeric_value).toFixed(1)+' °C',
     hydration:water==null?null:(water/1000).toFixed(2)+' L',goalStatus:profile?.goal_type?'Active mission':'Goal not set',
-    weight:weight==null?null:weight.toFixed(1)+' kg',totalSteps:totalSteps==null?null:fmt(totalSteps),totalDistance:totalDistance==null?null:totalDistance.toFixed(2)+' km',
+    weight:weight==null?null:weight.toFixed(1)+' kg',healthKitWeight:(latestHealthMeasurement('weight')?.numeric_value==null?null:Number(latestHealthMeasurement('weight').numeric_value).toFixed(1)+' kg · '+fmtDate(latestHealthMeasurement('weight').measured_at)+' · '+sourceLabel(latestHealthMeasurement('weight').source)),totalSteps:totalSteps==null?null:fmt(totalSteps),totalDistance:totalDistance==null?null:totalDistance.toFixed(2)+' km',
     totalWorkouts:(sourceStatus.walks==='UNAVAILABLE'&&sourceStatus.activities==='UNAVAILABLE')?null:sessions.length,
     streakDays:activeStreak()==null?null:activeStreak()+' days',hydrationStreak:hydrationRecordStreak()==null?null:hydrationRecordStreak()+' d',sleepStreak:sleepRecordStreak()==null?null:sleepRecordStreak()+' d',distance:distance==null?null:distance.toFixed(2)+' km',
-    activeMinutes:activeMinutes>0?Math.round(activeMinutes)+' min':null,spo2:spo2?.numeric_value==null?null:Number(spo2.numeric_value).toFixed(1)+' %',bp:sys?.numeric_value==null&&dia?.numeric_value==null?null:(sys?.numeric_value==null?'—':Math.round(Number(sys.numeric_value)))+' / '+(dia?.numeric_value==null?'—':Math.round(Number(dia.numeric_value)))+' mmHg',respRate:resp?.numeric_value==null?null:Number(resp.numeric_value).toFixed(1)+' /min',exerciseMinutes:measuredExercise==null?null:Math.round(measuredExercise)+' min',healthScore:null,
+    activeMinutes:activeMinutes>0?Math.round(activeMinutes)+' min':null,spo2:spo2?.numeric_value==null?null:Number(spo2.numeric_value).toFixed(1)+' %',bp:sys?.numeric_value==null&&dia?.numeric_value==null?null:(sys?.numeric_value==null?'—':Math.round(Number(sys.numeric_value)))+' / '+(dia?.numeric_value==null?'—':Math.round(Number(dia.numeric_value)))+' mmHg',respRate:resp?.numeric_value==null?null:Number(resp.numeric_value).toFixed(1)+' /min',exerciseMinutes:measuredExercise==null?null:Math.round(measuredExercise)+' min',heartPoints:heartPoints==null?null:Math.round(heartPoints)+' pts',healthScore:null,
     bodyFat:null,bmi:bmi==null?null:bmi.toFixed(1),waist:waistRow?Number(waistRow.waist_cm).toFixed(1)+' cm':null,neck:neckRow?Number(neckRow.neck_cm).toFixed(1)+' cm':null,hip:hipRow?Number(hipRow.hip_cm).toFixed(1)+' cm':null,
     kcalIntake:null,kcalRemaining:null,carbsPct:null,carbsG:null,proteinPct:null,proteinG:latestProtein()==null?null:Number(latestProtein()).toFixed(1)+' g',
     fatsPct:null,fatsG:null,fibreG:null,sleepScore:null,
@@ -2056,6 +2092,8 @@ function updateData(){
   setMetricStatus('spo2',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(spo2),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':spo2?(measurementFresh(spo2)?'live':'warn'):'awaiting');
   setMetricStatus('bp',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(sys||dia),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':(sys||dia)?(measurementFresh(sys||dia)?'live':'warn'):'awaiting');
   setMetricStatus('respRate',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(resp),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':resp?(measurementFresh(resp)?'live':'warn'):'awaiting');
+  setMetricStatus('heartRateVariability',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(hrv),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':hrv?(measurementFresh(hrv)?'live':'warn'):'awaiting');
+  setMetricStatus('bodyTemperature',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(temperature),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':temperature?(measurementFresh(temperature)?'live':'warn'):'awaiting');
   setMetricStatus('activeMinutes',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measuredExercise!=null?measurementStatus(exerciseSample):'No measured exercise record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':measuredExercise!=null?(measurementFresh(exerciseSample)?'live':'warn'):'awaiting');
   setMetricStatus('bmi',bmi==null?'BMI requires verified height and a saved weight':latestWeightContext(),'awaiting');
 
@@ -2078,47 +2116,26 @@ function updateData(){
   const cutoff=Date.now()-30*86400000;
   const recent=(items,dateField)=>items.filter(x=>{const d=new Date(x?.[dateField]||0).getTime();return Number.isFinite(d)&&d>=cutoff});
   const recentHealth=recent(healthMeasurements,'measured_at');
-  const appleHealthFound=recent(daily,'steps_updated_at').some(r=>['apple_health','apple_healthkit'].includes(String(r.steps_source||'').toLowerCase()))||recent(daily,'active_energy_updated_at').some(r=>['apple_health','apple_healthkit'].includes(String(r.active_energy_source||'').toLowerCase()))||recentHealth.some(r=>['apple_health','apple_healthkit'].includes(String(r.source||'').toLowerCase()));
+  const recentSourceRows=recent(dailyMetricSources,'source_updated_at');
+  const appleHealthFound=recentSourceRows.some(r=>r.source_platform==='apple_healthkit')||recentHealth.some(r=>['apple_health','apple_healthkit'].includes(String(r.source||'').toLowerCase()));
   const coreMotionFound=recent(motion,'measured_at').some(r=>String(r.source||'').toLowerCase()==='core_motion');
   const iosFound=appleHealthFound||coreMotionFound;
-  const androidFound=recent(daily,'steps_updated_at').some(r=>r.steps_source==='health_connect')||recent(daily,'active_energy_updated_at').some(r=>r.active_energy_source==='health_connect')||recent(motion,'measured_at').some(r=>String(r.source||'').toLowerCase()==='health_connect')||recentHealth.some(r=>String(r.source||'').toLowerCase()==='health_connect');
+  const androidFound=recentSourceRows.some(r=>r.source_platform==='health_connect')||recentHealth.some(r=>String(r.source||'').toLowerCase()==='health_connect');
   const watchMeasurements=recentHealth.filter(r=>/watch|garmin|fitbit|polar|wear|galaxy|samsung|whoop|oura/i.test(String(r.source||'')));
-  const perSourceRecords=(function(){
-    const map=new Map(),uid=user?.id||'';
-    const normaliseSource=source=>{
-      const value=String(source||'').toLowerCase();
-      if(value==='apple_health'||value==='apple_healthkit')return 'apple_healthkit';
-      if(value==='health_connect')return 'android_health_connect';
-      return value;
-    };
-    const addMetric=(row,source,metric,value,stamp)=>{
-      const platform=normaliseSource(source);
-      if(!platform||platform==='manual'||value==null)return;
-      const device=platform==='core_motion'?'iphone-core-motion':'cloud-'+platform;
-      const key=[uid,row.log_date,platform,device].join('|');
-      const next=map.get(key)||{user_id:uid,local_date:row.log_date,source_platform:platform,device_id:device,steps:null,active_kcal:null,synced_at:''};
-      next[metric]=value;
-      if(String(stamp||'')>=String(next.synced_at||''))next.synced_at=stamp||'';
-      map.set(key,next);
-    };
-    for(const row of daily){
-      // Steps and active energy can come from different devices on the same day.
-      // Attribute each measurement to its own source and timestamp; never infer
-      // the energy source from steps_source (or vice versa).
-      addMetric(row,row.steps_source,'steps',row.steps,row.steps_updated_at);
-      addMetric(row,row.active_energy_source,'active_kcal',row.active_energy_kcal,row.active_energy_updated_at);
-    }
-    for(const row of motion){
-      addMetric({...row,log_date:row.log_date},row.source,'steps',row.steps,row.measured_at);
-    }
-    return [...map.values()];
-  })();
+  const perSourceRecords=recentSourceRows.map(row=>({
+    log_date:row.log_date,metric_key:row.metric_key,metric_value:row.metric_value,unit:row.unit,
+    source_platform:row.source_platform,source_device:row.source_device,
+    source_updated_at:row.source_updated_at,synced_at:row.synced_at,calculation_method:row.calculation_method
+  }));
+
   const iosSourceState=healthSourceStatus.find(r=>r.source_platform==='apple_healthkit'),androidSourceState=healthSourceStatus.find(r=>r.source_platform==='android_health_connect');
-  const sourceStateText=(row,found,label,unavailable)=>{if(row?.status==='permission_needed')return 'Permission needed'+(row.detail?': '+row.detail:'');if(row?.status==='unavailable')return 'Unavailable'+(row.detail?': '+row.detail:'');if(row?.status==='no_data')return 'Connected · no measured records';if(row?.status==='ready')return found?label+' records found':'Connected · awaiting first record';return unavailable?'Source unavailable':found?label+' records found (30 days)':'No recent '+label+' records'};
-  const iosStatus=appleHealthFound?sourceStateText(iosSourceState,true,'Apple HealthKit',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'):coreMotionFound?'Core Motion movement records found · no recent Apple HealthKit samples':sourceStateText(iosSourceState,false,'Apple HealthKit',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE');
+  const sourceStateText=(row,found,label,unavailable)=>{if(row?.status==='error'){let detail=row.detail||'HealthKit query failed';try{const states=JSON.parse(detail);const errors=Object.entries(states).filter(([,v])=>v?.state==='error').map(([metric,v])=>metric+': '+(v.errorDomain||'unknown')+'/'+(v.errorCode??-1)+' '+(v.message||'query failed'));if(errors.length)detail=errors.join('; ')}catch{}return 'HealthKit read error · '+detail}if(row?.status==='permission_needed')return 'Permission needed'+(row.detail?': '+row.detail:'');if(row?.status==='unavailable')return 'Unavailable'+(row.detail?': '+row.detail:'');if(row?.status==='no_data')return 'Connected · no measured records';if(row?.status==='ready')return found?label+' records found':'Connected · awaiting first record';return unavailable?'Source unavailable':found?label+' records found (30 days)':'No recent '+label+' records'};
+  const iosStatus=iosSourceState?.status==='error'?sourceStateText(iosSourceState,appleHealthFound,'Apple HealthKit',true):(appleHealthFound?sourceStateText(iosSourceState,true,'Apple HealthKit',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'):coreMotionFound?'Core Motion movement records found · no recent Apple HealthKit samples':sourceStateText(iosSourceState,false,'Apple HealthKit',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'));
   const androidStatus=sourceStateText(androidSourceState,androidFound,'Health Connect',sourceStatus.daily==='UNAVAILABLE');
   const wearableStatus=watchMeasurements.length?'Watch / companion synced ('+watchMeasurements[0].source+')':'Watch / companion data not yet in HealthKit / Health Connect';
   setText('statusIos',iosStatus);setText('statusAndroid',androidStatus);setText('statusWearable',wearableStatus);setText('statusWebSensor','Not connected to account sync');
+  setText('statusSourceLedger',sourceStatus.dailyMetricSources==='UNAVAILABLE'?'Unavailable':perSourceRecords.length?perSourceRecords.length+' raw row(s) loaded':'Queried · no source rows');
+  replaceListText($('dailyMetricSourcesList'),perSourceRecords.length?perSourceRecords.slice(0,30).map(r=>fmtDate(r.log_date)+' · '+r.metric_key+': '+r.metric_value+' '+r.unit+' · '+r.source_platform+' · '+r.source_device+' · measured '+fmtTime(r.source_updated_at)+' · synced '+fmtTime(r.synced_at)+' · RAW / NOT ADDED'):['No source-ledger rows were returned for the last 30 days. No device IDs or readings have been inferred.']);
   setText('syncStatusText',lastRefresh?'Cloud checked: '+fmtTime(lastRefresh)+' · '+perSourceRecords.length+' source record(s)':'Awaiting App Sync (iOS / Android)');
   setText('syncAccountStatus',user?.email||'Not signed in');setText('syncIosStatus',appleHealthFound?'HealthKit records found':coreMotionFound?'Core Motion movement records found · no HealthKit records':'No verified HealthKit records');setText('syncAndroidStatus',androidFound?'Health Connect records found':'No verified Health Connect records');setText('syncLastRefresh',lastRefresh?fmtTime(lastRefresh):'—');
   renderPerSourceTelemetry(perSourceRecords);
@@ -2208,17 +2225,18 @@ async function queryAccountData(uid){
     ['motion',()=>client.from('motion_daily_steps').select('log_date,steps,distance_m,source,measured_at').eq('user_id',uid).order('log_date',{ascending:false}).limit(365)],
     ['walks',()=>client.from('walk_sessions').select('id,started_at,finished_at,duration_seconds,distance_m,route_points,steps').eq('user_id',uid).order('started_at',{ascending:false}).limit(100)],
     ['activities',()=>client.from('activity_sessions').select('session_id,activity,started_at,finished_at,duration_seconds,steps,source,route_points').eq('user_id',uid).order('started_at',{ascending:false}).limit(100)],
-    ['healthMeasurements',()=>client.from('health_measurements').select('metric_key,numeric_value,text_value,unit,measured_at,ended_at,source,source_record_id').eq('user_id',uid).order('measured_at',{ascending:false}).limit(2000)],
+    ['healthMeasurements',()=>client.from('health_measurements').select('metric_key,numeric_value,text_value,unit,measured_at,ended_at,source,source_record_id').eq('user_id',uid).order('measured_at',{ascending:false}).limit(5000)],
     ['bodyMeasurements',()=>client.from('body_measurements').select('measured_on,weight_kg,waist_cm,neck_cm,hip_cm,source,created_at').eq('user_id',uid).order('measured_on',{ascending:false}).limit(365)],
     ['waterOperations',()=>client.from('water_intake_operations').select('log_date,amount_ml,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(2000)],
-    ['healthSourceStatus',()=>client.from('health_source_status').select('source_platform,status,detail,checked_at').eq('user_id',uid).order('checked_at',{ascending:false}).limit(20)]
+    ['healthSourceStatus',()=>client.from('health_source_status').select('source_platform,status,detail,checked_at').eq('user_id',uid).order('checked_at',{ascending:false}).limit(20)],
+    ['dailyMetricSources',()=>client.from('daily_metric_sources').select('log_date,metric_key,metric_value,unit,source_platform,source_device,source_updated_at,synced_at,calculation_method').eq('user_id',uid).order('log_date',{ascending:false}).limit(200)]
   ];
   return Promise.all(specs.map(async item=>{try{return [item[0],await item[1](),null]}catch(error){return [item[0],null,error]}}));
 }
 async function loadAccountData(showNotice){
   if(!client||!user)return;const uid=user.id;if(activeAccountLoads.has(uid))return;activeAccountLoads.add(uid);
   try{const results=await queryAccountData(uid);if(!user||user.id!==uid)return;
-    for(const [key,result,thrown] of results){const error=thrown||result?.error||null;sourceStatus[key]=error?'UNAVAILABLE':'CONNECTED';if(key==='profile'){const candidate=error?null:(result.data||null);profileVersion=candidate?.profile_version??null;profileIsStale=!!error||!candidate;profile=candidate||null;}if(key==='daily')daily=error?[]:(result.data||[]);if(key==='motion')motion=error?[]:(result.data||[]);if(key==='walks')walks=error?[]:(result.data||[]);if(key==='activities')activities=error?[]:(result.data||[]);if(key==='healthMeasurements')healthMeasurements=error?[]:(result.data||[]);if(key==='bodyMeasurements')bodyMeasurements=error?[]:(result.data||[]);if(key==='waterOperations')waterOperations=error?[]:(result.data||[]);if(key==='healthSourceStatus')healthSourceStatus=error?[]:(result.data||[]);if(error)console.warn('GATIVX '+key+' read unavailable',error.message||error)}
+    for(const [key,result,thrown] of results){const error=thrown||result?.error||null;sourceStatus[key]=error?'UNAVAILABLE':'CONNECTED';if(key==='profile'){const candidate=error?null:(result.data||null);profileVersion=candidate?.profile_version??null;profileIsStale=!!error||!candidate;profile=candidate||null;}if(key==='daily')daily=error?[]:(result.data||[]);if(key==='motion')motion=error?[]:(result.data||[]);if(key==='walks')walks=error?[]:(result.data||[]);if(key==='activities')activities=error?[]:(result.data||[]);if(key==='healthMeasurements')healthMeasurements=error?[]:(result.data||[]);if(key==='bodyMeasurements')bodyMeasurements=error?[]:(result.data||[]);if(key==='waterOperations')waterOperations=error?[]:(result.data||[]);if(key==='healthSourceStatus')healthSourceStatus=error?[]:(result.data||[]);if(key==='dailyMetricSources')dailyMetricSources=error?[]:(result.data||[]);if(error)console.warn('GATIVX '+key+' read unavailable',error.message||error)}
     lastRefresh=new Date();renderProfileIntegrity();updateData();if(showNotice)showMessage('Account data refreshed at '+fmtTime(lastRefresh));
   }catch(error){console.error('GATIVX account refresh failed',error);if(showNotice)showMessage('Could not refresh account data: '+(error.message||'Unknown error'))}
   finally{activeAccountLoads.delete(uid)}

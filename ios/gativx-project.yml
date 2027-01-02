@@ -33,3 +33,23 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: GATIVX/GATIVX.entitlements
         SUPPORTS_MACCATALYST: NO
+  GATIVXHealthKitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: GATIVXHealthKitTests
+    dependencies:
+      - target: GATIVX
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.paramitsolutions.gativx.healthkit-tests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  GATIVX:
+    build:
+      targets:
+        GATIVX: all
+    test:
+      targets:
+        - GATIVXHealthKitTests

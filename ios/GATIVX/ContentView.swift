@@ -241,12 +241,11 @@ struct ContentView: View {
     /// Prefer HealthKit's all-source aggregate as the only displayed daily total.
     /// CoreMotion remains a separate iPhone-only live preview and is never
     /// presented as a substitute for the member's complete daily total.
-    private var displayedDailySteps: Int? { health.todaySteps ?? liveMotionSteps }
+    private var displayedDailySteps: Int? { health.todaySteps }
 
     private var displayedStepSource: String {
         if health.todaySteps != nil { return "Apple Health · combined available sources" }
-        if let liveMotionSteps { return "iPhone pedometer · since midnight · " + liveMotionSteps.formatted() + " steps" }
-        return motionStatus
+        return "Apple Health daily total unavailable · iPhone motion is shown separately below"
     }
 
     private var stepProgress: Double {
@@ -257,6 +256,11 @@ struct ContentView: View {
     private var activeEnergyDescription: String {
         let measuredValue = health.todayActiveEnergyKcal.map { "\($0) kcal" } ?? "—"
         return "Active energy: \(measuredValue) · Apple Health measured active calories, not total calories."
+    }
+
+    private var heartPointsDescription: String {
+        let measuredValue = health.todayHeartPoints.map { "\($0) points" } ?? "—"
+        return "Heart Points: \(measuredValue) · walking workouts or cadence-detected walking, gated by HR intensity and 70% HR coverage; GPS is not required."
     }
 
     var body: some View {
@@ -274,6 +278,8 @@ struct ContentView: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                     ProgressView(value: stepProgress).tint(.yellow)
                     Text(activeEnergyDescription)
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text(heartPointsDescription)
                         .font(.caption).foregroundStyle(.secondary)
                     Text("The daily total comes only from Apple Health. The iPhone motion reading below is a separate live preview and is not substituted for the all-source daily total.")
                         .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -372,6 +378,7 @@ struct ContentView: View {
                 Button("Refresh Apple Health now") {
                     health.refreshRecentDays()
                     health.refreshRecentActiveEnergy()
+                    health.refreshRecentMeasurements()
                 }
                 .buttonStyle(.bordered)
                 .disabled(!health.isAvailable || health.isRefreshing)
@@ -381,6 +388,22 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("apple-health-status")
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("HEALTHKIT QUERY RESULTS").font(.caption.weight(.bold))
+                    if let bpm = health.latestHeartRateBPM {
+                        Text("Latest measured heart rate: \(Int(bpm.rounded())) bpm").font(.caption2)
+                    }
+                    ForEach(health.metricQueryStates.keys.sorted(), id: \.self) { metric in
+                        if let result = health.metricQueryStates[metric] {
+                            Text("\(metric): \(result.state)" + (result.state == "samples" ? " (\(result.sampleCount))" : "") + (result.state == "error" ? " · \(result.errorDomain ?? "unknown") / \(result.errorCode ?? -1): \(result.message ?? "Unknown error")" : ""))
+                                .font(.caption2)
+                                .foregroundStyle(result.state == "error" ? .orange : .secondary)
+                                .accessibilityIdentifier("healthkit-query-\(metric)")
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 if !cloud.isSignedIn {
                     VStack(spacing: 10) {
@@ -439,6 +462,14 @@ struct ContentView: View {
                     guard cloud.isSignedIn else { return }
                     Task { await cloud.syncActiveEnergy(date: day, kilocalories: total) }
                 }
+                health.onMeasurements = { measurements in
+                    guard cloud.isSignedIn else { return }
+                    Task { await cloud.syncHealthMeasurements(measurements) }
+                }
+                health.onQueryStates = { states in
+                    guard cloud.isSignedIn else { return }
+                    Task { await cloud.syncHealthQueryStates(states) }
+                }
                 health.resumeIfPreviouslyConnected()
                 health.refreshOnForeground()
                 startLiveMotionMonitor()
@@ -461,9 +492,17 @@ struct ContentView: View {
                     health.onActiveEnergy = { day, total in
                         Task { await cloud.syncActiveEnergy(date: day, kilocalories: total) }
                     }
+                    health.onMeasurements = { measurements in
+                        Task { await cloud.syncHealthMeasurements(measurements) }
+                    }
+                    health.onQueryStates = { states in
+                        Task { await cloud.syncHealthQueryStates(states) }
+                    }
+                    Task { await cloud.syncHealthQueryStates(health.metricQueryStates) }
                     Task { await cloud.retryPendingHealthSyncs() }
                     health.refreshRecentDays()
                     health.refreshRecentActiveEnergy()
+                    health.refreshRecentMeasurements()
                     syncCurrentMotionSnapshotToCloud()
                     syncSavedActivitySessions()
                 }

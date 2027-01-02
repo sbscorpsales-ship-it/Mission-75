@@ -66,7 +66,8 @@ jobs:
           auth_handler = gps.split("func locationManagerDidChangeAuthorization", 1)[1].split("func locationManager(", 1)[0]
 
           checks = {
-              "Native daily total falls back to the live iPhone pedometer": "health.todaySteps ?? liveMotionSteps" in daily_display,
+              "Native daily total is HealthKit-only and never falls back to Core Motion": "health.todaySteps" in daily_display and "?? liveMotionSteps" not in daily_display,
+              "Core Motion preview remains separately visible": "liveMotionSteps?.formatted() ?? \"Waiting…\"" in view and "motionStatus" in view,
               "Core Motion authorization state is surfaced": "CMPedometer.authorizationStatus()" in motion_monitor and "Motion & Fitness access is denied" in motion_monitor,
               "Core Motion sensor errors are not silently discarded": "iPhone pedometer error:" in motion_monitor,
               "Core Motion live daily steps remain a separate sensor source": "self.liveMotionSteps = steps" in motion_monitor and "syncMotionDailySteps" in motion_monitor,
@@ -95,11 +96,17 @@ jobs:
               "Active walk keeps motion monitor in background": "sessionStarted == nil && !routeRecorder.isRecording" in view,
               "Prompt HealthKit background update requested": "frequency: .immediate" in health,
               "HealthKit step background cadence disclosed as hourly": "at most hourly" in health,
+              "Resting HR and basal energy are requested": ".restingHeartRate" in health and ".basalEnergyBurned" in health,
+              "Walking workouts are queried independently of GPS": "HKObjectType.workoutType()" in health and "workout.workoutActivityType == .walking" in health,
+              "Normal non-workout walks require cadence and HR together": "walkingCadenceMinutes" in health and "$0.value >= 80.0" in health and "heartRateByMinute[$0] != nil" in health,
+              "Heart Points use HR reserve threshold and 70 percent coverage": "0.40 * (estimatedMaximum - resting)" in health and "Double(covered) / Double(workoutMinutes.count) >= 0.70" in health and "Double(covered) / Double(walkingCadenceMinutes.count) >= 0.70" in health,
+              "Heart Points use local minute buckets and deduplicate overlaps": "yyyy-MM-dd'T'HH:mm" in health and "qualifyingMinutes.insert(key)" in health,
+              "Exercise minutes are not directly used as Heart Points": "measuredHeartPointsToday = exerciseRecords.first" not in health and 'metricKey: "heart_points"' in health,
               "Apple Health imports daily step history, not only today's total": "HKStatisticsCollectionQuery" in health and "enumerateStatistics(from: start, to: end)" in health,
               "Apple Health history window is bounded to a safe range": "max(1, min(days, 365))" in health,
               "Missing HealthKit days are not fabricated as zero": "guard let quantity = statistics.sumQuantity() else { return }" in health,
               "HealthKit refresh clears stale today's value before querying": "self.todaySteps = nil" in health,
-              "Active-energy query requires explicit HealthKit connection": "guard UserDefaults.standard.bool(forKey: connectionRequestedKey), isAvailable else" in health,
+              "HealthKit read refresh runs without relying on a stale local connection flag": "guard isAvailable, !UserDefaults.standard.bool(forKey: connectionRevokedKey) else" in health and "connectionRequestedKey), isAvailable else" not in health,
               "GPS route upload allows unknown steps without inventing zero": '"p_steps": steps.map { $0 as Any } ?? NSNull()' in cloud,
               "Sensor retry outbox is persisted on device": "healthOutboxKey" in cloud and "UserDefaults.standard.set(data, forKey: healthOutboxKey)" in cloud,
               "Sensor retry records are scoped to authenticated member ID": "currentUserID" in cloud and "ownerID" in outbox and "filter { $0.ownerID == ownerID }" in cloud,
@@ -130,6 +137,15 @@ jobs:
             -derivedDataPath build/GATIVX-Simulator \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Run HealthKit query-state unit tests
+        run: |
+          xcodebuild test \
+            -project ios/GATIVX.xcodeproj \
+            -scheme GATIVX \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest' \
+            -derivedDataPath build/GATIVX-Tests \
+            CODE_SIGNING_ALLOWED=NO
 
       - name: Verify packaged permissions and HealthKit entitlements
         run: |

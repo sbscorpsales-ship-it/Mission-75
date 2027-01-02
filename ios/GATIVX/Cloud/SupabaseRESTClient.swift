@@ -272,6 +272,83 @@ final class SupabaseRESTClient: ObservableObject {
         guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
     }
 
+    func syncHealthMeasurements(_ measurements: [GATIVXHealthMeasurement], retryAfterRefresh: Bool = true) async {
+        guard !measurements.isEmpty, let ownerID = currentUserID, let token = accessToken else { return }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        for offset in stride(from: 0, to: measurements.count, by: 100) {
+            let batch = measurements[offset..<min(offset + 100, measurements.count)]
+            let rows: [[String: Any]] = batch.map { item in
+                var row: [String: Any] = ["user_id": ownerID, "metric_key": item.metricKey, "metric_type": item.metricType, "unit": item.unit, "measured_at": formatter.string(from: item.measuredAt), "recorded_at": formatter.string(from: item.measuredAt), "source": "apple_healthkit", "source_platform": "apple_healthkit", "source_device": item.sourceDevice, "source_record_id": item.sourceRecordID]
+                if let value = item.numericValue { row["numeric_value"] = value; row["value"] = value }
+                if let value = item.textValue { row["text_value"] = value; row["value"] = value }
+                if let endedAt = item.endedAt { row["ended_at"] = formatter.string(from: endedAt) }
+                return row
+            }
+            do {
+                var components = URLComponents(url: baseURL.appendingPathComponent("rest/v1/health_measurements"), resolvingAgainstBaseURL: false)!
+                components.queryItems = [URLQueryItem(name: "on_conflict", value: "user_id,source,source_record_id")]
+                var request = URLRequest(url: components.url!)
+                request.httpMethod = "POST"
+                request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+                request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.setValue("resolution=merge-duplicates,return=minimal", forHTTPHeaderField: "Prefer")
+                request.httpBody = try JSONSerialization.data(withJSONObject: rows)
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
+                if http.statusCode == 401 && retryAfterRefresh { try await refreshSession(); await syncHealthMeasurements(measurements, retryAfterRefresh: false); return }
+                guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
+            } catch { status = "Apple Health measurement sync pending: " + error.localizedDescription; return }
+        }
+        status = "Apple Health fitness and wellness readings synced."
+    }
+
+    /// Persist the latest per-metric HealthKit query outcomes alongside the
+    /// existing source-status ledger. Error states carry domain/code/message;
+    /// they are never represented as a zero-valued measurement.
+    func syncHealthQueryStates(_ states: [String: HealthKitMetricQueryState], retryAfterRefresh: Bool = true) async {
+        guard !states.isEmpty, let ownerID = currentUserID, let token = accessToken else { return }
+        let hasErrors = states.values.contains { $0.state == "error" }
+        let hasSamples = states.values.contains { $0.state == "samples" }
+        let sourceStatus = hasErrors ? "error" : (hasSamples ? "ready" : "no_data")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let detailData = try? encoder.encode(states),
+              let detail = String(data: detailData, encoding: .utf8) else {
+            status = "HealthKit query-state sync pending: could not encode metric states."
+            return
+        }
+        do {
+            var request = URLRequest(url: baseURL.appendingPathComponent("rest/v1/health_source_status"))
+            request.httpMethod = "POST"
+            request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+            request.httpBody = try JSONSerialization.data(withJSONObject: [
+                "user_id": ownerID,
+                "source_platform": "apple_healthkit",
+                "status": sourceStatus,
+                "detail": detail,
+                "checked_at": ISO8601DateFormatter().string(from: Date())
+            ])
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
+            if http.statusCode == 401 && retryAfterRefresh {
+                try await refreshSession()
+                await syncHealthQueryStates(states, retryAfterRefresh: false)
+                return
+            }
+            guard (200..<300).contains(http.statusCode) else { throw Self.serverError(data) }
+            status = hasErrors
+                ? "Apple Health metric query states synced with partial failures."
+                : "Apple Health metric query states synced."
+        } catch {
+            status = "Apple Health query-state sync pending: " + error.localizedDescription
+        }
+    }
+
     func syncActivitySession(id: UUID, activity: String, startedAt: Date, finishedAt: Date, steps: Int, retryAfterRefresh: Bool = true) async {
         guard steps >= 0, finishedAt >= startedAt else { return }
         do {
