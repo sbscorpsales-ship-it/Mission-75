@@ -50,7 +50,7 @@ jobs:
           RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           set -euo pipefail
-          if [[ ! "$MARKETING_VERSION" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then
+          if [[ ! "$MARKETING_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Marketing version must use numeric major.minor.patch format (for example 1.0.0)." >&2
             exit 1
           fi
@@ -91,17 +91,17 @@ jobs:
           RELEASE_ID: ${{ steps.identity.outputs.release_id }}
         run: |
           set -euo pipefail
-          xcodebuild archive \\
-            -project ios/GATIVX.xcodeproj \\
-            -scheme GATIVX \\
-            -sdk iphoneos \\
-            -destination 'generic/platform=iOS' \\
-            -configuration Release \\
-            -archivePath "$PWD/build/GATIVX.xcarchive" \\
-            MARKETING_VERSION="$MARKETING_VERSION" \\
-            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \\
-            INFOPLIST_KEY_GATIVXReleaseID="$RELEASE_ID" \\
-            CODE_SIGNING_ALLOWED=NO \\
+          xcodebuild archive \
+            -project ios/GATIVX.xcodeproj \
+            -scheme GATIVX \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -archivePath "$PWD/build/GATIVX.xcarchive" \
+            MARKETING_VERSION="$MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            INFOPLIST_KEY_GATIVXReleaseID="$RELEASE_ID" \
+            CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO
 
       - name: Verify Release archive and package unsigned IPA candidate
