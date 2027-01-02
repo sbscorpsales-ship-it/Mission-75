@@ -2277,7 +2277,7 @@ async async function processAppleHealthShortcutResult(){
   try{
     const payload=JSON.parse(raw);
     if(payload?.version!==1||payload?.metric!=='active_energy'||!Array.isArray(payload.days)||payload.days.length>31)throw new Error('Shortcut returned an unsupported or oversized data package.');
-    const valid=payload.days.filter(day=>day&&/^\\d{4}-\\d{2}-\\d{2}$/.test(day.date)&&Number.isInteger(day.kcal)&&day.kcal>=0&&day.kcal<=10000);
+    const valid=payload.days.filter(day=>day&&/^\d{4}-\d{2}-\d{2}$/.test(day.date)&&Number.isInteger(day.kcal)&&day.kcal>=0&&day.kcal<=10000);
     if(valid.length!==payload.days.length)throw new Error('One or more daily energy records were invalid. Nothing was imported.');
     if(!valid.length){showMessage('Apple Health returned no Active Energy samples. No zero values were written.');return}
     const confirmed=window.confirm('Import '+valid.length+' daily Active Energy totals from Apple Health into your signed-in GATIVX account?');
