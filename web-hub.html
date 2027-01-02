@@ -1842,8 +1842,9 @@ function measurementFresh(record,maxAgeHours=24){
 }
 function measurementStatus(record){
   if(!record)return 'No measured record';
-  const stamp=record.measured_at||record.ended_at;
-  return sourceLabel(record.source)+' · '+(stamp?fmtDate(stamp)+' '+fmtTime(stamp):'timestamp unavailable')+(measurementFresh(record)?'':' · older than 24 h');
+  const stamp=record.measured_at||record.ended_at,ms=new Date(stamp||0).getTime(),age=Date.now()-ms;
+  const ageNote=!Number.isFinite(ms)||ms<=0?'timestamp unavailable':age< -5*60*1000?'timestamp is in the future':age>24*60*60*1000?'older than 24 h':'';
+  return sourceLabel(record.source)+' · '+(stamp?fmtDate(stamp)+' '+fmtTime(stamp):'timestamp unavailable')+(ageNote?' · '+ageNote:'');
 }
 function effectiveSteps(row){
   if(row?.steps==null)return null;
@@ -1960,9 +1961,9 @@ function updateData(){
   const calorieRecord=energy!=null;
   const exerciseSample=todayHealthMeasurements('exercise_minutes')[0]||null;
   const waterStamp=waterOperations[0]?.created_at||today?.updated_at||null;
-  const energyStamp=today?.active_energy_updated_at||today?.log_date||null;
-  const stepsStamp=today?.steps_updated_at||today?.log_date||null;
-  setMetricStatus('calories',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':calorieRecord?sourceLabel(today.active_energy_source)+' · '+fmtDate(energyStamp)+' '+fmtTime(energyStamp):'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':calorieRecord?'live':'awaiting');
+  const energyStamp=today?.active_energy_updated_at||null;
+  const stepsStamp=today?.steps_updated_at||null;
+  setMetricStatus('calories',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':calorieRecord?sourceLabel(today.active_energy_source)+' · '+(energyStamp?fmtDate(energyStamp)+' '+fmtTime(energyStamp):'recorded '+fmtDate(today.log_date)):'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':calorieRecord?'live':'awaiting');
   setMetricStatus('hydration',sourceStatus.daily==='UNAVAILABLE'?'Source unavailable':water!=null?'Recorded today'+(waterStamp?' · '+fmtTime(waterStamp):''):'No record today',sourceStatus.daily==='UNAVAILABLE'?'warn':water!=null?'live':'awaiting');
   setMetricStatus('heartRate',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(hr),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':hr?(measurementFresh(hr)?'live':'warn'):'awaiting');
   setMetricStatus('spo2',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(spo2),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':spo2?(measurementFresh(spo2)?'live':'warn'):'awaiting');
@@ -1970,7 +1971,7 @@ function updateData(){
   setMetricStatus('respRate',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(resp),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':resp?(measurementFresh(resp)?'live':'warn'):'awaiting');
   setMetricStatus('activeMinutes',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measuredExercise!=null?measurementStatus(exerciseSample):'No measured exercise record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':measuredExercise!=null?(measurementFresh(exerciseSample)?'live':'warn'):'awaiting');
 
-  setMetricStatus('steps',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'Sources unavailable':steps!=null?effectiveStepSource(today)+' · '+fmtDate(stepsStamp)+' '+fmtTime(stepsStamp):'No record today',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'warn':steps!=null?'live':'awaiting');
+  setMetricStatus('steps',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'Sources unavailable':steps!=null?effectiveStepSource(today)+' · '+(stepsStamp?fmtDate(stepsStamp)+' '+fmtTime(stepsStamp):'recorded '+fmtDate(today.log_date)):'No record today',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'warn':steps!=null?'live':'awaiting');
   const goalStart=!profileIsStale?num(profile?.starting_weight_kg):null,goalTarget=!profileIsStale?num(profile?.target_weight_kg):null,goalCurrent=weight;
   setText('goalStartingWeight',goalStart==null?'— kg':goalStart.toFixed(1)+' kg');
   setText('goalTargetWeight',goalTarget==null?'— kg':goalTarget.toFixed(1)+' kg');
