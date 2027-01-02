@@ -72,7 +72,7 @@ try{
   await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-a",email:"member-a@example.com",user_metadata:{}}}));
   await page.waitForFunction(()=>window.__queriesStarted["user-a"]===true);
   await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-b",phone:"+919999000002",user_metadata:{}}}));
-  await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=9);
+  await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=10);
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Second account data must replace the first account view");
   assert.equal(await page.locator('[data-bind="weight"]').first().textContent(),"72.0 kg","Body-measurement records must feed the member's weight across pages.");
   assert.equal(await page.locator('[data-bind="waist"]').first().textContent(),"88.0 cm","Body-measurement records must feed the waist reading.");
@@ -118,12 +118,12 @@ try{
   assert.equal(await page.locator("#webProfileDisplayName").inputValue(),"","A previous account's profile values must clear immediately when the account changes.");
   assert.equal(await page.locator("#webProfileSaveButton").isEnabled(),false,"Profile saving must stay disabled while the new account profile is loading.");
   await page.evaluate(()=>window.__releaseC());
-  await page.waitForFunction(()=>window.__queriesFinished["user-c"]>=9&&document.getElementById("profileIntegrityBanner").hidden===false);
+  await page.waitForFunction(()=>window.__queriesFinished["user-c"]>=10&&document.getElementById("profileIntegrityBanner").hidden===false);
   assert.match(await page.locator("#profileIntegrityBanner").textContent(),/without a verified version/i,"A legacy profile without profile_version must remain visible with editing paused.");
   await page.evaluate(()=>{window.__omitProfileVersion=false;window.__emitAuth("SIGNED_IN",{user:{id:"user-d",user_metadata:{}}})});
-  await page.waitForFunction(()=>window.__queriesFinished["user-d"]>=9&&document.getElementById("profileIntegrityBanner").hidden===true);
+  await page.waitForFunction(()=>window.__queriesFinished["user-d"]>=10&&document.getElementById("profileIntegrityBanner").hidden===true);
   await page.evaluate(()=>window.__releaseA());
-  await page.waitForFunction(()=>window.__queriesFinished["user-a"]>=9);
+  await page.waitForFunction(()=>window.__queriesFinished["user-a"]>=10);
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Late previous-account data must not overwrite the active account");
   await page.locator("#authButton").click();
   await page.waitForFunction(()=>document.getElementById("appShell").hidden===true);
