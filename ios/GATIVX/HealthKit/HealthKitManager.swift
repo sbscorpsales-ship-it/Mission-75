@@ -248,7 +248,7 @@ final class HealthKitManager: ObservableObject {
                     let queryError = error as NSError
                     self.todaySteps = nil
                     self.setMetricState(.init(state: "error", sampleCount: 0, errorDomain: queryError.domain, errorCode: queryError.code, message: queryError.localizedDescription, updatedAt: Date()), for: "steps")
-                    self.statusMessage = "Apple Health steps query failed: \(error.localizedDescription)"
+                    self.updateFailureSummary()
                     self.publishQueryStates()
                     return
                 }
@@ -256,7 +256,7 @@ final class HealthKitManager: ObservableObject {
                     self.todaySteps = nil
                     self.setMetricState(.init(state: "error", sampleCount: 0, errorDomain: "GATIVX.HealthKit.steps", errorCode: -1, message: "HealthKit returned no statistics collection without an error.", updatedAt: Date()), for: "steps")
                     self.lastRefresh = Date()
-                    self.statusMessage = "Apple Health steps query failed: no statistics collection returned."
+                    self.updateFailureSummary()
                     self.publishQueryStates()
                     return
                 }
@@ -320,14 +320,14 @@ final class HealthKitManager: ObservableObject {
                     let queryError = error as NSError
                     self.todayActiveEnergyKcal = nil
                     self.setMetricState(.init(state: "error", sampleCount: 0, errorDomain: queryError.domain, errorCode: queryError.code, message: queryError.localizedDescription, updatedAt: Date()), for: "active_energy")
-                    self.statusMessage = "Apple Health Active Energy query failed: \(error.localizedDescription)"
+                    self.updateFailureSummary()
                     self.publishQueryStates()
                     return
                 }
                 guard let collection else {
                     self.todayActiveEnergyKcal = nil
                     self.setMetricState(.init(state: "error", sampleCount: 0, errorDomain: "GATIVX.HealthKit.active_energy", errorCode: -1, message: "HealthKit returned no statistics collection without an error.", updatedAt: Date()), for: "active_energy")
-                    self.statusMessage = "Apple Health Active Energy query failed: no statistics collection returned."
+                    self.updateFailureSummary()
                     self.publishQueryStates()
                     return
                 }
