@@ -76,8 +76,11 @@ final class HealthKitManager: ObservableObject {
     }
 
     func resumeIfPreviouslyConnected() {
-        guard UserDefaults.standard.bool(forKey: connectionRequestedKey) else { return }
         guard isAvailable else { statusMessage = "Apple Health is unavailable on this iPhone."; return }
+        guard UserDefaults.standard.bool(forKey: connectionRequestedKey) else {
+            statusMessage = "Apple Health is not connected in GATIVX. Tap Connect Apple Health to request access; iPhone motion steps are a separate source."
+            return
+        }
         startObserving()
         refreshRecentDays()
         refreshRecentActiveEnergy()
@@ -249,7 +252,7 @@ final class HealthKitManager: ObservableObject {
             var measuredHeartPointsToday: Int?
             for metric in quantityMetrics {
                 guard let type = HKObjectType.quantityType(forIdentifier: metric.identifier) else { continue }
-                let samples = await queryQuantitySamples(type: type, predicate: predicate, limit: 2000)
+                let samples = await queryQuantitySamples(type: type, predicate: predicate, limit: HKObjectQueryNoLimit)
                 results.append(contentsOf: samples.map { sample in
                     GATIVXHealthMeasurement(
                         metricKey: metric.metricKey,
