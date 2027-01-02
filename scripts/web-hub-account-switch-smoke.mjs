@@ -81,7 +81,7 @@ try{
   assert.match(await page.locator("#statusIos").textContent(),/Core Motion|HealthKit records found/,"Dashboard must recognize real iPhone movement sync.");
   assert.equal(await page.locator('[data-bind="heartPoints"]').first().textContent(),"30","Overlapping exercise intervals from Apple Health and Health Connect must count once.");
   assert.equal(await page.locator('[data-bind="activeCalories"]').first().textContent(),"350","Active calorie ring must use the signed-in account's measured energy.");
-  assert.equal(await page.locator('[data-bind="hydration"]').first().textContent(),"1.50 L","Hydration ring must use the signed-in account's saved water total.");
+  assert.equal(await page.locator('[data-bind="hydration"]').first().textContent(),"1.50 L","Hydration reading must use the signed-in account's saved water total.");
   assert.equal(await page.locator('[data-bind="sleepRingHours"]').first().textContent(),"7.0","Sleep duration ring must use the signed-in account's measured duration.");
   assert.match(await page.locator("#view-journey").innerText(),/Goal user-b/,"My Journey must render the active account's profile data.");
   assert.match(await page.locator("#view-nutrition").innerText(),/Breakfast eggs/,"Nutrition must render the member's saved meal note.");
@@ -91,11 +91,11 @@ try{
   assert.match(await page.locator("#reportsInsightsList").innerText(),/Average measured active energy/,"Reports must calculate active-energy averages from measured account data.");
   assert.match(await page.locator("#reportsRecommendationsList").innerText(),/Continue syncing measured activity/,"Reports recommendations must reflect the metrics actually available.");
   assert.match(await page.locator("#myActivitySessionsList").innerText(),/No saved activity sessions|GPS route|Step-only/,"My Activity must render its own authenticated session list.");
-  const ringProgress=await page.evaluate(()=>({steps:document.querySelector('#ringSteps').style.strokeDashoffset,calories:document.querySelector('#ringActiveCalories').style.strokeDashoffset,heart:document.querySelector('#ringHeartPoints').style.strokeDashoffset,water:document.querySelector('#ringHydration').style.strokeDashoffset,sleep:document.querySelector('#ringSleep').style.strokeDashoffset}));
+  const ringProgress=await page.evaluate(()=>({steps:document.querySelector('#ringSteps').style.strokeDashoffset,calories:document.querySelector('#ringActiveCalories').style.strokeDashoffset,heart:document.querySelector('#ringHeartPoints').style.strokeDashoffset,sleep:document.querySelector('#ringSleep').style.strokeDashoffset}));
   assert.equal(ringProgress.heart,'0',"Heart Points ring must reach 100% at 30 verified minutes.");
   assert.notEqual(ringProgress.calories,'314',"Active Calories ring must render measured progress.");
   assert.notEqual(ringProgress.steps,'314',"Steps ring must render measured progress.");
-  assert.notEqual(ringProgress.water,'314',"Hydration ring must render measured progress.");
+  assert.equal(await page.locator("#view-hydration .ring-svg-box svg").count(),0,"Hydration must not show progress against a universal fluid target.");
   assert.notEqual(ringProgress.sleep,'314',"Sleep duration ring must render measured progress.");
   assert(await page.locator("#profileIntegrityBanner").isHidden(),"A profile with a positive cloud version must be verified.");
   assert.match(await page.locator("#profileIntegrityBanner").textContent(),/version 3/,"The active profile version must be visible.");
