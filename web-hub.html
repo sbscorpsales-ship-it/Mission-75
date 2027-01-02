@@ -2278,19 +2278,27 @@ async async function processAppleHealthShortcutResult(){
     const payload=JSON.parse(raw);
     if(payload?.version!==1||payload?.metric!=='active_energy'||!Array.isArray(payload.days)||payload.days.length>31)throw new Error('Shortcut returned an unsupported or oversized data package.');
     const valid=payload.days.filter(day=>day&&/^\d{4}-\d{2}-\d{2}$/.test(day.date)&&Number.isInteger(day.kcal)&&day.kcal>=0&&day.kcal<=10000);
-    if(valid.length!==payload.days.length)throw new Error('One or more daily energy records were invalid. Nothing was imported.');
+    if(valid.length!==payload.days.length||new Set(valid.map(day=>day.date)).size!==valid.length)throw new Error('One or more daily energy records were invalid or duplicated. Nothing was imported.');
     if(!valid.length){showMessage('Apple Health returned no Active Energy samples. No zero values were written.');return}
-    const confirmed=window.confirm('Import '+valid.length+' daily Active Energy totals from Apple Health into your signed-in GATIVX account?');
+    const eligible=valid.filter(day=>{
+      const existing=daily.find(row=>row.log_date===day.date);
+      if(!existing)return true;
+      if(existing.active_energy_kcal==null&&existing.active_energy_source==null)return true;
+      return existing.active_energy_source==='apple_health';
+    });
+    const skipped=valid.length-eligible.length;
+    if(!eligible.length){showMessage('Apple Health returned '+valid.length+' day(s), but existing non-Apple energy records were preserved. No records were overwritten.');return}
+    const confirmed=window.confirm('Import '+eligible.length+' Apple Health Active Energy totals? '+(skipped?' '+skipped+' day(s) with existing non-Apple energy records will be preserved.':''));
     if(!confirmed){showMessage('Apple Health import cancelled. No records were changed.');return}
     let imported=0;
-    for(const day of valid){
+    for(const day of eligible){
       const {error}=await client.rpc('sync_healthkit_daily_energy',{p_log_date:day.date,p_active_energy_kcal:day.kcal,p_updated_at:new Date().toISOString()});
       if(error)throw new Error('Import stopped after '+imported+' day(s): '+error.message);
       imported++;
     }
     await loadAccountData(false);
     setText('syncAppleHealthStatus','Shortcut import received');
-    showMessage('Apple Health Active Energy imported for '+imported+' day(s). Refresh the dashboard to see the updated records.');
+    showMessage('Apple Health Active Energy imported for '+imported+' day(s). '+skipped+' day(s) with existing non-Apple records were preserved.');
   }catch(error){
     pendingAppleHealthShortcutResult=raw;
     showMessage('Apple Health import failed: '+(error?.message||'Invalid shortcut result'));
