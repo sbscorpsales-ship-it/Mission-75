@@ -105,7 +105,7 @@ jobs:
               "Apple Health history window is bounded to a safe range": "max(1, min(days, 365))" in health,
               "Missing HealthKit days are not fabricated as zero": "guard let quantity = statistics.sumQuantity() else { return }" in health,
               "HealthKit refresh clears stale today's value before querying": "self.todaySteps = nil" in health,
-              "Active-energy query requires explicit HealthKit connection": "guard UserDefaults.standard.bool(forKey: connectionRequestedKey), isAvailable else" in health,
+              "HealthKit read refresh runs without relying on a stale local connection flag": "guard isAvailable else" in health and "guard UserDefaults.standard.bool(forKey: connectionRequestedKey), isAvailable else" not in health,
               "GPS route upload allows unknown steps without inventing zero": '"p_steps": steps.map { $0 as Any } ?? NSNull()' in cloud,
               "Sensor retry outbox is persisted on device": "healthOutboxKey" in cloud and "UserDefaults.standard.set(data, forKey: healthOutboxKey)" in cloud,
               "Sensor retry records are scoped to authenticated member ID": "currentUserID" in cloud and "ownerID" in outbox and "filter { $0.ownerID == ownerID }" in cloud,
