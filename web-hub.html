@@ -999,11 +999,11 @@
 </div>
 </div>
 <div class="card">
-<div class="card-header"><span class="card-title">🧍 Body Metrics</span><span class="card-meta" style="color:var(--orange);">Saved profile and daily-log values</span></div>
+<div class="card-header"><span class="card-title">🧍 Body Metrics</span><span class="card-meta" style="color:var(--orange);">Latest available measurements</span></div>
 <ul class="clean-list">
 <li><span>⚖️ Weight</span><strong data-bind="weight">-- kg</strong></li>
-<li><span>🔥 Body Fat</span><strong data-bind="bodyFat">-- %</strong></li>
-<li><span>📏 BMI</span><strong data-bind="bmi">--</strong></li>
+<li><span>📏 BMI</span><strong data-bind="bmi">Not recorded</strong></li>
+<li><span id="bmiSourceStatus" class="status-badge status-awaiting" data-bind-status="bmi">Awaiting verified height and weight</span></li>
 <li><span>📐 Waist</span><strong data-bind="waist">-- cm</strong></li>
 <li><span>📏 Neck</span><strong data-bind="neck">-- cm</strong></li>
 <li><span>📐 Hip</span><strong data-bind="hip">-- cm</strong></li>
@@ -1869,6 +1869,15 @@ function combinedDailyRows(limit=365){
 function latestDaily(){return combinedDailyRows().find(r=>String(r.log_date)===todayKey())||null}
 function latestBodyMeasurement(metric){return bodyMeasurements.find(r=>r[metric]!=null)||null}
 function latestWeight(){const measured=latestHealthMeasurement('weight');if(measured?.numeric_value!=null)return num(measured.numeric_value);const body=latestBodyMeasurement('weight_kg');if(body)return num(body.weight_kg);if(profile?.current_weight_kg!=null)return num(profile.current_weight_kg);for(const r of daily){if(r.weight_kg!=null)return num(r.weight_kg)}return null}
+function latestWeightContext(){
+  const measured=latestHealthMeasurement('weight');
+  if(measured?.numeric_value!=null)return sourceLabel(measured.source)+' · '+fmtDate(measured.measured_at)+' '+fmtTime(measured.measured_at);
+  const body=latestBodyMeasurement('weight_kg');
+  if(body)return 'Saved body measurement · '+fmtDate(body.measured_on);
+  if(profile?.current_weight_kg!=null)return 'Saved member profile weight · date not provided';
+  const row=daily.find(r=>r.weight_kg!=null);
+  return row?'Saved daily log weight · '+fmtDate(row.log_date):'No saved weight measurement';
+}
 function waterTotalForDay(day){const ops=waterOperations.filter(r=>String(r.log_date)===String(day));if(ops.length)return ops.reduce((sum,r)=>sum+Number(r.amount_ml||0),0);const row=daily.find(r=>String(r.log_date)===String(day));return row?.water_ml==null?null:num(row.water_ml)}
 function latestWater(){return waterTotalForDay(todayKey())}
 function latestProtein(){const r=latestDaily();return r?.protein_g==null?null:num(r.protein_g)}
@@ -1970,6 +1979,7 @@ function updateData(){
   setMetricStatus('bp',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(sys||dia),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':(sys||dia)?(measurementFresh(sys||dia)?'live':'warn'):'awaiting');
   setMetricStatus('respRate',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(resp),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':resp?(measurementFresh(resp)?'live':'warn'):'awaiting');
   setMetricStatus('activeMinutes',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measuredExercise!=null?measurementStatus(exerciseSample):'No measured exercise record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':measuredExercise!=null?(measurementFresh(exerciseSample)?'live':'warn'):'awaiting');
+  setMetricStatus('bmi',bmi==null?'BMI requires verified height and a saved weight':latestWeightContext(),'awaiting');
 
   setMetricStatus('steps',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'Sources unavailable':steps!=null?effectiveStepSource(today)+' · '+(stepsStamp?fmtDate(stepsStamp)+' '+fmtTime(stepsStamp):'recorded '+fmtDate(today.log_date)):'No record today',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'?'warn':steps!=null?'live':'awaiting');
   const goalStart=!profileIsStale?num(profile?.starting_weight_kg):null,goalTarget=!profileIsStale?num(profile?.target_weight_kg):null,goalCurrent=weight;
