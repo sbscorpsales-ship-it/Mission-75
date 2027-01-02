@@ -2267,10 +2267,11 @@ function captureAppleHealthShortcutResult(){
     setTimeout(()=>showMessage('Apple Health Shortcut was cancelled. No data was imported.'),0);
   }
 }
-async function processAppleHealthShortcutResult(){
+async async function processAppleHealthShortcutResult(){
   if(!pendingAppleHealthShortcutResult||!client||!user||appleHealthShortcutImportBusy)return;
   const raw=pendingAppleHealthShortcutResult;
   pendingAppleHealthShortcutResult=null;
+  if(raw.length>30000){showMessage('Apple Health shortcut result is too large. Reduce the date range and try again.');return}
   appleHealthShortcutImportBusy=true;
   const button=$('appleHealthShortcutButton');if(button)button.disabled=true;
   try{
