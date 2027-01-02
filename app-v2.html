@@ -304,9 +304,17 @@ function activateCloudUser(user){
  let saved=null;
  try{saved=localStorage.getItem(key)}catch{}
  if(!saved&&!localStorage.getItem(ACCOUNT_MIGRATED_KEY)){
-  localStorage.setItem(key,JSON.stringify({...state,version:2}));
+  // Migrate the pre-account device state to the first signed-in member, verify
+  // that private copy, then blank legacy/device stores before they can reappear
+  // on a later signed-out reload.
+  const migratedPayload=JSON.stringify({...state,version:2});
+  localStorage.setItem(key,migratedPayload);
+  const verifiedAccountCopy=localStorage.getItem(key);
+  if(verifiedAccountCopy!==migratedPayload)throw new Error('Private account migration could not be verified; local records were not cleared.');
+  localStorage.setItem(KEY+'.device',JSON.stringify({...blank(),version:2}));
+  localStorage.removeItem(KEY);
   localStorage.setItem(ACCOUNT_MIGRATED_KEY,'1');
-  saved=localStorage.getItem(key);
+  saved=verifiedAccountCopy;
  }
  if(saved){try{const parsed=JSON.parse(saved);state=parsed&&parsed.version===2?{...blank(),...parsed}:blank()}catch{state=blank()}}
  else state=blank();
