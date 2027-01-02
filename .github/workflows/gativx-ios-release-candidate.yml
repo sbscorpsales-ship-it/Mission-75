@@ -1,0 +1,174 @@
+name: GATIVX iOS Release Candidate
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "ios/GATIVX/**"
+      - "ios/gativx-project.yml"
+      - ".github/workflows/gativx-ios-release-candidate.yml"
+  workflow_dispatch:
+    inputs:
+      marketing_version:
+        description: "GATIVX marketing version (for example 1.0.0)"
+        required: true
+        default: "1.0.0"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gativx-ios-release-candidate
+  cancel-in-progress: false
+
+jobs:
+  release-candidate:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 26.3
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate GATIVX project
+        run: xcodegen generate --spec ios/gativx-project.yml --project ios
+
+      - name: Set unique dated build identity
+        id: identity
+        env:
+          MARKETING_VERSION: ${{ inputs.marketing_version || '1.0.0' }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$MARKETING_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Marketing version must use numeric major.minor.patch format (for example 1.0.0)." >&2
+            exit 1
+          fi
+          STAMP="$(TZ=Asia/Kolkata date +%Y%m%d-%H%M)"
+          RUN_PAD="$(printf '%04d' "$RUN_NUMBER")"
+          ATTEMPT_PAD="$(printf '%02d' "$RUN_ATTEMPT")"
+          BUILD_NUMBER="${RUN_NUMBER}.${RUN_ATTEMPT}"
+          RELEASE_ID="GATIVX-${STAMP}-BUILD${RUN_PAD}-R${ATTEMPT_PAD}"
+          echo "stamp=$STAMP" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "release_id=$RELEASE_ID" >> "$GITHUB_OUTPUT"
+          echo "GATIVX release candidate: $RELEASE_ID"
+          echo "Marketing version: $MARKETING_VERSION"
+          echo "Build number: $BUILD_NUMBER"
+
+      - name: Validate source HealthKit entitlements
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+          p = Path("ios/GATIVX/GATIVX.entitlements")
+          with p.open("rb") as f:
+              entitlements = plistlib.load(f)
+          required = (
+              "com.apple.developer.healthkit",
+              "com.apple.developer.healthkit.background-delivery",
+          )
+          missing = [key for key in required if entitlements.get(key) is not True]
+          if missing:
+              raise SystemExit("Missing required source entitlements: " + ", ".join(missing))
+          print("Source HealthKit and background-delivery entitlements are present.")
+          PY
+
+      - name: Archive optimized iPhone Release build (unsigned candidate)
+        env:
+          MARKETING_VERSION: ${{ inputs.marketing_version }}
+          BUILD_NUMBER: ${{ steps.identity.outputs.build_number }}
+          RELEASE_ID: ${{ steps.identity.outputs.release_id }}
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project ios/GATIVX.xcodeproj \
+            -scheme GATIVX \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -archivePath "$PWD/build/GATIVX.xcarchive" \
+            MARKETING_VERSION="$MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            INFOPLIST_KEY_GATIVXReleaseID="$RELEASE_ID" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
+      - name: Verify Release archive and package unsigned IPA candidate
+        env:
+          MARKETING_VERSION: ${{ inputs.marketing_version }}
+          BUILD_NUMBER: ${{ steps.identity.outputs.build_number }}
+          RELEASE_ID: ${{ steps.identity.outputs.release_id }}
+          RELEASE_STAMP: ${{ steps.identity.outputs.stamp }}
+        run: |
+          set -euo pipefail
+          APP="build/GATIVX.xcarchive/Products/Applications/GATIVX.app"
+          test -d "$APP"
+          test -s "$APP/GATIVX"
+          python3 - <<'PY'
+          import os, plistlib
+          from pathlib import Path
+          app = Path("build/GATIVX.xcarchive/Products/Applications/GATIVX.app")
+          with (app / "Info.plist").open("rb") as f:
+              info = plistlib.load(f)
+          expected = {
+              "CFBundleIdentifier": "com.paramitsolutions.gativx",
+              "CFBundleShortVersionString": os.environ["MARKETING_VERSION"],
+              "CFBundleVersion": os.environ["BUILD_NUMBER"],
+              "GATIVXReleaseID": os.environ["RELEASE_ID"],
+          }
+          for key, value in expected.items():
+              actual = info.get(key)
+              print(f"{key}: {actual}")
+              if actual != value:
+                  raise SystemExit(f"Unexpected {key}: expected {value!r}, got {actual!r}")
+          for key in ("NSHealthShareUsageDescription", "NSMotionUsageDescription",
+                      "NSLocationWhenInUseUsageDescription",
+                      "NSLocationAlwaysAndWhenInUseUsageDescription"):
+              if not info.get(key):
+                  raise SystemExit(f"Missing permission description: {key}")
+          if "location" not in info.get("UIBackgroundModes", []):
+              raise SystemExit("Background location mode missing")
+          if (app / "GATIVX.debug.dylib").exists():
+              raise SystemExit("Debug dylib found in Release app")
+          print("Release bundle metadata and permission descriptions validated.")
+          PY
+          mkdir -p build/release-output/Payload
+          ditto "$APP" build/release-output/Payload/GATIVX.app
+          cat > build/release-output/ReleaseInfo.txt <<EOF
+          Product: GATIVX™
+          Release identity: $RELEASE_ID
+          Marketing version: $MARKETING_VERSION
+          Build number: $BUILD_NUMBER
+          Build configuration: Release
+          Build type: unsigned device candidate
+          Built from commit: $GITHUB_SHA
+          Built at: $(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M:%S IST')
+          Signing: NOT SIGNED
+          HealthKit: source entitlements checked; provisioning and physical-device behavior NOT verified
+          EOF
+          cd build/release-output
+          /usr/bin/zip -qry "../${RELEASE_ID}-unsigned-Release.ipa" Payload
+          /usr/bin/unzip -t "../${RELEASE_ID}-unsigned-Release.ipa"
+          test -s "../${RELEASE_ID}-unsigned-Release.ipa"
+
+      - name: Upload dated Release candidate and archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.identity.outputs.release_id }}-Release-Candidate
+          path: |
+            build/GATIVX.xcarchive
+            build/GATIVX-*-unsigned-Release.ipa
+            build/release-output/ReleaseInfo.txt
+          if-no-files-found: error
+          retention-days: 90
