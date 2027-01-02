@@ -1677,7 +1677,7 @@
 <!-- GLOBAL ATTRIBUTION FOOTER -->
 <footer class="hub-footer">
 <div><strong>GATIVX™</strong> — <span style="background:rgba(255,255,255,0.92);color:#1E293B;padding:2px 8px;border-radius:999px;font-weight:800;">GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE</span> | Developed by <strong>Param IT Solutions™, Belgaum</strong></div>
-<div>Authenticated, read-only account data from mission75-cloud</div>
+<div>Authenticated account data from Mission-75 cloud; Apple Health imports require member confirmation</div>
 </footer>
 </main>
 </div>
@@ -1692,7 +1692,7 @@
 <li><span>Your GATIVX account</span><strong id="syncAccountStatus">Not signed in</strong></li>
 <li><span>iPhone movement and app records</span><strong id="syncIosStatus">Not verified</strong></li>
 <li><span>Android Health Connect records</span><strong id="syncAndroidStatus">Not verified</strong></li>
-<li><span>Apple Health records</span><strong>Not available in this iOS build</strong></li>
+<li><span>Apple Health records</span><strong id="syncAppleHealthStatus">Shortcut bridge ready to connect</strong></li>
 <li><span>Heart rate / SpO₂ / blood pressure / sleep stages</span><strong>Not yet available in the shared data service</strong></li>
 <li><span>Last cloud check</span><strong id="syncLastRefresh">—</strong></li>
 </ul>
@@ -1700,8 +1700,8 @@
 <div style="font-size:11.5px;font-weight:800;color:var(--navy);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;">Synced data by source</div>
 <ul class="clean-list" id="perSourceTelemetryList"><li>No source records have been received yet.</li></ul>
 </div>
-<p style="font-size:12px;color:var(--muted);line-height:1.5;">The time above shows when this Web Hub last checked your cloud account; it does not mean your phone uploaded new data at that time. Each reading’s own source and measurement timestamp show when it was recorded. Only records belonging to your signed-in account are shown. If an expected record is missing, the mobile-to-cloud sync path still needs checking. Activity and health readings are view-only in the Web Hub. You can update supported profile details in your account settings.</p>
-<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;"><button class="q-btn" onclick="closeSyncModal()">Close</button></div>
+<p style="font-size:12px;color:var(--muted);line-height:1.5;">The time above shows when this Web Hub last checked your cloud account; it does not mean your phone uploaded new data at that time. Each reading’s own source and measurement timestamp show when it was recorded. Only records belonging to your signed-in account are shown. If an expected record is missing, the mobile-to-cloud sync path still needs checking. Existing activity and health readings are view-only. Apple Health Active Energy can be imported through the signed-in Shortcut bridge after your confirmation.</p>
+<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px;"><button class="q-btn orange" id="appleHealthShortcutButton" onclick="runAppleHealthShortcut()">Sync from Apple Health Shortcut</button><button class="q-btn" onclick="closeSyncModal()">Close</button></div><p style="font-size:11px;color:var(--muted);margin-top:10px;">The shortcut reads daily Active Energy from Apple Health on your iPhone. GATIVX receives it only after you run the shortcut and return to this signed-in Web Hub.</p>
 </div>
 </div>
 <div aria-labelledby="authTitle" aria-modal="true" class="modal-backdrop" id="authModal" role="dialog">
@@ -1753,6 +1753,7 @@ let client=null,user=null,profile=null,daily=[],motion=[],walks=[],activities=[]
 let profileIsStale=true,profileVersion=null;
 let sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING',bodyMeasurements:'WAITING',waterOperations:'WAITING',healthSourceStatus:'WAITING'};
 let lastRefresh=null,activeAccountLoads=new Set(),autoRefreshTimer=null,passwordRecoveryPending=false;
+let pendingAppleHealthShortcutResult=null,appleHealthShortcutImportBusy=false;
 const pages=['dashboard','my-activity','journey','goals','activity','vitals','nutrition','sleep','hydration','media','guru','reports','community','challenges','settings','about'];
 function setText(id,value){const el=$(id);if(el)el.textContent=value==null?'—':String(value)}
 function replaceListText(list,items){if(!list)return;list.replaceChildren(...items.map(value=>{const li=document.createElement('li');li.textContent=value;return li}))}
@@ -2198,7 +2199,7 @@ function stopAutoRefresh(){if(autoRefreshTimer){clearInterval(autoRefreshTimer);
 function startAutoRefresh(){stopAutoRefresh();autoRefreshTimer=setInterval(()=>{if(document.visibilityState==='visible'&&client&&user)loadAccountData(false)},60000)}
 function activateAccount(nextUser){
   const changed=!user||user.id!==nextUser.id;if(changed){clearAccountData();user=nextUser;clearSignedOutView()}
-  user=nextUser;showApp();startAutoRefresh();void loadAccountData(false);void loadGuruHistory();
+  user=nextUser;showApp();startAutoRefresh();void loadAccountData(false).then(()=>processAppleHealthShortcutResult());void loadGuruHistory();
 }
 async function requestPasswordReset(){
   if(!client){showMessage('Secure password recovery is unavailable. Open the hosted HTTPS Web Hub.');return}
@@ -2249,6 +2250,63 @@ async function signOut(){
 function handleAuthButton(){if(user)signOut();else openAuth()}
 function openSyncModal(){$('syncModal')?.classList.add('open');if(user)loadAccountData(false)}
 function closeSyncModal(){$('syncModal')?.classList.remove('open')}
+function runAppleHealthShortcut(){
+  if(!user){showMessage('Sign in to your GATIVX account before importing Apple Health data.');openAuth();return}
+  const callback='https://sbscorpsales-ship-it.github.io/Mission-75/web-hub.html?gativx_shortcut=1';
+  const cancel='https://sbscorpsales-ship-it.github.io/Mission-75/web-hub.html?gativx_shortcut_cancelled=1';
+  const url='shortcuts://x-callback-url/run-shortcut?name=GATIVX%20Health%20Sync&x-success='+encodeURIComponent(callback)+'&x-cancel='+encodeURIComponent(cancel);
+  window.location.href=url;
+}
+function captureAppleHealthShortcutResult(){
+  const params=new URLSearchParams(location.search);
+  if(params.get('gativx_shortcut')==='1'){
+    pendingAppleHealthShortcutResult=params.get('result')||'';
+    history.replaceState({},'',location.pathname+location.hash);
+  }else if(params.get('gativx_shortcut_cancelled')==='1'){
+    history.replaceState({},'',location.pathname+location.hash);
+    setTimeout(()=>showMessage('Apple Health Shortcut was cancelled. No data was imported.'),0);
+  }
+}
+async function processAppleHealthShortcutResult(){
+  if(!pendingAppleHealthShortcutResult||!client||!user||appleHealthShortcutImportBusy)return;
+  const raw=pendingAppleHealthShortcutResult;
+  pendingAppleHealthShortcutResult=null;
+  if(raw.length>30000){showMessage('Apple Health shortcut result is too large. Reduce the date range and try again.');return}
+  appleHealthShortcutImportBusy=true;
+  const button=$('appleHealthShortcutButton');if(button)button.disabled=true;
+  try{
+    const payload=JSON.parse(raw);
+    if(payload?.version!==1||payload?.metric!=='active_energy'||!Array.isArray(payload.days)||payload.days.length>31)throw new Error('Shortcut returned an unsupported or oversized data package.');
+    const valid=payload.days.filter(day=>day&&/^\d{4}-\d{2}-\d{2}$/.test(day.date)&&Number.isInteger(day.kcal)&&day.kcal>=0&&day.kcal<=10000);
+    if(valid.length!==payload.days.length||new Set(valid.map(day=>day.date)).size!==valid.length)throw new Error('One or more daily energy records were invalid or duplicated. Nothing was imported.');
+    if(!valid.length){showMessage('Apple Health returned no Active Energy samples. No zero values were written.');return}
+    const eligible=valid.filter(day=>{
+      const existing=daily.find(row=>row.log_date===day.date);
+      if(!existing)return true;
+      if(existing.active_energy_kcal==null&&existing.active_energy_source==null)return true;
+      return existing.active_energy_source==='apple_health';
+    });
+    const skipped=valid.length-eligible.length;
+    if(!eligible.length){showMessage('Apple Health returned '+valid.length+' day(s), but existing non-Apple energy records were preserved. No records were overwritten.');return}
+    const confirmed=window.confirm('Import '+eligible.length+' Apple Health Active Energy totals? '+(skipped?' '+skipped+' day(s) with existing non-Apple energy records will be preserved.':''));
+    if(!confirmed){showMessage('Apple Health import cancelled. No records were changed.');return}
+    let imported=0;
+    for(const day of eligible){
+      const {error}=await client.rpc('sync_healthkit_daily_energy',{p_log_date:day.date,p_active_energy_kcal:day.kcal,p_updated_at:new Date().toISOString()});
+      if(error)throw new Error('Import stopped after '+imported+' day(s): '+error.message);
+      imported++;
+    }
+    await loadAccountData(false);
+    setText('syncAppleHealthStatus','Shortcut import received');
+    showMessage('Apple Health Active Energy imported for '+imported+' day(s). '+skipped+' day(s) with existing non-Apple records were preserved.');
+  }catch(error){
+    pendingAppleHealthShortcutResult=raw;
+    showMessage('Apple Health import failed: '+(error?.message||'Invalid shortcut result'));
+  }finally{
+    appleHealthShortcutImportBusy=false;
+    if(button)button.disabled=false;
+  }
+}
 function switchView(viewKey){
   if(!pages.includes(viewKey))return;
   document.querySelectorAll('#sidebarNav .nav-item').forEach(item=>{const active=item.dataset.view===viewKey;item.classList.toggle('active',active);if(active){setText('topPageTitle',item.dataset.title);setText('topPageSub',item.dataset.sub)}});
@@ -2381,6 +2439,7 @@ function pruneUnsupportedUi(){
 }
 
 function init(){
+  captureAppleHealthShortcutResult();
   pruneUnsupportedUi();
   document.querySelectorAll('#sidebarNav .nav-item').forEach(item=>item.addEventListener('click',()=>switchView(item.dataset.view)));
   $('globalSearch')?.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=e.target.value.trim().toLowerCase();const item=[...document.querySelectorAll('#sidebarNav .nav-item')].find(x=>(x.dataset.title||'').toLowerCase().includes(q)||(x.dataset.view||'').includes(q));if(item)switchView(item.dataset.view)});
@@ -2394,7 +2453,7 @@ function init(){
   client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){showPasswordRecovery();return}if(event==='SIGNED_OUT'){stopAutoRefresh();user=null;clearSignedOutView();showLogin('You have signed out on this browser.')}else if(!passwordRecoveryPending&&session?.user&&(!user||user.id!==session.user.id))activateAccount(session.user)});
   client.auth.getSession().then(({data,error})=>{if(error){showLogin(error.message||'Could not restore your GATIVX session.');return}if(passwordRecoveryPending){showPasswordRecovery();return}if(data.session?.user)activateAccount(data.session.user);else showLogin()}).catch(error=>showLogin(error.message||'Could not restore your GATIVX session.'));
 }
-window.GATIVX_Cloud={handleAuthButton,closeAuthModal:closeAuth,openSyncModal,closeSyncModal};
+window.GATIVX_Cloud={handleAuthButton,closeAuthModal:closeAuth,openSyncModal,closeSyncModal,runAppleHealthShortcut};
 window.switchView=switchView;window.saveWebProfile=saveWebProfile;window.exportTelemetryJSON=exportTelemetryJSON;window.sendGuruPrompt=sendGuruPrompt;window.sendGuruMessage=sendGuruMessage;window.openSyncModal=openSyncModal;window.closeSyncModal=closeSyncModal;
 try { init(); } catch (error) { hideLaunchSplash(); showLogin(error?.message || 'GATIVX could not finish loading. Please refresh.'); }
 })();
