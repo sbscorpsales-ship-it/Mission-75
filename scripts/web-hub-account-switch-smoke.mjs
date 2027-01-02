@@ -30,6 +30,7 @@ await page.addInitScript(()=>{
     if(table==="body_measurements")return [{measured_on:id==="user-b"?"2026-12-26":new Date().toISOString().slice(0,10),weight_kg:id==="user-a"?71:84.8,waist_cm:id==="user-a"?90:88,neck_cm:38,hip_cm:100,source:"manual"}];
  
     if(table==="health_source_status")return [{source_platform:"apple_healthkit",status:"ready",detail:"HealthKit permission granted",checked_at:new Date().toISOString()},{source_platform:"android_health_connect",status:"no_data",detail:"No records in selected range",checked_at:new Date().toISOString()}];
+    if(table==="daily_metric_sources")return id==="user-b"?[{log_date:new Date().toISOString().slice(0,10),metric_key:"steps",metric_value:1111,unit:"count",source_platform:"health_connect",source_device:"Health Connect",source_updated_at:new Date().toISOString(),synced_at:new Date().toISOString(),calculation_method:"platform_daily_aggregate"}]:[];
     if(table==="health_measurements"){
       const start=new Date();start.setHours(8,0,0,0);
       const firstEnd=new Date(start.getTime()+(id==="user-a"?10:20)*60000);
@@ -81,6 +82,9 @@ try{
   assert.equal(await page.locator('[data-bind="hip"]').first().textContent(),"100.0 cm","Saved hip measurements must populate Vitals.");
   assert.equal(await page.locator('[data-bind="distance"]').first().textContent(),"1.25 km","Core Motion distance must populate activity readings.");
   assert.match(await page.locator("#statusIos").textContent(),/Core Motion|HealthKit records found/,"Dashboard must recognize real iPhone movement sync.");
+  assert.match(await page.locator("#statusSourceLedger").textContent(),/1 raw row/,"Dashboard must report actual source-ledger rows queried.");
+  assert.match(await page.locator("#dailyMetricSourcesList").innerText(),/health_connect.*Health Connect.*RAW \/ NOT ADDED/,"Raw source ledger must preserve its real platform/device and remain non-additive.");
+  assert.doesNotMatch(await page.locator("#dailyMetricSourcesList").innerText(),/cloud-|iphone-core-motion/,"Raw source ledger must not invent device identifiers.");
   assert.equal(await page.locator('[data-bind="exerciseMinutes"]').first().textContent(),"30 min","Overlapping exercise intervals from Apple Health and Health Connect must count once as exercise duration, not Heart Points.");
   assert.equal(await page.locator('[data-bind="activeCalories"]').first().textContent(),"350","Active calorie ring must use the signed-in account's measured energy.");
   assert.equal(await page.locator('[data-bind="bmi"]').first().textContent(),"Not recorded","BMI must remain unavailable without verified profile height.");
