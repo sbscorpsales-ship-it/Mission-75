@@ -946,6 +946,20 @@
 <span class="status-badge status-awaiting" data-bind-status="respRate">Awaiting Sync</span>
 </div>
 </div>
+<div class="vital-box blue">
+<div>
+<div class="vital-lbl">Heart Rate Variability</div>
+<div class="vital-val" data-bind="heartRateVariability">— ms</div>
+<span class="status-badge status-awaiting" data-bind-status="heartRateVariability">Awaiting Sync</span>
+</div>
+</div>
+<div class="vital-box purple">
+<div>
+<div class="vital-lbl">Body Temperature</div>
+<div class="vital-val" data-bind="bodyTemperature">— °C</div>
+<span class="status-badge status-awaiting" data-bind-status="bodyTemperature">Awaiting Sync</span>
+</div>
+</div>
 </div>
 </div>
 <div class="grid-3">
@@ -1825,7 +1839,7 @@ function showApp(){
 }
 function showLogin(message){hideLaunchSplash();stopAutoRefresh();$('appShell').hidden=true;if(!passwordRecoveryPending)showSignInForm();$('authModal')?.classList.add('open');if(message)showMessage(message);const b=$('authButton');if(b)b.textContent='Sign in to sync'}
 function clearAccountData(){profile=null;profileVersion=null;profileIsStale=true;daily=[];motion=[];walks=[];activities=[];healthMeasurements=[];bodyMeasurements=[];waterOperations=[];healthSourceStatus=[];sourceStatus={profile:'WAITING',daily:'WAITING',motion:'WAITING',walks:'WAITING',activities:'WAITING',healthMeasurements:'WAITING',bodyMeasurements:'WAITING',waterOperations:'WAITING',healthSourceStatus:'WAITING'};lastRefresh=null;renderProfileIntegrity();renderMemberProfileEditor()}
-function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',exerciseMinutes:'— min',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationTime:'—',stepsGoal:null};return m[key]??'—'}
+function defaultValue(key){const m={steps:'—',avgSteps:'—',avgCalories:'— kcal',avgHydration:'— L',calories:'— kcal',heartRate:'— bpm',heartRateVariability:'— ms',bodyTemperature:'— °C',hydration:'— L',goalStatus:'Goal not set',weight:'— kg',totalSteps:'—',totalDistance:'— km',totalWorkouts:'—',streakDays:'— days',distance:'— km',activeMinutes:'— min',spo2:'— %',bp:'— / —',respRate:'— /min',exerciseMinutes:'— min',healthScore:'—',bodyFat:'— %',bmi:'—',waist:'— cm',kcalIntake:'— kcal',kcalRemaining:'— kcal',carbsPct:'— %',carbsG:'— g',proteinPct:'— %',proteinG:'— g',fatsPct:'— %',fatsG:'— g',fibreG:'— g',sleepScore:'—',sleepDuration:'—',sleepDeep:'—',sleepLight:'—',sleepRem:'—',sleepAwake:'—',sleepAvg:'—',readiness:'— %',hydrationTime:'—',stepsGoal:null};return m[key]??'—'}
 function clearSignedOutView(){
   clearAccountData();
   document.querySelectorAll('[data-bind]').forEach(el=>el.textContent=defaultValue(el.dataset.bind));
@@ -2003,7 +2017,7 @@ function setVerifiedRing(id,metric,goal){const ring=$(id);if(!ring)return;const 
 function updateData(){
   renderProfileIntegrity();renderMemberProfileEditor();
   const today=latestDaily(),steps=effectiveSteps(today),energy=effectiveActiveEnergy(today),water=latestWater(),weight=latestWeight();
-  const hr=latestHealthMeasurement('heart_rate'),spo2=latestHealthMeasurement('oxygen_saturation'),sys=latestHealthMeasurement('blood_pressure_systolic'),dia=latestHealthMeasurement('blood_pressure_diastolic'),resp=latestHealthMeasurement('respiratory_rate');
+  const hr=latestHealthMeasurement('heart_rate'),spo2=latestHealthMeasurement('oxygen_saturation'),sys=latestHealthMeasurement('blood_pressure_systolic'),dia=latestHealthMeasurement('blood_pressure_diastolic'),resp=latestHealthMeasurement('respiratory_rate'),hrv=latestHealthMeasurement('heart_rate_variability_sdnn'),temperature=latestHealthMeasurement('body_temperature');
   const measuredExercise=todayHealthTotal('exercise_minutes'),measuredDistance=todayHealthTotal('walking_running_distance');
   const asleepHours=sleepStageHours('core')+sleepStageHours('deep')+sleepStageHours('rem')+sleepStageHours('asleep_unspecified');
   const deepHours=sleepStageHours('deep'),lightHours=sleepStageHours('core'),remHours=sleepStageHours('rem'),awakeHours=sleepStageHours('awake');
@@ -2030,7 +2044,7 @@ function updateData(){
   const values={
     steps:steps==null?null:fmt(steps),avgSteps:avgSteps==null?null:fmt(avgSteps),
     avgCalories:avgEnergy==null?null:fmt(avgEnergy)+' kcal',avgHydration:avgWater==null?null:(avgWater/1000).toFixed(2)+' L',
-    calories:energy==null?null:fmt(energy)+' kcal',activeCalories:energy==null?null:fmt(energy),heartRate:hr?.numeric_value==null?null:Math.round(Number(hr.numeric_value))+' bpm',
+    calories:energy==null?null:fmt(energy)+' kcal',activeCalories:energy==null?null:fmt(energy),heartRate:hr?.numeric_value==null?null:Math.round(Number(hr.numeric_value))+' bpm',heartRateVariability:hrv?.numeric_value==null?null:Number(hrv.numeric_value).toFixed(1)+' ms',bodyTemperature:temperature?.numeric_value==null?null:Number(temperature.numeric_value).toFixed(1)+' °C',
     hydration:water==null?null:(water/1000).toFixed(2)+' L',goalStatus:profile?.goal_type?'Active mission':'Goal not set',
     weight:weight==null?null:weight.toFixed(1)+' kg',totalSteps:totalSteps==null?null:fmt(totalSteps),totalDistance:totalDistance==null?null:totalDistance.toFixed(2)+' km',
     totalWorkouts:(sourceStatus.walks==='UNAVAILABLE'&&sourceStatus.activities==='UNAVAILABLE')?null:sessions.length,
@@ -2056,6 +2070,8 @@ function updateData(){
   setMetricStatus('spo2',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(spo2),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':spo2?(measurementFresh(spo2)?'live':'warn'):'awaiting');
   setMetricStatus('bp',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(sys||dia),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':(sys||dia)?(measurementFresh(sys||dia)?'live':'warn'):'awaiting');
   setMetricStatus('respRate',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(resp),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':resp?(measurementFresh(resp)?'live':'warn'):'awaiting');
+  setMetricStatus('heartRateVariability',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(hrv),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':hrv?(measurementFresh(hrv)?'live':'warn'):'awaiting');
+  setMetricStatus('bodyTemperature',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measurementStatus(temperature),sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':temperature?(measurementFresh(temperature)?'live':'warn'):'awaiting');
   setMetricStatus('activeMinutes',sourceStatus.healthMeasurements==='UNAVAILABLE'?'Source unavailable':measuredExercise!=null?measurementStatus(exerciseSample):'No measured exercise record',sourceStatus.healthMeasurements==='UNAVAILABLE'?'warn':measuredExercise!=null?(measurementFresh(exerciseSample)?'live':'warn'):'awaiting');
   setMetricStatus('bmi',bmi==null?'BMI requires verified height and a saved weight':latestWeightContext(),'awaiting');
 
