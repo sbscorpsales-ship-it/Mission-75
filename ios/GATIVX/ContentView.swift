@@ -371,7 +371,7 @@ struct ContentView: View {
 
                 Button("Refresh Apple Health now") {
                     health.refreshRecentDays()
-                    health.refreshTodayEnergy()
+                    health.refreshRecentActiveEnergy()
                 }
                 .buttonStyle(.bordered)
                 .disabled(!health.isAvailable || health.isRefreshing)
@@ -463,7 +463,7 @@ struct ContentView: View {
                     }
                     Task { await cloud.retryPendingHealthSyncs() }
                     health.refreshRecentDays()
-                    health.refreshTodayEnergy()
+                    health.refreshRecentActiveEnergy()
                     syncCurrentMotionSnapshotToCloud()
                     syncSavedActivitySessions()
                 }
