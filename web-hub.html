@@ -1095,8 +1095,8 @@
 <div class="quick-strip">
 <span class="quick-label">⚡ Quick Actions</span>
 
-<button class="q-btn soft-purple" disabled="" title="This data contract is not yet connected" type="button">🍎 Add Food</button>
-<button class="q-btn soft-green" disabled="" title="This data contract is not yet connected" type="button">🥗 My Diet Plan</button>
+
+
 <button class="q-btn soft-blue" onclick="switchView('vitals')">⚖️ Track Weight</button>
 <button class="q-btn soft-pink" onclick="switchView('reports')">📈 Nutrition Report</button>
 </div>
@@ -1168,8 +1168,8 @@
 <div class="quick-strip">
 <span class="quick-label">⚡ Quick Actions</span>
 
-<button class="q-btn soft-purple" disabled="" title="This data contract is not yet connected" type="button">🎯 Set Sleep Goal</button>
-<button class="q-btn soft-green" disabled="" title="This data contract is not yet connected" type="button">🌙 Bedtime Reminder</button>
+
+
 <button class="q-btn soft-blue" onclick="switchView('media')">🪷 Start Meditation</button>
 <button class="q-btn soft-pink" onclick="switchView('reports')">📈 Sleep Report</button>
 </div>
@@ -1232,8 +1232,8 @@
 <div class="quick-strip">
 <span class="quick-label">⚡ Quick Actions</span>
 
-<button class="q-btn soft-blue" disabled="" title="This data contract is not yet connected" type="button">🎯 Set Daily Goal</button>
-<button class="q-btn soft-green" disabled="" title="This data contract is not yet connected" type="button">🔔 Water Reminder</button>
+
+
 <button class="q-btn soft-pink" onclick="switchView('reports')">📊 Hydration Report</button>
 </div>
 </section>
@@ -2230,7 +2230,6 @@ async function clearGuruMemory(){
   }catch(error){setText('guruStatus','Could not clear Guru history. Please try again.');console.warn('GATIVX Guru clear failed',error?.message||error)}
   finally{guruRequestBusy=false;updateGuruControls()}
 }
-function publishPost(){showMessage('Community posting is not connected to a shared data contract yet. No post was saved.')}
 function markReadOnlyControls(){document.querySelectorAll('button[disabled]').forEach(button=>{if(!button.textContent.includes('Read-Only Mobile-App Required'))button.textContent=button.textContent.trim()+' — Read-Only Mobile-App Required';button.title='Read-Only Mobile-App Required';button.setAttribute('aria-label',button.textContent.trim())})}
 
 function renderHealthValueGuides(){
@@ -2266,14 +2265,12 @@ function pruneUnsupportedUi(){
   const hydrationCard=document.querySelector("#view-hydration .ring-wrap");
   if(hydrationCard){const svg=hydrationCard.querySelector(".ring-svg-box svg");if(svg)svg.remove();const center=hydrationCard.querySelector(".ring-center");if(center){center.style.position="static";center.style.inset="auto";center.style.alignItems="flex-start";center.style.textAlign="left";center.style.marginBottom="8px"}}
   document.querySelectorAll("#view-vitals button[onclick^='openSyncModal']").forEach(button=>button.remove());
-  const notification=document.querySelector('button[title="Notifications"]');if(notification)notification.remove();
   renderHealthValueGuides();
 }
 
 function init(){
   pruneUnsupportedUi();
   document.querySelectorAll('#sidebarNav .nav-item').forEach(item=>item.addEventListener('click',()=>switchView(item.dataset.view)));
-  document.querySelectorAll('.sub-tab').forEach(btn=>btn.addEventListener('click',()=>selectSubTab(btn)));
   $('globalSearch')?.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=e.target.value.trim().toLowerCase();const item=[...document.querySelectorAll('#sidebarNav .nav-item')].find(x=>(x.dataset.title||'').toLowerCase().includes(q)||(x.dataset.view||'').includes(q));if(item)switchView(item.dataset.view)});
   $('authForm')?.addEventListener('submit',signIn);$('authForgotButton')?.addEventListener('click',requestPasswordReset);$('passwordResetForm')?.addEventListener('submit',completePasswordReset);$('cancelPasswordResetButton')?.addEventListener('click',()=>{passwordRecoveryPending=false;showSignInForm();showMessage('Enter your existing account email and password.');});$('authButton')?.addEventListener('click',handleAuthButton);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&client&&user)loadAccountData(false)});
@@ -2286,7 +2283,7 @@ function init(){
   client.auth.getSession().then(({data,error})=>{if(error){showLogin(error.message||'Could not restore your GATIVX session.');return}if(passwordRecoveryPending){showPasswordRecovery();return}if(data.session?.user)activateAccount(data.session.user);else showLogin()}).catch(error=>showLogin(error.message||'Could not restore your GATIVX session.'));
 }
 window.GATIVX_Cloud={handleAuthButton,closeAuthModal:closeAuth,openSyncModal,closeSyncModal};
-window.switchView=switchView;window.saveWebProfile=saveWebProfile;window.selectSubTab=selectSubTab;window.exportTelemetryJSON=exportTelemetryJSON;window.sendGuruPrompt=sendGuruPrompt;window.sendGuruMessage=sendGuruMessage;window.publishPost=publishPost;window.openSyncModal=openSyncModal;window.closeSyncModal=closeSyncModal;
+window.switchView=switchView;window.saveWebProfile=saveWebProfile;window.exportTelemetryJSON=exportTelemetryJSON;window.sendGuruPrompt=sendGuruPrompt;window.sendGuruMessage=sendGuruMessage;window.openSyncModal=openSyncModal;window.closeSyncModal=closeSyncModal;
 try { init(); } catch (error) { hideLaunchSplash(); showLogin(error?.message || 'GATIVX could not finish loading. Please refresh.'); }
 })();
 
