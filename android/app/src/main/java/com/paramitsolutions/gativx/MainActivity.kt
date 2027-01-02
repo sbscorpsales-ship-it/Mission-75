@@ -866,7 +866,7 @@ internal object SupabaseApi {
                 .put("p_unit", unit)
                 .put("p_source_platform", "health_connect")
                 .put("p_source_device", "Health Connect aggregate")
-                .put("p_measured_at", snapshot.measuredAt)
+                .put("p_source_updated_at", snapshot.measuredAt)
             var response = request(
                 "POST",
                 "/rest/v1/rpc/sync_daily_metric_source",
