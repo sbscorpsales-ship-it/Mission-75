@@ -28,7 +28,7 @@ final class HealthKitManager: ObservableObject {
         guard isAvailable else { statusMessage = "Apple Health is unavailable on this iPhone."; return }
         startObserving()
         refreshRecentDays()
-        refreshTodayEnergy()
+        refreshRecentActiveEnergy()
     }
 
     func requestReadAccessAndStart() {
@@ -45,7 +45,7 @@ final class HealthKitManager: ObservableObject {
                 self.statusMessage = "Apple Health access was requested. Checking today's measured steps…"
                 self.startObserving()
                 self.refreshRecentDays()
-                self.refreshTodayEnergy()
+                self.refreshRecentActiveEnergy()
             }
         }
     }
@@ -130,27 +130,59 @@ final class HealthKitManager: ObservableObject {
         store.execute(query)
     }
 
-    func refreshTodayEnergy(onComplete: (() -> Void)? = nil) {
+    /// Import measured Active Energy for each local calendar day in the recent window.
+    /// Days without HealthKit samples remain nil and are never uploaded as zero.
+    func refreshRecentActiveEnergy(days: Int = 30, onComplete: (() -> Void)? = nil) {
         guard UserDefaults.standard.bool(forKey: connectionRequestedKey), isAvailable else {
             onComplete?()
             return
         }
-        let start = Calendar.current.startOfDay(for: Date())
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: Date(), options: .strictStartDate)
-        let query = HKStatisticsQuery(quantityType: energyType, quantitySamplePredicate: predicate, options: .cumulativeSum) { [weak self] _, statistics, error in
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let safeDays = max(1, min(days, 365))
+        guard let start = calendar.date(byAdding: .day, value: -(safeDays - 1), to: today) else {
+            statusMessage = "Could not calculate the Apple Health active-energy date range."
+            onComplete?()
+            return
+        }
+        let end = Date()
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        let query = HKStatisticsCollectionQuery(
+            quantityType: energyType,
+            quantitySamplePredicate: predicate,
+            options: .cumulativeSum,
+            anchorDate: today,
+            intervalComponents: DateComponents(day: 1)
+        )
+        query.initialResultsHandler = { [weak self] _, collection, error in
             Task { @MainActor in
                 guard let self else { onComplete?(); return }
+                defer { onComplete?() }
                 if let error {
-                    self.statusMessage = "Apple Health active-energy read failed: \(error.localizedDescription)"
-                    onComplete?()
+                    self.statusMessage = "Apple Health active-energy read failed: \\(error.localizedDescription)"
                     return
                 }
-                let total = statistics?.sumQuantity().map {
-                    max(0, Int($0.doubleValue(for: .kilocalorie()).rounded()))
+                guard let collection else {
+                    self.todayActiveEnergyKcal = nil
+                    self.statusMessage = "Apple Health returned no active-energy statistics. No zero has been assumed."
+                    return
                 }
-                self.todayActiveEnergyKcal = total
-                if let total { self.onActiveEnergy?(start, total) }
-                onComplete?()
+
+                self.todayActiveEnergyKcal = nil
+                var importedDays = 0
+                collection.enumerateStatistics(from: start, to: end) { statistics, _ in
+                    guard let quantity = statistics.sumQuantity() else { return }
+                    let kcal = max(0, Int(quantity.doubleValue(for: .kilocalorie()).rounded()))
+                    importedDays += 1
+                    if calendar.isDate(statistics.startDate, inSameDayAs: today) {
+                        self.todayActiveEnergyKcal = kcal
+                    }
+                    self.onActiveEnergy?(statistics.startDate, kcal)
+                }
+                self.lastRefresh = Date()
+                self.statusMessage = importedDays == 0
+                    ? "No measured Apple Health active-energy samples found in the recent period. No zero has been assumed."
+                    : "Imported measured Apple Health active energy for \\(importedDays) day(s)."
             }
         }
         store.execute(query)
@@ -186,7 +218,7 @@ final class HealthKitManager: ObservableObject {
 
     func refreshOnForeground() {
         refreshRecentDays()
-        refreshTodayEnergy()
+        refreshRecentActiveEnergy()
     }
 
     func disconnect() {
