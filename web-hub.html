@@ -2018,8 +2018,7 @@ function renderJourney(){
   list.replaceChildren();[['Account',user?.email||user?.phone||'Authenticated account'],['Personal goal',profile?.goal_type||profile?.primary_wellness_goal||'Not set'],['Verified movement days',String(verifiedDays)],['Saved activity sessions',String(sessionCount)],['Cloud profile',profileIsStale?'Unavailable':profileVersion?'Version '+profileVersion:'Read-only legacy profile']].forEach(([a,b])=>{const li=document.createElement('li'),span=document.createElement('span'),strong=document.createElement('strong');span.textContent=a;strong.textContent=b;li.append(span,strong);list.append(li)});
 }
 function renderNutrition(){
-  const root=$('view-nutrition');if(!root)return;const cards=root.querySelectorAll('.card'),notes=daily.filter(r=>String(r.food_notes||'').trim()).slice(0,7);
-  if(cards[3]){cards[3].hidden=!notes.length;const p=cards[3].querySelector('p');if(p)p.textContent=notes.length?notes.map(r=>fmtDate(r.log_date)+': '+String(r.food_notes).trim()).join(' · '):'No meal notes are saved in this account yet. Calories and macronutrients remain unavailable because no structured food-log data is connected.'}
+  const root=$('view-nutrition');if(!root)return;const notes=daily.filter(r=>String(r.food_notes||'').trim()).slice(0,7);
   const cards=[...root.querySelectorAll('.card')];
   cards.forEach(card=>{const text=card.textContent||'';if(/Today's Nutrition|Macronutrients|Nutrition Summary|Diet Plan – Today/.test(text))card.hidden=true});
   const mealCard=cards.find(card=>(card.textContent||'').includes("Today's Meals"));if(mealCard)mealCard.hidden=!notes.length;
@@ -2038,7 +2037,7 @@ function renderSleep(){
 }
 function renderHydration(){
   const root=$('view-hydration');if(!root)return;const cards=root.querySelectorAll('.card'),recent=waterOperations.slice(0,20);
-  if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=recent.length?recent.map(r=>fmtDate(r.log_date)+' · '+fmtTime(r.created_at)+' · '+fmt(r.amount_ml)+' ml').join(' | '):'No saved water-intake operations are available for this account.'}
+  if(cards[1]){const p=cards[1].querySelector('p');if(p)p.textContent=recent.length?recent.map(r=>fmtDate(r.log_date)+' · '+fmtTime(r.created_at)+' · '+fmt(r.amount_ml)+' ml').join(' | '):'No saved water-intake operations are available for this account.';cards[1].hidden=!recent.length}
   if(cards[2]){const p=cards[2].querySelector('p');const days=[...new Set([...daily.map(r=>String(r.log_date)),...waterOperations.map(r=>String(r.log_date))])].filter(Boolean).sort().reverse().slice(0,7);const trend=days.map(day=>({day,total:waterTotalForDay(day)})).filter(x=>x.total!=null);if(p)p.textContent=trend.length?trend.map(x=>fmtDate(x.day)+' · '+(x.total/1000).toFixed(2)+' L').join(' | '):'No saved daily hydration totals are available for the last recorded days.';cards[2].hidden=!trend.length}
 }
 function renderReports(){
