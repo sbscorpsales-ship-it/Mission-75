@@ -260,7 +260,7 @@ struct ContentView: View {
 
     private var heartPointsDescription: String {
         let measuredValue = health.todayHeartPoints.map { "\($0) points" } ?? "—"
-        return "Heart Points: \(measuredValue) · HR-qualified walking-workout minutes with adequate HR coverage; GPS is not required."
+        return "Heart Points: \(measuredValue) · walking workouts or cadence-detected walking, gated by HR intensity and 70% HR coverage; GPS is not required."
     }
 
     var body: some View {
