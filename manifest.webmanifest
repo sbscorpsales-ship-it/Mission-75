@@ -1,8 +1,8 @@
 {
   "name": "GATIVX™ — GOAL | ACTIVITY | TRACKING | INSIGHT | VITALITY | EXCELLENCE",
   "short_name": "GATIVX",
-  "id": "./web-hub.html",
-  "start_url": "./web-hub.html",
+  "id": "./",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "display_override": [
