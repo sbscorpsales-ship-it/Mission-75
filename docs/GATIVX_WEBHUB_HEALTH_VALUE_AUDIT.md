@@ -6,7 +6,7 @@ Date: 2027-01-02
 A Web Hub control or metric is exposed only when it has a real data source or a clearly described, working purpose. Missing data is not zero. No metric is a diagnosis. No unsupported score, trend, sync operation or future feature is presented as live.
 
 ## Changes in this pass
-- Retired Community and Challenges from the Web Hub navigation and removed their preview-only pages until shared backend contracts and working flows exist.
+- Restored all 16 approved destinations. Community remains visible with an explicit not-connected state and disabled posting controls; Challenges & Events shows authenticated recorded activity while clearly stating that the challenge catalogue, enrolment, events and rewards are not connected. No sample challenge is presented as live.
 - Removed no-op sub-navigation controls wired to a function that did nothing.
 - Removed the browser-only GPS probe because it did not save or sync an activity session.
 - Removed the static notification bell and fabricated unread badge.
@@ -35,7 +35,7 @@ A Web Hub control or metric is exposed only when it has a real data source or a 
 | Saved activity distance | Distance recorded with a saved activity/route | Distance inferred from steps |
 
 ## Retained modules
-Dashboard, My Activity, My Journey, My Goals, Activity & Workouts, Health & Vitals, Nutrition Records, Sleep, Hydration, Media / Motivation, Guru Mode, Reports & Insights, Settings, About.
+Dashboard, My Activity, My Journey, Goals & Missions, Activity & Workout, Health & Vitals, Nutrition & Diet, Sleep, Hydration, Media & Motivation, Guru Mode, Reports & Insights, Community, Challenges & Events, Settings, About.
 
 ## Still not release-ready as full workflows
 - Nutrition: Web Hub displays available saved notes/protein only. Structured food logging, calories/macros, food library, recipes and diet-plan editing require a real shared data contract and tested write path.
@@ -49,8 +49,8 @@ Dashboard, My Activity, My Journey, My Goals, Activity & Workouts, Health & Vita
 2. Every visible metric has unit, source/status, time context where available, plain-language meaning and limitations.
 3. No fabricated default values, false zeroes, placeholder charts or uncalculated scores.
 4. Account data remains scoped to the authenticated member; account switching clears prior-member state.
-5. All 14 exposed pages load without browser errors and all visible navigation destinations work.
-6. Playwright tests verify that retired pages and dead controls are not exposed.
+5. All 16 approved pages load without browser errors and all visible navigation destinations work.
+6. Playwright tests verify all 16 destinations, disclose unavailable Community / Challenges integrations, and reject fabricated challenge cards or dead controls.
 7. The Web Hub workflow passes before the change is considered verified.
 
 ## Personalised multi-sport experience — product requirement (not yet implemented)
@@ -95,7 +95,7 @@ Use a common session record (sport/activity type, start/end time, duration, sour
 - The shared `activity_sessions` contract still contains only sport label, start/end, duration, optional steps, source and route points. It does not yet persist sport-specific laps/strokes, cycling power/cadence, elevation gain, boxing rounds, repetitions/load or per-session heart-rate/energy streams.
 - iOS activity records preserve an activity label, steps and route/distance data, but the existing native calorie estimate explicitly supports walking only. Web Hub continues to show only device-reported active energy; it does not estimate calories for other sports.
 - Member sport favourites, the onboarding sport picker and the editable Add Sport catalogue are not implemented yet. The five prominent sports and expandable catalogue remain a product requirement, not a live feature.
-- This code and migration are in a draft PR only. The migration has not been applied to the live database. Android build/tests and real Health Connect-to-Web Hub end-to-end validation are still required before calling this feature available.
+- Migration `20270102032701_allow_health_connect_sessions_without_steps` was applied to Mission-75 and verified; the repository migration file uses that exact applied version. The code changes remain in a draft PR. Android build/tests and real Health Connect-to-Web Hub end-to-end validation are still required before calling the sport-session flow available.
 
 ### Data and release gates before enabling sport-specific panels
 1. Add a member-scoped sport-preferences data contract with safe defaults and account-isolation tests; do not store preferences in browser-only local state as the authority.
