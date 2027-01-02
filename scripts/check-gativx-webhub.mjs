@@ -47,6 +47,8 @@ assert.doesNotMatch(html,/data-bind="bodyFat"/,"Do not display an unavailable bo
 assert.match(html,/data-bind-status="bmi"/,"BMI must show its source context");
 assert.match(script,/function measurementFresh\(record,maxAgeHours=24\)/,"Old health samples must be identified as stale");
 assert.match(script,/function measurementStatus\(record\)/,"Health readings must display their real source and timestamp");
+assert.match(script,/const appleHealthFound=/,"Apple HealthKit and Core Motion must not be conflated in device status");
+assert.match(script,/Core Motion movement records found · no recent Apple HealthKit samples/,"Core Motion must not be reported as Apple HealthKit sync");
 assert.match(script,/profileVersion,profileIsStale/,"Read-only telemetry export must tag the profile version and stale state");
 assert.match(script,/latestHealthTimestamp/,"Display the source timestamp of the latest measured Apple Health record");
 assert.match(script,/exerciseMinutes:measuredExercise==null\?null:Math.round\(measuredExercise\)\+' min'/,"Exercise Minutes must show verified interval duration, not Heart Points");
