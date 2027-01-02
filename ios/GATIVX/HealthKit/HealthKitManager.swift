@@ -40,6 +40,7 @@ final class HealthKitManager: ObservableObject {
 
     private let store = HKHealthStore()
     private let connectionRequestedKey = "gativx.healthkit.connectionRequested"
+    private let connectionRevokedKey = "gativx.healthkit.connectionRevoked"
     private let stepType = HKObjectType.quantityType(forIdentifier: .stepCount)!
     private let energyType = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned)!
     private var observers: [HKObserverQuery] = []
@@ -77,6 +78,10 @@ final class HealthKitManager: ObservableObject {
 
     func resumeIfPreviouslyConnected() {
         guard isAvailable else { statusMessage = "Apple Health is unavailable on this iPhone."; return }
+        guard !UserDefaults.standard.bool(forKey: connectionRevokedKey) else {
+            statusMessage = "Apple Health is disconnected in GATIVX. Tap Connect Apple Health to reconnect."
+            return
+        }
         // HealthKit read queries do not prompt for permission. Run them on every
         // launch and report visible samples/errors; the OS does not expose per-type
         // read authorization. The explicit Connect action remains the only prompt.
@@ -97,6 +102,7 @@ final class HealthKitManager: ObservableObject {
                 }
                 // HealthKit intentionally does not reveal whether read access was denied.
                 UserDefaults.standard.set(true, forKey: self.connectionRequestedKey)
+                UserDefaults.standard.set(false, forKey: self.connectionRevokedKey)
                 self.statusMessage = "Apple Health access was requested for fitness and wellness readings. Apple does not disclose individual read-permission decisions."
                 self.startObserving()
                 self.refreshRecentDays()
@@ -107,7 +113,7 @@ final class HealthKitManager: ObservableObject {
     }
 
     func refreshRecentDays(days: Int = 30, onComplete: (() -> Void)? = nil) {
-        guard isAvailable else {
+        guard isAvailable, !UserDefaults.standard.bool(forKey: connectionRevokedKey) else {
             onComplete?()
             return
         }
@@ -175,7 +181,7 @@ final class HealthKitManager: ObservableObject {
     }
 
     func refreshRecentActiveEnergy(days: Int = 30, onComplete: (() -> Void)? = nil) {
-        guard UserDefaults.standard.bool(forKey: connectionRequestedKey), isAvailable else {
+        guard isAvailable, !UserDefaults.standard.bool(forKey: connectionRevokedKey) else {
             onComplete?()
             return
         }
@@ -230,7 +236,7 @@ final class HealthKitManager: ObservableObject {
     /// statistics are used for distance and exercise time to avoid adding
     /// overlapping source-device samples together.
     func refreshRecentMeasurements(days: Int = 90) {
-        guard isAvailable else { return }
+        guard isAvailable, !UserDefaults.standard.bool(forKey: connectionRevokedKey) else { return }
         guard !isRefreshingMeasurements else { refreshMeasurementsAgain = true; return }
         isRefreshingMeasurements = true
         let safeDays = max(1, min(days, 365))
@@ -548,6 +554,7 @@ final class HealthKitManager: ObservableObject {
 
     func disconnect() {
         UserDefaults.standard.removeObject(forKey: connectionRequestedKey)
+        UserDefaults.standard.set(true, forKey: connectionRevokedKey)
         observers.forEach { store.stop($0) }
         observers.removeAll()
         for type in readTypes { store.disableBackgroundDelivery(for: type) { _, _ in } }
