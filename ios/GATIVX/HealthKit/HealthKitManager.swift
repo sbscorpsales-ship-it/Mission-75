@@ -344,33 +344,98 @@ final class HealthKitManager: ObservableObject {
         let baselinePredicate = HKQuery.predicateForSamples(withStart: baselineStart, end: end, options: .strictStartDate)
         let restingSamples = await queryQuantitySamples(type: restingType, predicate: baselinePredicate, limit: HKObjectQueryNoLimit)
         guard let resting = restingSamples.first?.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute())), resting > 0 else { return 0 }
+
+        // HRmax is an age-based estimate; the reserve threshold is explicitly
+        // an estimate, not a clinical assessment.
         let estimatedMaximum = 208.0 - (0.7 * Double(age))
         let threshold = resting + 0.40 * (estimatedMaximum - resting)
-        let workoutPredicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
-        let workouts = await queryWalkingWorkouts(predicate: workoutPredicate)
-        guard !workouts.isEmpty else { return 0 }
-        var qualifyingMinutes = Set<String>()
+        let periodPredicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        let workouts = await queryWalkingWorkouts(predicate: periodPredicate)
+        let heartRateSamples = await queryQuantitySamples(type: heartRateType, predicate: periodPredicate, limit: HKObjectQueryNoLimit)
+        let stepSamples = await queryQuantitySamples(type: stepType, predicate: periodPredicate, limit: HKObjectQueryNoLimit)
+
         let minuteFormatter = DateFormatter()
         minuteFormatter.locale = Locale(identifier: "en_US_POSIX")
         minuteFormatter.timeZone = TimeZone.current
         minuteFormatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
-        for workout in workouts where workout.workoutActivityType == .walking {
-            let duration = workout.endDate.timeIntervalSince(workout.startDate)
-            let expectedMinutes = max(1, Int(ceil(duration / 60.0)))
-            let workoutHRPredicate = HKQuery.predicateForSamples(withStart: workout.startDate, end: workout.endDate, options: .strictStartDate)
-            let samples = await queryQuantitySamples(type: heartRateType, predicate: workoutHRPredicate, limit: HKObjectQueryNoLimit)
-            var buckets: [String: [Double]] = [:]
-            for sample in samples {
-                let bpm = sample.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
-                guard bpm.isFinite, bpm > 0 else { continue }
-                let minute = Date(timeIntervalSince1970: floor(sample.startDate.timeIntervalSince1970 / 60.0) * 60.0)
-                buckets[minuteFormatter.string(from: minute), default: []].append(bpm)
+        let minuteKey: (Date) -> String = { minuteFormatter.string(from: $0) }
+        var heartRateByMinute: [String: [Double]] = [:]
+        for sample in heartRateSamples {
+            let bpm = sample.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
+            guard bpm.isFinite, bpm > 0 else { continue }
+            let minute = Date(timeIntervalSince1970: floor(sample.startDate.timeIntervalSince1970 / 60.0) * 60.0)
+            heartRateByMinute[minuteKey(minute), default: []].append(bpm)
+        }
+        let averageHR: (String) -> Double? = { key in
+            guard let values = heartRateByMinute[key], !values.isEmpty else { return nil }
+            return values.reduce(0, +) / Double(values.count)
+        }
+        let minuteKeysForInterval: (Date, Date) -> Set<String> = { intervalStart, intervalEnd in
+            guard intervalEnd > intervalStart else { return [] }
+            var keys = Set<String>()
+            var cursor = floor(intervalStart.timeIntervalSince1970 / 60.0) * 60.0
+            while cursor < intervalEnd.timeIntervalSince1970 {
+                keys.insert(minuteKey(Date(timeIntervalSince1970: cursor)))
+                cursor += 60.0
             }
-            let coverage = Double(buckets.count) / Double(expectedMinutes)
-            guard coverage >= 0.70 else { continue }
-            for (minute, values) in buckets {
-                let average = values.reduce(0, +) / Double(values.count)
-                if average >= threshold { qualifyingMinutes.insert(minute) }
+            return keys
+        }
+
+        var qualifyingMinutes = Set<String>()
+
+        // Apple Health walking workouts are used when present. Indoor and
+        // outdoor workouts qualify equally; no GPS or route is consulted.
+        for workout in workouts where workout.workoutActivityType == .walking {
+            let workoutMinutes = minuteKeysForInterval(workout.startDate, workout.endDate)
+            guard !workoutMinutes.isEmpty else { continue }
+            let covered = workoutMinutes.filter { heartRateByMinute[$0] != nil }.count
+            guard Double(covered) / Double(workoutMinutes.count) >= 0.70 else { continue }
+            for key in workoutMinutes {
+                if let bpm = averageHR(key), bpm >= threshold { qualifyingMinutes.insert(key) }
+            }
+        }
+
+        // A normal walk may have no explicit HKWorkout. Detect walking from
+        // measured step cadence (>=80 steps/min) and still require HR coverage
+        // and the same intensity threshold. Step count alone never earns points.
+        var stepsBySourceAndMinute: [String: [String: Double]] = [:]
+        for sample in stepSamples {
+            let count = sample.quantity.doubleValue(for: .count())
+            guard count.isFinite, count > 0 else { continue }
+            let duration = sample.endDate.timeIntervalSince(sample.startDate)
+            let source = sample.sourceRevision.source.bundleIdentifier
+            if duration <= 0 {
+                let minute = Date(timeIntervalSince1970: floor(sample.startDate.timeIntervalSince1970 / 60.0) * 60.0)
+                stepsBySourceAndMinute[source, default: [:]][minuteKey(minute), default: 0] += count
+                continue
+            }
+            var cursor = floor(sample.startDate.timeIntervalSince1970 / 60.0) * 60.0
+            while cursor < sample.endDate.timeIntervalSince1970 {
+                let minuteStart = max(sample.startDate.timeIntervalSince1970, cursor)
+                let minuteEnd = min(sample.endDate.timeIntervalSince1970, cursor + 60.0)
+                let overlap = max(0, minuteEnd - minuteStart)
+                if overlap > 0 {
+                    let minute = Date(timeIntervalSince1970: cursor)
+                    stepsBySourceAndMinute[source, default: [:]][minuteKey(minute), default: 0] += count * overlap / duration
+                }
+                cursor += 60.0
+            }
+        }
+        var cadenceByMinute: [String: Double] = [:]
+        for sourceBuckets in stepsBySourceAndMinute.values {
+            for (key, steps) in sourceBuckets {
+                // Choose the strongest single source for the minute; never add
+                // overlapping phone/watch step totals together.
+                cadenceByMinute[key] = max(cadenceByMinute[key] ?? 0, steps)
+            }
+        }
+        let walkingCadenceMinutes = Set(cadenceByMinute.filter { $0.value >= 80.0 }.map(\.key))
+        if !walkingCadenceMinutes.isEmpty {
+            let covered = walkingCadenceMinutes.filter { heartRateByMinute[$0] != nil }.count
+            if Double(covered) / Double(walkingCadenceMinutes.count) >= 0.70 {
+                for key in walkingCadenceMinutes {
+                    if let bpm = averageHR(key), bpm >= threshold { qualifyingMinutes.insert(key) }
+                }
             }
         }
         return qualifyingMinutes.count
