@@ -2083,7 +2083,36 @@ function updateData(){
   const iosFound=appleHealthFound||coreMotionFound;
   const androidFound=recent(daily,'steps_updated_at').some(r=>r.steps_source==='health_connect')||recent(daily,'active_energy_updated_at').some(r=>r.active_energy_source==='health_connect')||recent(motion,'measured_at').some(r=>String(r.source||'').toLowerCase()==='health_connect')||recentHealth.some(r=>String(r.source||'').toLowerCase()==='health_connect');
   const watchMeasurements=recentHealth.filter(r=>/watch|garmin|fitbit|polar|wear|galaxy|samsung|whoop|oura/i.test(String(r.source||'')));
-  const perSourceRecords=(function(){const map=new Map();const uid=user?.id||'';for(const r of daily){const src=String(r.steps_source||r.active_energy_source||'').toLowerCase();if(!src||src==='manual')continue;const platform=src==='apple_health'?'apple_healthkit':src==='health_connect'?'android_health_connect':src;const key=[uid,r.log_date,platform,'cloud-'+platform].join('|');const next={user_id:uid,local_date:r.log_date,source_platform:platform,device_id:'cloud-'+platform,steps:r.steps??null,active_kcal:r.active_energy_kcal??null,synced_at:r.steps_updated_at||r.active_energy_updated_at||''};const prev=map.get(key);if(!prev||String(next.synced_at)>=String(prev.synced_at))map.set(key,next)}for(const m of motion){const key=[uid,m.log_date,'core_motion','iphone-core-motion'].join('|');map.set(key,{user_id:uid,local_date:m.log_date,source_platform:'core_motion',device_id:'iphone-core-motion',steps:m.steps??null,active_kcal:null,synced_at:m.measured_at||''})}return [...map.values()]})();
+  const perSourceRecords=(function(){
+    const map=new Map(),uid=user?.id||'';
+    const normaliseSource=source=>{
+      const value=String(source||'').toLowerCase();
+      if(value==='apple_health'||value==='apple_healthkit')return 'apple_healthkit';
+      if(value==='health_connect')return 'android_health_connect';
+      return value;
+    };
+    const addMetric=(row,source,metric,value,stamp)=>{
+      const platform=normaliseSource(source);
+      if(!platform||platform==='manual'||value==null)return;
+      const device=platform==='core_motion'?'iphone-core-motion':'cloud-'+platform;
+      const key=[uid,row.log_date,platform,device].join('|');
+      const next=map.get(key)||{user_id:uid,local_date:row.log_date,source_platform:platform,device_id:device,steps:null,active_kcal:null,synced_at:''};
+      next[metric]=value;
+      if(String(stamp||'')>=String(next.synced_at||''))next.synced_at=stamp||'';
+      map.set(key,next);
+    };
+    for(const row of daily){
+      // Steps and active energy can come from different devices on the same day.
+      // Attribute each measurement to its own source and timestamp; never infer
+      // the energy source from steps_source (or vice versa).
+      addMetric(row,row.steps_source,'steps',row.steps,row.steps_updated_at);
+      addMetric(row,row.active_energy_source,'active_kcal',row.active_energy_kcal,row.active_energy_updated_at);
+    }
+    for(const row of motion){
+      addMetric({...row,log_date:row.log_date},row.source,'steps',row.steps,row.measured_at);
+    }
+    return [...map.values()];
+  })();
   const iosSourceState=healthSourceStatus.find(r=>r.source_platform==='apple_healthkit'),androidSourceState=healthSourceStatus.find(r=>r.source_platform==='android_health_connect');
   const sourceStateText=(row,found,label,unavailable)=>{if(row?.status==='permission_needed')return 'Permission needed'+(row.detail?': '+row.detail:'');if(row?.status==='unavailable')return 'Unavailable'+(row.detail?': '+row.detail:'');if(row?.status==='no_data')return 'Connected · no measured records';if(row?.status==='ready')return found?label+' records found':'Connected · awaiting first record';return unavailable?'Source unavailable':found?label+' records found (30 days)':'No recent '+label+' records'};
   const iosStatus=appleHealthFound?sourceStateText(iosSourceState,true,'Apple HealthKit',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'):coreMotionFound?'Core Motion movement records found · no recent Apple HealthKit samples':sourceStateText(iosSourceState,false,'Apple HealthKit',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE');
