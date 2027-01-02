@@ -62,8 +62,11 @@ begin
   if v_user_id is null then
     raise exception 'Authentication required';
   end if;
-  if p_log_date is null or p_metric_key not in ('steps', 'active_energy')
+  if p_log_date is null or p_metric_key is null
+     or p_metric_key not in ('steps', 'active_energy')
      or p_metric_value is null or p_metric_value < 0
+     or p_unit is null
+     or p_source_platform is null
      or p_source_platform not in ('apple_healthkit', 'health_connect')
      or p_source_updated_at is null then
     raise exception 'Invalid daily health metric payload';
