@@ -42,7 +42,7 @@ final class HealthKitManager: ObservableObject {
                 }
                 // HealthKit intentionally does not reveal whether read access was denied.
                 UserDefaults.standard.set(true, forKey: self.connectionRequestedKey)
-                self.statusMessage = "Apple Health access was requested. Checking today's measured steps…"
+                self.statusMessage = "Apple Health authorisation was requested. Checking measured steps and active energy; Apple does not disclose read permission decisions to apps."
                 self.startObserving()
                 self.refreshRecentDays()
                 self.refreshRecentActiveEnergy()
@@ -164,7 +164,7 @@ final class HealthKitManager: ObservableObject {
                 }
                 guard let collection else {
                     self.todayActiveEnergyKcal = nil
-                    self.statusMessage = "Apple Health returned no active-energy statistics. No zero has been assumed."
+                    self.statusMessage = "No Active Energy samples are visible to GATIVX for this period. Apple does not reveal whether read access was denied, so verify that Active Energy exists in Apple Health and that GATIVX is allowed to read it. No zero has been assumed."
                     return
                 }
 
@@ -181,7 +181,7 @@ final class HealthKitManager: ObservableObject {
                 }
                 self.lastRefresh = Date()
                 self.statusMessage = importedDays == 0
-                    ? "No measured Apple Health active-energy samples found in the recent period. No zero has been assumed."
+                    ? "No Active Energy samples are visible to GATIVX for this period. This can mean no samples exist or Apple Health read access is not available; Apple does not disclose which. Check Apple Health data and GATIVX access. No zero has been assumed."
                     : "Imported measured Apple Health active energy for \(importedDays) day(s)."
             }
         }
