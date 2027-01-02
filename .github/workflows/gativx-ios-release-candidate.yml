@@ -48,7 +48,7 @@ jobs:
           fi
           STAMP="$(TZ=Asia/Kolkata date +%Y%m%d-%H%M)"
           RUN_PAD="$(printf '%04d' "$RUN_NUMBER")"
-          BUILD_NUMBER="$(TZ=Asia/Kolkata date +%Y%m%d)${RUN_PAD}"
+          BUILD_NUMBER="$RUN_NUMBER"
           RELEASE_ID="GATIVX-${STAMP}-BUILD${RUN_PAD}"
           echo "stamp=$STAMP" >> "$GITHUB_OUTPUT"
           echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
