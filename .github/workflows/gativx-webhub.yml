@@ -3,6 +3,9 @@ name: GATIVX Web Hub refinement checks
 on:
   pull_request:
     paths:
+      - "index.html"
+      - "manifest.webmanifest"
+      - "README.txt"
       - "web-hub.html"
       - "scripts/check-gativx-webhub.mjs"
       - "scripts/web-hub-account-switch-smoke.mjs"
