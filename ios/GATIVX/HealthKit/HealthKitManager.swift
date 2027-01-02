@@ -43,6 +43,8 @@ final class HealthKitManager: ObservableObject {
     private let energyType = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned)!
     private var observers: [HKObserverQuery] = []
     private var refreshAgain = false
+    private var isRefreshingMeasurements = false
+    private var refreshMeasurementsAgain = false
     private var pendingCompletions: [() -> Void] = []
 
     private var quantityMetrics: [GATIVXQuantityMetric] {
@@ -223,6 +225,8 @@ final class HealthKitManager: ObservableObject {
     /// overlapping source-device samples together.
     func refreshRecentMeasurements(days: Int = 90) {
         guard UserDefaults.standard.bool(forKey: connectionRequestedKey), isAvailable else { return }
+        guard !isRefreshingMeasurements else { refreshMeasurementsAgain = true; return }
+        isRefreshingMeasurements = true
         let safeDays = max(1, min(days, 365))
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
@@ -230,6 +234,13 @@ final class HealthKitManager: ObservableObject {
         let predicate = HKQuery.predicateForSamples(withStart: start, end: Date(), options: .strictStartDate)
 
         Task { @MainActor in
+            defer {
+                self.isRefreshingMeasurements = false
+                if self.refreshMeasurementsAgain {
+                    self.refreshMeasurementsAgain = false
+                    self.refreshRecentMeasurements(days: safeDays)
+                }
+            }
             var results: [GATIVXHealthMeasurement] = []
             for metric in quantityMetrics {
                 guard let type = HKObjectType.quantityType(forIdentifier: metric.identifier) else { continue }
@@ -371,7 +382,7 @@ final class HealthKitManager: ObservableObject {
             store.enableBackgroundDelivery(for: observedType, frequency: .immediate) { [weak self] success, error in
                 Task { @MainActor in
                     if let error { self?.statusMessage = "Apple Health background refresh unavailable: \(error.localizedDescription)" }
-                    else if success { self?.statusMessage = "Apple Health background updates enabled where supported. iOS may batch delivery; opening GATIVX refreshes the readings." }
+                    else if success { self?.statusMessage = "Apple Health background updates enabled where supported. iOS may batch step updates to at most hourly; other HealthKit categories may be batched by iOS. Opening GATIVX refreshes the readings." }
                 }
             }
         }
