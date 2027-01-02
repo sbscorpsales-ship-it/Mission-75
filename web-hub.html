@@ -2267,7 +2267,7 @@ function captureAppleHealthShortcutResult(){
     setTimeout(()=>showMessage('Apple Health Shortcut was cancelled. No data was imported.'),0);
   }
 }
-async async function processAppleHealthShortcutResult(){
+async function processAppleHealthShortcutResult(){
   if(!pendingAppleHealthShortcutResult||!client||!user||appleHealthShortcutImportBusy)return;
   const raw=pendingAppleHealthShortcutResult;
   pendingAppleHealthShortcutResult=null;
