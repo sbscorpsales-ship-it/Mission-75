@@ -2029,8 +2029,9 @@ function renderActivityHistory(){
     const target=$(targetId);if(!target)continue;target.replaceChildren();
     sessions.slice(0,30).forEach(w=>{
       const li=document.createElement('li'),left=document.createElement('span'),right=document.createElement('strong');
-      const kind=Array.isArray(w.route_points)&&w.route_points.length?'GPS route':'Step-only / no route';
-      left.textContent=fmtDate(w.started_at)+' · '+kind;
+      const sport=String(w.activity|| (w.session_id?'Activity session':'Walking')).replace(/[_-]+/g,' ');
+      const kind=Array.isArray(w.route_points)&&w.route_points.length?'GPS route':'No GPS route';
+      left.textContent=fmtDate(w.started_at)+' · '+sport+' · '+kind;
       const distance=workoutDistanceMeters(w),duration=num(w.duration_seconds),steps=num(w.steps);
       right.textContent=(distance==null?'—':(distance/1000).toFixed(2)+' km')+' · '+(duration==null?'—':Math.round(duration/60)+' min')+' · '+(steps==null?'—':fmt(steps)+' steps');
       li.append(left,right);target.append(li);
