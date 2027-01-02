@@ -66,7 +66,8 @@ jobs:
           auth_handler = gps.split("func locationManagerDidChangeAuthorization", 1)[1].split("func locationManager(", 1)[0]
 
           checks = {
-              "Native daily total falls back to the live iPhone pedometer": "health.todaySteps ?? liveMotionSteps" in daily_display,
+              "Native daily total is HealthKit-only and never falls back to Core Motion": "health.todaySteps" in daily_display and "?? liveMotionSteps" not in daily_display,
+              "Core Motion preview remains separately visible": "liveMotionSteps?.formatted() ?? \"Waiting…\"" in view and "motionStatus" in view,
               "Core Motion authorization state is surfaced": "CMPedometer.authorizationStatus()" in motion_monitor and "Motion & Fitness access is denied" in motion_monitor,
               "Core Motion sensor errors are not silently discarded": "iPhone pedometer error:" in motion_monitor,
               "Core Motion live daily steps remain a separate sensor source": "self.liveMotionSteps = steps" in motion_monitor and "syncMotionDailySteps" in motion_monitor,
@@ -95,6 +96,11 @@ jobs:
               "Active walk keeps motion monitor in background": "sessionStarted == nil && !routeRecorder.isRecording" in view,
               "Prompt HealthKit background update requested": "frequency: .immediate" in health,
               "HealthKit step background cadence disclosed as hourly": "at most hourly" in health,
+              "Resting HR and basal energy are requested": ".restingHeartRate" in health and ".basalEnergyBurned" in health,
+              "Walking workouts are queried independently of GPS": "HKObjectType.workoutType()" in health and "workout.workoutActivityType == .walking" in health,
+              "Heart Points use HR reserve threshold and 70 percent coverage": "0.40 * (estimatedMaximum - resting)" in health and "coverage >= 0.70" in health,
+              "Heart Points use local minute buckets and deduplicate overlaps": "yyyy-MM-dd'T'HH:mm" in health and "qualifyingMinutes.insert(minute)" in health,
+              "Exercise minutes are not directly used as Heart Points": "measuredHeartPointsToday = exerciseRecords.first" not in health and 'metricKey: "heart_points"' in health,
               "Apple Health imports daily step history, not only today's total": "HKStatisticsCollectionQuery" in health and "enumerateStatistics(from: start, to: end)" in health,
               "Apple Health history window is bounded to a safe range": "max(1, min(days, 365))" in health,
               "Missing HealthKit days are not fabricated as zero": "guard let quantity = statistics.sumQuantity() else { return }" in health,
