@@ -1935,9 +1935,20 @@ function measurementStatus(record){
   const ageNote=!Number.isFinite(ms)||ms<=0?'timestamp unavailable':age< -5*60*1000?'timestamp is in the future':age>24*60*60*1000?'older than 24 h':'';
   return sourceLabel(record.source)+' · '+(stamp?fmtDate(stamp)+' '+fmtTime(stamp):'timestamp unavailable')+(ageNote?' · '+ageNote:'');
 }
+function appleHealthMetricQueryState(metric){
+  const row=healthSourceStatus.find(r=>r.source_platform==='apple_healthkit');
+  if(!row?.detail)return null;
+  try{return JSON.parse(row.detail)?.[metric]?.state||null}catch{return null}
+}
+function appleHealthMetricQueryError(metric){
+  const row=healthSourceStatus.find(r=>r.source_platform==='apple_healthkit');
+  if(!row?.detail)return null;
+  try{const state=JSON.parse(row.detail)?.[metric];return state?.state==='error'?state:null}catch{return null}
+}
 function effectiveSteps(row){
+  const source=String(row?.steps_source||row?.source||'').toLowerCase();
+  if(['apple_health','apple_healthkit'].includes(source)&&appleHealthMetricQueryError('steps'))return null;
   if(row?.steps==null)return null;
-  const source=String(row.steps_source||row.source||'').toLowerCase();
   return ['apple_health','apple_healthkit','health_connect','core_motion'].includes(source)?num(row.steps):null;
 }
 function effectiveStepSource(row){
@@ -1946,8 +1957,9 @@ function effectiveStepSource(row){
   return ['apple_health','apple_healthkit','health_connect','core_motion'].includes(source)?sourceLabel(source):'No verified device measurement';
 }
 function effectiveActiveEnergy(row){
+  const source=String(row?.active_energy_source||'').toLowerCase();
+  if(['apple_health','apple_healthkit'].includes(source)&&appleHealthMetricQueryError('active_energy'))return null;
   if(row?.active_energy_kcal==null)return null;
-  const source=String(row.active_energy_source||'').toLowerCase();
   return ['apple_health','apple_healthkit','health_connect'].includes(source)?num(row.active_energy_kcal):null;
 }
 function combinedDailyRows(limit=365){
@@ -1981,7 +1993,7 @@ function waterTotalForDay(day){const ops=waterOperations.filter(r=>String(r.log_
 function latestWater(){return waterTotalForDay(todayKey())}
 function latestProtein(){const r=latestDaily();return r?.protein_g==null?null:num(r.protein_g)}
 function localDayKey(value){const d=new Date(value);return Number.isNaN(d.getTime())?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function measurementsFor(metric){return healthMeasurements.filter(r=>r.metric_key===metric).sort((a,b)=>String(b.measured_at).localeCompare(String(a.measured_at)))}
+function measurementsFor(metric){if(appleHealthMetricQueryError(metric))return [];return healthMeasurements.filter(r=>r.metric_key===metric).sort((a,b)=>String(b.measured_at).localeCompare(String(a.measured_at)))}
 function latestHealthMeasurement(metric){return measurementsFor(metric)[0]||null}
 function todayHealthMeasurements(metric){return measurementsFor(metric).filter(r=>localDayKey(r.measured_at)===todayKey())}
 function todayHealthTotal(metric){const rows=todayHealthMeasurements(metric).filter(r=>r.numeric_value!=null);if(!rows.length)return null;if(metric==='exercise_minutes'){const dailyAggregate=rows.find(r=>String(r.source_device||'').toLowerCase().includes('deduplicated daily aggregate'));if(dailyAggregate)return Math.max(0,Number(dailyAggregate.numeric_value));const intervals=rows.map(r=>({start:new Date(r.measured_at).getTime(),end:new Date(r.ended_at).getTime()})).filter(x=>Number.isFinite(x.start)&&Number.isFinite(x.end)&&x.end>x.start).sort((a,b)=>a.start-b.start);if(intervals.length){let start=intervals[0].start,end=intervals[0].end,total=0;for(const item of intervals.slice(1)){if(item.start<=end)end=Math.max(end,item.end);else{total+=end-start;start=item.start;end=item.end}}total+=end-start;return Math.floor(total/60000)}}return rows.reduce((sum,r)=>sum+Number(r.numeric_value),0)}
@@ -2117,7 +2129,7 @@ function updateData(){
   }));
 
   const iosSourceState=healthSourceStatus.find(r=>r.source_platform==='apple_healthkit'),androidSourceState=healthSourceStatus.find(r=>r.source_platform==='android_health_connect');
-  const sourceStateText=(row,found,label,unavailable)=>{if(row?.status==='permission_needed')return 'Permission needed'+(row.detail?': '+row.detail:'');if(row?.status==='unavailable')return 'Unavailable'+(row.detail?': '+row.detail:'');if(row?.status==='no_data')return 'Connected · no measured records';if(row?.status==='ready')return found?label+' records found':'Connected · awaiting first record';return unavailable?'Source unavailable':found?label+' records found (30 days)':'No recent '+label+' records'};
+  const sourceStateText=(row,found,label,unavailable)=>{if(row?.status==='error'){let detail=row.detail||'HealthKit query failed';try{const states=JSON.parse(detail);const errors=Object.entries(states).filter(([,v])=>v?.state==='error').map(([metric,v])=>metric+': '+(v.errorDomain||'unknown')+'/'+(v.errorCode??-1)+' '+(v.message||'query failed'));if(errors.length)detail=errors.join('; ')}catch{}return 'HealthKit read error · '+detail}if(row?.status==='permission_needed')return 'Permission needed'+(row.detail?': '+row.detail:'');if(row?.status==='unavailable')return 'Unavailable'+(row.detail?': '+row.detail:'');if(row?.status==='no_data')return 'Connected · no measured records';if(row?.status==='ready')return found?label+' records found':'Connected · awaiting first record';return unavailable?'Source unavailable':found?label+' records found (30 days)':'No recent '+label+' records'};
   const iosStatus=appleHealthFound?sourceStateText(iosSourceState,true,'Apple HealthKit',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE'):coreMotionFound?'Core Motion movement records found · no recent Apple HealthKit samples':sourceStateText(iosSourceState,false,'Apple HealthKit',sourceStatus.daily==='UNAVAILABLE'&&sourceStatus.motion==='UNAVAILABLE');
   const androidStatus=sourceStateText(androidSourceState,androidFound,'Health Connect',sourceStatus.daily==='UNAVAILABLE');
   const wearableStatus=watchMeasurements.length?'Watch / companion synced ('+watchMeasurements[0].source+')':'Watch / companion data not yet in HealthKit / Health Connect';
