@@ -379,6 +379,7 @@ struct ContentView: View {
                 Button("Refresh Apple Health now") {
                     health.refreshRecentDays()
                     health.refreshRecentActiveEnergy()
+                    health.refreshRecentMeasurements()
                 }
                 .buttonStyle(.bordered)
                 .disabled(!health.isAvailable || health.isRefreshing)
