@@ -159,7 +159,7 @@ final class HealthKitManager: ObservableObject {
                 guard let self else { onComplete?(); return }
                 defer { onComplete?() }
                 if let error {
-                    self.statusMessage = "Apple Health active-energy read failed: \\(error.localizedDescription)"
+                    self.statusMessage = "Apple Health active-energy read failed: \(error.localizedDescription)"
                     return
                 }
                 guard let collection else {
@@ -182,7 +182,7 @@ final class HealthKitManager: ObservableObject {
                 self.lastRefresh = Date()
                 self.statusMessage = importedDays == 0
                     ? "No measured Apple Health active-energy samples found in the recent period. No zero has been assumed."
-                    : "Imported measured Apple Health active energy for \\(importedDays) day(s)."
+                    : "Imported measured Apple Health active energy for \(importedDays) day(s)."
             }
         }
         store.execute(query)
@@ -199,7 +199,7 @@ final class HealthKitManager: ObservableObject {
                 guard error == nil else { completion(); return }
                 Task { @MainActor in
                     if observedType.identifier == HKQuantityTypeIdentifier.activeEnergyBurned.rawValue {
-                        self.refreshTodayEnergy(onComplete: completion)
+                        self.refreshRecentActiveEnergy(onComplete: completion)
                     } else {
                         self.refreshRecentDays(onComplete: completion)
                     }
