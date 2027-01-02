@@ -104,7 +104,7 @@ final class HealthKitManager: ObservableObject {
         return mappings[identifier]
     }
 
-    static func state<Element>(for outcome: HealthKitQueryOutcome<Element>, updatedAt: Date = Date()) -> HealthKitMetricQueryState {
+    static func makeState<Element>(for outcome: HealthKitQueryOutcome<Element>, updatedAt: Date = Date()) -> HealthKitMetricQueryState {
         switch outcome {
         case .samples(let samples):
             return HealthKitMetricQueryState(state: "samples", sampleCount: samples.count, errorDomain: nil, errorCode: nil, message: nil, updatedAt: updatedAt)
@@ -143,7 +143,7 @@ final class HealthKitManager: ObservableObject {
     }
 
     private func recordQueryOutcome<Element>(_ outcome: HealthKitQueryOutcome<Element>, metricKey: String) -> [Element] {
-        let state = Self.state(for: outcome)
+        let state = Self.makeState(for: outcome)
         let values: [Element]
         switch outcome {
         case .samples(let samples):
