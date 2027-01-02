@@ -2199,7 +2199,7 @@ function stopAutoRefresh(){if(autoRefreshTimer){clearInterval(autoRefreshTimer);
 function startAutoRefresh(){stopAutoRefresh();autoRefreshTimer=setInterval(()=>{if(document.visibilityState==='visible'&&client&&user)loadAccountData(false)},60000)}
 function activateAccount(nextUser){
   const changed=!user||user.id!==nextUser.id;if(changed){clearAccountData();user=nextUser;clearSignedOutView()}
-  user=nextUser;showApp();startAutoRefresh();void loadAccountData(false);void loadGuruHistory();void processAppleHealthShortcutResult();
+  user=nextUser;showApp();startAutoRefresh();void loadAccountData(false).then(()=>processAppleHealthShortcutResult());void loadGuruHistory();
 }
 async function requestPasswordReset(){
   if(!client){showMessage('Secure password recovery is unavailable. Open the hosted HTTPS Web Hub.');return}
