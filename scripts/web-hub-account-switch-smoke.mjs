@@ -27,7 +27,8 @@ await page.addInitScript(()=>{
     if(table==="motion_daily_steps")return [{log_date:new Date().toISOString().slice(0,10),steps:2222,distance_m:1250,source:"core_motion",measured_at:new Date().toISOString()}];
     if(table==="water_intake_operations")return [{log_date:new Date().toISOString().slice(0,10),amount_ml:id==="user-a"?500:1500,created_at:new Date().toISOString()}];
     if(table==="activity_sessions")return id==="user-b"?[{session_id:"cycle-b",activity:"Cycling",started_at:new Date().toISOString(),finished_at:new Date().toISOString(),duration_seconds:1800,steps:null,source:"manual",route_points:[]}]:[];
-    if(table==="body_measurements")return [{measured_on:new Date().toISOString().slice(0,10),weight_kg:id==="user-a"?71:72,waist_cm:id==="user-a"?90:88,neck_cm:38,hip_cm:100,source:"manual"}];
+    if(table==="body_measurements")return [{measured_on:id==="user-b"?"2026-12-26":new Date().toISOString().slice(0,10),weight_kg:id==="user-a"?71:84.8,waist_cm:id==="user-a"?90:88,neck_cm:38,hip_cm:100,source:"manual"}];
+    if(table==="daily_logs"&&id==="user-b")return [{log_date:"2027-01-02",weight_kg:85.0,steps:2222,steps_source:"manual",active_energy_kcal:350,active_energy_source:"health_connect",water_ml:1500,sleep_hours:7,food_notes:"Breakfast eggs"}];
     if(table==="health_source_status")return [{source_platform:"apple_healthkit",status:"ready",detail:"HealthKit permission granted",checked_at:new Date().toISOString()},{source_platform:"android_health_connect",status:"no_data",detail:"No records in selected range",checked_at:new Date().toISOString()}];
     if(table==="health_measurements"){
       const start=new Date();start.setHours(8,0,0,0);
@@ -74,7 +75,7 @@ try{
   await page.evaluate(()=>window.__emitAuth("SIGNED_IN",{user:{id:"user-b",phone:"+919999000002",user_metadata:{}}}));
   await page.waitForFunction(()=>window.__queriesFinished["user-b"]>=10);
   assert.equal(await page.locator('[data-bind="steps"]').first().textContent(),"2,222","Second account data must replace the first account view");
-  assert.equal(await page.locator('[data-bind="weight"]').first().textContent(),"72.0 kg","Body-measurement records must feed the member's weight across pages.");
+  assert.equal(await page.locator('[data-bind="weight"]').first().textContent(),"85.0 kg","The newest dated saved weight must win across body measurements and daily logs.");
   assert.equal(await page.locator('[data-bind="waist"]').first().textContent(),"88.0 cm","Body-measurement records must feed the waist reading.");
   assert.equal(await page.locator('[data-bind="neck"]').first().textContent(),"38.0 cm","Saved neck measurements must populate Vitals.");
   assert.equal(await page.locator('[data-bind="hip"]').first().textContent(),"100.0 cm","Saved hip measurements must populate Vitals.");
