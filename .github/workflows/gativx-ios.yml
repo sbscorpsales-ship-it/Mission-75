@@ -138,6 +138,15 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
+      - name: Run HealthKit query-state unit tests
+        run: |
+          xcodebuild test \
+            -project ios/GATIVX.xcodeproj \
+            -scheme GATIVX \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest' \
+            -derivedDataPath build/GATIVX-Tests \
+            CODE_SIGNING_ALLOWED=NO
+
       - name: Verify packaged permissions and HealthKit entitlements
         run: |
           APP="build/GATIVX-Simulator/Build/Products/Debug-iphonesimulator/GATIVX.app"
