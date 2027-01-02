@@ -259,6 +259,11 @@ struct ContentView: View {
         return "Active energy: \(measuredValue) · Apple Health measured active calories, not total calories."
     }
 
+    private var heartPointsDescription: String {
+        let measuredValue = health.todayHeartPoints.map { "\($0) points" } ?? "—"
+        return "Heart Points: \(measuredValue) · 1 point per measured Apple Exercise minute; GPS is not required."
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -274,6 +279,8 @@ struct ContentView: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                     ProgressView(value: stepProgress).tint(.yellow)
                     Text(activeEnergyDescription)
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text(heartPointsDescription)
                         .font(.caption).foregroundStyle(.secondary)
                     Text("The daily total comes only from Apple Health. The iPhone motion reading below is a separate live preview and is not substituted for the all-source daily total.")
                         .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
