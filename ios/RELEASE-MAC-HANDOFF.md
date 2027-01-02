@@ -15,7 +15,7 @@ The candidate is deliberately unsigned. It is not installable until Xcode signs 
 
 ## Run the Release candidate workflow
 
-After this branch is merged, open the repository's Actions tab, choose **GATIVX iOS Release Candidate**, select **Run workflow**, keep marketing version `1.0.0` unless the product version has been approved to change, and run it from `main`. Download the artifact whose name begins `GATIVX-` and includes the date/build number. Keep the full artifact and archive as rollback evidence.
+Merging the approved iOS changes to `main` automatically starts this Release candidate workflow. You can also rerun it manually from the repository's Actions tab by choosing **GATIVX iOS Release Candidate** → **Run workflow**. Keep marketing version `1.0.0` unless a product-version change is approved. Download the dated artifact and retain the full artifact and archive as rollback evidence.
 
 ## Finish signing on the Mac
 
