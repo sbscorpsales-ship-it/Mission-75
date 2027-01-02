@@ -857,51 +857,42 @@ internal object SupabaseApi {
 
     suspend fun syncDaily(context: Context, session: GativxSession, snapshot: DailyHealthSnapshot): GativxSession = withContext(Dispatchers.IO) {
         var activeSession = session
-        val lookupPath = "/rest/v1/daily_logs?select=steps,steps_source,steps_updated_at,active_energy_kcal,active_energy_source,active_energy_updated_at&user_id=eq.${session.userId}&log_date=eq.${snapshot.date}"
-        var lookup = request("GET", lookupPath, activeSession.accessToken, "")
-        if (lookup.first == 401) {
-            activeSession = refresh(activeSession)
-            SessionVault.save(context, activeSession)
-            lookup = request("GET", lookupPath, activeSession.accessToken, "")
-        }
-        if (lookup.first !in 200..299) throw IllegalStateException(parseError(lookup.second, "Could not compare existing daily measurements."))
-        val remote = JSONArray(lookup.second).optJSONObject(0)
-        val localMeasuredAt = parseTimestamp(snapshot.measuredAt)
-        val remoteStepsSource = remote?.optString("steps_source")?.takeIf { it.isNotBlank() }
-        val remoteStepsAt = parseTimestamp(remote?.optString("steps_updated_at"))
-        val remoteHasSteps = remote != null && !remote.isNull("steps")
-        // Health Connect may refresh only its own previous value or an empty field.
-        // Preserve manual, Apple Health, GPS/legacy and unknown-provenance values.
-        val preserveRemoteSteps = remoteHasSteps && remoteStepsSource != "health_connect" ||
-            (remoteStepsSource == "health_connect" && remoteStepsAt.isAfter(localMeasuredAt))
-        val remoteEnergySource = remote?.optString("active_energy_source")?.takeIf { it.isNotBlank() }
-        val remoteEnergyAt = parseTimestamp(remote?.optString("active_energy_updated_at"))
-        val remoteHasEnergy = remote != null && !remote.isNull("active_energy_kcal")
-        // Keep energy from another source (including legacy rows) intact.
-        val preserveRemoteEnergy = remoteHasEnergy && remoteEnergySource != "health_connect" ||
-            (remoteEnergySource == "health_connect" && remoteEnergyAt.isAfter(localMeasuredAt))
 
-        val row = JSONObject().put("user_id", session.userId).put("log_date", snapshot.date)
-        if (snapshot.steps != null && !preserveRemoteSteps) {
-            row.put("steps", snapshot.steps)
-                .put("steps_source", "health_connect")
-                .put("steps_updated_at", snapshot.measuredAt)
+        suspend fun syncMetric(metricKey: String, value: Double, unit: String) {
+            val body = JSONObject()
+                .put("p_log_date", snapshot.date)
+                .put("p_metric_key", metricKey)
+                .put("p_metric_value", value)
+                .put("p_unit", unit)
+                .put("p_source_platform", "health_connect")
+                .put("p_source_device", "Health Connect aggregate")
+                .put("p_measured_at", snapshot.measuredAt)
+            var response = request(
+                "POST",
+                "/rest/v1/rpc/sync_daily_metric_source",
+                activeSession.accessToken,
+                body.toString()
+            )
+            if (response.first == 401) {
+                activeSession = refresh(activeSession)
+                SessionVault.save(context, activeSession)
+                response = request(
+                    "POST",
+                    "/rest/v1/rpc/sync_daily_metric_source",
+                    activeSession.accessToken,
+                    body.toString()
+                )
+            }
+            if (response.first !in 200..299) {
+                throw IllegalStateException(parseError(response.second, "Could not sync measured Health Connect data."))
+            }
         }
-        if (snapshot.activeEnergyKcal != null && !preserveRemoteEnergy) {
-            row.put("active_energy_kcal", snapshot.activeEnergyKcal.toInt())
-                .put("active_energy_source", "health_connect")
-                .put("active_energy_updated_at", snapshot.measuredAt)
-        }
-        if (row.length() <= 2) return@withContext activeSession
 
-        val payload = JSONArray().put(row).toString()
-        var response = request("POST", "/rest/v1/daily_logs?on_conflict=user_id,log_date", activeSession.accessToken, payload, true)
-        if (response.first == 401) {
-            activeSession = refresh(activeSession)
-            SessionVault.save(context, activeSession)
-            response = request("POST", "/rest/v1/daily_logs?on_conflict=user_id,log_date", activeSession.accessToken, payload, true)
-        }
-        if (response.first !in 200..299) throw IllegalStateException(parseError(response.second, "Cloud sync failed."))
+        // Each platform aggregate is recorded independently. The server keeps
+        // both source records and protects the existing canonical daily value
+        // from cross-platform overwrite or double counting.
+        snapshot.steps?.let { syncMetric("steps", it.toDouble(), "count") }
+        snapshot.activeEnergyKcal?.let { syncMetric("active_energy", it, "kcal") }
         activeSession
     }
 
