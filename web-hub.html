@@ -2021,7 +2021,7 @@ function renderNutrition(){
   const root=$('view-nutrition');if(!root)return;const notes=daily.filter(r=>String(r.food_notes||'').trim()).slice(0,7);
   const cards=[...root.querySelectorAll('.card')];
   cards.forEach(card=>{const text=card.textContent||'';if(/Today's Nutrition|Macronutrients|Nutrition Summary|Diet Plan – Today/.test(text))card.hidden=true});
-  const mealCard=cards.find(card=>(card.textContent||'').includes("Today's Meals"));if(mealCard)mealCard.hidden=!notes.length;
+  const mealCard=cards.find(card=>(card.textContent||'').includes("Today's Meals"));if(mealCard){mealCard.hidden=!notes.length;const p=mealCard.querySelector('p');if(p)p.textContent=notes.length?notes.map(r=>fmtDate(r.log_date)+': '+String(r.food_notes).trim()).join(' · '):'No saved meal notes are available.'}
   const insight=root.querySelector('.card:last-child .clean-list');
   const items=[];
   if(latestProtein()!=null)items.push('Latest recorded protein: '+Number(latestProtein()).toFixed(1)+' g. This is one logged nutrient value, not a complete diet assessment.');
