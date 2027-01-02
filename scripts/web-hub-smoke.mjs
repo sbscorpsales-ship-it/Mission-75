@@ -59,6 +59,15 @@ try {
     const active = await page.locator("#sidebarNav .nav-item.active").getAttribute("data-view");
     assert(active === view, "Navigation did not activate the expected destination: " + view);
   }
+  const cleaned = await page.evaluate(() => ({
+    vitalsHasScore: document.querySelector("#view-vitals")?.innerText.includes("Health Score") === true,
+    vitalsHasPlaceholderTrend: document.querySelector("#view-vitals")?.innerText.includes("Heart Rate Trend") === true,
+    nutritionHasDeadActions: [...(document.querySelectorAll("#view-nutrition button")||[])].some(button => /Add Food|My Diet Plan|Sync Meal/.test(button.textContent)),
+    sleepHasDeadActions: [...document.querySelectorAll("#view-sleep button")].some(button => /Set Sleep Goal|Bedtime Reminder|Sync Sleep Data/.test(button.textContent)),
+    hydrationHasDeadActions: [...document.querySelectorAll("#view-hydration button")].some(button => /Set Daily Goal|Water Reminder|Sync Water Intake/.test(button.textContent))
+  }));
+  assert(!cleaned.vitalsHasScore && !cleaned.vitalsHasPlaceholderTrend, "Unsupported score and placeholder heart-rate trend must not be visible.");
+  assert(!cleaned.nutritionHasDeadActions && !cleaned.sleepHasDeadActions && !cleaned.hydrationHasDeadActions, "Non-working nutrition, sleep and hydration actions must not be visible.");
   assert(errors.length === 0, "Browser errors during page navigation: " + errors.join("; "));
   console.log("PASS: all 16 destinations open and activate their matching page sections.");
 } finally {
