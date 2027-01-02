@@ -2023,7 +2023,7 @@ function updateData(){
   renderProfileIntegrity();renderMemberProfileEditor();
   const today=latestDaily(),steps=effectiveSteps(today),energy=effectiveActiveEnergy(today),water=latestWater(),weight=latestWeight();
   const hr=latestHealthMeasurement('heart_rate'),spo2=latestHealthMeasurement('oxygen_saturation'),sys=latestHealthMeasurement('blood_pressure_systolic'),dia=latestHealthMeasurement('blood_pressure_diastolic'),resp=latestHealthMeasurement('respiratory_rate'),hrv=latestHealthMeasurement('heart_rate_variability_sdnn'),temperature=latestHealthMeasurement('body_temperature');
-  const measuredExercise=todayHealthTotal('exercise_minutes'),measuredDistance=todayHealthTotal('walking_running_distance'),heartPoints=todayHealthTotal('heart_points');
+  const measuredExercise=todayHealthTotal('exercise_minutes'),measuredDistance=todayHealthTotal('walking_running_distance'),heartPoints=measuredExercise;
   const asleepHours=sleepStageHours('core')+sleepStageHours('deep')+sleepStageHours('rem')+sleepStageHours('asleep_unspecified');
   const deepHours=sleepStageHours('deep'),lightHours=sleepStageHours('core'),remHours=sleepStageHours('rem'),awakeHours=sleepStageHours('awake');
 
