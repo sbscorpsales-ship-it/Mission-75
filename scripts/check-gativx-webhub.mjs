@@ -80,6 +80,15 @@ assert.doesNotMatch(html,/title="Notifications"/,"Do not show a non-functional n
 assert.match(script,/},60000\)/,"Refresh interval must be exactly 60 seconds");
 assert.match(script,/visibilitychange/,"Returning to a visible tab must refresh account data");
 assert.match(script,/function allWorkouts\(/,"Merge activity_sessions and walk_sessions");
+assert.match(script,/const sport=String\(w\.activity\|\|/,"Saved activity history must preserve the sport label");
+const androidSource=readFileSync(new URL("../android/app/src/main/java/com/paramitsolutions/gativx/MainActivity.kt",import.meta.url),"utf8");
+assert.match(androidSource,/HealthConnectActivityLabels\.label\(record\.exerciseType\)/,"Android must preserve the Health Connect exercise type");
+assert.match(androidSource,/activity_sessions\?on_conflict=user_id,session_id/,"Android sport sessions must sync idempotently to the member activity history");
+assert.match(androidSource,/\.put\("steps", JSONObject\.NULL\)/,"Sports without step data must store NULL, not a fabricated zero");
+const sportLabels=readFileSync(new URL("../android/app/src/main/java/com/paramitsolutions/gativx/HealthConnectActivityLabels.kt",import.meta.url),"utf8");
+for(const sport of ["Walking","Running","Cycling","Pool Swimming","Strength Training","Boxing","Hiking","Badminton"])assert.ok(sportLabels.includes('"'+sport+'"'),"Missing Health Connect sport label: "+sport);
+const sportMigration=readFileSync(new URL("../supabase/migrations/20270102110000_allow_health_connect_sessions_without_steps.sql",import.meta.url),"utf8");
+assert.match(sportMigration,/alter column steps drop not null/,"Sport session schema must allow unknown steps without inventing zero");
 assert.doesNotMatch(script,/\$\(\x27#view-[^\x27]+\x27\)/,"Page renderers must use the ID helper with IDs, not CSS selectors");
 assert.match(script,/session_id/,"Match activity sessions by session id");
 assert.match(script,/sleep_hours/,"Use logged sleep duration only");
