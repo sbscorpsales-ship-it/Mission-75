@@ -243,6 +243,7 @@ final class HealthKitManager: ObservableObject {
                 }
             }
             var results: [GATIVXHealthMeasurement] = []
+            var measuredHeartPointsToday: Int?
             for metric in quantityMetrics {
                 guard let type = HKObjectType.quantityType(forIdentifier: metric.identifier) else { continue }
                 let samples = await queryQuantitySamples(type: type, predicate: predicate, limit: 2000)
@@ -268,22 +269,12 @@ final class HealthKitManager: ObservableObject {
                 )
                 results.append(contentsOf: exerciseRecords)
                 // Apple Health does not expose a native "Heart Points" metric.
-                // GATIVX uses Apple's measured Exercise Time as a transparent,
-                // GPS-independent equivalent: one point per measured exercise minute.
-                // Do not infer points from steps alone or manufacture zero values.
-                let dayFormatter = DateFormatter()
-                dayFormatter.locale = Locale(identifier: "en_US_POSIX")
-                dayFormatter.timeZone = TimeZone.current
-                dayFormatter.dateFormat = "yyyy-MM-dd"
-                results.append(contentsOf: exerciseRecords.map { record in
-                    GATIVXHealthMeasurement(
-                        metricKey: "heart_points", metricType: "heart_points",
-                        numericValue: record.numericValue, textValue: nil, unit: "points",
-                        measuredAt: record.measuredAt, endedAt: record.endedAt,
-                        sourceRecordID: "gativx-daily-heart-points-" + dayFormatter.string(from: record.measuredAt),
-                        sourceDevice: "GATIVX · derived 1:1 from Apple Health Exercise Time"
-                    )
-                })
+                // GATIVX derives a transparent GPS-independent score locally:
+                // one point per measured Apple Exercise minute. No new DB metric
+                // is written, and steps alone never create heart points.
+                measuredHeartPointsToday = exerciseRecords.first(where: {
+                    calendar.isDate($0.measuredAt, inSameDayAs: today)
+                })?.numericValue.map { max(0, Int($0.rounded())) }
             }
             if let distance = HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning) {
                 results.append(contentsOf: await queryDailyAggregates(
@@ -312,9 +303,7 @@ final class HealthKitManager: ObservableObject {
                     ))
                 }
             }
-            self.todayHeartPoints = results.first(where: {
-                $0.metricKey == "heart_points" && calendar.isDate($0.measuredAt, inSameDayAs: today)
-            })?.numericValue.map { max(0, Int($0.rounded())) }
+            self.todayHeartPoints = measuredHeartPointsToday
             if !results.isEmpty { self.onMeasurements?(results) }
             self.lastRefresh = Date()
             self.statusMessage = results.isEmpty
