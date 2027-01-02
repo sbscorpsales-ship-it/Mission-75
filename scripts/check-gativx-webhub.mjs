@@ -41,6 +41,12 @@ assert.match(script,/profile_version/,"Web Hub must retrieve the authoritative p
 assert.match(script,/profileIsStale/,"Web Hub must distinguish stale profile state from verified data");
 assert.match(script,/profileIntegrityBanner/,"Web Hub must display an explicit profile staleness banner");
 assert.match(script,/!profileIsStale&&profile\?\.height_cm/,"BMI must not use an unverified profile");
+assert.match(script,/function latestWeightContext\(\)/,"BMI must disclose the source/date context of the weight used");
+assert.match(script,/setMetricStatus\(\x27bmi\x27/,"BMI must show its input provenance beside the calculated value");
+assert.doesNotMatch(html,/data-bind="bodyFat"/,"Do not display an unavailable body-fat placeholder");
+assert.match(html,/data-bind-status="bmi"/,"BMI must show its source context");
+assert.match(script,/function measurementFresh\(record,maxAgeHours=24\)/,"Old health samples must be identified as stale");
+assert.match(script,/function measurementStatus\(record\)/,"Health readings must display their real source and timestamp");
 assert.match(script,/profileVersion,profileIsStale/,"Read-only telemetry export must tag the profile version and stale state");
 assert.match(script,/latestHealthTimestamp/,"Display the source timestamp of the latest measured Apple Health record");
 assert.match(script,/exerciseMinutes:measuredExercise==null\?null:Math.round\(measuredExercise\)\+' min'/,"Exercise Minutes must show verified interval duration, not Heart Points");
