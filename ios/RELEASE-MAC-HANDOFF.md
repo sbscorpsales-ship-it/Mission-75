@@ -40,7 +40,7 @@ Try automatic signing and inspect the actual provisioning result. Apple may not 
 
 ## Release identity
 
-Every candidate is labelled `GATIVX-YYYYMMDD-HHMM-BUILDnnnn` in India time. The identity is embedded in the app Info.plist as `GATIVXReleaseID`, included in the IPA filename, artifact name and ReleaseInfo.txt. The numeric CFBundleVersion is also stamped. Never relabel a Debug/test build as a Release.
+Every candidate is labelled `GATIVX-YYYYMMDD-HHMM-BUILDnnnn-Rnn` in India time. The identity is embedded in the app Info.plist as `GATIVXReleaseID`, included in the IPA filename, artifact name and ReleaseInfo.txt. The iOS CFBundleVersion uses the numeric workflow run number and attempt (for example `1.1`), so reruns receive a new build number too. Never relabel a Debug/test build as a Release.
 
 ## Device verification gate
 
