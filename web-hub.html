@@ -2208,7 +2208,7 @@ async function queryAccountData(uid){
     ['motion',()=>client.from('motion_daily_steps').select('log_date,steps,distance_m,source,measured_at').eq('user_id',uid).order('log_date',{ascending:false}).limit(365)],
     ['walks',()=>client.from('walk_sessions').select('id,started_at,finished_at,duration_seconds,distance_m,route_points,steps').eq('user_id',uid).order('started_at',{ascending:false}).limit(100)],
     ['activities',()=>client.from('activity_sessions').select('session_id,activity,started_at,finished_at,duration_seconds,steps,source,route_points').eq('user_id',uid).order('started_at',{ascending:false}).limit(100)],
-    ['healthMeasurements',()=>client.from('health_measurements').select('metric_key,numeric_value,text_value,unit,measured_at,ended_at,source,source_record_id').eq('user_id',uid).order('measured_at',{ascending:false}).limit(2000)],
+    ['healthMeasurements',()=>client.from('health_measurements').select('metric_key,numeric_value,text_value,unit,measured_at,ended_at,source,source_record_id').eq('user_id',uid).order('measured_at',{ascending:false}).limit(5000)],
     ['bodyMeasurements',()=>client.from('body_measurements').select('measured_on,weight_kg,waist_cm,neck_cm,hip_cm,source,created_at').eq('user_id',uid).order('measured_on',{ascending:false}).limit(365)],
     ['waterOperations',()=>client.from('water_intake_operations').select('log_date,amount_ml,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(2000)],
     ['healthSourceStatus',()=>client.from('health_source_status').select('source_platform,status,detail,checked_at').eq('user_id',uid).order('checked_at',{ascending:false}).limit(20)]
