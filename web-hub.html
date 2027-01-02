@@ -1028,7 +1028,8 @@
 <div class="card">
 <div class="card-header"><span class="card-title">🧍 Body Metrics</span><span class="card-meta" style="color:var(--orange);">Latest available measurements</span></div>
 <ul class="clean-list">
-<li><span>⚖️ Weight</span><strong data-bind="weight">-- kg</strong></li>
+<li><span>⚖️ Saved member weight</span><strong data-bind="weight">-- kg</strong></li>
+<li><span>Apple Health body mass</span><strong data-bind="healthKitWeight">—</strong></li>
 <li><span>📏 BMI</span><strong data-bind="bmi">Not recorded</strong></li>
 <li><span id="bmiSourceStatus" class="status-badge status-awaiting" data-bind-status="bmi">Awaiting verified height and weight</span></li>
 <li><span>📐 Waist</span><strong data-bind="waist">-- cm</strong></li>
@@ -2051,7 +2052,7 @@ function updateData(){
     avgCalories:avgEnergy==null?null:fmt(avgEnergy)+' kcal',avgHydration:avgWater==null?null:(avgWater/1000).toFixed(2)+' L',
     calories:energy==null?null:fmt(energy)+' kcal',activeCalories:energy==null?null:fmt(energy),heartRate:hr?.numeric_value==null?null:Math.round(Number(hr.numeric_value))+' bpm',heartRateVariability:hrv?.numeric_value==null?null:Number(hrv.numeric_value).toFixed(1)+' ms',bodyTemperature:temperature?.numeric_value==null?null:Number(temperature.numeric_value).toFixed(1)+' °C',
     hydration:water==null?null:(water/1000).toFixed(2)+' L',goalStatus:profile?.goal_type?'Active mission':'Goal not set',
-    weight:weight==null?null:weight.toFixed(1)+' kg',totalSteps:totalSteps==null?null:fmt(totalSteps),totalDistance:totalDistance==null?null:totalDistance.toFixed(2)+' km',
+    weight:weight==null?null:weight.toFixed(1)+' kg',healthKitWeight:(latestHealthMeasurement('weight')?.numeric_value==null?null:Number(latestHealthMeasurement('weight').numeric_value).toFixed(1)+' kg · '+fmtDate(latestHealthMeasurement('weight').measured_at)+' · '+sourceLabel(latestHealthMeasurement('weight').source)),totalSteps:totalSteps==null?null:fmt(totalSteps),totalDistance:totalDistance==null?null:totalDistance.toFixed(2)+' km',
     totalWorkouts:(sourceStatus.walks==='UNAVAILABLE'&&sourceStatus.activities==='UNAVAILABLE')?null:sessions.length,
     streakDays:activeStreak()==null?null:activeStreak()+' days',hydrationStreak:hydrationRecordStreak()==null?null:hydrationRecordStreak()+' d',sleepStreak:sleepRecordStreak()==null?null:sleepRecordStreak()+' d',distance:distance==null?null:distance.toFixed(2)+' km',
     activeMinutes:activeMinutes>0?Math.round(activeMinutes)+' min':null,spo2:spo2?.numeric_value==null?null:Number(spo2.numeric_value).toFixed(1)+' %',bp:sys?.numeric_value==null&&dia?.numeric_value==null?null:(sys?.numeric_value==null?'—':Math.round(Number(sys.numeric_value)))+' / '+(dia?.numeric_value==null?'—':Math.round(Number(dia.numeric_value)))+' mmHg',respRate:resp?.numeric_value==null?null:Number(resp.numeric_value).toFixed(1)+' /min',exerciseMinutes:measuredExercise==null?null:Math.round(measuredExercise)+' min',heartPoints:heartPoints==null?null:Math.round(heartPoints)+' pts',healthScore:null,
