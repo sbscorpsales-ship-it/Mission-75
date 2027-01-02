@@ -51,6 +51,8 @@ final class HealthKitManager: ObservableObject {
     private var quantityMetrics: [GATIVXQuantityMetric] {
         [
             .init(identifier: .heartRate, metricKey: "heart_rate", metricType: "heart_rate", unit: HKUnit.count().unitDivided(by: .minute()), unitLabel: "bpm"),
+            .init(identifier: .restingHeartRate, metricKey: "resting_heart_rate", metricType: "resting_heart_rate", unit: HKUnit.count().unitDivided(by: .minute()), unitLabel: "bpm"),
+            .init(identifier: .basalEnergyBurned, metricKey: "basal_energy", metricType: "basal_energy", unit: HKUnit.kilocalorie(), unitLabel: "kcal"),
             .init(identifier: .heartRateVariabilitySDNN, metricKey: "heart_rate_variability_sdnn", metricType: "heart_rate_variability_sdnn", unit: HKUnit.secondUnit(with: .milli), unitLabel: "ms"),
             .init(identifier: .oxygenSaturation, metricKey: "oxygen_saturation", metricType: "spo2", unit: HKUnit.percent(), unitLabel: "percent"),
             .init(identifier: .bloodPressureSystolic, metricKey: "blood_pressure_systolic", metricType: "bp_systolic", unit: HKUnit.millimeterOfMercury(), unitLabel: "mmHg"),
@@ -69,6 +71,7 @@ final class HealthKitManager: ObservableObject {
         if let type = HKObjectType.quantityType(forIdentifier: .appleExerciseTime) { types.insert(type) }
         if let type = HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning) { types.insert(type) }
         if let type = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { types.insert(type) }
+        types.insert(HKObjectType.workoutType())
         return types
     }
 
@@ -268,13 +271,19 @@ final class HealthKitManager: ObservableObject {
                     unit: .minute(), unitLabel: "min", start: start, end: Date(), anchor: today
                 )
                 results.append(contentsOf: exerciseRecords)
-                // Apple Health does not expose a native "Heart Points" metric.
-                // GATIVX derives a transparent GPS-independent score locally:
-                // one point per measured Apple Exercise minute. No new DB metric
-                // is written, and steps alone never create heart points.
-                measuredHeartPointsToday = exerciseRecords.first(where: {
-                    calendar.isDate($0.measuredAt, inSameDayAs: today)
-                })?.numericValue.map { max(0, Int($0.rounded())) }
+                // Exercise Time remains a separate measured duration, never a
+                // substitute for HR intensity or a Heart Points score.
+                measuredHeartPointsToday = await calculateHeartPointsForWalkingWorkouts(from: start, to: Date())
+                if let points = measuredHeartPointsToday {
+                    let dayStart = calendar.startOfDay(for: Date())
+                    results.append(GATIVXHealthMeasurement(
+                        metricKey: "heart_points", metricType: "heart_points",
+                        numericValue: Double(points), textValue: nil, unit: "pts",
+                        measuredAt: dayStart, endedAt: Date(),
+                        sourceRecordID: "gativx-hr-heart-points-\(localDayKey(dayStart))",
+                        sourceDevice: "GATIVX HR-qualified walking-workout calculation"
+                    ))
+                }
             }
             if let distance = HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning) {
                 results.append(contentsOf: await queryDailyAggregates(
@@ -309,6 +318,70 @@ final class HealthKitManager: ObservableObject {
             self.statusMessage = results.isEmpty
                 ? "No supported fitness or wellness samples are visible in the selected period. Apple does not disclose individual read-permission decisions."
                 : "Read \(results.count) genuine Apple Health fitness and wellness measurement(s) across the supported categories."
+        }
+    }
+
+    private func localDayKey(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone.current
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
+    /// Heart Points are GPS-independent and count each local minute at most once.
+    /// A walking workout qualifies only when at least 70% of its minutes have HR samples.
+    private func calculateHeartPointsForWalkingWorkouts(from start: Date, to end: Date) async -> Int? {
+        guard let restingType = HKObjectType.quantityType(forIdentifier: .restingHeartRate),
+              let heartRateType = HKObjectType.quantityType(forIdentifier: .heartRate),
+              let birth = try? store.dateOfBirthComponents(),
+              let birthDate = Calendar.current.date(from: birth),
+              let age = Calendar.current.dateComponents([.year], from: birthDate, to: Date()).year,
+              age > 0 else { return nil }
+        let baselineStart = Calendar.current.date(byAdding: .day, value: -90, to: end) ?? start
+        let baselinePredicate = HKQuery.predicateForSamples(withStart: baselineStart, end: end, options: .strictStartDate)
+        let restingSamples = await queryQuantitySamples(type: restingType, predicate: baselinePredicate, limit: HKObjectQueryNoLimit)
+        guard let resting = restingSamples.first?.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute())), resting > 0 else { return nil }
+        let estimatedMaximum = 208.0 - (0.7 * Double(age))
+        let threshold = resting + 0.40 * (estimatedMaximum - resting)
+        let workoutPredicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        let workouts = await queryWalkingWorkouts(predicate: workoutPredicate)
+        guard !workouts.isEmpty else { return nil }
+        var qualifyingMinutes = Set<String>()
+        let minuteFormatter = DateFormatter()
+        minuteFormatter.locale = Locale(identifier: "en_US_POSIX")
+        minuteFormatter.timeZone = TimeZone.current
+        minuteFormatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        for workout in workouts where workout.workoutActivityType == .walking {
+            let duration = workout.endDate.timeIntervalSince(workout.startDate)
+            let expectedMinutes = max(1, Int(ceil(duration / 60.0)))
+            let workoutHRPredicate = HKQuery.predicateForSamples(withStart: workout.startDate, end: workout.endDate, options: .strictStartDate)
+            let samples = await queryQuantitySamples(type: heartRateType, predicate: workoutHRPredicate, limit: HKObjectQueryNoLimit)
+            var buckets: [String: [Double]] = [:]
+            for sample in samples {
+                let bpm = sample.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
+                guard bpm.isFinite, bpm > 0 else { continue }
+                let minute = Date(timeIntervalSince1970: floor(sample.startDate.timeIntervalSince1970 / 60.0) * 60.0)
+                buckets[minuteFormatter.string(from: minute), default: []].append(bpm)
+            }
+            let coverage = Double(buckets.count) / Double(expectedMinutes)
+            guard coverage >= 0.70 else { continue }
+            for (minute, values) in buckets {
+                let average = values.reduce(0, +) / Double(values.count)
+                if average >= threshold { qualifyingMinutes.insert(minute) }
+            }
+        }
+        return qualifyingMinutes.count
+    }
+
+    private func queryWalkingWorkouts(predicate: NSPredicate) async -> [HKWorkout] {
+        await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(sampleType: HKObjectType.workoutType(), predicate: predicate,
+                                      limit: HKObjectQueryNoLimit,
+                                      sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]) { _, samples, _ in
+                continuation.resume(returning: samples as? [HKWorkout] ?? [])
+            }
+            store.execute(query)
         }
     }
 
@@ -370,6 +443,7 @@ final class HealthKitManager: ObservableObject {
         // Observe the daily totals and representative vital/sleep sources.
         var observed: [HKSampleType] = [stepType, energyType]
         observed.append(contentsOf: quantityMetrics.compactMap { HKObjectType.quantityType(forIdentifier: $0.identifier) })
+        observed.append(HKObjectType.workoutType())
         if let type = HKObjectType.quantityType(forIdentifier: .appleExerciseTime) { observed.append(type) }
         if let type = HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning) { observed.append(type) }
         if let type = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { observed.append(type) }
