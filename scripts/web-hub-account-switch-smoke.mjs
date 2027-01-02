@@ -83,7 +83,7 @@ try{
   assert.equal(await page.locator('[data-bind="distance"]').first().textContent(),"1.25 km","Core Motion distance must populate activity readings.");
   assert.match(await page.locator("#statusIos").textContent(),/Core Motion|HealthKit records found/,"Dashboard must recognize real iPhone movement sync.");
   assert.match(await page.locator("#statusSourceLedger").textContent(),/1 raw row/,"Dashboard must report actual source-ledger rows queried.");
-  assert.match(await page.locator("#dailyMetricSourcesList").innerText(),/health_connect.*Health Connect.*RAW \/ NOT ADDED/,"Raw source ledger must preserve its real platform/device and remain non-additive.");
+  assert.match(await page.locator("#dailyMetricSourcesList").innerText(),/health_connect[\s\S]*Health Connect[\s\S]*RAW \/ NOT ADDED/,"Raw source ledger must preserve its real platform/device and remain non-additive.");
   assert.doesNotMatch(await page.locator("#dailyMetricSourcesList").innerText(),/cloud-|iphone-core-motion/,"Raw source ledger must not invent device identifiers.");
   assert.equal(await page.locator('[data-bind="exerciseMinutes"]').first().textContent(),"30 min","Overlapping exercise intervals from Apple Health and Health Connect must count once as exercise duration, not Heart Points.");
   assert.equal(await page.locator('[data-bind="activeCalories"]').first().textContent(),"350","Active calorie ring must use the signed-in account's measured energy.");
