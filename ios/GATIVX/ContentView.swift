@@ -439,6 +439,10 @@ struct ContentView: View {
                     guard cloud.isSignedIn else { return }
                     Task { await cloud.syncActiveEnergy(date: day, kilocalories: total) }
                 }
+                health.onMeasurements = { measurements in
+                    guard cloud.isSignedIn else { return }
+                    Task { await cloud.syncHealthMeasurements(measurements) }
+                }
                 health.resumeIfPreviouslyConnected()
                 health.refreshOnForeground()
                 startLiveMotionMonitor()
@@ -464,6 +468,7 @@ struct ContentView: View {
                     Task { await cloud.retryPendingHealthSyncs() }
                     health.refreshRecentDays()
                     health.refreshRecentActiveEnergy()
+                    health.refreshRecentMeasurements()
                     syncCurrentMotionSnapshotToCloud()
                     syncSavedActivitySessions()
                 }
