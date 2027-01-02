@@ -92,8 +92,8 @@ try{
   assert.match(await page.locator("#reportsInsightsList").innerText(),/Average measured active energy/,"Reports must calculate active-energy averages from measured account data.");
   assert.match(await page.locator("#reportsRecommendationsList").innerText(),/Continue syncing measured activity/,"Reports recommendations must reflect the metrics actually available.");
   assert.match(await page.locator("#myActivitySessionsList").innerText(),/No saved activity sessions|GPS route|Step-only/,"My Activity must render its own authenticated session list.");
-  const ringProgress=await page.evaluate(()=>({steps:document.querySelector('#ringSteps').style.strokeDashoffset,calories:document.querySelector('#ringActiveCalories').style.strokeDashoffset,heart:document.querySelector('#ringHeartPoints').style.strokeDashoffset,sleep:document.querySelector('#ringSleep').style.strokeDashoffset}));
-  assert.equal(ringProgress.heart,'0',"Heart Points ring must reach 100% at 30 verified minutes.");
+  const ringProgress=await page.evaluate(()=>({steps:document.querySelector('#ringSteps').style.strokeDashoffset,calories:document.querySelector('#ringActiveCalories').style.strokeDashoffset,sleep:document.querySelector('#ringSleep').style.strokeDashoffset}));
+  assert.equal(await page.locator('#ringHeartPoints').count(),0,"Unsupported Heart Points ring must not be rendered.");
   assert.notEqual(ringProgress.calories,'314',"Active Calories ring must render measured progress.");
   assert.notEqual(ringProgress.steps,'314',"Steps ring must render measured progress.");
   assert.equal(await page.locator("#view-hydration .ring-svg-box svg").count(),0,"Hydration must not show progress against a universal fluid target.");
