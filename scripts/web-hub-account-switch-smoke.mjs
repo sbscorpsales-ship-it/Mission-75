@@ -26,6 +26,7 @@ await page.addInitScript(()=>{
     if(table==="daily_logs")return [{log_date:new Date().toISOString().slice(0,10),steps:id==="user-a"?1111:null,steps_source:id==="user-a"?"apple_health":"manual",active_energy_kcal:id==="user-a"?100:350,active_energy_source:id==="user-a"?"apple_health":"health_connect",water_ml:id==="user-a"?500:1500,sleep_hours:id==="user-a"?5:7,food_notes:id==="user-a"?"Breakfast oats":"Breakfast eggs"}];
     if(table==="motion_daily_steps")return [{log_date:new Date().toISOString().slice(0,10),steps:2222,distance_m:1250,source:"core_motion",measured_at:new Date().toISOString()}];
     if(table==="water_intake_operations")return [{log_date:new Date().toISOString().slice(0,10),amount_ml:id==="user-a"?500:1500,created_at:new Date().toISOString()}];
+    if(table==="activity_sessions")return id==="user-b"?[{session_id:"cycle-b",activity:"Cycling",started_at:new Date().toISOString(),finished_at:new Date().toISOString(),duration_seconds:1800,steps:null,source:"manual",route_points:[]}]:[];
     if(table==="body_measurements")return [{measured_on:new Date().toISOString().slice(0,10),weight_kg:id==="user-a"?71:72,waist_cm:id==="user-a"?90:88,neck_cm:38,hip_cm:100,source:"manual"}];
     if(table==="health_source_status")return [{source_platform:"apple_healthkit",status:"ready",detail:"HealthKit permission granted",checked_at:new Date().toISOString()},{source_platform:"android_health_connect",status:"no_data",detail:"No records in selected range",checked_at:new Date().toISOString()}];
     if(table==="health_measurements"){
@@ -92,6 +93,7 @@ try{
   assert.match(await page.locator("#reportsInsightsList").innerText(),/Average measured active energy/,"Reports must calculate active-energy averages from measured account data.");
   assert.match(await page.locator("#reportsRecommendationsList").innerText(),/Continue syncing measured activity/,"Reports recommendations must reflect the metrics actually available.");
   assert.match(await page.locator("#myActivitySessionsList").innerText(),/No saved activity sessions|GPS route|Step-only/,"My Activity must render its own authenticated session list.");
+  assert.match(await page.locator("#myActivitySessionsList").innerText(),/Cycling/,"Saved sessions must retain their actual sport type instead of being shown as generic walks.");
   const ringProgress=await page.evaluate(()=>({steps:document.querySelector('#ringSteps').style.strokeDashoffset,calories:document.querySelector('#ringActiveCalories').style.strokeDashoffset,sleep:document.querySelector('#ringSleep').style.strokeDashoffset}));
   assert.equal(await page.locator('#ringHeartPoints').count(),0,"Unsupported Heart Points ring must not be rendered.");
   assert.notEqual(ringProgress.calories,'314',"Active Calories ring must render measured progress.");
