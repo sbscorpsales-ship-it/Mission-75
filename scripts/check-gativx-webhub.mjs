@@ -10,6 +10,8 @@ assert.ok(!html.includes("GOAL | ACTION | TRAINING | IMPROVE | VITALITY | EXCELL
 assert.ok(!html.includes(["e", "XCELLENCE"].join("")),"GATIVX EXCELLENCE must use the canonical uppercase spelling");
 const entry=readFileSync("index.html","utf8");
 const manifest=JSON.parse(readFileSync("manifest.webmanifest","utf8"));
+assert.match(entry,/GOAL \\| ACTIVITY \\| TRACKING \\| INSIGHT \\| VITALITY \\| EXCELLENCE/,"Canonical entry metadata must use the approved GATIVX pillars");
+assert.match(manifest.name,/GOAL \\| ACTIVITY \\| TRACKING \\| INSIGHT \\| VITALITY \\| EXCELLENCE/,"PWA metadata must use the approved GATIVX pillars");
 const script=(html.match(/<script>([\s\S]*?)<\/script>/)||[])[1]||"";
 assert.match(entry,/window\.location\.replace\("\.\/web-hub\.html"\)/,"Root entry must open the canonical authenticated Web Hub");
 assert.equal(manifest.start_url,"./web-hub.html");
