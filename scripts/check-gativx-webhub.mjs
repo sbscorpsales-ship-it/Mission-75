@@ -63,7 +63,7 @@ assert.doesNotMatch(html,/data-view="community"|data-view="challenges"|id="view-
 assert.doesNotMatch(html,/selectSubTab|requestLiveGPS|Test Live Hardware GPS Fix|title="Notifications"/,"Dead tabs, browser-only GPS probes and fake notification controls must not remain");
 assert.match(script,/function renderHealthValueGuides\(\)/,"Health modules must explain metric meaning, use and limitations");
 assert.match(script,/function pruneUnsupportedUi\(\)/,"Unsupported Web Hub controls must be pruned before use");
-assert.doesNotMatch(html,/selectSubTab|requestLiveGPS|Test Live Hardware GPS Fix|Read-Only Mobile-App Required|title="Notifications"/,"No-op tabs, browser-only GPS probes, fake disabled-control labels and notification placeholders must remain");
+assert.doesNotMatch(html,/selectSubTab|requestLiveGPS|Test Live Hardware GPS Fix|Read-Only Mobile-App Required|title="Notifications"|Health Score|Heart Rate Trend|/ 2\.0 L baseline/,"No-op tabs, browser-only GPS probes, fake notification controls, unsupported scores and universal hydration targets must remain");
 assert.doesNotMatch(html,/title="Notifications"/,"Do not show a non-functional notification bell or fabricated unread count");
 assert.match(script,/},60000\)/,"Refresh interval must be exactly 60 seconds");
 assert.match(script,/visibilitychange/,"Returning to a visible tab must refresh account data");
