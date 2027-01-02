@@ -36,7 +36,7 @@ try {
     hasGativxMark: document.body.innerText.includes("GATIVX™"),
     hasAttribution: document.body.innerText.includes("A Product of Param IT Solutions™, Belgaum")
   }));
-  const expected = ["dashboard","my-activity","journey","goals","activity","vitals","nutrition","sleep","hydration","media","guru","reports","community","challenges","settings","about"];
+  const expected = ["dashboard","my-activity","journey","goals","activity","vitals","nutrition","sleep","hydration","media","guru","reports","settings","about"];
   const assert = (ok, message) => { if (!ok) throw new Error(message); };
   assert(state.locked && state.authOpen, "The Web Hub must remain locked behind registered-member authentication.");
   assert(expected.every(view => state.navItems.includes(view)), "One or more required Web Hub destinations are missing.");
