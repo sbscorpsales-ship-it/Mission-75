@@ -5,17 +5,25 @@ manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text()
 service = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnLocationService.kt").read_text()
 store = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/WalkOnStore.kt").read_text()
 activity = (ROOT / "android/app/src/main/java/com/paramitsolutions/gativx/MainActivity.kt").read_text()
+migration = (ROOT / "supabase/migrations/20270102112000_gativx_source_aware_daily_health_sync.sql").read_text()
 
 checks = {
-    "Android Health Connect preserves existing non-Health-Connect step values": (
-        "remoteHasSteps = remote != null && !remote.isNull(\"steps\")" in activity
-        and "remoteStepsSource != \"health_connect\"" in activity
-        and "remoteStepsAt.isAfter(localMeasuredAt)" in activity
+    "Android Health Connect uses the shared source-aware daily metric RPC": (
+        '"/rest/v1/rpc/sync_daily_metric_source"' in activity
+        and '"p_source_platform", "health_connect"' in activity
     ),
-    "Android Health Connect preserves legacy and other-source active energy": (
-        "remoteHasEnergy = remote != null && !remote.isNull(\"active_energy_kcal\")" in activity
-        and "remoteEnergySource != \"health_connect\"" in activity
-        and "remoteEnergyAt.isAfter(localMeasuredAt)" in activity
+    "Server preserves canonical steps when another source already owns the day": (
+        "public.daily_logs.steps is null" in migration
+        and "public.daily_logs.steps_source = v_legacy_source" in migration
+    ),
+    "Server preserves canonical active energy when another source already owns the day": (
+        "public.daily_logs.active_energy_kcal is null" in migration
+        and "public.daily_logs.active_energy_source = v_legacy_source" in migration
+    ),
+    "Platform aggregates are stored independently and never summed": (
+        "public.daily_metric_sources" in migration
+        and "unique (user_id, log_date, metric_key, source_platform)" in migration
+        and "never overwrites the canonical value or gets blindly added" in migration
     ),
     "location foreground-service permissions": (
         'android.permission.FOREGROUND_SERVICE_LOCATION' in manifest
