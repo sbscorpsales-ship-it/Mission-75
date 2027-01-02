@@ -52,3 +52,45 @@ Dashboard, My Activity, My Journey, My Goals, Activity & Workouts, Health & Vita
 5. All 14 exposed pages load without browser errors and all visible navigation destinations work.
 6. Playwright tests verify that retired pages and dead controls are not exposed.
 7. The Web Hub workflow passes before the change is considered verified.
+
+## Personalised multi-sport experience — product requirement (not yet implemented)
+
+GATIVX is a multi-sport platform, not a walking-only tracker. The Web Hub should not expose thousands of sports or sport-specific panels to every member. It should show the member's selected activities and let them add, remove or reorder sports later.
+
+### Member experience
+- During onboarding, ask: **"Which sports and activities do you do or want to track?"**
+- Start with five prominent choices: Walking, Running, Cycling, Swimming, and Strength Training / Gym.
+- Offer an expandable **Add Sport** catalogue for activities such as hiking/trekking, boxing, football, basketball, tennis, badminton, yoga, dance, martial arts, rowing, skiing and other activities. The catalogue should be extensible rather than claiming to list every sport in the world.
+- Allow multiple selections (including more than five), and let members change their selections later in Profile / Activity Preferences.
+- Dashboard and quick actions should prioritise selected sports. Do not hide a sport's historical records if a member later removes it from favourites.
+- Selecting a sport is a preference, not proof that the device can track it. Clearly show whether a session is device-measured, manually logged, or unavailable.
+
+### Sport-specific measurement model
+Use a common session record (sport/activity type, start/end time, duration, source, distance where available, route/elevation where available, heart-rate samples where available, energy value and provenance) plus optional sport-specific fields. Never force the same metrics onto every sport.
+
+| Activity | Useful measures when supported | Important limitations |
+|---|---|---|
+| Walking / running | Duration, distance, pace, steps, cadence, elevation, heart rate, active energy | Steps and GPS distance are different measurements; avoid adding or double-counting them |
+| Cycling | Duration, distance, speed, elevation, cadence, power, heart rate, active energy | Power/cadence need a compatible sensor; GPS alone does not measure them |
+| Swimming | Duration, pool/open-water distance, laps, pace, stroke type, heart rate, active energy | Laps and stroke recognition require compatible watch/device and pool configuration; do not infer them from elapsed time |
+| Strength training / gym | Duration, sets, reps, load, rest, exercise type, heart rate | Sets/reps/load need user or equipment records; heart rate alone cannot establish training volume |
+| Hiking / trekking | Duration, route, distance, elevation gain, grade, pace, heart rate | Elevation needs a suitable barometer/GPS source; route gaps must be shown |
+| Boxing / martial arts | Round/session duration, work-rest intervals, heart rate, recovery, optional supported motion measures | Do not claim punch count, force or technique quality without a validated compatible sensor |
+| Team / racquet sports | Session duration, movement distance, speed, heart rate, active energy; optional supported event statistics | Sport-specific event counts require a real sensor or user-entered record |
+
+### Energy and physiology rules
+- Prefer device-reported active energy with its source and timestamp (for example, Apple Health / HealthKit or Android Health Connect) when the record is genuinely available.
+- If a device value is unavailable and an estimate is offered, label it **Estimated**, show the method and assumptions (such as body mass, duration and activity intensity/MET category), and never style it as a measured reading. A MET estimate is a broad population estimate, not a precise personal calorie measurement.
+- Do not derive precise calorie burn from heart rate alone. Heart-rate-based estimation requires an appropriate validated model and adequate personal/device inputs; otherwise show heart rate and energy separately.
+- Use heart-rate zones only when the required personal or measured threshold data is available. Label age-based formulas as rough estimates, not personalised clinical limits. Show the source and time context.
+- BMI is a profile-derived height/weight ratio, not a workout-performance metric or body-fat percentage. Show the measurement date and explain that BMI does not describe body composition.
+- Compare progress primarily with the member's own previous sessions of the same sport and comparable duration/conditions. Do not rank unlike sports by raw calories or distance.
+- Explain each displayed measure: what it represents, how it was obtained, what it can and cannot tell the member, and one sensible training/routine action. Do not diagnose or prescribe medical treatment.
+
+### Data and release gates before enabling sport-specific panels
+1. Add a member-scoped sport-preferences data contract with safe defaults and account-isolation tests; do not store preferences in browser-only local state as the authority.
+2. Confirm platform source mapping for each metric on iOS and Android, including units, sample aggregation, permissions, timestamps and duplicate suppression.
+3. Preserve missing / permission-denied / connected-with-no-samples / measured-zero / stale / estimated / manually logged as distinct states.
+4. Add tests for unit conversion, session deduplication, route gaps, energy provenance, and sport-specific fields.
+5. Only expose a sport metric when its capture path and interpretation guide are implemented and tested on the relevant platform.
+6. Until those gates pass, show the sport preference/catalogue as a planned capability only; do not imply that all sports are already tracked or that Web Hub can directly read every watch sensor.
